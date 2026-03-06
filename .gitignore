@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.env
+.vscode/
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build / cache
+.vite/
+coverage/
+
+# Local history / temp
+.history/
+*.swp
+*.swo
+
+# Firebase local cache
+.firebase/
