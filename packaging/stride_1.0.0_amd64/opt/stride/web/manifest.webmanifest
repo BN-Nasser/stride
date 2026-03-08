@@ -1,0 +1,17 @@
+{
+  "name": "STRIDE",
+  "short_name": "STRIDE",
+  "description": "STRIDE productivity app with Google sign-in",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080b14",
+  "theme_color": "#0d1525",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1012 @@
+{
+  "savedAt": "2026-03-07T06:27:07.123Z",
+  "courses": [
+    {
+      "id": "oop",
+      "name": "OOP Python",
+      "iconKey": "oop",
+      "color": "#3b82f6",
+      "locked": false,
+      "sessions": [
+        {
+          "name": "Objects and Class in Python OOP",
+          "subs": [
+            "What is a class",
+            {
+              "title": "Creating objects",
+              "children": [
+                "Define class blueprint",
+                "Instantiate object",
+                "Access object attributes"
+              ]
+            },
+            "__init__ method",
+            "Self keyword"
+          ]
+        },
+        {
+          "name": "Class Attributes in Python OOP",
+          "subs": [
+            "Instance vs class attributes",
+            "Class variables",
+            "Static attributes"
+          ]
+        },
+        {
+          "name": "Class Methods in Python OOP",
+          "subs": [
+            "Defining methods",
+            "Instance methods",
+            "@classmethod"
+          ]
+        },
+        {
+          "name": "Static Method in Python OOP",
+          "subs": [
+            "@staticmethod decorator",
+            "When to use static methods"
+          ]
+        },
+        {
+          "name": "Inheritance in Python OOP",
+          "subs": [
+            "Parent & child classes",
+            "super()",
+            "Method overriding",
+            "Multiple inheritance"
+          ]
+        },
+        {
+          "name": "Polymorphism in Python OOP",
+          "subs": [
+            "Method overloading",
+            "Duck typing",
+            "Operator overloading"
+          ]
+        },
+        {
+          "name": "Encapsulation in Python OOP",
+          "subs": [
+            "Private attributes",
+            "Getters & setters",
+            "@property decorator"
+          ]
+        },
+        {
+          "name": "Abstraction in Python OOP",
+          "subs": [
+            "Abstract classes",
+            "ABC module",
+            "Interface concept"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mini-rag",
+      "name": "Mini RAG",
+      "iconKey": "minirag",
+      "color": "#8b5cf6",
+      "locked": false,
+      "sessions": [
+        {
+          "name": "About the Course",
+          "subs": [
+            "Course overview",
+            "What you will build",
+            "Prerequisites"
+          ]
+        },
+        {
+          "name": "What will we build",
+          "subs": [
+            "Project demo",
+            "Architecture overview"
+          ]
+        },
+        {
+          "name": "Setup your tools",
+          "subs": [
+            "Python setup",
+            "VS Code",
+            "Virtual environment",
+            "Install dependencies"
+          ]
+        },
+        {
+          "name": "Project Architecture",
+          "subs": [
+            "Folder structure",
+            "Design patterns",
+            "API design"
+          ]
+        },
+        {
+          "name": "Welcome to FastAPI",
+          "subs": [
+            "FastAPI intro",
+            "First endpoint",
+            "Swagger UI"
+          ]
+        },
+        {
+          "name": "Nested Routes + Env Values",
+          "subs": [
+            "Route nesting",
+            "APIRouter",
+            ".env files"
+          ]
+        },
+        {
+          "name": "Uploading a File",
+          "subs": [
+            "File upload endpoint",
+            "Multipart form",
+            "Validation"
+          ]
+        },
+        {
+          "name": "File Processing",
+          "subs": [
+            "Read uploaded file",
+            "Text extraction",
+            "Chunking"
+          ]
+        },
+        {
+          "name": "Docker - MongoDB - Motor",
+          "subs": [
+            "Docker basics",
+            "MongoDB setup",
+            "Motor async driver"
+          ]
+        },
+        {
+          "name": "Mongo Schemes and Models",
+          "subs": [
+            "Pydantic models",
+            "MongoDB schemas",
+            "CRUD basics"
+          ]
+        },
+        {
+          "name": "Mongo Indexing",
+          "subs": [
+            "Index types",
+            "Creating indexes",
+            "Query optimization"
+          ]
+        },
+        {
+          "name": "Data Pipeline Enhancements",
+          "subs": [
+            "Pipeline design",
+            "Error handling",
+            "Logging"
+          ]
+        },
+        {
+          "name": "Checkpoint 1",
+          "subs": [
+            "Review all code",
+            "Fix bugs",
+            "Test endpoints"
+          ]
+        },
+        {
+          "name": "LLM Factory",
+          "subs": [
+            "OpenAI integration",
+            "Factory pattern",
+            "Provider abstraction"
+          ]
+        },
+        {
+          "name": "Vector DB Factory / QDrant",
+          "subs": [
+            "QDrant setup",
+            "Collection creation",
+            "Factory pattern"
+          ]
+        },
+        {
+          "name": "Semantic Search",
+          "subs": [
+            "Embedding generation",
+            "Similarity search",
+            "Top-k retrieval"
+          ]
+        },
+        {
+          "name": "Augmented Answers",
+          "subs": [
+            "Prompt construction",
+            "Context injection",
+            "LLM call"
+          ]
+        },
+        {
+          "name": "Checkpoint 2 Fixes",
+          "subs": [
+            "Integration testing",
+            "Bug fixes",
+            "Refactoring"
+          ]
+        },
+        {
+          "name": "Ollama Local LLM Server",
+          "subs": [
+            "Ollama install",
+            "Pull models",
+            "Local API"
+          ]
+        },
+        {
+          "name": "From Mongo to Postgres",
+          "subs": [
+            "SQLAlchemy setup",
+            "Models",
+            "Migration"
+          ]
+        },
+        {
+          "name": "The Way to PGVector",
+          "subs": [
+            "pgvector extension",
+            "Vector columns",
+            "Similarity queries"
+          ]
+        },
+        {
+          "name": "App Deployment Step 1/2",
+          "subs": [
+            "Docker compose",
+            "Environment setup"
+          ]
+        },
+        {
+          "name": "App Deployment Step 2/2",
+          "subs": [
+            "Deploy to cloud",
+            "Domain setup",
+            "SSL"
+          ]
+        },
+        {
+          "name": "Celery Basics Step 1/2",
+          "subs": [
+            "Celery intro",
+            "Redis broker",
+            "Basic task"
+          ]
+        },
+        {
+          "name": "Advanced Celery Step 2/2",
+          "subs": [
+            "Task chaining",
+            "Periodic tasks",
+            "Monitoring"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gen-ai",
+      "name": "Gen AI",
+      "iconKey": "genai",
+      "color": "#f59e0b",
+      "locked": false,
+      "sessions": [
+        {
+          "name": "Intro & Orientation",
+          "subs": [
+            "Course overview",
+            "AI landscape",
+            "Tools setup",
+            "Ethics intro"
+          ]
+        },
+        {
+          "name": "ML Fundamentals",
+          "subs": [
+            "Supervised learning",
+            "Unsupervised learning",
+            "Evaluation metrics"
+          ]
+        },
+        {
+          "name": "Deep Learning - Neural Networks",
+          "subs": [
+            "Perceptron",
+            "Activation functions",
+            "Forward pass",
+            "Backprop"
+          ]
+        },
+        {
+          "name": "Deep Learning - CNNs & RNNs",
+          "subs": [
+            "Convolutional layers",
+            "Pooling",
+            "LSTM",
+            "GRU"
+          ]
+        },
+        {
+          "name": "Deep Learning - Transformers",
+          "subs": [
+            "Self-attention",
+            "Positional encoding",
+            "Encoder-decoder"
+          ]
+        },
+        {
+          "name": "Deep Learning - BERT/GPT",
+          "subs": [
+            "BERT pretraining",
+            "GPT autoregressive",
+            "Fine-tuning demo"
+          ]
+        },
+        {
+          "name": "GenAI - Intro to Generative AI",
+          "subs": [
+            "What is generative AI",
+            "Types",
+            "Use cases"
+          ]
+        },
+        {
+          "name": "GenAI - VAEs & GANs",
+          "subs": [
+            "Variational Autoencoders",
+            "GAN architecture",
+            "Training tricks"
+          ]
+        },
+        {
+          "name": "GenAI - Diffusion Models",
+          "subs": [
+            "Forward diffusion",
+            "Reverse process",
+            "Stable Diffusion"
+          ]
+        },
+        {
+          "name": "GenAI - LoRA & PEFT",
+          "subs": [
+            "Parameter efficient tuning",
+            "LoRA math",
+            "Practical fine-tuning"
+          ]
+        },
+        {
+          "name": "GenAI - Text Generation",
+          "subs": [
+            "Sampling strategies",
+            "Temperature",
+            "Top-p/Top-k"
+          ]
+        },
+        {
+          "name": "GenAI - Image Generation",
+          "subs": [
+            "Text-to-image",
+            "ControlNet",
+            "ComfyUI basics"
+          ]
+        },
+        {
+          "name": "GenAI - Evaluation",
+          "subs": [
+            "BLEU/ROUGE",
+            "FID score",
+            "Human evaluation"
+          ]
+        },
+        {
+          "name": "GenAI - Ethics & Lab",
+          "subs": [
+            "Bias in AI",
+            "Responsible use",
+            "Practical lab"
+          ]
+        },
+        {
+          "name": "Prompting - Advanced Theory",
+          "subs": [
+            "Prompt anatomy",
+            "Zero/few-shot",
+            "System prompts"
+          ]
+        },
+        {
+          "name": "Prompting - Chain-of-Thought",
+          "subs": [
+            "CoT prompting",
+            "Tree of Thought",
+            "Self-consistency"
+          ]
+        },
+        {
+          "name": "Prompting - Function Calling",
+          "subs": [
+            "Tool use",
+            "JSON mode",
+            "OpenAI functions"
+          ]
+        },
+        {
+          "name": "Prompting - Context Management",
+          "subs": [
+            "Context window",
+            "Chunking strategies",
+            "Memory tricks"
+          ]
+        },
+        {
+          "name": "Agentic AI - Architecture",
+          "subs": [
+            "Agent components",
+            "ReAct pattern",
+            "Planning loop"
+          ]
+        },
+        {
+          "name": "Agentic AI - Agent Workflow",
+          "subs": [
+            "Tool calling",
+            "Observation",
+            "Action selection"
+          ]
+        },
+        {
+          "name": "Agentic AI - Planning",
+          "subs": [
+            "Task decomposition",
+            "Decision trees",
+            "Goal setting"
+          ]
+        },
+        {
+          "name": "Agentic AI - Memory",
+          "subs": [
+            "Short-term memory",
+            "Long-term memory",
+            "Vector store memory"
+          ]
+        },
+        {
+          "name": "Agentic AI - Ethics & Safety",
+          "subs": [
+            "Guardrails",
+            "Jailbreak prevention",
+            "Safe deployment"
+          ]
+        },
+        {
+          "name": "Agentic AI - Implementation",
+          "subs": [
+            "Build a full agent",
+            "Test & debug",
+            "Deploy"
+          ]
+        },
+        {
+          "name": "Multi-Agent - Fundamentals",
+          "subs": [
+            "Multi-agent theory",
+            "Communication protocols"
+          ]
+        },
+        {
+          "name": "Multi-Agent - Coordination",
+          "subs": [
+            "Message passing",
+            "Shared state",
+            "Conflict resolution"
+          ]
+        },
+        {
+          "name": "Multi-Agent - Cooperative Agents",
+          "subs": [
+            "Task splitting",
+            "Collaboration patterns",
+            "Voting"
+          ]
+        },
+        {
+          "name": "Multi-Agent - Simulation",
+          "subs": [
+            "Simulation setup",
+            "Scenarios",
+            "Analysis"
+          ]
+        },
+        {
+          "name": "Multi-Agent - Orchestration",
+          "subs": [
+            "Orchestrator design",
+            "Supervisor pattern",
+            "Scaling"
+          ]
+        },
+        {
+          "name": "Multi-Agent - Capstone Project",
+          "subs": [
+            "Design system",
+            "Implement",
+            "Present"
+          ]
+        },
+        {
+          "name": "RAG - Intro to RAG",
+          "subs": [
+            "RAG architecture",
+            "When to use RAG",
+            "Simple RAG pipeline"
+          ]
+        },
+        {
+          "name": "RAG - Advanced RAG & Fusion",
+          "subs": [
+            "HyDE",
+            "Fusion retrieval",
+            "Reranking"
+          ]
+        },
+        {
+          "name": "RAG - Memory Lab",
+          "subs": [
+            "Memory-augmented RAG",
+            "Long context handling",
+            "Lab project"
+          ]
+        },
+        {
+          "name": "Deployment - Architecture",
+          "subs": [
+            "API gateway",
+            "Microservices",
+            "Docker setup"
+          ]
+        },
+        {
+          "name": "Deployment - Monitoring",
+          "subs": [
+            "Logging",
+            "Alerting",
+            "LangSmith tracing"
+          ]
+        },
+        {
+          "name": "Deployment - Cost Optimization",
+          "subs": [
+            "Token counting",
+            "Caching",
+            "Model selection"
+          ]
+        },
+        {
+          "name": "Trends - Recap",
+          "subs": [
+            "Module summaries",
+            "Key takeaways",
+            "Q&A"
+          ]
+        },
+        {
+          "name": "Trends - Governance",
+          "subs": [
+            "AI regulation",
+            "EU AI Act",
+            "Best practices"
+          ]
+        },
+        {
+          "name": "Capstone - Implementation 1",
+          "subs": [
+            "Project planning",
+            "Architecture",
+            "First MVP"
+          ]
+        },
+        {
+          "name": "Capstone - Final Presentation",
+          "subs": [
+            "Demo",
+            "Code review",
+            "Feedback"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ml",
+      "name": "Machine Learning",
+      "iconKey": "ml",
+      "color": "#10b981",
+      "locked": true,
+      "sessions": [
+        {
+          "name": "Welcome",
+          "subs": [
+            "Course intro",
+            "Tools needed"
+          ]
+        },
+        {
+          "name": "Introduction",
+          "subs": [
+            "What is ML",
+            "Types of ML",
+            "Real-world applications"
+          ]
+        },
+        {
+          "name": "Libraries",
+          "subs": [
+            "NumPy",
+            "Pandas",
+            "Matplotlib",
+            "Scikit-learn"
+          ]
+        },
+        {
+          "name": "Linear Regression",
+          "subs": [
+            "Simple linear regression",
+            "Multiple regression",
+            "Cost function",
+            "Gradient descent"
+          ]
+        },
+        {
+          "name": "Modelling and Data",
+          "subs": [
+            "Train/test split",
+            "Cross-validation",
+            "Data preprocessing"
+          ]
+        },
+        {
+          "name": "Neural Network",
+          "subs": [
+            "Perceptron",
+            "Layers",
+            "Activation functions",
+            "Training"
+          ]
+        },
+        {
+          "name": "Data Concepts",
+          "subs": [
+            "Feature engineering",
+            "Normalization",
+            "Handling missing data"
+          ]
+        },
+        {
+          "name": "Binary Classification",
+          "subs": [
+            "Logistic regression",
+            "Decision boundary",
+            "ROC curve"
+          ]
+        },
+        {
+          "name": "End to End ML",
+          "subs": [
+            "Full pipeline",
+            "Model selection",
+            "Deployment basics"
+          ]
+        },
+        {
+          "name": "Multiclass Classification",
+          "subs": [
+            "Softmax",
+            "One-vs-rest",
+            "Confusion matrix"
+          ]
+        },
+        {
+          "name": "Unsupervised Learning",
+          "subs": [
+            "K-means",
+            "DBSCAN",
+            "PCA",
+            "Autoencoders"
+          ]
+        },
+        {
+          "name": "Misc Topics",
+          "subs": [
+            "Ensemble methods",
+            "XGBoost",
+            "Model interpretability"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dl",
+      "name": "Deep Learning",
+      "iconKey": "dl",
+      "color": "#ef4444",
+      "locked": true,
+      "sessions": [
+        {
+          "name": "Welcome",
+          "subs": [
+            "Course intro",
+            "PyTorch vs TensorFlow"
+          ]
+        },
+        {
+          "name": "PyTorch Framework",
+          "subs": [
+            "Tensors",
+            "Autograd",
+            "nn.Module",
+            "DataLoader"
+          ]
+        },
+        {
+          "name": "CNN",
+          "subs": [
+            "Conv layers",
+            "Pooling",
+            "BatchNorm",
+            "ResNet"
+          ]
+        },
+        {
+          "name": "RNN",
+          "subs": [
+            "Vanilla RNN",
+            "LSTM",
+            "GRU",
+            "Sequence modeling"
+          ]
+        },
+        {
+          "name": "Project 1 - CV",
+          "subs": [
+            "Dataset prep",
+            "Model design",
+            "Training loop",
+            "Evaluation"
+          ]
+        },
+        {
+          "name": "More on DNN",
+          "subs": [
+            "Dropout",
+            "Weight init",
+            "Learning rate schedules"
+          ]
+        },
+        {
+          "name": "AN AI in CV - Part",
+          "subs": [
+            "Object detection",
+            "YOLO",
+            "Image segmentation"
+          ]
+        },
+        {
+          "name": "Transformer",
+          "subs": [
+            "Attention mechanism",
+            "Multi-head attention",
+            "Positional encoding",
+            "ViT"
+          ]
+        },
+        {
+          "name": "2D Vision Problems",
+          "subs": [
+            "Image classification",
+            "Detection",
+            "Segmentation",
+            "Keypoints"
+          ]
+        },
+        {
+          "name": "Transformers in CV",
+          "subs": [
+            "ViT",
+            "Swin Transformer",
+            "DINO",
+            "CLIP"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "langchain",
+      "name": "LangChain",
+      "iconKey": "langchain",
+      "color": "#06b6d4",
+      "locked": true,
+      "sessions": [
+        {
+          "name": "Introduction",
+          "subs": [
+            "What is LangChain",
+            "Key concepts",
+            "Setup"
+          ]
+        },
+        {
+          "name": "Prompt Templates",
+          "subs": [
+            "PromptTemplate",
+            "ChatPromptTemplate",
+            "Few-shot templates"
+          ]
+        },
+        {
+          "name": "Output Parsing",
+          "subs": [
+            "String parser",
+            "JSON parser",
+            "Pydantic parser"
+          ]
+        },
+        {
+          "name": "LangChain Chains",
+          "subs": [
+            "LLMChain",
+            "Sequential chains",
+            "Router chains"
+          ]
+        },
+        {
+          "name": "Memories in LangChain",
+          "subs": [
+            "ConversationBufferMemory",
+            "Summary memory",
+            "Vector memory"
+          ]
+        },
+        {
+          "name": "Evaluating LLM Apps",
+          "subs": [
+            "Criteria evaluation",
+            "QA evaluation",
+            "String matching"
+          ]
+        },
+        {
+          "name": "Documents Loading",
+          "subs": [
+            "PDF loader",
+            "Web loader",
+            "CSV loader"
+          ]
+        },
+        {
+          "name": "Documents Splitting",
+          "subs": [
+            "RecursiveCharacterSplitter",
+            "Chunk size",
+            "Overlap"
+          ]
+        },
+        {
+          "name": "Text Embeddings & Vector DB",
+          "subs": [
+            "OpenAI embeddings",
+            "FAISS",
+            "Chroma"
+          ]
+        },
+        {
+          "name": "Information Retrieval",
+          "subs": [
+            "Similarity search",
+            "MMR",
+            "Self-query retriever"
+          ]
+        },
+        {
+          "name": "Answering Questions From Docs",
+          "subs": [
+            "RetrievalQA chain",
+            "Stuff/MapReduce/Refine"
+          ]
+        },
+        {
+          "name": "Building RAG Application",
+          "subs": [
+            "Full RAG pipeline",
+            "Conversational RAG",
+            "Streaming"
+          ]
+        },
+        {
+          "name": "Intro to AI Agents & LangGraph",
+          "subs": [
+            "Agent concept",
+            "LangGraph intro",
+            "State machines"
+          ]
+        },
+        {
+          "name": "Building ReAct Agent from Scratch",
+          "subs": [
+            "ReAct paper",
+            "Tool definition",
+            "Manual loop"
+          ]
+        },
+        {
+          "name": "Building ReAct Agent with LangGraph",
+          "subs": [
+            "LangGraph ReAct",
+            "Conditional edges",
+            "Human-in-loop"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vlm",
+      "name": "VLMs Arabic OCR",
+      "iconKey": "vlm",
+      "color": "#f97316",
+      "locked": true,
+      "sessions": [
+        {
+          "name": "Full Masterclass",
+          "subs": [
+            "VLM architecture",
+            "Arabic OCR challenges",
+            "Dataset prep",
+            "Fine-tuning LoRA",
+            "Evaluation & deploy"
+          ]
+        }
+      ]
+    }
+  ],
+  "habits": [
+    {
+      "id": "prayer",
+      "nameEn": "5 Prayers",
+      "nameAr": "الصلوات الخمس",
+      "iconKey": "prayer",
+      "color": "#10b981"
+    },
+    {
+      "id": "quran",
+      "nameEn": "Quran (1 page)",
+      "nameAr": "القرآن (صفحة)",
+      "iconKey": "quran",
+      "color": "#f59e0b"
+    },
+    {
+      "id": "english",
+      "nameEn": "BBC English",
+      "nameAr": "إنجليزي BBC",
+      "iconKey": "english",
+      "color": "#3b82f6"
+    },
+    {
+      "id": "workout",
+      "nameEn": "Workout/Walk",
+      "nameAr": "رياضة/مشي",
+      "iconKey": "workout",
+      "color": "#8b5cf6"
+    },
+    {
+      "id": "sleep",
+      "nameEn": "Sleep 11PM",
+      "nameAr": "نوم الـ11",
+      "iconKey": "sleep",
+      "color": "#06b6d4"
+    }
+  ]
+}

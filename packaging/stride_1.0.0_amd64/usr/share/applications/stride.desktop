@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=STRIDE
+Comment=STRIDE productivity app
+Exec=/usr/bin/stride
+Icon=/opt/stride/icon.svg
+Terminal=false
+Type=Application
+Categories=Office;Utility;Productivity;

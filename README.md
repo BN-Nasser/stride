@@ -22,6 +22,31 @@ npm run dev
 
 Open the local URL shown in terminal (usually `http://localhost:5173`).
 
+Run as a desktop app (without opening browser):
+
+```bash
+npm install
+npm run desktop
+```
+
+If you're on Linux and running VS Code from Snap (blank/black Electron window), use:
+
+```bash
+npm run desktop:linux
+```
+
+Desktop app during development (auto-start Vite + Electron):
+
+```bash
+npm run desktop:dev
+```
+
+Linux/Snap-safe dev mode:
+
+```bash
+npm run desktop:dev:linux
+```
+
 Build production:
 
 ```bash
