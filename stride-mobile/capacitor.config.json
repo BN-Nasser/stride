@@ -1,0 +1,20 @@
+{
+  "appId": "com.example.app",
+  "appName": "stride",
+  "webDir": "dist",
+  "backgroundColor": "#080b14",
+  "android": {
+    "backgroundColor": "#080b14"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#080b14"
+    },
+    "SplashScreen": {
+      "backgroundColor": "#080b14",
+      "launchAutoHide": true,
+      "launchShowDuration": 0
+    }
+  }
+}
