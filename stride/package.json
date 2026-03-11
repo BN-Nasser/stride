@@ -1,7 +1,10 @@
 {
-  "name": "my-life-pro",
+  "name": "stride",
   "private": true,
   "version": "1.0.0",
+  "description": "Professional productivity app with tasks, habits, and cloud sync.",
+  "author": "MO-NASSER9 <noreply@example.com>",
+  "homepage": "https://github.com/MO-NASSER9/stride",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -12,10 +15,32 @@
     "desktop:dev": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && cross-env STRIDE_DEV_URL=http://127.0.0.1:5173 electron .\"",
     "desktop:linux": "npm run build && env -u LD_LIBRARY_PATH -u GIO_MODULE_DIR ./node_modules/.bin/electron .",
     "desktop:dev:linux": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && env -u LD_LIBRARY_PATH -u GIO_MODULE_DIR STRIDE_DEV_URL=http://127.0.0.1:5173 ./node_modules/.bin/electron .\"",
+    "package:linux": "npm run build && electron-builder --linux deb",
     "check": "npm run build",
     "deploy": "firebase deploy",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:rules": "firebase deploy --only firestore:rules"
+  },
+  "build": {
+    "appId": "com.monasser.stride",
+    "productName": "Stride",
+    "directories": {
+      "output": "dist_electron"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "maintainer": "MO-NASSER9 <noreply@example.com>",
+      "category": "Utility",
+      "executableName": "stride",
+      "icon": "electron/assets/icon.svg"
+    }
   },
   "dependencies": {
     "d3": "^7.9.0",
@@ -33,6 +58,7 @@
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
     "electron": "^37.10.3",
+    "electron-builder": "^26.8.1",
     "firebase-tools": "^13.32.0",
     "vite": "^5.4.12",
     "vite-plugin-pwa": "^1.2.0",

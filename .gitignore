@@ -1,5 +1,9 @@
 node_modules/
 dist/
+dist_electron/
+release/
+stride/dist_electron/
+stride/release/
 .env
 .vscode/
 .DS_Store
