@@ -32,10 +32,7 @@ const GRAPH_SETTINGS_DEFAULT = {
   showTaskStages: true,
   showCompletionPanel: true,
 };
-const CORE_FOLDER_PAGES_DEFAULT = {
-  habits: { nameEn: "Habits", nameAr: "العادات", enabled: true },
-  courses: { nameEn: "Courses", nameAr: "الكورسات", enabled: true },
-};
+const CORE_FOLDER_PAGES_DEFAULT = {};
 
 const toDateKey = (value = new Date()) => {
   const d = value instanceof Date ? value : new Date(value);
@@ -194,6 +191,15 @@ const BACKGROUND_GROUPS = [
   { id: "city", title: "City Series", titleAr: "سلسلة المدن", ids: BG_STYLES.filter(s => s.id.startsWith("city_")).map(s => s.id) },
   { id: "season", title: "Season Series", titleAr: "سلسلة الفصول", ids: BG_STYLES.filter(s => s.id.startsWith("season_")).map(s => s.id) },
   { id: "photo", title: "Photograph", titleAr: "تصوير", ids: BG_STYLES.filter(s => s.id.startsWith("photo_")).map(s => s.id) },
+];
+
+const PAGE_TYPES = [
+  { id: 'tasks', icon: '📋', nameEn: 'Tasks', nameAr: 'مهام', descEn: 'Regular list.', descAr: 'قائمة مهام.', color: '#94a3b8' },
+  { id: 'notebook', icon: '📓', nameEn: 'Notebook', nameAr: 'ملاحظات', descEn: 'Rich notes.', descAr: 'ملاحظات نصية.', color: '#38bdf8' },
+  { id: 'habits', icon: '🔁', nameEn: 'Habits', nameAr: 'عادات', descEn: 'Daily habits.', descAr: 'عادات يومية.', color: '#22c55e' },
+  { id: 'courses', icon: '🎓', nameEn: 'Courses', nameAr: 'كورسات', descEn: 'Study tracking.', descAr: 'متابعة المواد.', color: '#ec4899' },
+  { id: 'goal', icon: '🎯', nameEn: 'Goal', nameAr: 'My Goal', descAr: 'هدفي.', descEn: 'Track progress.', color: '#f97316' },
+  { id: 'review', icon: '📖', nameEn: 'Review', nameAr: 'مراجعة', descEn: 'Flashcards.', descAr: 'بطاقات تعليمية.', color: '#8b5cf6' },
 ];
 
 function getBackgroundPreviewStyle(styleId, bg, customBackgroundMap) {
@@ -455,9 +461,10 @@ function SettingsPanel({
   onClearNotificationLog,
   onOpenNotificationCenter,
   preferredTab,
+  iconTarget,
+  setIconTarget,
 }) {
   const compactSettingsLayout = typeof window !== "undefined" && window.innerWidth < 980;
-  const [iconTarget, setIconTarget] = useState(null);
   const [resetConfirm, setResetConfirm] = useState(false);
   const [newIcon, setNewIcon] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
@@ -679,7 +686,7 @@ function SettingsPanel({
 
   return (
     <div style={{ paddingBottom: 20, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : "minmax(170px,230px) 1fr", gap: 12, alignItems: "start" }}>
-      {iconTarget && <IconPicker current={icons[iconTarget]} onSelect={ic => { setIcons(p => ({ ...p, [iconTarget]: ic })); setIconTarget(null); }} onClose={() => setIconTarget(null)} t={t} iconLibrary={iconLibrary} />}
+      {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
       <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 10 }}>
@@ -1654,9 +1661,9 @@ function GraphView({ isMobile = typeof window !== "undefined" && window.innerWid
 
     const simulation = d3.forceSimulation(nodes)
       .force("link", d3.forceLink(links).id(d => d.id).distance(d => (d.source.data.type === "hub" ? 220 : 140) * nodeScale).strength(0.8))
-      .force("charge", d3.forceManyBody().strength(-1200 * nodeScale))
+      .force("charge", d3.forceManyBody().strength(-2500 * nodeScale))
       .force("center", d3.forceCenter(W / 2, H / 2))
-      .force("collide", d3.forceCollide().radius(d => getRadius(d) + (50 * nodeScale)));
+      .force("collide", d3.forceCollide().radius(d => getRadius(d) + (80 * nodeScale)));
 
     simulationRef.current = simulation;
 
@@ -2165,22 +2172,50 @@ function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "notificati
 // NOTES
 // ═══════════════════════════════════════════════════════════════
 
-function TabIcon({ id, size = 18 }) {
-  const stroke = { stroke: "currentColor", strokeWidth: 1.9, fill: "none", strokeLinecap: "round", strokeLinejoin: "round" };
+function TabIcon({ id, size = 18, color = "currentColor", icons }) {
+
+  const stroke = { stroke: color === "currentColor" ? "currentColor" : color, strokeWidth: 2, fill: "none", strokeLinecap: "round", strokeLinejoin: "round" };
   const w = size, h = size;
-  if (id === "calendar") return <svg width={w} height={h} viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" {...stroke} /><path d="M8 3v4M16 3v4M3 10h18" {...stroke} /><path d="M8 14h8" {...stroke} /></svg>;
-  if (id === "next7") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M4 5h16v3H13l-4 11" {...stroke} /></svg>;
-  if (id === "pomodoro") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M12 8a7 7 0 100 14 7 7 0 000-14z" {...stroke} /><path d="M10 4h4M12 8V5" {...stroke} /><path d="M12 12l3 2" {...stroke} /></svg>;
-  if (id === "today") return <svg width={w} height={h} viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" {...stroke} /><path d="M8 3v4M16 3v4M3 10h18" {...stroke} /></svg>;
-  if (id === "tasks") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11" {...stroke} /><path d="M4 7l1.5 1.5L7.5 6M4 12l1.5 1.5L7.5 11M4 17l1.5 1.5L7.5 16" {...stroke} /></svg>;
-  if (id === "courses") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M4 6.5c0-1 0.8-1.8 1.8-1.8H20v14.8H5.8c-1 0-1.8-0.8-1.8-1.8z" {...stroke} /><path d="M4 6.5v11" {...stroke} /></svg>;
-  if (id === "habits") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M20 7L10 17l-5-5" {...stroke} /></svg>;
-  if (id === "graph") return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="6" cy="12" r="2" {...stroke} /><circle cx="18" cy="6" r="2" {...stroke} /><circle cx="18" cy="18" r="2" {...stroke} /><path d="M8 12h8M17 8l-4 3M17 16l-4-3" {...stroke} /></svg>;
-  if (id === "notes") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M7 3h10l4 4v14H7z" {...stroke} /><path d="M17 3v4h4M10 12h7M10 16h7" {...stroke} /></svg>;
-  if (id === "stats") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20v-4" {...stroke} /></svg>;
-  if (id === "settings") return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z" {...stroke} /><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.5-2.4 1a7 7 0 00-1.7-1L14.5 3h-5L9.2 5a7 7 0 00-1.7 1l-2.4-1-2 3.5 2 1.5a7 7 0 000 2l-2 1.5 2 3.5 2.4-1a7 7 0 001.7 1l.3 2h5l.3-2a7 7 0 001.7-1l2.4 1 2-3.5-2-1.5c.1-.3.1-.7.1-1z" {...stroke} /></svg>;
-  if (id === "more") return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.8" fill="currentColor" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><circle cx="18" cy="12" r="1.8" fill="currentColor" /></svg>;
-  return <span style={{ fontSize: size }}>•</span>;
+  
+  switch (id) {
+    case "today":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" {...stroke} /><line x1="16" y1="2" x2="16" y2="6" {...stroke} /><line x1="8" y1="2" x2="8" y2="6" {...stroke} /><line x1="3" y1="10" x2="21" y2="10" {...stroke} /><circle cx="12" cy="16" r="1.5" fill={color} stroke="none" /></svg>;
+    case "calendar":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" {...stroke} /><line x1="16" y1="2" x2="16" y2="6" {...stroke} /><line x1="8" y1="2" x2="8" y2="6" {...stroke} /><line x1="3" y1="10" x2="21" y2="10" {...stroke} /></svg>;
+    case "next7":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" {...stroke} /><line x1="16" y1="2" x2="16" y2="6" {...stroke} /><line x1="8" y1="2" x2="8" y2="6" {...stroke} /><line x1="3" y1="10" x2="21" y2="10" {...stroke} /><polyline points="10 16 12 18 16 13" {...stroke} /></svg>;
+    case "tasks":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M3 6h.01M3 12h.01M3 18h.01" {...stroke} strokeWidth={2.5} /></svg>;
+    case "habits":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9" {...stroke} /><path d="M3 11V9a4 4 0 0 1 4-4h14" {...stroke} /><polyline points="7 23 3 19 7 15" {...stroke} /><path d="M21 13v2a4 4 0 0 1-4 4H3" {...stroke} /></svg>;
+    case "courses":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z" {...stroke} /><path d="M6 12v5c3 3 9 3 12 0v-5" {...stroke} /></svg>;
+    case "notes":
+    case "notebook":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" {...stroke} /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" {...stroke} /></svg>;
+    case "stats":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6" {...stroke} /></svg>;
+    case "graph":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" {...stroke} /><circle cx="6" cy="12" r="3" {...stroke} /><circle cx="18" cy="19" r="3" {...stroke} /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" {...stroke} /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" {...stroke} /></svg>;
+    case "settings":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" {...stroke} /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" {...stroke} /></svg>;
+    case "pomodoro":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" {...stroke} /><polyline points="12 7 12 12 15 15" {...stroke} /></svg>;
+    case "goal":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" {...stroke} /><circle cx="12" cy="12" r="6" {...stroke} /><circle cx="12" cy="12" r="2" fill={color} stroke="none" /></svg>;
+    case "review":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M9 11l3 3L22 4" {...stroke} /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" {...stroke} /></svg>;
+    case "all":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" {...stroke} /><rect x="14" y="3" width="7" height="7" {...stroke} /><rect x="14" y="14" width="7" height="7" {...stroke} /><rect x="3" y="14" width="7" height="7" {...stroke} /></svg>;
+    case "inbox":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" {...stroke} /><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" {...stroke} /></svg>;
+    case "summary":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83" {...stroke} /><path d="M22 12A10 10 0 0 0 12 2v10z" {...stroke} /></svg>;
+    case "more":
+      return <svg width={w} height={h} viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill={color} stroke="none" /><circle cx="19" cy="12" r="2" fill={color} stroke="none" /><circle cx="5" cy="12" r="2" fill={color} stroke="none" /></svg>;
+    default:
+      return <span style={{ fontSize: size, color: color }}>•</span>;
+  }
 }
 
 function TaskBoard({ isMobile = typeof window !== "undefined" && window.innerWidth < 900, tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, defaultNotifyChannel = "notification", defaultNotifySound = "tick" }) {
@@ -3173,10 +3208,8 @@ function TaskBoard({ isMobile = typeof window !== "undefined" && window.innerWid
       {viewMode === "list" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {!filtered.length && (
-            <div style={{ background: bg.card, border: `1px dashed ${bg.border}`, borderRadius: 14, padding: "24px 16px", textAlign: "center", color: bg.muted }}>
-              <div style={emptyArtStyle}>🧘</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, color: bg.text, marginBottom: 4 }}>{t.noTasks}</div>
-              <div style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "يوم هادئ. أضف مهمة جديدة وابدأ بخطوة صغيرة." : "Calm day. Add one small task and keep momentum."}</div>
+            <div style={{ padding: "60px 20px", textAlign: "center", color: bg.muted, fontSize: isMobile ? 18 : 20, fontWeight: 300, letterSpacing: "0.5px" }}>
+              {isRTL ? "لا توجد مهام — استمتع بيومك" : "No tasks — Enjoy your day"}
             </div>
           )}
           {filtered.map(task => {
@@ -3827,10 +3860,10 @@ export default function App() {
     font: "system",
     iconMode: "specific",
     sideNavPosition: "left",
-    bottomNavOrder: ["today", "tasks", "habits", "settings", "more", "courses", "notes", "stats", "graph"],
+    bottomNavOrder: ["today", "tasks", "habits", "settings", "more", "notes", "stats", "graph"],
     bottomNavVisible: ["today", "tasks", "habits", "settings", "more"],
-    sideNavOrder: ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings"],
-    sideNavVisible: ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings"],
+    sideNavOrder: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
+    sideNavVisible: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
     railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
     railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
     profileDisplayName: "",
@@ -3879,8 +3912,12 @@ export default function App() {
   }, [notes, setNotes]);
   const [notificationLog, setNotificationLog] = useStorage("mlpv4_notification_log", []);
   const [coreFolderPages, setCoreFolderPages, cfpL] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
-  const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", []);
-  const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
+  const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", [
+    { id: "courses", name: "Courses", nameAr: "الكورسات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
+    { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }
+  ]);
+   const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
+   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
   const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 900 : false);
   const [leftSidebarW, setLeftSidebarW] = useStorage("mlpv4_left_sidebar_w", 220);
@@ -3902,7 +3939,7 @@ export default function App() {
     setIsResizing(true);
     const startX = e.clientX;
     const startW = rightSidebarW;
-    const onMove = (ev) => { const dx = ev.clientX - startX; setRightSidebarW(Math.max(320, Math.min(600, startW + (sideNavPosition === "right" ? dx : -dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    const onMove = (ev) => { const dx = ev.clientX - startX; setRightSidebarW(Math.max(260, Math.min(600, startW + (sideNavPosition === "right" ? dx : -dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
     document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
   };
   const [tab, setTab] = useState("today");
@@ -3969,6 +4006,7 @@ export default function App() {
   const [sidebarCourseName, setSidebarCourseName] = useState("");
   const [folderSwipePage, setFolderSwipePage] = useState("habits");
   const [activeFolderPageId, setActiveFolderPageId] = useState("tasks");
+  const [sidebarAddingPage, setSidebarAddingPage] = useState(null);
   const [newFolderPageName, setNewFolderPageName] = useState("");
   const [editingPageId, setEditingPageId] = useState(null);
   const [editingPageName, setEditingPageName] = useState("");
@@ -4004,6 +4042,10 @@ export default function App() {
   const [sidebarCourseExpSession, setSidebarCourseExpSession] = useState(null);
   const [sidebarCourseNewSubInput, setSidebarCourseNewSubInput] = useState("");
   const [sidebarCourseNewSessionInput, setSidebarCourseNewSessionInput] = useState("");
+  const [pomodoroActive, setPomodoroActive] = useState(false);
+  const [pomodoroEnd, setPomodoroEnd] = useState(null);
+  const [pomodoroSec, setPomodoroSec] = useState(0);
+  const [pomodoroTaskId, setPomodoroTaskId] = useState(null);
   const [taskBoardPreset, setTaskBoardPreset] = useState(null);
   const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
   const [folderPageItemInput, setFolderPageItemInput] = useState("");
@@ -4015,6 +4057,7 @@ export default function App() {
   const dndCourseRef = useRef(null);
   const [dndOver, setDndOver] = useState(null);
   const [settingsPreferredTab, setSettingsPreferredTab] = useState("appearance");
+  const [iconTarget, setIconTarget] = useState(null);
   const [gentleTaskNotice, setGentleTaskNotice] = useState("");
   const [railDragId, setRailDragId] = useState(null);
   const [bgParallaxOffset, setBgParallaxOffset] = useState(0);
@@ -4158,7 +4201,7 @@ export default function App() {
     { id: "today", label: t.today, ik: "tab_today" },
     { id: "tasks", label: t.tasks, ik: "tab_tasks" },
     { id: "habits", label: t.habits, ik: "tab_habits" },
-    { id: "courses", label: settings.lang === "ar" ? "المهام الفرعية" : "Subtasks", ik: "tab_courses" },
+    { id: "courses", label: settings.lang === "ar" ? "كورسات" : "Courses", ik: "tab_courses" },
     { id: "notes", label: t.notes, ik: "tab_notes" },
     { id: "stats", label: t.stats, ik: "tab_stats" },
     { id: "graph", label: t.graph, ik: "tab_graph" },
@@ -4175,7 +4218,7 @@ export default function App() {
     return finalOrder;
   };
 
-  const bottomFallback = ["today", "tasks", "habits", "settings", "more", "courses", "notes", "stats", "graph"];
+  const bottomFallback = ["today", "tasks", "habits", "courses", "settings", "more", "notes", "stats", "graph"];
   const sideFallback = ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings", "more"];
   const bottomNavOrder = normalizeOrder(settings.bottomNavOrder, bottomFallback);
   const sideNavOrder = normalizeOrder(settings.sideNavOrder, sideFallback);
@@ -4186,12 +4229,13 @@ export default function App() {
     return fallback.filter(id => order.includes(id));
   };
   const bottomNavVisible = normalizeVisible(settings.bottomNavVisible, bottomNavOrder, ["today", "tasks", "habits", "settings", "more"]);
-  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings"]);
+  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "notes", "stats", "graph", "settings"]);
   const sideNavPosition = settings.sideNavPosition === "right" ? "right" : "left";
 
   const RAIL_CATALOG = [
     { id: "tasks", label: t.tasks, icon: "tasks", action: "tasks" },
     { id: "today", label: t.today, icon: "today", action: "today" },
+    { id: "courses", label: settings.lang === "ar" ? "كورسات" : "Courses", icon: "courses", action: "courses" },
     { id: "calendar", label: settings.lang === "ar" ? "التقويم" : "Calendar", icon: "calendar", action: "calendar" },
     { id: "next7", label: settings.lang === "ar" ? "7 أيام" : "Next 7", icon: "smartlist", action: "next7" },
     { id: "notes", label: t.notes, icon: "notes", action: "notes" },
@@ -4206,8 +4250,8 @@ export default function App() {
     RAIL_IDS.forEach(id => { if (!next.includes(id)) next.push(id); });
     return next;
   };
-  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
-  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "courses", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "courses", "calendar", "next7", "notes", "pomodoro", "settings"]);
   const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
 
   const APP_ORDERED_BOTTOM = (bottomNavOrder || []).map(id => NAV_CATALOG.find(x => x.id === id)).filter(Boolean);
@@ -4221,7 +4265,7 @@ export default function App() {
     .filter(id => sideNavVisible.includes(id))
     .map(id => NAV_CATALOG.find(item => item.id === id))
     .filter(Boolean);
-  const MORE_TABS = ["courses", "graph", "notes", "stats"];
+  const MORE_TABS = ["graph", "notes", "stats"];
 
   const todayH = habits[TODAY] || {};
   const focusDayHabits = habits[todayFocusDate] || {};
@@ -4243,20 +4287,46 @@ export default function App() {
   const visibleTodayHabits = visibleHabitsForFolder;
   const selectedTaskForSidebar = sidebarSelection.type === "task" ? (tasks || []).find(x => x.id === sidebarSelection.id) : null;
   const selectedHabitForSidebar = sidebarSelection.type === "habit" ? HABITS.find(x => x.id === sidebarSelection.id) : null;
-  const selectedCourseForSidebar = useMemo(() => {
-    if (sidebarSelection.type !== "course") return null;
-    const cid = sidebarSelection.courseId;
-    const course = (COURSES || []).find(c => c.id === cid);
-    if (!course) return null;
-    const rawIdx = Number.isInteger(sidebarSelection.sessionIndex) ? sidebarSelection.sessionIndex : (progress[cid] || 0);
-    const sessionIndex = Math.max(0, Math.min(rawIdx, Math.max((course.sessions || []).length - 1, 0)));
-    const session = (course.sessions || [])[sessionIndex] || null;
-    const leaves = session ? flattenSubtasks(session.subs) : [];
-    const doneCount = subProg[`${cid}_${sessionIndex}`] || 0;
+  const selectedGenericItemForSidebar = useMemo(() => {
+    if (sidebarSelection.type !== "course" && sidebarSelection.type !== "page_item") return null;
+    const isCourse = sidebarSelection.type === "course";
+    const itemId = isCourse ? sidebarSelection.courseId : sidebarSelection.itemId;
+
+    let item = null;
+    if (isCourse) {
+      item = (COURSES || []).find(c => c.id === itemId);
+    } else {
+      Object.values(folderPageItems || {}).forEach(list => {
+        const found = (list || []).find(x => x.id === itemId);
+        if (found) item = found;
+      });
+    }
+
+    if (!item) return null;
+
+    const cid = item.id;
+    const rawIdx = Number.isInteger(sidebarSelection.sessionIndex) ? sidebarSelection.sessionIndex : (isCourse ? (progress[cid] || 0) : 0);
+    const sessions = item.sessions || [];
+    const sessionIndex = Math.max(0, Math.min(rawIdx, Math.max(sessions.length - 1, 0)));
+    const session = sessions[sessionIndex] || null;
+    const leaves = session ? (session.subs || []) : []; // We use subs directly for custom items, or flatten for courses? 
+    // Wait, the course logic used flattenSubtasks. Let's keep it consistent.
+    const leavesFlat = session ? flattenSubtasks(session.subs) : [];
+    
+    let doneCount = 0;
+    if (isCourse) {
+      doneCount = subProg[`${cid}_${sessionIndex}`] || 0;
+    } else {
+      doneCount = leavesFlat.filter(l => l.done).length;
+    }
+
     const leafIndex = Number.isInteger(sidebarSelection.leafIndex) ? sidebarSelection.leafIndex : null;
-    const activeLeaf = leafIndex != null ? leaves[leafIndex] : null;
-    return { course, sessionIndex, session, leaves, doneCount, activeLeaf, leafIndex };
-  }, [sidebarSelection, COURSES, progress, subProg]);
+    const activeLeaf = leafIndex != null ? leavesFlat[leafIndex] : null;
+
+    return { item, course: item, type: sidebarSelection.type, isCourse, sessionIndex, session, leaves: leavesFlat, doneCount, activeLeaf, leafIndex };
+  }, [sidebarSelection, COURSES, folderPageItems, progress, subProg]);
+
+  const selectedCourseForSidebar = selectedGenericItemForSidebar;
   const habDone = visibleTodayHabits.filter(h => focusDayHabits[h.id]).length;
   const statusOf = (task) => task?.status || (task?.done ? "done" : "open");
   const tasksToday = (tasks || []).filter(x => x.dueDate === TODAY && statusOf(x) === "open").length;
@@ -4311,6 +4381,7 @@ export default function App() {
 
   const applyTaskPreset = (key, value = "") => {
     setTaskBoardPreset({ key, value, ts: Date.now() });
+    setSidebarSelection({ type: null, id: null });
     if (key === "today") {
       setTab("today");
       setTodayFocusDate(todayDateKey);
@@ -4352,6 +4423,27 @@ export default function App() {
       setSidebarSelection({ type: null, id: null });
     }
   }, [sidebarSelection, selectedCourseForSidebar]);
+
+  // Pomodoro countdown timer
+  useEffect(() => {
+    if (!pomodoroActive || !pomodoroEnd) return;
+    const iv = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((pomodoroEnd - Date.now()) / 1000));
+      setPomodoroSec(remaining);
+      if (remaining <= 0) {
+        clearInterval(iv);
+        setPomodoroActive(false);
+        setPomodoroEnd(null);
+        setPomodoroSec(0);
+        const didComplete = window.confirm(settings.lang === "ar" ? "هل أكملت هذه المهمة؟" : "Did you complete this task?");
+        if (didComplete && pomodoroTaskId) {
+          setTasks(prev => (prev || []).map(t => t.id === pomodoroTaskId ? { ...t, done: true, completedAt: Date.now(), completedOn: todayDateKey } : t));
+        }
+        setPomodoroTaskId(null);
+      }
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [pomodoroActive, pomodoroEnd, pomodoroTaskId, settings.lang, todayDateKey]);
 
   useEffect(() => {
     if (sidebarSelection.type !== "task") { setSidebarTaskSubInput(""); _addSubParent = null; }
@@ -4473,6 +4565,7 @@ export default function App() {
     .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
+  const deleteTask = (id) => setTasks(p => (p || []).filter(x => x.id !== id));
   const toggleTaskDone = (id) => {
     setTasks((prev) => (prev || []).map((task) => {
       if (task.id !== id) return task;
@@ -4602,7 +4695,7 @@ export default function App() {
   const addInlineCourse = () => {
     const v = (newCourseInlineName || "").trim();
     if (!v) return;
-    addCourse(v, ROOT_CONTENT_FOLDER_ID);
+    addCourse(v, activeFolderId || ROOT_MY_LIFE_ID);
     setNewCourseInlineName("");
   };
 
@@ -4824,7 +4917,7 @@ export default function App() {
   const addInlineHabit = () => {
     const v = (newHabitInlineName || "").trim();
     if (!v) return;
-    addHabit(v, ROOT_CONTENT_FOLDER_ID);
+    addHabit(v, activeFolderId || ROOT_MY_LIFE_ID);
     setNewHabitInlineName("");
   };
 
@@ -4968,14 +5061,14 @@ export default function App() {
   const addSidebarHabit = () => {
     const v = (sidebarHabitName || "").trim();
     if (!v || !selectedFolder) return;
-    addHabit(v, ROOT_CONTENT_FOLDER_ID);
+    addHabit(v, selectedFolder.id);
     setSidebarHabitName("");
   };
 
   const addSidebarCourse = () => {
     const v = (sidebarCourseName || "").trim();
     if (!v || !selectedFolder) return;
-    addCourse(v, ROOT_CONTENT_FOLDER_ID);
+    addCourse(v, selectedFolder.id);
     setSidebarCourseName("");
   };
 
@@ -4983,26 +5076,35 @@ export default function App() {
     const current = folders || [];
     const byId = new Map(current.map(f => [f.id, f]));
     const next = [];
-    const pushIfMissing = (folder) => { if (!next.some(x => x.id === folder.id)) next.push(folder); };
+    const pushIfMissing = (folder) => {
+      if (!next.some(x => x.id === folder.id)) {
+        next.push(folder);
+        return true;
+      }
+      return false;
+    };
 
     const myLife = byId.get(ROOT_MY_LIFE_ID) || { id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null };
     pushIfMissing({ ...myLife, name: ROOT_MY_LIFE_NAME, parentId: null });
 
-    const contentFolder = byId.get(ROOT_CONTENT_FOLDER_ID) || { id: ROOT_CONTENT_FOLDER_ID, name: ROOT_CONTENT_FOLDER_NAME, color: "#f59e0b", parentId: ROOT_MY_LIFE_ID };
-    pushIfMissing({ ...contentFolder, name: ROOT_CONTENT_FOLDER_NAME, parentId: ROOT_MY_LIFE_ID });
-
-    // Keep all other custom folders, but remove legacy default buckets.
+    // The user wants to delete all "Content" folders. 
+    // We will NOT auto-push it anymore.
+    
     current.forEach(f => {
-      if ([ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID, "work", "personal", "folder_courses", "folder_habits"].includes(f.id)) return;
+      // Exclude My Life (added above) and legacy folders. 
+      // Also specifically filter out "Content" folders for this cleanup.
+      if ([ROOT_MY_LIFE_ID, "work", "personal", "folder_courses", "folder_habits"].includes(f.id)) return;
+      if (f.name === "Content" || f.id === ROOT_CONTENT_FOLDER_ID) return; 
+      
       const parentId = (f.parentId ?? null) === null ? ROOT_MY_LIFE_ID : (f.parentId ?? null);
-      next.push({ ...f, parentId });
+      pushIfMissing({ ...f, parentId });
     });
 
     const changed = JSON.stringify(current) !== JSON.stringify(next);
     if (changed) {
       setFolders(next);
       setTasks(prev => (prev || []).map(task => {
-        if (["work", "personal", "folder_courses", "folder_habits"].includes(task.folderId)) return { ...task, folderId: ROOT_MY_LIFE_ID };
+        if (["work", "personal", "folder_courses", "folder_habits", ROOT_CONTENT_FOLDER_ID].includes(task.folderId)) return { ...task, folderId: ROOT_MY_LIFE_ID };
         return task;
       }));
     }
@@ -5069,13 +5171,14 @@ export default function App() {
   useEffect(() => {
     const currentFolderId = activeFolderId || ROOT_MY_LIFE_ID;
     const availableIds = [];
+    if (coreFolderPages?.tasks?.enabled !== false) availableIds.push("tasks");
     if (coreFolderPages?.habits?.enabled !== false) availableIds.push("habits");
     if (coreFolderPages?.courses?.enabled !== false) availableIds.push("courses");
     (folderPages || [])
       .filter(p => (p.folderId || ROOT_MY_LIFE_ID) === currentFolderId)
       .forEach(p => availableIds.push(p.id));
     if (availableIds.includes(activeFolderPageId)) return;
-    const nextId = availableIds[0] || "habits";
+    const nextId = availableIds[0] || "tasks";
     setActiveFolderPageId(nextId);
     if (nextId === "habits" || nextId === "courses") setFolderSwipePage(nextId);
   }, [activeFolderId, activeFolderPageId, coreFolderPages, folderPages]);
@@ -5214,24 +5317,24 @@ export default function App() {
   const selectedFolderHabits = HABITS.filter(h => !selectedFolderTaskIds || selectedFolderTaskIds.has(h.folderId || ROOT_MY_LIFE_ID));
   const selectedFolderCourses = COURSES.filter(c => !selectedFolderTaskIds || selectedFolderTaskIds.has(c.folderId || ROOT_MY_LIFE_ID));
   const folderCustomPages = (folderPages || []).filter(p => (p.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
-  const coreFolderViewPages = [
-    { id: "tasks", name: settings.lang === "ar" ? "المهام" : "Tasks" },
-    coreFolderPages?.habits?.enabled !== false ? { id: "habits", name: settings.lang === "ar" ? (coreFolderPages?.habits?.nameAr || "العادات") : (coreFolderPages?.habits?.nameEn || "Habits") } : null,
-    coreFolderPages?.courses?.enabled !== false ? { id: "courses", name: settings.lang === "ar" ? (coreFolderPages?.courses?.nameAr || "الكورسات") : (coreFolderPages?.courses?.nameEn || "Courses") } : null,
-  ].filter(Boolean);
-  const folderViewPages = [
-    ...coreFolderViewPages,
-    ...folderCustomPages,
-  ];
+  const folderViewPages = folderCustomPages;
   const hasHiddenCorePages = coreFolderPages?.habits?.enabled === false || coreFolderPages?.courses?.enabled === false;
   const currentFolderPage = folderViewPages.find(p => p.id === activeFolderPageId) || folderViewPages[0];
   const folderPageKey = `${activeFolderId || ROOT_MY_LIFE_ID}__${activeFolderPageId}`;
   const folderPageList = folderPageItems[folderPageKey] || [];
 
-  const addFolderCustomPage = () => {
+  const addFolderCustomPage = (type = "tasks") => {
     const v = (newFolderPageName || "").trim();
-    if (!v) return;
-    const page = { id: `page_${Date.now()}`, name: v, folderId: activeFolderId || ROOT_MY_LIFE_ID };
+    const pt = PAGE_TYPES.find(x => x.id === type) || PAGE_TYPES[0];
+    const finalName = v || (isRTL ? pt.nameAr : pt.nameEn);
+    const page = { 
+      id: `page_${Date.now()}`, 
+      name: finalName, 
+      nameAr: pt.nameAr, 
+      nameEn: pt.nameEn, 
+      folderId: activeFolderId || ROOT_MY_LIFE_ID, 
+      pageType: type 
+    };
     setFolderPages(p => [...(p || []), page]);
     setActiveFolderPageId(page.id);
     setNewFolderPageName("");
@@ -5267,21 +5370,6 @@ export default function App() {
 
   const deleteFolderCustomPage = (pageId) => {
     if (!pageId) return;
-    if (pageId === "habits" || pageId === "courses") {
-      const otherCoreIds = ["habits", "courses"].filter(id => id !== pageId && (coreFolderPages?.[id]?.enabled !== false));
-      const remainingCount = otherCoreIds.length + (folderCustomPages || []).length;
-      if (remainingCount === 0) return;
-      setCoreFolderPages(prev => ({
-        ...(prev || {}),
-        [pageId]: { ...(prev?.[pageId] || CORE_FOLDER_PAGES_DEFAULT[pageId]), enabled: false },
-      }));
-      if (activeFolderPageId === pageId) {
-        const nextId = otherCoreIds[0] || folderCustomPages[0]?.id || "habits";
-        setActiveFolderPageId(nextId);
-        if (nextId === "habits" || nextId === "courses") setFolderSwipePage(nextId);
-      }
-      return;
-    }
     const key = `${activeFolderId || ROOT_MY_LIFE_ID}__${pageId}`;
     setFolderPages(prev => (prev || []).filter(p => p.id !== pageId));
     setFolderPageItems(prev => {
@@ -5290,14 +5378,15 @@ export default function App() {
       return next;
     });
     if (activeFolderPageId === pageId) {
-      const nextId = coreFolderViewPages[0]?.id || folderCustomPages.filter(p => p.id !== pageId)[0]?.id || "habits";
+      const remaining = folderCustomPages.filter(p => p.id !== pageId);
+      const nextId = remaining[0]?.id || "";
       setActiveFolderPageId(nextId);
-      if (nextId === "habits" || nextId === "courses") setFolderSwipePage(nextId);
     }
   };
 
   const restoreCoreFolderPages = () => {
     setCoreFolderPages(prev => ({
+      tasks: { ...(prev?.tasks || CORE_FOLDER_PAGES_DEFAULT.tasks), enabled: true },
       habits: { ...(prev?.habits || CORE_FOLDER_PAGES_DEFAULT.habits), enabled: true },
       courses: { ...(prev?.courses || CORE_FOLDER_PAGES_DEFAULT.courses), enabled: true },
     }));
@@ -5308,7 +5397,13 @@ export default function App() {
     if (!v) return;
     setFolderPageItems(p => ({
       ...(p || {}),
-      [folderPageKey]: [{ id: `item_${Date.now()}`, text: v }, ...((p || {})[folderPageKey] || [])],
+      [folderPageKey]: [{ 
+        id: `fitem_${Date.now()}`, 
+        text: v, 
+        iconKey: "default", 
+        color: accent,
+        sessions: [{ name: "First Section", subs: [] }] 
+      }, ...((p || {})[folderPageKey] || [])],
     }));
     setFolderPageItemInput("");
   };
@@ -5412,8 +5507,10 @@ export default function App() {
     .filter(x => !activeFolderScope || activeFolderScope.has(x.folderId || ROOT_MY_LIFE_ID))
     .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""))
     .slice(0, 12);
+  const quickUpcomingTaskIds = new Set(quickUpcomingTasks.map(t => t.id));
   const quickRecentTasks = (tasks || [])
     .filter(x => !activeFolderScope || activeFolderScope.has(x.folderId || ROOT_MY_LIFE_ID))
+    .filter(x => !quickUpcomingTaskIds.has(x.id))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
     .slice(0, 12);
 
@@ -6322,7 +6419,7 @@ export default function App() {
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
               <button onClick={() => setOpenSubtaskId(null)} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background .15s" }} onMouseEnter={e => e.currentTarget.style.background = cs.card} onMouseLeave={e => e.currentTarget.style.background = cs.surface}>←</button>
               <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{selectedTaskForSidebar.title}</div>
-              <button onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>—</button>
+              <button onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="Close">✕</button>
             </div>
 
             {/* Subtask checkbox + title with left accent */}
@@ -6394,8 +6491,33 @@ export default function App() {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
               <span>{isAr ? "تاريخ الاستحقاق" : "Due Date"}</span>
             </button>
-            <button onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>—</button>
+            <button onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="Close">✕</button>
           </div>
+
+          {/* Pomodoro Timer */}
+          {(() => {
+            const isThisTask = pomodoroTaskId === selectedTaskForSidebar.id;
+            if (pomodoroActive && isThisTask) {
+              const mins = Math.floor(pomodoroSec / 60);
+              const secs = pomodoroSec % 60;
+              return (
+                <div style={{ background: accent + "15", border: `1px solid ${accent}44`, borderRadius: 10, padding: "10px 12px", marginBottom: 10, textAlign: "center", flexShrink: 0 }}>
+                  <div style={{ fontSize: 28, fontWeight: 800, color: accent, fontVariantNumeric: "tabular-nums" }}>{String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}</div>
+                  <div style={{ fontSize: 11, color: cs.muted, marginTop: 2 }}>{isAr ? "جلسة تركيز جارية" : "Focus session in progress"}</div>
+                  <button onClick={() => { setPomodoroActive(false); setPomodoroEnd(null); setPomodoroSec(0); setPomodoroTaskId(null); }} style={{ marginTop: 6, background: "#ef444422", border: "1px solid #ef4444", borderRadius: 8, color: "#ef4444", padding: "5px 14px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>{isAr ? "إلغاء" : "Cancel"}</button>
+                </div>
+              );
+            }
+            if (!pomodoroActive && !selectedTaskForSidebar.done) {
+              return (
+                <button onClick={() => { setPomodoroActive(true); const end = Date.now() + 25 * 60 * 1000; setPomodoroEnd(end); setPomodoroSec(25 * 60); setPomodoroTaskId(selectedTaskForSidebar.id); }} style={{ width: "100%", background: accent + "15", border: `1px solid ${accent}44`, borderRadius: 10, padding: "8px", marginBottom: 10, cursor: "pointer", color: accent, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexShrink: 0 }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                  {isAr ? "ابدأ جلسة 25 دقيقة" : "Start 25-min session"}
+                </button>
+              );
+            }
+            return null;
+          })()}
 
           {/* Task title with left accent border */}
           <div style={{ borderInlineStart: `3px solid ${pColor}`, paddingInlineStart: 12, marginBottom: 12, flexShrink: 0 }}>
@@ -6514,7 +6636,7 @@ export default function App() {
           <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
             <span style={{ fontSize: 20 }}>{getHabitIcon(selectedHabitForSidebar.iconKey)}</span>
             <div style={{ flex: 1 }} />
-            <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>—</button>
+            <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }} title="Close">✕</button>
           </div>
 
           {/* Title with left accent */}
@@ -6570,256 +6692,180 @@ export default function App() {
       );
     }
 
-    if (selectedCourseForSidebar) {
-      const c = selectedCourseForSidebar.course;
-      const pct = Math.round((progress[c.id] || 0) / Math.max((c.sessions || []).length, 1) * 100);
-      const totalSessions = (c.sessions || []).length;
-      const doneSessions = progress[c.id] || 0;
+    if (selectedGenericItemForSidebar) {
+      const { item, type, isCourse } = selectedGenericItemForSidebar;
+      const c = item;
       const isAr = settings.lang === "ar";
+      
+      // Calculate Granular Progress
+      let tU = 0, dU = 0;
+      (c.sessions || []).forEach((s, idx) => {
+        const isSessDone = isCourse ? isDoneS(c.id, idx) : s.done;
+        const subFlat = flattenSubtasks(s.subs);
+        if (subFlat.length > 0) {
+          tU += subFlat.length;
+          dU += subFlat.filter(x => x.done).length;
+        } else {
+          tU += 1;
+          if (isSessDone) dU += 1;
+        }
+      });
+      const pct = tU ? Math.round((dU / tU) * 100) : 0;
 
-      /* ═══ COURSE SUBTASK NOTES PANEL ═══ */
+      const updateRef = (patch) => {
+        if (isCourse) {
+          setCourseDefs(p => (p || []).map(x => x.id === c.id ? { ...x, ...patch } : x));
+        } else {
+          setFolderPageItems(p => {
+            const next = { ...(p || {}) };
+            Object.keys(next).forEach(k => {
+              next[k] = next[k].map(it => it.id === c.id ? { ...it, ...patch } : it);
+            });
+            return next;
+          });
+        }
+      };
+
+      /* ═══ GENERIC SUBTASK NOTES PANEL ═══ */
       if (viewingCourseSubKey) {
         const [vSi, vXi] = viewingCourseSubKey.split("_").map(Number);
         const sess = (c.sessions || [])[vSi];
-        const leaves = sess ? flattenSubtasks(sess.subs) : [];
-        const subTitle = leaves[vXi] ? leaves[vXi].title : "";
+        const subLeaves = sess ? flattenSubtasks(sess.subs) : [];
+        const subTitle = subLeaves[vXi] ? subLeaves[vXi].title : "";
 
         return (
           <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 20px)", position: "relative" }}>
-            {/* Header: back + course name + close */}
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
-              <button onClick={() => setViewingCourseSubKey(null)} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background .15s" }} onMouseEnter={e => e.currentTarget.style.background = cs.card} onMouseLeave={e => e.currentTarget.style.background = cs.surface}>←</button>
-              <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{c.name} · {sess ? sess.name : ""}</div>
-              <button onClick={() => { setViewingCourseSubKey(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>—</button>
+              <button onClick={() => setViewingCourseSubKey(null)} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background .15s" }}>←</button>
+              <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{c.name || c.text} · {sess ? sess.name : ""}</div>
+              <button onClick={() => { setViewingCourseSubKey(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
             </div>
 
-            {/* Editable subtask title with left accent */}
             <div style={{ borderInlineStart: `3px solid ${c.color || accent}`, paddingInlineStart: 12, marginBottom: 8, flexShrink: 0 }}>
               {editingPanelTitle ? (
-                <input autoFocus value={panelTitleDraft} onChange={e => setPanelTitleDraft(e.target.value)} onBlur={() => { renameSubtaskInSession(c.id, vSi, vXi, panelTitleDraft); setEditingPanelTitle(false); }} onKeyDown={e => { if (e.key === "Enter") { renameSubtaskInSession(c.id, vSi, vXi, panelTitleDraft); setEditingPanelTitle(false); } if (e.key === "Escape") setEditingPanelTitle(false); }} style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 8, padding: isMobile ? "12px 14px" : "8px 10px", color: cs.text, fontSize: 18, fontWeight: 700, outline: "none", boxSizing: "border-box" }} />
+                <input autoFocus value={panelTitleDraft} onChange={e => setPanelTitleDraft(e.target.value)} onBlur={() => { if (isCourse) renameSubtaskInSession(c.id, vSi, vXi, panelTitleDraft); else { const nextS = [...c.sessions]; const sL = flattenSubtasks(nextS[vSi].subs); if (sL[vXi]) sL[vXi].title = panelTitleDraft; updateRef({ sessions: nextS }); } setEditingPanelTitle(false); }} onKeyDown={e => { if (e.key === "Enter") { e.currentTarget.blur(); } if (e.key === "Escape") setEditingPanelTitle(false); }} style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 8, padding: isMobile ? "12px 14px" : "8px 10px", color: cs.text, fontSize: 18, fontWeight: 700, outline: "none" }} />
               ) : (
-                <div onClick={() => { setEditingPanelTitle(true); setPanelTitleDraft(subTitle); }} style={{ fontSize: 18, fontWeight: 700, color: cs.text, lineHeight: 1.4, cursor: "pointer", padding: "4px 0", borderRadius: 6, transition: "background .15s" }} onMouseEnter={e => e.currentTarget.style.background = cs.surface + "66"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-                  {subTitle || "Subtask"}
-                  <span style={{ fontSize: 11, color: cs.muted, marginInlineStart: 8, opacity: 0.6 }}>✎</span>
-                </div>
+                <div onClick={() => { setEditingPanelTitle(true); setPanelTitleDraft(subTitle); }} style={{ fontSize: 18, fontWeight: 700, color: cs.text, lineHeight: 1.4, cursor: "pointer", padding: "4px 0" }}>{subTitle || "Subtask"}</div>
               )}
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginTop: 2 }}>{isAr ? "مهمة فرعية" : "Subtask"}</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{isAr ? "مهمة فرعية" : "Subtask"}</div>
             </div>
 
-            {/* Add sub-subtask section */}
-            <div style={{ flexShrink: 0, marginBottom: 8, background: cs.surface + "44", borderRadius: 8, padding: isMobile ? "12px 14px" : "8px 10px" }}>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, color: cs.muted, marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 3h5v5" /><path d="M4 20L21 3" /><path d="M21 16v5h-5" /><path d="M15 15l6 6" /><path d="M4 4l5 5" /></svg>
-                {isAr ? "مهام فرعية" : "Sub-subtasks"}
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <div style={{ width: 16, height: 16, borderRadius: "50%", border: `2px dashed ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: accent, flexShrink: 0, fontWeight: 700 }}>+</div>
-                <input value={newSubSubInput} onChange={e => setNewSubSubInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && newSubSubInput.trim()) { addSubtaskToSession(c.id, vSi, newSubSubInput.trim()); setNewSubSubInput(""); } }} placeholder={isAr ? "+ أضف مهمة فرعية..." : "+ Add sub-subtask..."} style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${cs.border}33`, padding: "6px 2px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none" }} />
-              </div>
-            </div>
-
-            {/* Notes area - main focus */}
             <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
               <textarea
                 value={viewingCourseSubNote}
                 onChange={e => setViewingCourseSubNote(e.target.value)}
                 placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
-                style={{ flex: 1, width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 15, lineHeight: 1.7, resize: "none", padding: "4px 2px", boxSizing: "border-box", fontFamily: "inherit", letterSpacing: "0.01em" }}
+                style={{ flex: 1, width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 15, lineHeight: 1.7, resize: "none" }}
               />
-            </div>
-
-            {/* Formatting toolbar – TickTick style */}
-            <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 2, padding: "8px 0 4px", borderTop: `1px solid ${cs.border}22`, flexWrap: "wrap", justifyContent: "center" }}>
-              {[
-                { title: "Undo", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg> },
-                { title: "Heading", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>H</span> },
-                { title: "Bold", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>B</span> },
-                { title: "Color", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: "#c8e920", background: "#c8e92033", borderRadius: 4, padding: "0 4px" }}>A</span> },
-                { title: "Checkbox", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 12l2 2 4-4" /></svg> },
-                { title: "Bullet List", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="3" cy="6" r="1" fill="currentColor" /><circle cx="3" cy="12" r="1" fill="currentColor" /><circle cx="3" cy="18" r="1" fill="currentColor" /></svg> },
-                { title: "Numbered List", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="10" y1="6" x2="21" y2="6" /><line x1="10" y1="12" x2="21" y2="12" /><line x1="10" y1="18" x2="21" y2="18" /></svg> },
-                { title: "Italic", icon: <span style={{ fontStyle: "italic", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>I</span> },
-                { title: "Underline", icon: <span style={{ textDecoration: "underline", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>U</span> },
-                { title: "Strikethrough", icon: <span style={{ textDecoration: "line-through", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>S</span> },
-                { title: "Horizontal Rule", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="12" x2="21" y2="12" /></svg> },
-                { title: "Timestamp", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg> },
-                { title: "Link", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg> },
-                { title: "Code", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" /></svg> },
-                { title: "Quote", icon: <span style={{ fontSize: 16, fontWeight: 800, lineHeight: 1, fontFamily: "Georgia,serif" }}>"</span> },
-                { title: "Attachment", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg> },
-              ].map((btn, i) => (
-                <button key={i} title={btn.title} style={{ width: 30, height: 30, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s,background .15s" }} onMouseEnter={e => { e.currentTarget.style.background = cs.surface; e.currentTarget.style.color = cs.text; }} onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = cs.muted; }}>
-                  {btn.icon}
-                </button>
-              ))}
-            </div>
-
-            {/* Comment input – TickTick style */}
-            <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "6px 4px", borderTop: `1px solid ${cs.border}22`, background: cs.surface + "44", borderRadius: 8, margin: "4px 0" }}>
-              <input placeholder={isAr ? "اكتب تعليق..." : "Write a comment"} style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, padding: "6px 4px", fontFamily: "inherit" }} />
-              <button style={{ width: 26, height: 26, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = cs.text} onMouseLeave={e => e.currentTarget.style.color = cs.muted} title="Emoji">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" y1="9" x2="9.01" y2="9" /><line x1="15" y1="9" x2="15.01" y2="9" /></svg>
-              </button>
-              <button style={{ width: 26, height: 26, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = cs.text} onMouseLeave={e => e.currentTarget.style.color = cs.muted} title="Send">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
-              </button>
-            </div>
-
-            {/* Bottom action bar – TickTick style */}
-            <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "6px 0 2px", borderTop: `1px solid ${cs.border}22` }}>
-              <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, display: "flex", alignItems: "center", gap: 4, cursor: "pointer", padding: "3px 6px", borderRadius: 6, transition: "background .15s" }} onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-                <span style={{ width: 8, height: 8, borderRadius: "50%", background: c.color || accent, display: "inline-block" }} />
-                {c.name}
-              </span>
-              <div style={{ flex: 1 }} />
-              <button style={{ width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = cs.text} onMouseLeave={e => e.currentTarget.style.color = cs.muted} title={isAr ? "تنبيه" : "Alert"}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
-              </button>
-              <button style={{ width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = cs.text} onMouseLeave={e => e.currentTarget.style.color = cs.muted} title={isAr ? "تعليقات" : "Comments"}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-              </button>
-              <button style={{ width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = cs.text} onMouseLeave={e => e.currentTarget.style.color = cs.muted} title={isAr ? "المزيد" : "More"}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-              </button>
             </div>
           </div>
         );
       }
 
       return (
-        <>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 6 }}>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{isAr ? "تفاصيل الكورس" : "Course details"}</div>
-            <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 28, height: 28, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>×</button>
+        <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 20px)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: cs.muted }}>{isAr ? "التفاصيل" : "Details"}</div>
+            <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 28, height: 28, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted }}>×</button>
           </div>
 
-          {/* Course header */}
           <div style={{ marginBottom: 10 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-              <span style={{ fontSize: 26 }}>{getCourseIcon(c.iconKey)}</span>
+              <span onClick={() => setIconTarget({ type, id: c.id })} style={{ fontSize: 26, cursor: "pointer" }}>{type === "course" ? getCourseIcon(c.iconKey) : (icons[c.iconKey] || "📄")}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>{c.name}</div>
-                <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, marginTop: 2 }}>{doneSessions}/{totalSessions} {isAr ? "أقسام" : "sections"} · {pct}%</div>
+                <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>{c.name || c.text}</div>
+                <div style={{ fontSize: 14, color: cs.muted }}>{dU}/{tU} {isAr ? "مهام" : "tasks"} · {pct}%</div>
               </div>
               <div style={{ display: "flex", gap: 3 }}>
-                <button onClick={() => undo(c.id)} style={{ ...appIconBtnBase, width: 28, height: 28, fontSize: isMobile ? "var(--mob-font-lg)" : 15 }} title={isAr ? "تراجع" : "Undo"}>↩</button>
-                <button onClick={() => { setCourseDefs(p => (p || []).map(x => x.id === c.id ? { ...x, locked: !x.locked } : x)); }} style={{ ...appIconBtnBase, width: 28, height: 28, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }} title={c.locked ? "Unlock" : "Lock"}>{c.locked ? "🔓" : "🔒"}</button>
-                <button onClick={() => { startCourseRename(c.id, c.name); }} style={{ ...appIconBtnBase, width: 28, height: 28 }} title="Edit"><EditIcon size={12} color={cs.muted} /></button>
-                <button onClick={() => { deleteCourse(c.id); setSidebarSelection({ type: null, id: null }); }} style={{ ...appIconBtnBase, width: 28, height: 28, color: "#ef4444" }} title="Delete"><TrashIcon size={12} color="#ef4444" /></button>
+                {isCourse && <button onClick={() => undo(c.id)} style={{ ...appIconBtnBase, width: 28, height: 28 }}>↩</button>}
+                <button onClick={() => updateRef({ locked: !c.locked })} style={{ ...appIconBtnBase, width: 28, height: 28 }}>{c.locked ? "🔓" : "🔒"}</button>
+                <button onClick={() => { if (isCourse) startCourseRename(c.id, c.name); else { setEditingPageId(c.id); setEditingPageName(c.text); } }} style={{ ...appIconBtnBase, width: 28, height: 28 }}><EditIcon size={12} /></button>
+                <button onClick={() => { if (isCourse) deleteCourse(c.id); else deleteFolderPageItem(c.id); setSidebarSelection({ type: null, id: null }); }} style={{ ...appIconBtnBase, width: 28, height: 28, color: "#ef4444" }}><TrashIcon size={12} /></button>
               </div>
             </div>
             {editingCourseId === c.id && (
-              <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
-                <input value={editingCourseName} onChange={e => setEditingCourseName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitCourseRename(); if (e.key === "Escape") cancelCourseRename(); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "6px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
-                <button onClick={commitCourseRename} style={{ background: accent, border: "none", borderRadius: 7, color: "#fff", padding: "0 10px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", fontWeight: 600 }}>OK</button>
-                <button onClick={cancelCourseRename} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, color: cs.muted, padding: "0 10px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }}>×</button>
+              <div style={{ display: "flex", gap: 4 }}>
+                <input value={editingCourseName} onChange={e => setEditingCourseName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitCourseRename(); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "6px 8px", color: cs.text }} />
+                <button onClick={commitCourseRename} style={{ background: accent, border: "none", borderRadius: 7, color: "#fff", padding: "0 10px" }}>OK</button>
+              </div>
+            )}
+            {!isCourse && editingPageId === c.id && (
+              <div style={{ display: "flex", gap: 4 }}>
+                <input value={editingPageName} onChange={e => setEditingPageName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { updateRef({ text: editingPageName }); setEditingPageId(null); } }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "6px 8px", color: cs.text }} />
+                <button onClick={() => { updateRef({ text: editingPageName }); setEditingPageId(null); }} style={{ background: accent, border: "none", borderRadius: 7, color: "#fff", padding: "0 10px" }}>OK</button>
               </div>
             )}
             <div style={{ height: 3, background: cs.border, borderRadius: 99, overflow: "hidden" }}><div style={{ height: "100%", width: `${pct}%`, background: c.color || accent, borderRadius: 99, transition: "width 0.4s" }} /></div>
           </div>
 
-          {/* Sessions list with subtasks */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: "calc(100vh - 360px)", overflowY: "auto", paddingRight: 2 }}>
+          <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
             {(c.sessions || []).map((sess, si) => {
-              const sD = isDoneS(c.id, si);
-              const isCurS = doneSessions === si;
-              const sk = `${c.id}_${si}`;
-              const sd = subProg[sk] || 0;
-              const leaves = flattenSubtasks(sess.subs);
+              const sessDone = isCourse ? isDoneS(c.id, si) : sess.done;
+              const subLeaves = flattenSubtasks(sess.subs);
+              const sessPct = subLeaves.length ? Math.round(subLeaves.filter(x => x.done).length / subLeaves.length * 100) : (sessDone ? 100 : 0);
               const isExpanded = sidebarCourseExpSession === si;
+              
               return (
-                <div key={si} style={{ borderRadius: 8, overflow: "hidden", border: `1px solid ${isExpanded ? cs.border + "44" : cs.border + "22"}`, marginBottom: 2 }}>
-                  <div onClick={() => setSidebarCourseExpSession(isExpanded ? null : si)} style={{ display: "flex", alignItems: "center", gap: 8, padding: isMobile ? "12px 14px" : "8px 10px", cursor: "pointer", background: isCurS ? `${c.color}09` : sD ? cs.surface + "88" : "transparent" }}>
-                    <div style={{ width: 24, height: 24, borderRadius: "50%", flexShrink: 0, fontSize: 10, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", background: sD ? c.color : isCurS ? `${c.color}33` : cs.border, color: sD ? "#fff" : isCurS ? c.color : cs.muted }}>{sD ? "✓" : si + 1}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      {editingSessionRef?.cid === c.id && editingSessionRef?.sessionIndex === si ? (
-                        <input autoFocus value={editingSessionName} onChange={e => setEditingSessionName(e.target.value)} onBlur={commitSessionRename} onKeyDown={e => { if (e.key === "Enter") commitSessionRename(); if (e.key === "Escape") cancelSessionRename(); }} onClick={e => e.stopPropagation()} style={{ width: "100%", background: cs.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "4px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 600, outline: "none", boxSizing: "border-box" }} />
-                      ) : (
-                        <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 600, color: sD ? cs.muted : cs.text, textDecoration: sD ? "line-through" : "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sess.name}</div>
-                      )}
-                      {leaves.length > 0 && <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginTop: 1 }}>{sd}/{leaves.length} {isAr ? "مهام فرعية" : "subtasks"}</div>}
-                    </div>
-                    <button onClick={e => openSessionCtxMenu(e, c.id, si)} style={{ background: "transparent", border: `1px solid ${cs.border}22`, borderRadius: 6, color: cs.muted, padding: "4px 5px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1, flexShrink: 0 }}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-                    </button>
-                    <span style={{ color: cs.muted, fontSize: 10, flexShrink: 0 }}>{isExpanded ? "▲" : "▼"}</span>
+                <div key={si} style={{ background: cs.surface, borderRadius: 12, padding: "8px 12px", marginBottom: 8, border: `1px solid ${cs.border}55` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                    <button onClick={() => {
+                        if (isCourse) { if (sessDone) undo(c.id); else markSessionDone(c.id, si); }
+                        else { const nextS = [...c.sessions]; nextS[si].done = !nextS[si].done; updateRef({ sessions: nextS }); }
+                      }} style={{ width: 20, height: 20, borderRadius: 6, border: `2px solid ${sessDone ? "#10b981" : cs.border}`, background: sessDone ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>{sessDone ? "✓" : ""}</button>
+                    <div onClick={() => setSidebarCourseExpSession(isExpanded ? null : si)} style={{ flex: 1, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>{sess.name}</div>
+                    <div style={{ fontSize: 11, color: cs.muted }}>{sessPct}%</div>
+                    <span onClick={() => setSidebarCourseExpSession(isExpanded ? null : si)} style={{ color: cs.muted, fontSize: 10, cursor: "pointer" }}>{isExpanded ? "▲" : "▼"}</span>
                   </div>
                   {isExpanded && (
-                    <div style={{ padding: "4px 8px 8px", borderTop: `1px solid ${cs.border}22` }}>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                        {leaves.map((sub, xi) => {
-                          const subDone = isDoneSub(c.id, si, xi);
-                          const isNext = !sD && isCurS && xi === sd;
-                          const subKey = `${si}_${xi}`;
-                          const isEditingSub = editingCourseSubKey === subKey;
-                          return (
-                            <div key={xi} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 6px", borderRadius: 7, background: isNext ? `${c.color}0a` : "transparent", paddingLeft: 6 + sub.depth * 14, transition: "all .15s" }} onMouseEnter={e => e.currentTarget.style.background = isNext ? `${c.color}0a` : cs.surface + "66"} onMouseLeave={e => e.currentTarget.style.background = isNext ? `${c.color}0a` : "transparent"}>
-                              <button onClick={() => { if (!subDone && isNext) doSub(c.id, si); }} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${subDone ? (c.color || accent) : cs.border}`, background: subDone ? (c.color || accent) : "transparent", cursor: isNext ? "pointer" : "default", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "#fff", transition: "all 0.15s" }}>{subDone ? "✓" : ""}</button>
-                              {isEditingSub ? (
-                                <input autoFocus value={editingCourseSubTitle} onChange={e => setEditingCourseSubTitle(e.target.value)} onBlur={() => { renameSubtaskInSession(c.id, si, xi, editingCourseSubTitle); setEditingCourseSubKey(null); }} onKeyDown={e => { if (e.key === "Enter") { renameSubtaskInSession(c.id, si, xi, editingCourseSubTitle); setEditingCourseSubKey(null); } if (e.key === "Escape") setEditingCourseSubKey(null); }} style={{ flex: 1, background: cs.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none", fontWeight: 500 }} />
-                              ) : (
-                                <span onClick={() => { setViewingCourseSubKey(subKey); setViewingCourseSubNote(""); }} style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: subDone ? cs.muted : cs.text, textDecoration: subDone ? "line-through" : "none", cursor: "pointer" }}>{sub.title}</span>
-                              )}
-                              {!isEditingSub && (
-                                <div style={{ display: "flex", gap: 2, opacity: 0.4, transition: "opacity .15s" }} onMouseEnter={e => e.currentTarget.style.opacity = "1"} onMouseLeave={e => e.currentTarget.style.opacity = "0.4"}>
-                                  <button onClick={(e) => { e.stopPropagation(); setEditingCourseSubKey(subKey); setEditingCourseSubTitle(sub.title); }} title={isAr ? "تعديل" : "Edit"} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, fontSize: 11, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = accent} onMouseLeave={e => e.currentTarget.style.color = cs.muted}>✎</button>
-                                  <button onClick={() => removeSubtaskFromSession(c.id, si, xi)} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, fontSize: 11, transition: "color .15s" }} onMouseEnter={e => { e.currentTarget.style.color = "#ef4444"; }} onMouseLeave={e => { e.currentTarget.style.color = cs.muted; }} title={isAr ? "حذف" : "Delete"}>×</button>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {/* Add subtask input */}
-                      <div style={{ display: "flex", gap: 4, marginTop: 6, paddingLeft: 6 }}>
-                        <input
-                          value={sidebarCourseExpSession === si ? sidebarCourseNewSubInput : ""}
-                          onChange={e => setSidebarCourseNewSubInput(e.target.value)}
-                          onKeyDown={e => { if (e.key === "Enter") { addSubtaskToSession(c.id, si, sidebarCourseNewSubInput); setSidebarCourseNewSubInput(""); } }}
-                          placeholder={isAr ? "+ أضف مهمة فرعية" : "+ Add Subtask"}
-                          style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${cs.border}33`, color: accent, outline: "none", fontSize: isMobile ? "var(--mob-font-base)" : 13, padding: "5px 0" }}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 20 }}>
+                      {subLeaves.map((sub, xi) => (
+                        <div key={xi} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <button onClick={() => {
+                              if (isCourse) toggleSubtaskInCourse(c.id, si, xi);
+                              else { const nextS = [...c.sessions]; const sL = flattenSubtasks(nextS[si].subs); sL[xi].done = !sL[xi].done; updateRef({ sessions: nextS }); }
+                            }} style={{ width: 16, height: 16, borderRadius: "50%", border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>{sub.done ? "✓" : ""}</button>
+                          <div onClick={() => setViewingCourseSubKey(`${si}_${xi}_${c.id}`)} style={{ flex: 1, fontSize: 13, color: sub.done ? cs.muted : cs.text, cursor: "pointer", textDecoration: sub.done ? "line-through" : "none" }}>{sub.title}</div>
+                        </div>
+                      ))}
+                      <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                        <input 
+                          onKeyDown={e => {
+                            if (e.key === "Enter" && e.target.value.trim()) {
+                              if (isCourse) addSubtaskToSession(c.id, si, e.target.value.trim());
+                              else { const nextS = [...c.sessions]; nextS[si].subs = [...(nextS[si].subs || []), { id: `ss_${Date.now()}`, title: e.target.value.trim(), done: false, depth: 0 }]; updateRef({ sessions: nextS }); }
+                              e.target.value = "";
+                            }
+                          }}
+                          placeholder={isAr ? "+ مهمة فرعية..." : "+ Add task..."} 
+                          style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${cs.border}33`, fontSize: 12, outline: "none", color: cs.text }} 
                         />
-                      </div>
-                      {/* Session actions */}
-                      <div style={{ display: "flex", gap: 4, marginTop: 6 }}>
-                        {!sD && <button onClick={() => doSess(c.id)} style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, background: c.color + "22", border: `1px solid ${c.color}44`, borderRadius: 6, color: c.color, padding: "5px 10px", cursor: "pointer", fontWeight: 600 }}>{isAr ? "إنهاء القسم" : "Complete section"}</button>}
-                        <button onClick={() => removeSessionFromCourse(c.id, si)} style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, background: "#ef444412", border: "1px solid #ef444433", borderRadius: 6, color: "#ef4444", padding: "5px 10px", cursor: "pointer" }}>
-                          <TrashIcon size={11} color="#ef4444" />
-                        </button>
                       </div>
                     </div>
                   )}
                 </div>
               );
             })}
+            <button onClick={() => {
+                const n = isAr ? "قسم جديد" : "New Section";
+                const nextS = [...(c.sessions || []), { name: n, done: false, subs: [] }];
+                updateRef({ sessions: nextS });
+              }} style={{ width: "100%", padding: "10px", borderRadius: 10, border: `1px dashed ${cs.border}`, background: "transparent", color: cs.muted, fontSize: 13, cursor: "pointer" }}>+ {isAr ? "أضف قسم جديد" : "Add new section"}</button>
           </div>
-
-          {/* Add session */}
-          <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
-            <input
-              value={sidebarCourseNewSessionInput}
-              onChange={e => setSidebarCourseNewSessionInput(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") { addSessionToCourse(c.id, sidebarCourseNewSessionInput); setSidebarCourseNewSessionInput(""); } }}
-              placeholder={settings.lang === "ar" ? "+ أضف قسم جديد" : "+ Add Section"}
-              style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}33`, borderRadius: 8, padding: isMobile ? "12px 14px" : "8px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none" }}
-            />
-            <button onClick={() => { addSessionToCourse(c.id, sidebarCourseNewSessionInput); setSidebarCourseNewSessionInput(""); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "0 14px", cursor: "pointer", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>+</button>
-          </div>
-
           {/* Notes area */}
           <div style={{ marginTop: 8, borderTop: `1px solid ${cs.border}33`, paddingTop: 8 }}>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 4 }}>{settings.lang === "ar" ? "ملاحظات" : "Notes"}</div>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 4 }}>{isAr ? "ملاحظات" : "Notes"}</div>
             <textarea
               value={c.note || ""}
-              onChange={e => { const cid = c.id; setCourseDefs(p => (p || []).map(x => x.id === cid ? { ...x, note: e.target.value } : x)); }}
-              placeholder={settings.lang === "ar" ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
+              onChange={e => updateRef({ note: e.target.value })}
+              placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
               rows={3}
               style={{ width: "100%", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 8, outline: "none", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, lineHeight: 1.6, resize: "vertical", padding: isMobile ? "12px 14px" : "8px 10px", boxSizing: "border-box", fontFamily: "inherit" }}
             />
           </div>
-        </>
+        </div>
       );
     }
+
 
     return (
       <>
@@ -7066,7 +7112,7 @@ export default function App() {
       {!isMobile && (
         <div style={{ position: "fixed", [sideNavPosition]: 0, top: 0, bottom: 0, width: 62, background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 5px", gap: 10, paddingTop: 10 }}>
           <button
-            onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); }}
+            onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
             title={settings.lang === "ar" ? "إعدادات الحساب" : "Account settings"}
             style={{ width: 46, height: 46, borderRadius: 11, border: `1px solid ${tab === "settings" && settingsPreferredTab === "account" ? accent : cs.border}`, background: tab === "settings" && settingsPreferredTab === "account" ? accent + "22" : cs.surface, color: cs.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 2, overflow: "hidden" }}
           >
@@ -7083,6 +7129,7 @@ export default function App() {
           {desktopRailTabs.map(item => {
             const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && taskBoardPreset?.key === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "settings" && tab === "settings");
             const action = () => {
+              setSidebarSelection({ type: null, id: null });
               if (item.action === "tasks") setTab("tasks");
               if (item.action === "today") applyTaskPreset("today");
               if (item.action === "calendar") applyTaskPreset("calendar");
@@ -7108,7 +7155,7 @@ export default function App() {
                   <span style={{ width: 3, height: 3, borderRadius: 99, background: "currentColor" }} />
                 </span>
                 <span style={{ fontSize: 20, lineHeight: 1, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                  <TabIcon id={item.id} size={24} />
+                  <TabIcon id={item.id} size={24} icons={icons} />
                 </span>
                 {item.id === "settings" && unreadNotices > 0 && <span style={{ position: "absolute", marginTop: -20, marginInlineStart: 18, background: "#ef4444", color: "#fff", borderRadius: 999, fontSize: 11, padding: "0 5px", lineHeight: "16px", minWidth: 16, textAlign: "center" }}>{Math.min(unreadNotices, 9)}</span>}
               </button>
@@ -7117,7 +7164,7 @@ export default function App() {
 
           {railDragId && (
             <div style={{ position: "fixed", left: railGhostPos.x + 14, top: railGhostPos.y + 14, pointerEvents: "none", zIndex: 260, background: accent, border: `1px solid ${accent}`, borderRadius: 10, color: "#fff", padding: "6px 9px", display: "flex", alignItems: "center", gap: 6, boxShadow: `0 10px 24px ${accent}66` }}>
-              <TabIcon id={railDragId} size={13} />
+              <TabIcon id={railDragId} size={13} icons={icons} />
               <span style={{ fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>{desktopRailTabs.find(x => x.id === railDragId)?.label || railDragId}</span>
             </div>
           )}
@@ -7302,8 +7349,11 @@ export default function App() {
                             )}
                             {openByFolder(f.id) > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 500 }}>{openByFolder(f.id)}</span>}
                             <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); setSidebarAddingFolder(f.id); setSidebarNewFolderName(""); }} style={{ width: 20, height: 20, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={settings.lang === "ar" ? "فولدر فرعي" : "Add subfolder"}>+</button>
-                            {f.id !== ROOT_MY_LIFE_ID && !isEditing && (
-                              <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); if (confirm(settings.lang === "ar" ? "حذف هذا الفولدر وكل محتوياته؟" : "Delete this folder and all contents?")) { deleteFolder(f.id); } }} style={{ width: 20, height: 20, borderRadius: 5, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                            {!isEditing && (
+                              <>
+                                <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); beginFolderRename(f); }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={settings.lang === "ar" ? "تعديل" : "Edit"}>✎</button>
+                                <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); if (confirm(settings.lang === "ar" ? "حذف هذا الفولدر وكل محتوياته؟" : "Delete this folder and all contents?")) { deleteFolder(f.id); } }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={settings.lang === "ar" ? "حذف" : "Delete"}>×</button>
+                              </>
                             )}
                           </div>
                           {sidebarAddingFolder === f.id && (
@@ -7323,94 +7373,103 @@ export default function App() {
               </div>
 
               {/* ===== FILTERS (Dynamic CRUD) ===== */}
-              <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
-                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{settings.lang === "ar" ? "الفلاتر" : "Filters"}</div>
-                <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
-              </div>
-              {addingFilter && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 8, padding: "8px", background: cs.surface, borderRadius: 10, marginInline: 4 }}>
-                  <input autoFocus value={newFilterName} onChange={e => setNewFilterName(e.target.value)} placeholder={settings.lang === "ar" ? "اسم الفلتر" : "Filter name"} style={{ background: cs.bg, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
-                  <select value={newFilterPreset} onChange={e => setNewFilterPreset(e.target.value)} style={{ background: cs.bg, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none", appearance: "auto" }}>
-                    <option value="daily_focus">{settings.lang === "ar" ? "تركيز اليوم" : "Today's Focus"}</option>
-                    <option value="today">{settings.lang === "ar" ? "اليوم" : "Today"}</option>
-                    <option value="next7">{settings.lang === "ar" ? "السبعة أيام القادمة" : "Next 7 Days"}</option>
-                    <option value="completed">{settings.lang === "ar" ? "مكتمل" : "Completed"}</option>
-                    <option value="high_priority">{settings.lang === "ar" ? "أولوية عالية" : "High Priority"}</option>
-                    <option value="no_date">{settings.lang === "ar" ? "بدون تاريخ" : "No Date"}</option>
-                  </select>
-                  <div style={{ display: "flex", gap: 4 }}>
-                    <button onClick={() => { const v = newFilterName.trim(); if (v) { setCustomFilters(p => [...p, { id: `filter_${Date.now()}`, name: v, preset: newFilterPreset, icon: "🔍" }]); setAddingFilter(false); setNewFilterName(""); } }} style={{ flex: 1, border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "7px 0", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 600 }}>{settings.lang === "ar" ? "إضافة" : "Add"}</button>
-                    <button onClick={() => { setAddingFilter(false); setNewFilterName(""); }} style={{ flex: 1, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, borderRadius: 7, padding: "7px 0", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>{settings.lang === "ar" ? "إلغاء" : "Cancel"}</button>
+              {((customFilters || []).length > 0 || addingFilter) && (
+                <>
+                  <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{settings.lang === "ar" ? "الفلاتر" : "Filters"}</div>
+                    <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
                   </div>
-                </div>
-              )}
-              <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
-                {(customFilters || []).map(cf => {
-                  const active = taskBoardPreset?.key === cf.preset && taskBoardPreset?.filterId === cf.id;
-                  const isEditing = editingFilterId === cf.id;
-                  const presetIcons = { daily_focus: "🎯", today: "📅", next7: "📆", completed: "✅", high_priority: "🔴", no_date: "📭" };
-                  return (
-                    <div key={cf.id} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
-                      <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, flexShrink: 0 }}>{presetIcons[cf.preset] || "🔍"}</span>
-                      {isEditing ? (
-                        <input autoFocus value={editingFilterName} onChange={e => setEditingFilterName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => p.map(x => x.id === cf.id ? { ...x, name: v } : x)); setEditingFilterId(null); } } if (e.key === "Escape") setEditingFilterId(null); }} onBlur={() => { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => p.map(x => x.id === cf.id ? { ...x, name: v } : x)); } setEditingFilterId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none", minWidth: 0 }} />
-                      ) : (
-                        <button onClick={() => { applyTaskPreset(cf.preset); setTaskBoardPreset(p => ({ ...p, filterId: cf.id })); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 400 }}>
-                          {cf.name}
-                        </button>
-                      )}
-                      <button className="sidebar-section-btn" onClick={() => { setEditingFilterId(cf.id); setEditingFilterName(cf.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
-                      <button className="sidebar-section-btn" onClick={() => setCustomFilters(p => p.filter(x => x.id !== cf.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                  {addingFilter && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 8, padding: "8px", background: cs.surface, borderRadius: 10, marginInline: 4 }}>
+                      <input autoFocus value={newFilterName} onChange={e => setNewFilterName(e.target.value)} placeholder={settings.lang === "ar" ? "اسم الفلتر" : "Filter name"} style={{ background: cs.bg, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: 13, outline: "none" }} />
+                      <select value={newFilterPreset} onChange={e => setNewFilterPreset(e.target.value)} style={{ background: cs.bg, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: 13, outline: "none", appearance: "auto" }}>
+                        <option value="daily_focus">{settings.lang === "ar" ? "تركيز اليوم" : "Today's Focus"}</option>
+                        <option value="today">{settings.lang === "ar" ? "اليوم" : "Today"}</option>
+                        <option value="next7">{settings.lang === "ar" ? "السبعة أيام القادمة" : "Next 7 Days"}</option>
+                        <option value="completed">{settings.lang === "ar" ? "مكتمل" : "Completed"}</option>
+                        <option value="high_priority">{settings.lang === "ar" ? "أولوية عالية" : "High Priority"}</option>
+                        <option value="no_date">{settings.lang === "ar" ? "بدون تاريخ" : "No Date"}</option>
+                      </select>
+                      <div style={{ display: "flex", gap: 4 }}>
+                        <button onClick={() => { const v = newFilterName.trim(); if (v) { setCustomFilters(p => [...p, { id: `filter_${Date.now()}`, name: v, preset: newFilterPreset, icon: "🔍" }]); setAddingFilter(false); setNewFilterName(""); } }} style={{ flex: 1, border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer", fontWeight: 600 }}>{settings.lang === "ar" ? "إضافة" : "Add"}</button>
+                        <button onClick={() => { setAddingFilter(false); setNewFilterName(""); }} style={{ flex: 1, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer" }}>{settings.lang === "ar" ? "إلغاء" : "Cancel"}</button>
+                      </div>
                     </div>
-                  );
-                })}
-                {!topTaskTags.length && !(customFilters || []).length && !addingFilter && <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted + "88", padding: "4px 10px" }}>{settings.lang === "ar" ? "اضغط + لإضافة فلتر" : "Press + to add a filter"}</div>}
-              </div>
+                  )}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
+                    {(customFilters || []).map(cf => {
+                      const active = taskBoardPreset?.key === cf.preset && taskBoardPreset?.filterId === cf.id;
+                      const isEditing = editingFilterId === cf.id;
+                      const presetIcons = { daily_focus: "🎯", today: "📅", next7: "📆", completed: "✅", high_priority: "🔴", no_date: "📭" };
+                      return (
+                        <div key={cf.id} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
+                          <span style={{ fontSize: 13, flexShrink: 0 }}>{presetIcons[cf.preset] || "🔍"}</span>
+                          {isEditing ? (
+                            <input autoFocus value={editingFilterName} onChange={e => setEditingFilterName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => p.map(x => x.id === cf.id ? { ...x, name: v } : x)); setEditingFilterId(null); } } if (e.key === "Escape") setEditingFilterId(null); }} onBlur={() => { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => p.map(x => x.id === cf.id ? { ...x, name: v } : x)); } setEditingFilterId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
+                          ) : (
+                            <button onClick={() => { applyTaskPreset(cf.preset); setTaskBoardPreset(p => ({ ...p, filterId: cf.id })); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 500 }}>
+                              {cf.name}
+                            </button>
+                          )}
+                          <button className="sidebar-section-btn" onClick={() => { setEditingFilterId(cf.id); setEditingFilterName(cf.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
+                          <button className="sidebar-section-btn" onClick={() => setCustomFilters(p => p.filter(x => x.id !== cf.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
 
               {/* ===== TAGS (CRUD like TickTick) ===== */}
-              <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
-                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{settings.lang === "ar" ? "الوسوم" : "Tags"}</div>
-                <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
-              </div>
-              {addingTag && (
-                <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
-                  <input autoFocus value={newTagName} onChange={e => setNewTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = newTagName.trim(); if (v) { setCustomTags(p => [...p, { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } } if (e.key === "Escape") { setAddingTag(false); setNewTagName(""); } }} placeholder={settings.lang === "ar" ? "اسم الوسم" : "Tag name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, padding: "6px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
-                  <button onClick={() => { const v = newTagName.trim(); if (v) { setCustomTags(p => [...p, { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "0 10px", fontSize: 11, cursor: "pointer", fontWeight: 600 }}>Add</button>
-                  <button onClick={() => { setAddingTag(false); setNewTagName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 6, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>×</button>
-                </div>
-              )}
-              <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
-                {(() => {
-                  const customTagNames = new Set((customTags || []).map(t => t.name));
-                  const autoOnly = topTaskTags.filter(t => !customTagNames.has(t.name));
-                  const allDisplayTags = [...(customTags || []).map(ct => {
-                    const autoMatch = topTaskTags.find(at => at.name === ct.name);
-                    return { ...ct, count: autoMatch ? autoMatch.count : 0, isCustom: true };
-                  }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))];
-                  return allDisplayTags.map(tag => {
-                    const active = taskBoardPreset?.key === "tag" && taskBoardPreset?.value === tag.name;
-                    const isEditing = editingTagId === tag.id;
-                    return (
-                      <div key={`tag_${tag.id}`} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
-                        <span style={{ width: 8, height: 8, borderRadius: "50%", background: tag.color, display: "inline-block", flexShrink: 0, boxShadow: `0 0 6px ${tag.color}44` }} />
-                        {isEditing ? (
-                          <input autoFocus value={editingTagName} onChange={e => setEditingTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingTagName.trim(); if (v) { setCustomTags(p => p.map(x => x.id === tag.id ? { ...x, name: v } : x)); setEditingTagId(null); } } if (e.key === "Escape") setEditingTagId(null); }} onBlur={() => { const v = editingTagName.trim(); if (v) { setCustomTags(p => p.map(x => x.id === tag.id ? { ...x, name: v } : x)); } setEditingTagId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none", minWidth: 0 }} />
-                        ) : (
-                          <button onClick={() => applyTaskPreset("tag", tag.name)} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 400 }}>{tag.name}</button>
-                        )}
-                        {tag.count > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 500 }}>{tag.count}</span>}
-                        {tag.isCustom && (
-                          <>
-                            <button className="sidebar-section-btn" onClick={() => { setEditingTagId(tag.id); setEditingTagName(tag.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
-                            <button className="sidebar-section-btn" onClick={() => setCustomTags(p => p.filter(x => x.id !== tag.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
-                          </>
-                        )}
+              {(() => {
+                const customTagNames = new Set((customTags || []).map(t => t.name));
+                const autoOnly = topTaskTags.filter(t => !customTagNames.has(t.name));
+                const allDisplayTags = [...(customTags || []).map(ct => {
+                  const autoMatch = topTaskTags.find(at => at.name === ct.name);
+                  return { ...ct, count: autoMatch ? autoMatch.count : 0, isCustom: true };
+                }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))];
+                
+                if (allDisplayTags.length === 0 && !addingTag) return null;
+                
+                return (
+                  <>
+                    <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
+                      <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{settings.lang === "ar" ? "الوسوم" : "Tags"}</div>
+                      <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+                    </div>
+                    {addingTag && (
+                      <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
+                        <input autoFocus value={newTagName} onChange={e => setNewTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = newTagName.trim(); if (v) { setCustomTags(p => [...p, { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } } if (e.key === "Escape") { setAddingTag(false); setNewTagName(""); } }} placeholder={settings.lang === "ar" ? "اسم الوسم" : "Tag name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, padding: "6px 8px", color: cs.text, fontSize: 13, outline: "none" }} />
+                        <button onClick={() => { const v = newTagName.trim(); if (v) { setCustomTags(p => [...p, { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "0 10px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>Add</button>
+                        <button onClick={() => { setAddingTag(false); setNewTagName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 6, padding: "0 10px", fontSize: 12, cursor: "pointer" }}>×</button>
                       </div>
-                    );
-                  });
-                })()}
-                {!topTaskTags.length && !(customTags || []).length && !addingTag && <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted + "88", padding: "4px 10px" }}>{settings.lang === "ar" ? "اضغط + لإضافة وسم" : "Press + to add a tag"}</div>}
-              </div>
+                    )}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
+                      {allDisplayTags.map(tag => {
+                        const active = taskBoardPreset?.key === "tag" && taskBoardPreset?.value === tag.name;
+                        const isEditing = editingTagId === tag.id;
+                        return (
+                          <div key={`tag_${tag.id}`} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
+                            <span style={{ width: 8, height: 8, borderRadius: "50%", background: tag.color, display: "inline-block", flexShrink: 0, boxShadow: `0 0 6px ${tag.color}44` }} />
+                            {isEditing ? (
+                              <input autoFocus value={editingTagName} onChange={e => setEditingTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingTagName.trim(); if (v) { setCustomTags(p => p.map(x => x.id === tag.id ? { ...x, name: v } : x)); setEditingTagId(null); } } if (e.key === "Escape") setEditingTagId(null); }} onBlur={() => { const v = editingTagName.trim(); if (v) { setCustomTags(p => p.map(x => x.id === tag.id ? { ...x, name: v } : x)); } setEditingTagId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
+                            ) : (
+                              <button onClick={() => applyTaskPreset("tag", tag.name)} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 500 }}>{tag.name}</button>
+                            )}
+                            {tag.count > 0 && <span style={{ fontSize: 12, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 500 }}>{tag.count}</span>}
+                            {tag.isCustom && (
+                              <>
+                                <button className="sidebar-section-btn" onClick={() => { setEditingTagId(tag.id); setEditingTagName(tag.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
+                                <button className="sidebar-section-btn" onClick={() => setCustomTags(p => p.filter(x => x.id !== tag.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
 
               <div style={{ height: 1, background: cs.border + "44", margin: "4px 8px 8px" }} />
               <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -7453,6 +7512,22 @@ export default function App() {
                     <button onClick={() => setGentleTaskNotice("")} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer" }}>×</button>
                   </div>
                 )}
+                {/* Daily Progress Summary */}
+                {(() => {
+                  const todayHabTotal = visibleTodayHabits.length;
+                  const todayHabDone = visibleTodayHabits.filter(h => focusDayHabits[h.id]).length;
+                  const todayTskTotal = todayPendingTasks.length + todayCompletedTasks.length;
+                  const todayTskDone = todayCompletedTasks.length;
+                  const coursesFolderId = (folders || []).find(f => ["OOP Python", "Mini RAG", "Gen AI"].some(n => (folders || []).some(ch => ch.name === n && ch.parentId === f.id)))?.id;
+                  const chaptersDone = coursesFolderId ? (() => { const scope = collectFolderScopeIds(coursesFolderId); return (tasks || []).filter(t => t.done && t.completedOn === todayFocusDate && scope && scope.has(t.folderId)).length; })() : 0;
+                  return (
+                    <div style={{ display: "flex", alignItems: "center", gap: 12, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: isMobile ? "10px 14px" : "7px 12px", marginBottom: 4, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, flexWrap: "wrap" }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />{todayHabDone}/{todayHabTotal} {settings.lang === "ar" ? "عادات" : "habits"}</span>
+                      <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: accent, display: "inline-block" }} />{todayTskDone}/{todayTskTotal} {settings.lang === "ar" ? "مهام" : "tasks"}</span>
+                      {chaptersDone > 0 && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f59e0b", display: "inline-block" }} />{chaptersDone} {settings.lang === "ar" ? "فصول" : "chapters"}</span>}
+                    </div>
+                  );
+                })()}
                 <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px", marginBottom: 4 }}>
                   <button onClick={() => setTodayOpen(p => ({ ...p, timeline: !p.timeline }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
                     <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
@@ -7489,7 +7564,24 @@ export default function App() {
                       })}
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
-                      {!todayPendingTasks.length && !todayCompletedTasks.length && <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, textAlign: "center", padding: "12px 4px" }}>No tasks for selected day</div>}
+                      {!todayPendingTasks.length && !todayCompletedTasks.length && (() => {
+                        const coursesFolderId = (folders || []).find(f => ["OOP Python", "Mini RAG", "Gen AI"].some(n => (folders || []).some(ch => ch.name === n && ch.parentId === f.id)))?.id;
+                        if (coursesFolderId) {
+                          const scope = collectFolderScopeIds(coursesFolderId);
+                          const nextTask = (tasks || []).find(t => !t.done && scope && scope.has(t.folderId));
+                          if (nextTask) {
+                            const taskFolder = (folders || []).find(f => f.id === nextTask.folderId);
+                            return (
+                              <div style={{ background: accent + "12", border: `1px solid ${accent}44`, borderRadius: 10, padding: isMobile ? "16px" : "12px 14px", textAlign: "center" }}>
+                                <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.text, marginBottom: 6 }}>{settings.lang === "ar" ? `تابع من حيث توقفت → ${nextTask.title}` : `Continue where you left off → ${nextTask.title}`}</div>
+                                {taskFolder && <div style={{ fontSize: 11, color: cs.muted, marginBottom: 8 }}>{taskFolder.name}</div>}
+                                <button onClick={() => setSidebarSelection({ type: "task", id: nextTask.id })} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "8px 20px", cursor: "pointer", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{settings.lang === "ar" ? "ابدأ الآن" : "Start now"}</button>
+                              </div>
+                            );
+                          }
+                        }
+                        return <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, textAlign: "center", padding: "12px 4px" }}>{settings.lang === "ar" ? "لا مهام — يوم هادئ" : "No tasks for selected day"}</div>;
+                      })()}
                       {todayPendingTasks.map(task => {
                         const folder = (folders || []).find(f => f.id === task.folderId);
                         return (
@@ -7707,12 +7799,11 @@ export default function App() {
               tab === "more" && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
                   {[
-                    { id: "courses", title: settings.lang === "ar" ? "المهام الفرعية" : "Subtasks", desc: settings.lang === "ar" ? "جلسات وخطة التعلّم" : "Sessions and learning flow", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="courses" size={20} /> : icons.tab_courses },
-                    { id: "graph", title: t.graph, desc: settings.lang === "ar" ? "نظرة بصرية شاملة" : "Visual progress map", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="graph" size={20} /> : icons.tab_graph },
-                    { id: "notes", title: t.notes, desc: settings.lang === "ar" ? "ملاحظات وأفكار" : "Notes and ideas", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="notes" size={20} /> : icons.tab_notes },
-                    { id: "stats", title: t.stats, desc: settings.lang === "ar" ? "تحليلات الأداء" : "Performance analytics", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="stats" size={20} /> : icons.tab_stats },
+                    { id: "graph", title: t.graph, desc: settings.lang === "ar" ? "نظرة بصرية شاملة" : "Visual progress map", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="graph" size={20} icons={icons} /> : icons.tab_graph },
+                    { id: "notes", title: t.notes, desc: settings.lang === "ar" ? "ملاحظات وأفكار" : "Notes and ideas", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="notes" size={20} icons={icons} /> : icons.tab_notes },
+                    { id: "stats", title: t.stats, desc: settings.lang === "ar" ? "تحليلات الأداء" : "Performance analytics", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="stats" size={20} icons={icons} /> : icons.tab_stats },
                   ].map(item => (
-                    <button key={item.id} onClick={() => setTab(item.id)} style={{ textAlign: "left", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px 12px", cursor: "pointer", color: cs.text, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <button key={item.id} onClick={() => { setTab(item.id); setSidebarSelection({ type: null, id: null }); }} style={{ textAlign: "left", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px 12px", cursor: "pointer", color: cs.text, display: "flex", flexDirection: "column", gap: 8 }}>
                       <div style={{ color: accent, display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 10, background: accent + "18", border: `1px solid ${accent}44` }}>{item.icon}</div>
                       <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{item.title}</div>
                       <div style={{ fontSize: 11, color: cs.muted }}>{item.desc}</div>
@@ -7747,7 +7838,8 @@ export default function App() {
                         <div style={{ width: 42, height: 42, borderRadius: 10, background: todayH[h.id] ? h.color : cs.surface, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, transition: "all 0.2s", flexShrink: 0 }}>{todayH[h.id] ? "✓" : getHabitIcon(h.iconKey)}</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 600, color: todayH[h.id] ? h.color : cs.text }}>{h.name}</div>
-                          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{icons.recovery} {streakFn(h.id)} {t.streak} · {getHabitWeekDone(h.id)}/{h.targetDays || 7} {settings.lang === "ar" ? "أيام" : "days"}</div>
+                          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{icons.recovery} {streakFn(h.id)}{streakFn(h.id) >= 3 ? " 🔥" : ""} {t.streak} · {getHabitWeekDone(h.id)}/{h.targetDays || 7} {settings.lang === "ar" ? "أيام" : "days"}</div>
+                          <div style={{ display: "flex", gap: 3, marginTop: 4 }}>{Array.from({ length: 7 }, (_, i) => { const d = new Date(); const dayOfWeek = d.getDay(); const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; d.setDate(d.getDate() + mondayOffset + i); const dk = toDateKey(d); const done = !!(habHist[dk] || {})[h.id]; return <div key={i} style={{ width: 14, height: 14, borderRadius: 3, background: done ? h.color : cs.border + "55", transition: "background 0.2s", boxShadow: done ? `0 0 4px ${h.color}44` : "none" }} title={dk} />; })}</div>
                         </div>
                         <button
                           onClick={e => { e.stopPropagation(); setHabitMenuId(prev => prev === h.id ? null : h.id); }}
@@ -7779,290 +7871,509 @@ export default function App() {
               )
             }
 
-            {
-              tab === "folder" && (
-                <>
-                  <div
-                    onTouchStart={onHabitsTouchStart}
-                    onTouchEnd={onHabitsTouchEnd}
-                    style={{ marginBottom: 8 }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-                      <div style={{ display: "flex", gap: 2, background: cs.card, borderRadius: 10, padding: 3, flex: 1, flexWrap: "wrap" }}>
-                        {folderViewPages.map(p => {
-                          const isEditing = editingPageId === p.id;
-                          const isActive = activeFolderPageId === p.id || (activeFolderPageId == null && p === folderViewPages[0]);
-                          return (
-                            <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                              {isEditing ? (
-                                <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
-                                  <input
-                                    value={editingPageName}
-                                    onChange={e => setEditingPageName(e.target.value)}
-                                    onKeyDown={e => e.key === "Enter" && commitRenameFolderPage()}
-                                    placeholder={settings.lang === "ar" ? "اسم الصفحة" : "Page name"}
-                                    style={{ background: cs.surface, border: `1px solid ${cs.border}33`, borderRadius: 6, padding: "4px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none", minWidth: 80 }}
-                                  />
-                                  <button onClick={commitRenameFolderPage} style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "4px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 600 }}>OK</button>
-                                  <button onClick={cancelRenameFolderPage} style={{ border: "none", background: "transparent", color: cs.muted, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", padding: "2px 4px" }}>×</button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => { setActiveFolderPageId(p.id); if (p.id === "habits" || p.id === "courses" || p.id === "tasks") setFolderSwipePage(p.id); }}
-                                  onContextMenu={e => { e.preventDefault(); if (p.id !== "tasks" && p.id !== "habits" && p.id !== "courses") beginRenameFolderPage(p); }}
-                                  style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: isActive ? accent + "22" : "transparent", color: isActive ? accent : cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: isActive ? 600 : 400, transition: "all 0.15s" }}
-                                >{p.name}</button>
-                              )}
-                              {!isEditing && p.id !== "tasks" && p.id !== "habits" && p.id !== "courses" && (
-                                <button onClick={() => deleteFolderCustomPage(p.id)} style={{ ...appIconBtnBase, width: 18, height: 18, fontSize: 10, color: cs.muted + "88" }} title="Delete">×</button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <div style={{ display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
-                        <input
-                          value={newFolderPageName}
-                          onChange={e => setNewFolderPageName(e.target.value)}
-                          onKeyDown={e => e.key === "Enter" && addFolderCustomPage()}
-                          placeholder="+"
-                          style={{ width: 60, background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 7, padding: "5px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none" }}
-                        />
-                        <button onClick={addFolderCustomPage} style={{ ...appIconBtnBase, width: 26, height: 26, background: accent + "18", color: accent, borderRadius: 7, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>+</button>
+             {
+                tab === "folder" && (
+                  <>
+                    <div style={{ marginBottom: 16 }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <div style={{ fontSize: isMobile ? 26 : 22, fontWeight: 800, color: cs.text, letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "قائمة" : "List")}</div>
                       </div>
                     </div>
-                    {hasHiddenCorePages && (
-                      <button onClick={restoreCoreFolderPages} style={{ background: "transparent", border: "none", color: cs.muted, padding: "3px 0", cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, textDecoration: "underline", marginBottom: 4 }}>{settings.lang === "ar" ? "استعادة الصفحات الأساسية" : "Restore core pages"}</button>
-                    )}
-                  </div>
 
-                  {(currentFolderPage?.id) === "tasks" && (
-                    <>
-                      <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: isMobile ? "var(--mob-p)" : "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
-                        <input
-                          value={title}
-                          onChange={e => setTitle(e.target.value)}
-                          onKeyDown={e => { if (e.key === "Enter") { setFolderId(activeFolderId || ROOT_MY_LIFE_ID); addTask(); } }}
-                          placeholder={settings.lang === "ar" ? "أضف مهمة جديدة..." : "Add a new task..."}
-                          style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: isMobile ? "var(--mob-font-lg)" : 15, padding: "5px 0" }}
-                        />
-                        <button onClick={() => { setFolderId(activeFolderId || ROOT_MY_LIFE_ID); addTask(); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "8px 16px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>+</button>
-                      </div>
-                      {(tasks || []).filter(x => statusOf(x) === "open" && activeFolderScope && activeFolderScope.has(x.folderId || ROOT_MY_LIFE_ID)).map(task => (
-                        <div key={`ft_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ display: "flex", alignItems: "center", gap: 10, background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: "13px 14px", marginBottom: 4, cursor: "pointer", transition: "all 0.15s" }}>
-                          <button onClick={e => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.priority === "high" ? "#ef4444" : task.priority === "medium" ? "#f59e0b" : cs.border}`, background: "transparent", cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }} />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.title}</div>
-                            {(task.dueDate || task.tags?.length > 0) && <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, marginTop: 2, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                              {task.dueDate && <span>{task.dueDate === todayDateKey ? (settings.lang === "ar" ? "اليوم" : "Today") : task.dueDate}</span>}
-                              {(task.tags || []).map(tag => <span key={tag} style={{ color: accent }}>#{tag}</span>)}
-                            </div>}
-                          </div>
-                          {task.subtasks?.length > 0 && (() => { const _c = countSubDeep(task.subtasks); return <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{_c.done}/{_c.total}</span>; })()}
-                          {settings.showDatePickerIcon !== false && <label onClick={e => e.stopPropagation()} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0, position: "relative", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }} title={settings.lang === "ar" ? "تاريخ الاستحقاق" : "Due date"}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={task.dueDate ? accent : cs.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-                            <input type="date" value={task.dueDate || ""} onChange={e => { e.stopPropagation(); updateTask(task.id, { dueDate: e.target.value }); }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%", height: "100%" }} />
-                          </label>}
-                          <button onClick={e => openTaskCtxMenu(e, task.id)} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><MoreIcon size={13} color={cs.muted} /></button>
-                        </div>
-                      ))}
-                      {(tasks || []).filter(x => statusOf(x) === "open" && activeFolderScope && activeFolderScope.has(x.folderId || ROOT_MY_LIFE_ID)).length === 0 && (
-                        <div style={{ textAlign: "center", padding: "24px 0", color: cs.muted, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{settings.lang === "ar" ? "لا توجد مهام" : "No tasks yet"}</div>
-                      )}
-                    </>
-                  )}
+                    {(() => {
+                      const children = folderChildrenMap.get(activeFolderId) || [];
+                      const folderCourses = (courseDefs || []).filter(c => (c.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
+                      const folderHabits = (habitDefs || []).filter(h => (h.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
+                      const activePage = currentFolderPage || folderViewPages[0];
 
-                  {(currentFolderPage?.id || "habits") === "habits" && (
-                    <>
-                      <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: isMobile ? "var(--mob-p)" : "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
-                        <input
-                          value={newHabitInlineName}
-                          onChange={e => setNewHabitInlineName(e.target.value)}
-                          onKeyDown={e => e.key === "Enter" && addInlineHabit()}
-                          placeholder={settings.lang === "ar" ? "أضف عادة جديدة..." : "Add a new habit..."}
-                          style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: isMobile ? "var(--mob-font-lg)" : 15, padding: "5px 0" }}
-                        />
-                        <button onClick={addInlineHabit} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "8px 16px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>+</button>
-                      </div>
-
-                      {visibleHabitsForFolder.map(h => (
-                        <div key={h.id} onClick={() => { setHabitMenuId(null); setSidebarSelection({ type: "habit", id: h.id }); }} style={{ display: "flex", alignItems: "center", gap: 12, background: todayH[h.id] ? h.color + "12" : cs.card, border: `1px solid ${todayH[h.id] ? h.color + "33" : cs.border + "22"}`, borderRadius: 10, padding: "13px 14px", cursor: "pointer", transition: "all 0.15s", marginBottom: 4, position: "relative" }}>
-                          <div style={{ width: 42, height: 42, borderRadius: 10, background: todayH[h.id] ? h.color : cs.surface, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, transition: "all 0.2s", flexShrink: 0 }}>{todayH[h.id] ? "✓" : getHabitIcon(h.iconKey)}</div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 600, color: todayH[h.id] ? h.color : cs.text }}>{h.name}</div>
-                            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{icons.recovery} {streakFn(h.id)} {t.streak} · {getHabitWeekDone(h.id)}/{h.targetDays || 7} {settings.lang === "ar" ? "أيام" : "days"}</div>
-                          </div>
-                          <button
-                            onClick={e => { e.stopPropagation(); setHabitMenuId(prev => prev === h.id ? null : h.id); }}
-                            style={{ ...appIconBtnBase, width: 26, height: 26 }}
-                            title={settings.lang === "ar" ? "إجراءات" : "Actions"}
-                          >
-                            <MoreIcon size={13} color={cs.muted} />
-                          </button>
-                          {habitMenuId === h.id && (
-                            <div onClick={e => e.stopPropagation()} style={{ position: "absolute", top: 42, right: 12, background: cs.card, border: `1px solid ${cs.border}33`, borderRadius: 10, padding: 4, minWidth: 130, boxShadow: "0 8px 24px #0006", zIndex: 60 }}>
-                              <button onClick={() => { setHabitMenuId(null); openHabitEditor(h); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", border: "none", background: "transparent", color: cs.text, cursor: "pointer", borderRadius: 8, textAlign: "left", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
-                                <EditIcon size={12} color={cs.muted} />
-                                <span>{settings.lang === "ar" ? "تعديل" : "Edit"}</span>
-                              </button>
-                              <button onClick={() => { setHabitMenuId(null); deleteHabit(h.id); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", borderRadius: 8, textAlign: "left", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
-                                <TrashIcon size={12} color="#ef4444" />
-                                <span>{settings.lang === "ar" ? "حذف" : "Delete"}</span>
+                      return (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+                          
+                          {/* 1. SUBFOLDERS (GRID) */}
+                          {children.length > 0 && (
+                            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
+                              {children.map(f => (
+                                <button
+                                  key={f.id}
+                                  onClick={() => setActiveFolderId(f.id)}
+                                  onContextMenu={e => { e.preventDefault(); beginFolderRename(f); }}
+                                  className="folder-card"
+                                  style={{ 
+                                    display: "flex", 
+                                    flexDirection: "column", 
+                                    alignItems: "flex-start", 
+                                    gap: 12, 
+                                    padding: "24px 20px", 
+                                    background: cs.card, 
+                                    border: `1px solid ${cs.border}33`, 
+                                    borderRadius: 20, 
+                                    cursor: "pointer", 
+                                    textAlign: "left",
+                                    transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+                                    boxShadow: "0 6px 16px rgba(0,0,0,0.04)"
+                                  }}
+                                >
+                                  <div style={{ width: 14, height: 14, borderRadius: "50%", background: f.color || accent, boxShadow: `0 0 12px ${f.color || accent}66` }} />
+                                  <div style={{ fontWeight: 700, fontSize: isMobile ? 17 : 16, color: cs.text, overflow: "hidden", textOverflow: "ellipsis", width: "100%", whiteSpace: "nowrap" }}>{f.name}</div>
+                                  <div style={{ fontSize: 12, color: cs.muted, fontWeight: 500 }}>{(tasks || []).filter(t => t.folderId === f.id && !t.done).length} {t.tasks}</div>
+                                </button>
+                              ))}
+                              <button
+                                onClick={() => { setSidebarAddingFolder(activeFolderId); setSidebarNewFolderName(""); }}
+                                style={{ 
+                                  display: "flex", 
+                                  flexDirection: "column", 
+                                  alignItems: "center", 
+                                  justifyContent: "center",
+                                  gap: 10, 
+                                  padding: "24px 20px", 
+                                  background: "transparent", 
+                                  border: `2px dashed ${cs.border}66`, 
+                                  borderRadius: 20, 
+                                  cursor: "pointer", 
+                                  color: cs.muted,
+                                  transition: "all 0.2s"
+                                }}
+                              >
+                                <span style={{ fontSize: 28 }}>+</span>
+                                <span style={{ fontSize: 13, fontWeight: 600 }}>{settings.lang === "ar" ? "مجلد جديد" : "New Folder"}</span>
                               </button>
                             </div>
                           )}
-                          <button onClick={(e) => { e.stopPropagation(); toggleHab(h.id, TODAY); }} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${todayH[h.id] ? h.color : cs.border}`, background: todayH[h.id] ? h.color : "transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#fff", flexShrink: 0, transition: "all 0.2s", cursor: "pointer" }}>{todayH[h.id] ? "✓" : ""}</button>
-                        </div>
-                      ))}
-                    </>
-                  )}
 
-                  {(currentFolderPage?.id || "habits") === "courses" && (
-                    <>
-                      <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: isMobile ? "var(--mob-p)" : "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
-                        <input
-                          value={newCourseInlineName}
-                          onChange={e => setNewCourseInlineName(e.target.value)}
-                          onKeyDown={e => e.key === "Enter" && addInlineCourse()}
-                          placeholder={settings.lang === "ar" ? "أضف كورس جديد..." : "Add a new course..."}
-                          style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: isMobile ? "var(--mob-font-lg)" : 15, padding: "5px 0" }}
-                        />
-                        <button onClick={addInlineCourse} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "8px 16px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>+</button>
-                      </div>
-                      {visibleCoursesForFolder.map((course, ci) => {
-                        const done = progress[course.id] || 0, pct = Math.round(done / course.sessions.length * 100);
-                        const isSelected = sidebarSelection.type === "course" && sidebarSelection.courseId === course.id;
-                        const isExp = expC === course.id;
-                        const curSessIdx = progress[course.id] || 0;
-                        const curSess = curSessIdx < course.sessions.length ? course.sessions[curSessIdx] : null;
-                        const curSessHasSubs = curSess && curSess.subs && curSess.subs.length > 0;
-                        const curSessLeaves = curSessHasSubs ? flattenSubtasks(curSess.subs) : [];
-                        const curSessSd = subProg[`${course.id}_${curSessIdx}`] || 0;
-                        const curSubName = curSessHasSubs && curSessSd < curSessLeaves.length ? curSessLeaves[curSessSd].title : null;
-                        const cKey = `c:${course.id}`;
-                        return (
-                          <div key={course.id} draggable onDragStart={e => { dndCourseRef.current = course.id; e.dataTransfer.effectAllowed = "move"; }} onDragOver={e => { e.preventDefault(); if (dndCourseRef.current && dndCourseRef.current !== course.id) setDndOver(cKey); }} onDrop={e => { e.preventDefault(); if (dndCourseRef.current && dndCourseRef.current !== course.id) { reorderCourses(dndCourseRef.current, course.id); } dndCourseRef.current = null; setDndOver(null); }} onDragEnd={() => { dndCourseRef.current = null; setDndOver(null); }} style={{ background: isSelected ? accent + "18" : course.locked ? cs.surface : cs.card, border: `1px solid ${isSelected ? accent + "55" : cs.border + "22"}`, borderRadius: 10, marginBottom: 4, overflow: "hidden", opacity: course.locked ? 0.62 : 1, transition: "all 0.15s", borderTop: dndOver === cKey ? `2px solid ${accent}` : "2px solid transparent" }}>
-                            <div onClick={() => { if (!course.locked) { setSidebarSelection({ type: "course", courseId: course.id }); setSidebarCourseExpSession(null); } }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "13px 14px", cursor: course.locked ? "default" : "pointer" }}>
-                              {!course.locked && course.sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }} title={isExp ? (settings.lang === "ar" ? "إخفاء" : "Collapse") : (settings.lang === "ar" ? "عرض" : "Expand")}>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{isExp ? <polyline points="6 15 12 9 18 15" /> : <polyline points="9 6 15 12 9 18" />}</svg>
-                              </button>}
-                              <span style={{ fontSize: 21 }}>{getCourseIcon(course.iconKey)}</span>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                                  <span style={{ fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 15 }}>{course.name}{course.locked && " 🔒"}</span>
-                                  {!course.locked && done > 0 && <button onClick={e => { e.stopPropagation(); undo(course.id); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, padding: 0, fontSize: isMobile ? "var(--mob-font-base)" : 13 }} title={settings.lang === "ar" ? "تراجع" : "Undo"}>↩</button>}
-                                </div>
-                                {curSess && !course.locked && (
-                                  <button onClick={e => { e.stopPropagation(); if (curSessHasSubs) { doSub(course.id, curSessIdx); } else { doSess(course.id); } }} style={{ display: "flex", alignItems: "center", gap: 5, background: "transparent", border: "none", cursor: "pointer", padding: "2px 0", width: "100%", textAlign: "left" }}>
-                                    <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: course.color, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>▶ {curSess.name}{curSubName ? ` · ${curSubName}` : ""}</span>
-                                  </button>
-                                )}
-                                <div style={{ height: 3, background: cs.border, borderRadius: 99, overflow: "hidden", marginTop: 3 }}><div style={{ height: "100%", width: `${pct}%`, background: course.locked ? cs.muted : course.color, borderRadius: 99 }} /></div>
-                              </div>
-                              <div style={{ textAlign: "right", flexShrink: 0 }}><div style={{ fontSize: 16, fontWeight: 700, color: course.locked ? cs.muted : course.color }}>{pct}%</div><div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{done}/{course.sessions.length}</div></div>
-                              {course.sessions.length > 0 && <button onClick={e => openCourseCtxMenu(e, course.id)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "5px 7px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }} title="More">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-                              </button>}
-                            </div>
-                            {isExp && !course.locked && (
-                              <div style={{ borderTop: `1px solid ${cs.border}22`, padding: "4px 8px 8px" }}>
-                                {course.sessions.map((sess, si) => {
-                                  const sD = isDoneS(course.id, si), isCurS = (progress[course.id] || 0) === si;
-                                  const hasSubs = sess.subs && sess.subs.length > 0;
-                                  const isExpS = expS === `${course.id}_${si}`;
-                                  const leaves = hasSubs ? flattenSubtasks(sess.subs) : [];
-                                  const sk = `${course.id}_${si}`, sd = subProg[sk] || 0;
-                                  const sessKey = `s:${course.id}:${si}`;
+                          {/* 2. PAGES (TABS) & ADD PAGE BUTTON */}
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none" }}>
+                                {folderViewPages.map(p => {
+                                  const isActive = activePage?.id === p.id;
+                                  const isEditing = editingPageId === p.id;
                                   return (
-                                    <div key={si}>
-                                      <div draggable onDragStart={e => { dndSessRef.current = { courseId: course.id, index: si }; e.dataTransfer.effectAllowed = "move"; }} onDragOver={e => { e.preventDefault(); if (dndSessRef.current && dndSessRef.current.courseId === course.id) setDndOver(sessKey); }} onDrop={e => { e.preventDefault(); if (dndSessRef.current && dndSessRef.current.courseId === course.id) { reorderSessionsInCourse(course.id, dndSessRef.current.index, si); } dndSessRef.current = null; setDndOver(null); }} onDragEnd={() => { dndSessRef.current = null; setDndOver(null); }} onClick={() => { setSidebarSelection({ type: "course", courseId: course.id }); setSidebarCourseExpSession(si); }} style={{ display: "flex", alignItems: "center", gap: 8, padding: isMobile ? "12px 14px" : "8px 10px", borderRadius: 8, marginBottom: 2, background: isCurS ? `${course.color}09` : "transparent", cursor: "pointer", transition: "all 0.15s", borderTop: dndOver === sessKey ? `2px solid ${accent}` : "2px solid transparent" }} onMouseEnter={e => e.currentTarget.style.background = `${course.color}12`} onMouseLeave={e => e.currentTarget.style.background = isCurS ? `${course.color}09` : "transparent"}>
-                                        <span style={{ cursor: "grab", color: cs.muted, fontSize: 11, flexShrink: 0, opacity: 0.4, userSelect: "none" }}>⠿</span>
-                                        {hasSubs && <button onClick={e => { e.stopPropagation(); setExpS(isExpS ? null : `${course.id}_${si}`); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: isExpS ? accent + "18" : "transparent", color: isExpS ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }}>
-                                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{isExpS ? <polyline points="6 15 12 9 18 15" /> : <polyline points="9 6 15 12 9 18" />}</svg>
-                                        </button>}
-                                        <button onClick={e => { e.stopPropagation(); if (!sD && isCurS && !hasSubs) doSess(course.id); else if (!sD && isCurS && hasSubs) setExpS(isExpS ? null : `${course.id}_${si}`); }} style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0, fontSize: 9, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", background: sD ? course.color : isCurS ? `${course.color}33` : cs.border, color: sD ? "#fff" : isCurS ? course.color : cs.muted, border: "none", cursor: isCurS ? "pointer" : "default", padding: 0 }}>{sD ? "✓" : si + 1}</button>
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: sD ? cs.muted : cs.text, textDecoration: sD ? "line-through" : "none" }}>{sess.name}</div>
-                                          {hasSubs && !isExpS && <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, marginTop: 1 }}>{sd}/{leaves.length} {settings.lang === "ar" ? "فرعية" : "subs"}</div>}
+                                    <div key={p.id} style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                                      {isEditing ? (
+                                        <div style={{ display: "flex", gap: 4, background: cs.card, padding: "4px 8px", borderRadius: 12, border: `1px solid ${accent}` }}>
+                                          <input 
+                                            autoFocus
+                                            value={editingPageName}
+                                            onChange={e => setEditingPageName(e.target.value)}
+                                            onKeyDown={e => { if (e.key === "Enter") commitRenameFolderPage(); if (e.key === "Escape") cancelRenameFolderPage(); }}
+                                            style={{ background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 14, width: 80 }}
+                                          />
+                                          <button onClick={commitRenameFolderPage} style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", fontWeight: 800 }}>✓</button>
                                         </div>
-                                        {isCurS && !sD && !hasSubs && <button onClick={e => { e.stopPropagation(); doSess(course.id); }} style={{ fontSize: 10, background: course.color, color: "#fff", padding: "2px 8px", borderRadius: 99, border: "none", cursor: "pointer", fontWeight: 700, flexShrink: 0 }}>✓</button>}
-                                        {isCurS && <span style={{ fontSize: 10, background: course.color, color: "#fff", padding: "2px 7px", borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>{t.current}</span>}
-                                      </div>
-                                      {isExpS && hasSubs && (
-                                        <div style={{ padding: "2px 8px 6px 40px" }}>
-                                          {leaves.map((sub, xi) => {
-                                            const d2 = xi < sd, isCurSub = !sD && isCurS && xi === sd;
-                                            const subKey = `t:${course.id}:${si}:${xi}`;
+                                      ) : (
+                                        <div style={{ display: "flex", alignItems: "center", background: isActive ? accent : cs.card, borderRadius: 12, border: `1px solid ${isActive ? accent : cs.border}33`, transition: "all 0.2s", padding: "0 10px" }}>
+                                          {(() => {
+                                            const pt = PAGE_TYPES.find(x => x.id === (p.pageType || 'tasks')) || PAGE_TYPES[0];
                                             return (
-                                              <div key={xi} draggable onDragStart={e => { e.stopPropagation(); dndSubRef.current = { courseId: course.id, sessionIndex: si, index: xi }; e.dataTransfer.effectAllowed = "move"; }} onDragOver={e => { e.preventDefault(); e.stopPropagation(); if (dndSubRef.current && dndSubRef.current.courseId === course.id && dndSubRef.current.sessionIndex === si) setDndOver(subKey); }} onDrop={e => { e.preventDefault(); e.stopPropagation(); if (dndSubRef.current && dndSubRef.current.courseId === course.id && dndSubRef.current.sessionIndex === si) { reorderSubsInSession(course.id, si, dndSubRef.current.index, xi); } dndSubRef.current = null; setDndOver(null); }} onDragEnd={() => { dndSubRef.current = null; setDndOver(null); }} onClick={() => { setSidebarSelection({ type: "course", courseId: course.id }); setSidebarCourseExpSession(si); }} style={{ display: "flex", alignItems: "center", gap: 7, padding: "5px 8px", paddingLeft: 8 + sub.depth * 12, borderRadius: 6, marginBottom: 1, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: d2 ? cs.muted : cs.text, cursor: "pointer", background: isCurSub ? `${course.color}0a` : "transparent", borderTop: dndOver === subKey ? `2px solid ${accent}` : "2px solid transparent", transition: "background 0.1s" }}>
-                                                <button onClick={e => { e.stopPropagation(); if (isCurSub) doSub(course.id, si); }} style={{ width: 18, height: 18, borderRadius: "50%", border: `2px solid ${d2 ? (course.color || accent) : isCurSub ? course.color : cs.border}`, background: d2 ? (course.color || accent) : "transparent", cursor: isCurSub ? "pointer" : "default", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, color: "#fff", transition: "all 0.15s", padding: 0 }}>{d2 ? "✓" : ""}</button>
-                                                <span style={{ flex: 1, textDecoration: d2 ? "line-through" : "none" }}>{sub.title}</span>
-                                                {isCurSub && <span style={{ fontSize: 9, color: course.color, fontWeight: 700 }}>{settings.lang === "ar" ? "التالي" : "next"}</span>}
+                                              <div style={{ marginRight: -10, marginLeft: 4, transform: 'scale(0.8)', opacity: isActive ? 1 : 0.7 }}>
+                                                <TabIcon id={pt.id} size={16} icons={icons} />
                                               </div>
                                             );
-                                          })}
+                                          })()}
+                                          <button
+                                            onClick={() => setActiveFolderPageId(p.id)}
+                                            onContextMenu={e => { e.preventDefault(); beginRenameFolderPage(p); }}
+                                            style={{
+                                              padding: "10px 14px",
+                                              fontSize: 14,
+                                              fontWeight: 700,
+                                              background: "transparent",
+                                              border: "none",
+                                              color: isActive ? "#fff" : cs.text,
+                                              whiteSpace: "nowrap",
+                                              cursor: "pointer",
+                                            }}
+                                          >
+                                            {settings.lang === "ar" ? (p.nameAr || p.name) : (p.nameEn || p.name)}
+                                          </button>
+                                          <button 
+                                            onClick={() => deleteFolderCustomPage(p.id)}
+                                            style={{ 
+                                              background: "transparent", 
+                                              border: "none", 
+                                              color: isActive ? "#fff" : cs.muted, 
+                                              cursor: "pointer", 
+                                              opacity: 0.6,
+                                              fontSize: 16,
+                                              padding: "0 4px"
+                                            }}
+                                          >×</button>
                                         </div>
                                       )}
                                     </div>
                                   );
                                 })}
+                            </div>
+
+                            <button
+                              onClick={() => { setNewFolderPageName(""); setSidebarAddingPage(activeFolderId); }}
+                              style={{ 
+                                width: 38, 
+                                height: 38, 
+                                borderRadius: 12, 
+                                background: cs.card, 
+                                border: `1px solid ${cs.border}55`, 
+                                color: accent, 
+                                fontSize: 22, 
+                                cursor: "pointer", 
+                                display: "flex", 
+                                alignItems: "center", 
+                                justifyContent: "center",
+                                transition: "all 0.2s",
+                                flexShrink: 0
+                              }}
+                            >+</button>
+                          </div>
+
+                          {/* 3. ACTIVE PAGE CONTENT */}
+                          <div style={{ flex: 1, position: "relative" }}>
+                            {sidebarAddingPage === activeFolderId && (
+                              <div style={{ 
+                                position: "absolute", 
+                                top: 10, 
+                                left: 10, 
+                                right: 10, 
+                                background: cs.surface, 
+                                border: `1px solid ${cs.border}55`, 
+                                borderRadius: 24, 
+                                padding: "20px", 
+                                boxShadow: "0 20px 50px rgba(0,0,0,0.3)", 
+                                zIndex: 1000, 
+                                display: "flex", 
+                                flexDirection: "column", 
+                                gap: 16,
+                                backdropFilter: "blur(10px)",
+                                animation: "fadeIn 0.2s ease-out"
+                              }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                  <div style={{ fontSize: 16, fontWeight: 800, color: cs.text }}>{settings.lang === "ar" ? "اختر نوع الصفحة" : "Choose Page Type"}</div>
+                                  <button onClick={() => setSidebarAddingPage(null)} style={{ background: cs.card, border: "none", color: cs.muted, cursor: "pointer", width: 32, height: 32, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+                                </div>
+                                <div style={{ display: "flex", flexDirection: "row", gap: 12, justifyContent: "space-between", margin: "8px 0" }}>
+                                  {PAGE_TYPES.filter(pt => ["tasks","notebook","habits","goal","review"].includes(pt.id)).map(pt => (
+                                    <button
+                                      key={pt.id}
+                                      onClick={() => { addFolderCustomPage(pt.id); setSidebarAddingPage(null); }}
+                                      style={{
+                                        flex: 1,
+                                        minWidth: 0,
+                                        display: "flex",
+                                        flexDirection: "column",
+                                        alignItems: "center",
+                                        gap: 7,
+                                        padding: "18px 8px 14px 8px",
+                                        borderRadius: 14,
+                                        border: `1.5px solid ${cs.border}55`,
+                                        background: cs.card,
+                                        cursor: "pointer",
+                                        boxShadow: "none",
+                                        transition: "border 0.18s, background 0.18s",
+                                        outline: "none",
+                                      }}
+                                      onMouseOver={e => e.currentTarget.style.border = `2px solid ${pt.color}`}
+                                      onMouseOut={e => e.currentTarget.style.border = `1.5px solid ${cs.border}55`}
+                                    >
+                                      <div style={{
+                                        width: 44,
+                                        height: 44,
+                                        borderRadius: 12,
+                                        background: pt.color + "22",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        fontSize: 28,
+                                        color: pt.color,
+                                        marginBottom: 2,
+                                        boxShadow: "none"
+                                      }}>{pt.icon}</div>
+                                      <span style={{ fontSize: 13, fontWeight: 700, color: pt.color }}>{settings.lang === "ar" ? pt.nameAr : pt.nameEn}</span>
+                                      <span style={{ fontSize: 11, color: cs.muted, marginTop: 2, textAlign: "center", minHeight: 18, lineHeight: 1.3 }}>{settings.lang === "ar" ? pt.descAr : pt.descEn}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                                <div style={{ position: "relative" }}>
+                                  <input 
+                                    autoFocus
+                                    placeholder={settings.lang === "ar" ? "اسم الصفحة (اختياري)..." : "Page name (optional)..."}
+                                    value={newFolderPageName}
+                                    onChange={e => setNewFolderPageName(e.target.value)}
+                                    onKeyDown={e => { 
+                                      if (e.key === "Enter" && newFolderPageName.trim()) { addFolderCustomPage(); setSidebarAddingPage(null); } 
+                                      if (e.key === "Escape") setSidebarAddingPage(null); 
+                                    }}
+                                    style={{ 
+                                      width: "100%", 
+                                      background: cs.card, 
+                                      border: `1px solid ${cs.border}22`, 
+                                      color: cs.text, 
+                                      outline: "none", 
+                                      fontSize: 14, 
+                                      padding: "12px 16px",
+                                      borderRadius: 14,
+                                      boxSizing: "border-box"
+                                    }}
+                                  />
+                                </div>
                               </div>
                             )}
+
+                            {/* CONTENT BRANCHING BY TYPE */}
+                            {(() => {
+                              if (!activePage) return null;
+                              const type = activePage.pageType || 'tasks';
+
+                              if (type === 'tasks') {
+                                return (
+                                  <>
+                                    <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 12, display: "flex", alignItems: "center", gap: 10 }}>
+                                      <input
+                                        value={sidebarTaskTitle}
+                                        onChange={e => setSidebarTaskTitle(e.target.value)}
+                                        onKeyDown={e => { if (e.key === "Enter") { addSidebarTask(); } }}
+                                        placeholder={settings.lang === "ar" ? "أضف مهمة جديدة..." : "Add a new task..."}
+                                        style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }}
+                                      />
+                                      <button onClick={addSidebarTask} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button>
+                                    </div>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, paddingBottom: 20 }}>
+                                      {(tasks || []).filter(x => statusOf(x) === "open" && x.folderId === activeFolderId).map(task => (
+                                        <div key={`ft_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ display: "flex", alignItems: "center", gap: 12, background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 14, padding: "14px 16px", cursor: "pointer", transition: "all 0.15s" }}>
+                                          <button onClick={e => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.priority === "high" ? "#ef4444" : task.priority === "medium" ? "#f59e0b" : cs.border}`, background: "transparent", cursor: "pointer", flexShrink: 0 }} />
+                                          <div style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 15 }}>{task.title}</div>
+                                          <button onClick={e => openTaskCtxMenu(e, task.id)} style={{ ...appIconBtnBase, width: 28, height: 28 }}><MoreIcon size={14} color={cs.muted} /></button>
+                                        </div>
+                                      ))}
+                                      {(tasks || []).filter(x => statusOf(x) === "open" && x.folderId === activeFolderId).length === 0 && (
+                                        <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد مهام حالياً" : "No open tasks"}</div>
+                                      )}
+                                    </div>
+                                  </>
+                                );
+                              }
+
+                              if (type === 'habits') {
+                                return (
+                                  <>
+                                    <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
+                                      <input
+                                        value={newHabitInlineName}
+                                        onChange={e => setNewHabitInlineName(e.target.value)}
+                                        onKeyDown={e => e.key === "Enter" && addInlineHabit()}
+                                        placeholder={settings.lang === "ar" ? "أضف عادة جديدة..." : "Add a new habit..."}
+                                        style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }}
+                                      />
+                                      <button onClick={addInlineHabit} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button>
+                                    </div>
+                                    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, overflowY: "auto", flex: 1, paddingBottom: 20 }}>
+                                      {folderHabits.map(h => (
+                                        <div key={h.id} onClick={() => setSidebarSelection({ type: "habit", id: h.id })} style={{ display: "flex", alignItems: "center", gap: 14, background: cs.card, padding: "16px", borderRadius: 16, border: `1px solid ${cs.border}22`, cursor: "pointer" }}>
+                                          <div style={{ fontSize: 24, width: 44, height: 44, borderRadius: 12, background: h.color + "15", display: "flex", alignItems: "center", justifyContent: "center", color: h.color }}>{getHabitIcon(h.iconKey)}</div>
+                                          <div style={{ flex: 1, fontWeight: 700, fontSize: 16 }}>{h.name}</div>
+                                          <button onClick={e => { e.stopPropagation(); toggleHab(h.id, TODAY); }} style={{ width: 28, height: 28, borderRadius: "50%", border: `2px solid ${todayH[h.id] ? h.color : cs.border}`, background: todayH[h.id] ? h.color : "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800, transition: "all 0.2s" }}>{todayH[h.id] ? "✓" : ""}</button>
+                                        </div>
+                                      ))}
+                                      {folderHabits.length === 0 && (
+                                        <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد عادات مضافة" : "No habits added yet"}</div>
+                                      )}
+                                    </div>
+                                  </>
+                                );
+                              }
+
+                              if (type === 'notebook') {
+                                const noteContent = folderPageNotebooks[activePage.id] || "";
+                                return (
+                                  <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 12 }}>
+                                    <textarea 
+                                      value={noteContent}
+                                      onChange={e => setFolderPageNotebooks(p => ({ ...p, [activePage.id]: e.target.value }))}
+                                      placeholder={settings.lang === "ar" ? "ابدأ الكتابة هنا..." : "Start writing here..."}
+                                      style={{ flex: 1, minHeight: 300, background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 16, padding: 20, color: cs.text, fontSize: 16, lineHeight: 1.6, outline: "none", resize: "none" }}
+                                    />
+                                  </div>
+                                );
+                              }
+
+                              if (type === 'goal') {
+                                return (
+                                  <div style={{ background: cs.card, padding: 20, borderRadius: 20, border: `1px solid ${cs.border}22` }}>
+                                    <div style={{ fontSize: 14, color: cs.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "نسبة الإنجاز" : "Completion Progress"}</div>
+                                    <div style={{ height: 12, background: cs.border + "44", borderRadius: 10, overflow: "hidden", marginBottom: 12 }}>
+                                      <div style={{ height: "100%", width: "45%", background: "linear-gradient(90deg, #f97316, #fb923c)", borderRadius: 10 }} />
+                                    </div>
+                                    <div style={{ fontSize: 18, fontWeight: 800 }}>45% Done</div>
+                                    <div style={{ marginTop: 20, padding: 12, background: cs.bg, borderRadius: 12, border: `1px solid ${cs.border}11`, fontSize: 13, color: cs.text }}>
+                                      {settings.lang === "ar" ? "🎯 هل اشتغلت على هدفك اليوم؟" : "🎯 Did you work on your goal today?"}
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              if (type === 'courses') {
+                                return (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", flex: 1, paddingBottom: 20 }}>
+                                    {/* Tasks with Subtasks Section */}
+                                    {tasksWithSubtasks.length > 0 && (
+                                      <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 16, padding: 16 }}>
+                                        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12, display: "flex", justifyContent: "space-between", color: cs.text }}>
+                                          <span>{settings.lang === "ar" ? "مهام فرعية" : "Tasks with Subtasks"}</span>
+                                          <span style={{ color: cs.muted }}>{tasksWithSubtasks.length}</span>
+                                        </div>
+                                        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                                          {tasksWithSubtasks.map(task => {
+                                            const sc = countSubDeep(task.subtasks);
+                                            const pct = Math.round(sc.done / Math.max(sc.total, 1) * 100);
+                                            const isExp = expSubtaskTaskId === task.id;
+                                            return (
+                                              <div key={`f_subhub_${task.id}`} style={{ background: cs.bg, border: `1px solid ${cs.border}11`, borderRadius: 12, padding: 12 }}>
+                                                <button onClick={() => setExpSubtaskTaskId(isExp ? null : task.id)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
+                                                  <div style={{ flex: 1, textAlign: "left" }}>
+                                                    <div style={{ fontSize: 14, fontWeight: 700 }}>{task.title}</div>
+                                                    <div style={{ fontSize: 12, color: cs.muted }}>{sc.done}/{sc.total} • {pct}%</div>
+                                                  </div>
+                                                  <div style={{ fontSize: 16 }}>{isExp ? "▲" : "▼"}</div>
+                                                </button>
+                                                <div style={{ height: 4, background: cs.border + "44", borderRadius: 10, overflow: "hidden", marginTop: 8 }}>
+                                                  <div style={{ height: "100%", width: `${pct}%`, background: accent, borderRadius: 10 }} />
+                                                </div>
+                                                {isExp && (
+                                                  <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+                                                    {flatSubsDeep(task.subtasks).map(sub => (
+                                                      <div key={sub.id} style={{ fontSize: 13, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", marginLeft: sub._depth * 16, display: "flex", alignItems: "center", gap: 8 }}>
+                                                        <span>{sub.done ? "✓" : "○"}</span>
+                                                        {sub.title}
+                                                      </div>
+                                                    ))}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {/* Add Course Inline */}
+                                    <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 16, padding: 14, display: "flex", alignItems: "center", gap: 10 }}>
+                                      <input
+                                        value={newCourseInlineName}
+                                        onChange={e => setNewCourseInlineName(e.target.value)}
+                                        onKeyDown={e => e.key === "Enter" && addInlineCourse()}
+                                        placeholder={settings.lang === "ar" ? "أضف كورس جديد..." : "Add a new course..."}
+                                        style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }}
+                                      />
+                                      <button onClick={addInlineCourse} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button>
+                                    </div>
+
+                                    {/* Course Cards List */}
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                                      {folderCourses.map(renderCourseCard)}
+                                      {folderCourses.length === 0 && (
+                                        <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد كورسات مضافة" : "No courses added yet"}</div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              if (type === 'review') {
+                                return (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", flex: 1, paddingBottom: 20 }}>
+                                    <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
+                                      <input 
+                                        value={folderPageItemInput} 
+                                        onChange={e => setFolderPageItemInput(e.target.value)} 
+                                        onKeyDown={e => e.key === "Enter" && addFolderPageItem()} 
+                                        placeholder={settings.lang === "ar" ? "مثال: عاصمة مصر | القاهرة" : "Example: Capital of Egypt | Cairo" } 
+                                        style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} 
+                                      />
+                                      <button onClick={addFolderPageItem} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", fontWeight: 700 }}>+</button>
+                                    </div>
+                                    <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 }}>
+                                      {folderPageList.map(item => {
+                                        const parts = item.text.split('|');
+                                        const q = parts[0].trim();
+                                        const a = parts[1] ? parts[1].trim() : "";
+                                        const isRevealed = openSubtaskId === item.id;
+                                        return (
+                                          <div key={item.id} style={{ background: cs.card, padding: 20, borderRadius: 20, border: `1px solid ${isRevealed ? accent : cs.border}44`, cursor: 'default' }}>
+                                            <div style={{ fontSize: 14, color: accent, fontWeight: 700, marginBottom: 8, opacity: 0.8 }}>{settings.lang === 'ar' ? 'البطاقة' : 'Flashcard'}</div>
+                                            <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 12, color: cs.text }}>{q}</div>
+                                            <div onClick={() => setOpenSubtaskId(isRevealed ? null : item.id)} style={{ padding: 16, background: isRevealed ? accent + "08" : cs.bg, borderRadius: 14, minHeight: 60, color: isRevealed ? cs.text : cs.muted, fontSize: 15, border: `1px dashed ${isRevealed ? accent : cs.border}66`, cursor: "pointer", transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: isRevealed ? 'flex-start' : 'center' }}>
+                                              {isRevealed ? a : (settings.lang === "ar" ? "اضغط للإظهار..." : "Click to show answer...")}
+                                            </div>
+                                            <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+                                              <button onClick={() => deleteFolderPageItem(item.id)} style={{ width: 44, height: 44, background: cs.border + "44", border: "none", borderRadius: 12, color: cs.muted, cursor: "pointer" }}>✕</button>
+                                              <button onClick={() => { setOpenSubtaskId(null); }} style={{ flex: 1, background: accent, border: "none", borderRadius: 12, color: "#fff", padding: "10px", fontWeight: 700, cursor: "pointer" }}>
+                                                {settings.lang === "ar" ? "تمت المراجعة بنجاح ✅" : "Mark as Reviewed ✅"}
+                                              </button>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      {folderPageList.length === 0 && (
+                                        <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد بطاقات مراجعة" : "No revision cards yet"}</div>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <div style={{ background: cs.bg, borderRadius: 16 }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 10, background: cs.card, borderRadius: 16, padding: "10px 16px", marginBottom: 16, border: `1px solid ${cs.border}22` }}>
+                                    <input 
+                                      value={folderPageItemInput} 
+                                      onChange={e => setFolderPageItemInput(e.target.value)} 
+                                      onKeyDown={e => e.key === "Enter" && addFolderPageItem()} 
+                                      placeholder={settings.lang === "ar" ? "أضف عنصراً جديداً..." : "Add a new item..." } 
+                                      style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} 
+                                    />
+                                    <button onClick={addFolderPageItem} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", fontWeight: 700 }}>+</button>
+                                  </div>
+                                  <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
+                                    {folderPageList.map(item => {
+                                      const sess = item.sessions || [];
+                                      let tU = 0, dU = 0;
+                                      sess.forEach(s => {
+                                        const sub = s.subs || [];
+                                        if (sub.length > 0) { tU += sub.length; dU += sub.filter(x => x.done).length; }
+                                        else { tU += 1; if (s.done) dU += 1; }
+                                      });
+                                      const pRatio = tU ? (dU / tU) * 100 : 0;
+                                      const fIcon = icons[item.iconKey] || "📄";
+
+                                      return (
+                                        <div key={item.id} style={{ background: cs.card, padding: "18px", borderRadius: 18, border: `1px solid ${cs.border}22`, cursor: "pointer", transition: "transform 0.1s" }} onClick={() => setSidebarSelection({ type: "page_item", itemId: item.id, item })}>
+                                          <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 12 }}>
+                                            <div onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "page_item", id: item.id }); }} style={{ fontSize: 24, width: 48, height: 48, borderRadius: 14, background: (item.color || accent) + "15", display: "flex", alignItems: "center", justifyContent: "center", color: item.color || accent }}>{fIcon}</div>
+                                            <div style={{ flex: 1 }}>
+                                              <div style={{ fontWeight: 800, fontSize: 17, color: cs.text }}>{item.text}</div>
+                                              <div style={{ fontSize: 13, color: cs.muted, fontWeight: 500 }}>{dU}/{tU} {settings.lang === "ar" ? "مهام" : "tasks"}</div>
+                                            </div>
+                                            <button onClick={(e) => { e.stopPropagation(); deleteFolderPageItem(item.id); }} style={{ background: "transparent", border: "none", color: cs.muted, cursor: "pointer", padding: 8 }}>✕</button>
+                                          </div>
+                                          <div style={{ height: 6, background: cs.border + "44", borderRadius: 10, overflow: "hidden", border: `1px solid ${cs.border}11` }}>
+                                            <div style={{ height: "100%", width: `${pRatio}%`, background: item.color || accent, boxShadow: `0 0 10px ${(item.color || accent)}66`, transition: "width 0.5s ease-out" }} />
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                    {folderPageList.length === 0 && (
+                                      <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد عناصر مضاف" : "No items added yet"}</div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                              })()}
+                            </div>
                           </div>
                         );
-                      })}
-                      {visibleCoursesForFolder.length === 0 && (
-                        <div style={{ textAlign: "center", padding: "24px 0", color: cs.muted, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{settings.lang === "ar" ? "لا توجد كورسات" : "No courses yet"}</div>
-                      )}
-                    </>
-                  )}
-
-                  {currentFolderPage && currentFolderPage.id !== "habits" && currentFolderPage.id !== "courses" && currentFolderPage.id !== "tasks" && (
-                    <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: 12 }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                        {editingPageId === currentFolderPage.id ? (
-                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                            <input
-                              value={editingPageName}
-                              onChange={e => setEditingPageName(e.target.value)}
-                              onKeyDown={e => e.key === "Enter" && commitRenameFolderPage()}
-                              placeholder={settings.lang === "ar" ? "اسم الصفحة" : "Page name"}
-                              style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: "6px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none", minWidth: 160 }}
-                            />
-                            <button onClick={commitRenameFolderPage} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "6px 10px", cursor: "pointer", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>Save</button>
-                            <button onClick={cancelRenameFolderPage} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "6px 10px", cursor: "pointer", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>Cancel</button>
-                          </div>
-                        ) : (
-                          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 700 }}>{currentFolderPage.name}</div>
-                        )}
-                        {editingPageId !== currentFolderPage.id && (
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <button onClick={() => beginRenameFolderPage(currentFolderPage)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "5px 9px", fontSize: 11, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }} title="Rename page">✏️</button>
-                            <button onClick={() => deleteFolderCustomPage(currentFolderPage.id)} style={{ background: "linear-gradient(180deg,#ef444422,#ef444412)", border: "1px solid #ef444455", borderRadius: 8, color: "#ef4444", padding: "5px 9px", fontSize: 11, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 10px #ef444422" }} title="Delete page"><TrashIcon size={12} color="#ef4444" /></button>
-                          </div>
-                        )}
-                      </div>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6, marginBottom: 10 }}>
-                        <input value={folderPageItemInput} onChange={e => setFolderPageItemInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addFolderPageItem()} placeholder={settings.lang === "ar" ? "أضف عنصرا" : "Add item"} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: "8px 9px", color: cs.text, outline: "none" }} />
-                        <button onClick={addFolderPageItem} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "0 12px", cursor: "pointer", fontWeight: 700 }}>Add</button>
-                      </div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                        {!folderPageList.length && <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{settings.lang === "ar" ? "الصفحة فارغة" : "This page is empty"}</div>}
-                        {folderPageList.map(item => (
-                          <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 10, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 9, padding: "10px 12px" }}>
-                            <div style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{item.text}</div>
-                            <button onClick={() => deleteFolderPageItem(item.id)} style={{ background: "linear-gradient(180deg,#ef444422,#ef444412)", border: "1px solid #ef444455", color: "#ef4444", borderRadius: 7, padding: "3px 7px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 10px #ef444422" }} title="Delete"><TrashIcon size={11} color="#ef4444" /></button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )
-            }
-
-            {/* GRAPH */}
-            {
+                      })()}
+                  </>
+                )
+              }
+             {
               tab === "graph" && (
                 <>
                   <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px", marginBottom: 10 }}>
@@ -8159,9 +8470,9 @@ export default function App() {
                   <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "16px" }}>
                     <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, marginBottom: 4 }}>{t.syncTitle}</div>
                     <div style={{ fontSize: 11, color: cs.muted, marginBottom: 12 }}>{isDemoMode ? "Running locally. Add Firebase .env to enable Google login + cloud sync." : t.syncDesc}</div>
-                    <div style={{ fontSize: 11, color: cloudSync.status === "error" ? "#fca5a5" : cs.muted, marginBottom: 10 }}>
-                      Status: {isDemoMode ? "local-only" : cloudSync.status}
-                      {!isDemoMode && cloudSync.lastSync && ` · Last sync: ${new Date(cloudSync.lastSync).toLocaleTimeString()}`}
+                    <div style={{ fontSize: 11, color: cloudSync.status === "error" ? "#fca5a5" : cloudSync.status === "saving" ? "#fbbf24" : "#10b981", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: "50%", background: cloudSync.status === "error" ? "#ef4444" : cloudSync.status === "saving" ? "#f59e0b" : navigator.onLine ? "#10b981" : "#f97316", display: "inline-block", animation: cloudSync.status === "saving" ? "pulse 1s infinite" : "none" }} />
+                      {isDemoMode ? "local-only" : cloudSync.status === "saving" ? (settings.lang === "ar" ? "جاري الحفظ..." : "Syncing...") : cloudSync.status === "error" ? (cloudSync.error || "Error") : !navigator.onLine ? (settings.lang === "ar" ? "غير متصل — التغييرات محفوظة محلياً" : "Offline — changes saved locally") : cloudSync.lastSync ? `${settings.lang === "ar" ? "آخر مزامنة" : "Last synced"}: ${new Date(cloudSync.lastSync).toLocaleTimeString()} ✓` : (settings.lang === "ar" ? "جاهز" : "Idle")}
                       {!isDemoMode && cloudSync.error && ` · ${cloudSync.error}`}
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
@@ -8177,12 +8488,12 @@ export default function App() {
             }
 
             {/* SETTINGS */}
-            {tab === "settings" && <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} />}
+            {tab === "settings" && <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />}
 
-          </div >
+          </div>
 
           {/* Right resize handle */}
-          {!isMobile && tab !== "notes" && <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "sticky", top: 0, height: "100vh", zIndex: 5 }}><div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} /></div>}
+          {!isMobile && tab !== "notes" && <div onMouseDown={onResizeRightStart} className="resize-handle" style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "sticky", top: 0, height: "100vh", zIndex: 5 }}><div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} /></div>}
 
           {
             !isMobile && sideNavPosition === "left" && tab !== "notes" && (
@@ -8199,9 +8510,9 @@ export default function App() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 10 }}>
                   {desktopSideTabs.map(item => {
                     const active = item.id === tab;
-                    const iconView = (settings.iconStyle || "modern") === "modern" ? <TabIcon id={item.id} size={13} /> : icons[item.ik];
+                    const iconView = (settings.iconStyle || "modern") === "modern" ? <TabIcon id={item.id} size={13} icons={icons} /> : icons[item.ik];
                     return (
-                      <button key={item.id} onClick={() => setTab(item.id)} style={{ display: "flex", alignItems: "center", gap: 7, padding: "7px 8px", borderRadius: 8, border: `1px solid ${active ? accent + "66" : cs.border}`, background: active ? accent + "1a" : cs.surface, color: active ? accent : cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, textAlign: "left" }}>
+                      <button key={item.id} onClick={() => { setTab(item.id); setSidebarSelection({ type: null, id: null }); }} style={{ display: "flex", alignItems: "center", gap: 7, padding: "7px 8px", borderRadius: 8, border: `1px solid ${active ? accent + "66" : cs.border}`, background: active ? accent + "1a" : cs.surface, color: active ? accent : cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, textAlign: "left" }}>
                         <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, opacity: 0.95, display: "flex", alignItems: "center", justifyContent: "center" }}>{iconView}</span>
                         <span>{item.label}</span>
                       </button>
@@ -8224,7 +8535,7 @@ export default function App() {
               </aside>
             )
           }
-        </div >
+        </div>
 
         {activeHabitEditor && (
           <div onClick={closeHabitEditor} style={{ position: "fixed", inset: 0, background: "#0009", zIndex: 190, display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
@@ -8281,21 +8592,46 @@ export default function App() {
                   <div style={{ fontSize: 11, color: cs.muted, marginBottom: 6 }}>{settings.lang === "ar" ? "الأيقونة" : "Icon"}</div>
                   <div style={{ display: "flex", gap: 7, flexWrap: "wrap", maxHeight: 110, overflow: "auto", padding: 2 }}>
                     {(iconLibrary || []).slice(0, 48).map((ic, idx) => (
-                      <button key={`${ic}_${idx}`} onClick={() => setHabitEditorDraft(p => ({ ...p, iconKey: ic }))} style={{ fontSize: 18, background: habitEditorDraft.iconKey === ic ? accent + "22" : cs.surface, border: `1px solid ${habitEditorDraft.iconKey === ic ? accent : cs.border}`, borderRadius: 8, padding: "4px 7px", cursor: "pointer" }}>{ic}</button>
+                      <button key={idx} onClick={() => setHabitEditorDraft(p => ({ ...p, iconKey: ic }))} style={{ background: habitEditorDraft.iconKey === ic ? accent + "22" : "transparent", border: `1px solid ${habitEditorDraft.iconKey === ic ? accent : cs.border}`, borderRadius: 8, padding: 6, fontSize: 18, cursor: "pointer" }}>{ic}</button>
                     ))}
                   </div>
                 </div>
-              </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 12 }}>
-                <button onClick={saveHabitEditor} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: isMobile ? "14px 16px" : "9px 10px", fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "حفظ" : "Save"}</button>
-                <button onClick={closeHabitEditor} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, color: cs.muted, padding: isMobile ? "14px 16px" : "9px 10px", fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "إلغاء" : "Cancel"}</button>
-                <button onClick={() => { deleteHabit(activeHabitEditor.id); closeHabitEditor(); }} style={{ background: "#7f1d1d22", border: "1px solid #7f1d1d", borderRadius: 10, color: "#ef4444", padding: isMobile ? "14px 16px" : "9px 10px", fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "حذف" : "Delete"}</button>
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  <button onClick={saveHabitEditor} style={{ flex: 2, background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "12px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>{settings.lang === "ar" ? "حفظ التغييرات" : "Save changes"}</button>
+                  <button onClick={() => deleteHabit(activeHabitEditor.id)} style={{ flex: 1, background: "#7f1d1d33", border: "1px solid #7f1d1d66", borderRadius: 10, color: "#ef4444", padding: "12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "مسح" : "Delete"}</button>
+                </div>
               </div>
             </div>
           </div>
         )}
-      </div >
+
+        {/* Global Icon Picker */}
+        {iconTarget && (
+          <IconPicker 
+            current={typeof iconTarget === "string" ? iconTarget : ""}
+            onSelect={(newIcon) => {
+              if (iconTarget?.type === "course") {
+                setCourseDefs(p => (p || []).map(c => c.id === iconTarget.id ? { ...c, iconKey: newIcon } : c));
+              } else if (iconTarget?.type === "page_item") {
+                setFolderPageItems(p => {
+                  const next = { ...(p || {}) };
+                  Object.keys(next).forEach(k => {
+                    next[k] = next[k].map(it => it.id === iconTarget.id ? { ...it, iconKey: newIcon } : it);
+                  });
+                  return next;
+                });
+              } else if (typeof iconTarget === "string") {
+                setIcons(p => ({ ...p, [iconTarget]: newIcon }));
+              }
+              setIconTarget(null);
+            }}
+            onClose={() => setIconTarget(null)}
+            t={t}
+            iconLibrary={iconLibrary}
+          />
+        )}
+      </div>
 
       {/* MOBILE DETAILS OVERLAY */}
       {isMobile && sidebarSelection && (
@@ -8335,11 +8671,11 @@ export default function App() {
               onPointerDown={handleStartNavPress}
               onPointerUp={handleEndNavPress}
               onPointerLeave={handleEndNavPress}
-              onClick={() => { handleEndNavPress(); setTab(tb.id); }} 
+              onClick={() => { handleEndNavPress(); setTab(tb.id); setSidebarSelection({ type: null, id: null }); }} 
               className={isMobile ? "mobile-nav-btn" : ""} 
               style={{ flex: 1, padding: "12px 0 10px", background: "none", border: "none", cursor: "pointer", color: active ? accent : cs.muted, borderTop: active ? `2px solid ${accent}` : "2px solid transparent", transition: "all 0.2s cubic-bezier(.4,0,.2,1)" }}
             >
-              <div className={isMobile ? "mobile-nav-icon" : ""} style={{ fontSize: 22, display: "flex", alignItems: "center", justifyContent: "center", filter: active ? `drop-shadow(0 0 4px ${accent})` : "none", transition: "transform 0.2s" }}><TabIcon id={tb.id} size={24} /></div>
+              <div className={isMobile ? "mobile-nav-icon" : ""} style={{ fontSize: 22, display: "flex", alignItems: "center", justifyContent: "center", filter: active ? `drop-shadow(0 0 4px ${accent})` : "none", transition: "transform 0.2s" }}><TabIcon id={tb.id} size={24} icons={icons} /></div>
               <div className={isMobile ? "mobile-nav-text" : ""} style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: active ? 700 : 400, marginTop: 3 }}>{tb.label}</div>
             </button>
           );
@@ -8363,7 +8699,7 @@ export default function App() {
                   <div key={`bedit_${item.id}`} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto auto", alignItems: "center", gap: 12, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "12px 14px" }}>
                     <button onClick={() => toggleBottomNavItem(item.id)} style={{ width: 24, height: 24, borderRadius: 6, border: `2px solid ${enabled ? accent : cs.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>{enabled ? "✓" : ""}</button>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <TabIcon id={item.id} size={20} color={enabled ? accent : cs.muted} />
+                      <TabIcon id={item.id} size={20} color={enabled ? accent : cs.muted} icons={icons} />
                       <div style={{ fontSize: 15, color: enabled ? cs.text : cs.muted, fontWeight: enabled ? 600 : 400 }}>{item.label}</div>
                     </div>
                     <button onClick={() => moveBottomNavItem(item.id, "up")} style={{ width: 32, height: 32, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>↑</button>
@@ -8376,9 +8712,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-    </div >
+    </div>
   );
 }
-
-
