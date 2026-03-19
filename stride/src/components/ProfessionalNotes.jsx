@@ -78,12 +78,22 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   // Editor State
   const [localContent, setLocalContent] = useState("");
 
-  // Modals & Pickers
+  // Modals & Pickers (existing)
   const [editingFolderId, setEditingFolderId] = useState(null);
   const [editingFolderName, setEditingFolderName] = useState("");
   const [editingFolderIcon, setEditingFolderIcon] = useState("");
   const [editingFolderColor, setEditingFolderColor] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
+
+  // Folder tree state (new)
+  const [expandedFolders, setExpandedFolders] = useState(new Set());
+  const [contextMenuFolderId, setContextMenuFolderId] = useState(null);
+  const [renamingFolderId, setRenamingFolderId] = useState(null);
+  const [renamingFolderName, setRenamingFolderName] = useState("");
+  const [creatingSubfolderId, setCreatingSubfolderId] = useState(null);
+  const [creatingSubfolderName, setCreatingSubfolderName] = useState("");
+  const [movingFolderId, setMovingFolderId] = useState(null);
+  const [showNewFolderInput, setShowNewFolderInput] = useState(false);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -96,7 +106,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       return {
         version: 2,
         folders: raw.folders.length ? raw.folders : [{ id: ROOT_NOTES_FOLDER_ID, name: isAr ? "كل الملاحظات" : "All Notes", parentId: null, createdAt: TODAY }],
-        notes: raw.notes,
+        notes: raw.notes.map(n => ({ ...n, folderId: n.folderId || ROOT_NOTES_FOLDER_ID })),
       };
     }
     const legacy = Array.isArray(raw) ? raw : [];
@@ -107,7 +117,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         id: n.id || `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         title: n.title || (isAr ? "بدون عنوان" : "Untitled"),
         html: n.html || "",
-        folderId: ROOT_NOTES_FOLDER_ID,
+        folderId: n.folderId || ROOT_NOTES_FOLDER_ID,
         created: n.created || TODAY,
         updatedAt: Date.now(),
         tags: Array.isArray(n.tags) ? n.tags : [],
@@ -133,6 +143,19 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     else setLocalContent("");
   }, [active]);
 
+  // Close context menu on outside click
+  useEffect(() => {
+    if (!contextMenuFolderId && !movingFolderId) return;
+    const handler = (e) => {
+      if (!e.target.closest(".folder-ctx-menu")) {
+        setContextMenuFolderId(null);
+        setMovingFolderId(null);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [contextMenuFolderId, movingFolderId]);
+
   const updateStore = (updater) => setNotes(prev => updater(normalizeStore(prev)));
 
   const folderChildren = (pid) => folders.filter(f => f.parentId === (pid ?? null));
@@ -155,13 +178,16 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   
   const filtered = useMemo(() => {
     return notesList.filter(n => {
-      if (!activeScope.has(n.folderId || ROOT_NOTES_FOLDER_ID)) return false;
+      // "All Notes" shows everything
+      if (activeFolderId !== ROOT_NOTES_FOLDER_ID) {
+        if (!activeScope.has(n.folderId || ROOT_NOTES_FOLDER_ID)) return false;
+      }
       if (!search.trim()) return true;
       const plain = (n.html || "").replace(/<[^>]*>/g, " ").toLowerCase();
       const hay = [n.title, plain, (n.tags || []).join(" ")].join(" ").toLowerCase();
       return hay.includes(search.toLowerCase());
     });
-  }, [notesList, activeScope, search]);
+  }, [notesList, activeScope, activeFolderId, search]);
 
   const activeNote = notesList.find(n => n.id === active) || null;
 
@@ -174,22 +200,97 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
 
   const createNote = () => {
     const id = `note_${Date.now()}`;
+    const folderId = activeFolderId || ROOT_NOTES_FOLDER_ID;
     updateStore(s => ({
       ...s,
-      notes: [{ id, title: isAr ? "ملاحظة جديدة" : "New Note", html: "", folderId: activeFolderId, created: TODAY, updatedAt: Date.now(), tags: [], attachments: [], icon: "📄" }, ...s.notes]
+      notes: [{ id, title: isAr ? "ملاحظة جديدة" : "New Note", html: "", folderId, created: TODAY, updatedAt: Date.now(), tags: [], attachments: [], icon: "📄" }, ...s.notes]
     }));
     setActive(id);
   };
 
-  const createFolder = () => {
-    const name = newFolderName.trim();
-    if (!name) return;
+  const createFolder = (parentId, name) => {
+    const finalName = (name || newFolderName).trim();
+    if (!finalName) return;
     const id = `fld_${Date.now()}`;
     updateStore(s => ({
       ...s,
-      folders: [...s.folders, { id, name, parentId: activeFolderId === ROOT_NOTES_FOLDER_ID ? null : activeFolderId, createdAt: TODAY }]
+      folders: [...s.folders, { id, name: finalName, parentId: parentId ?? null, createdAt: TODAY }]
     }));
     setNewFolderName("");
+    setShowNewFolderInput(false);
+    if (parentId) {
+      setExpandedFolders(prev => new Set([...prev, parentId]));
+    }
+  };
+
+  // --- Folder tree helpers ---
+
+  const countNotesInFolder = useCallback((folderId) => {
+    if (folderId === ROOT_NOTES_FOLDER_ID) return notesList.length;
+    const ids = collectFolderIds(folderId);
+    return notesList.filter(n => ids.has(n.folderId || ROOT_NOTES_FOLDER_ID)).length;
+  }, [notesList, folders]);
+
+  const toggleFolderExpand = (folderId, e) => {
+    if (e) e.stopPropagation();
+    setExpandedFolders(prev => {
+      const next = new Set(prev);
+      if (next.has(folderId)) next.delete(folderId);
+      else next.add(folderId);
+      return next;
+    });
+  };
+
+  const isDescendantOf = (folderId, potentialAncestorId) => {
+    if (folderId === potentialAncestorId) return true;
+    const ids = collectFolderIds(potentialAncestorId);
+    return ids.has(folderId);
+  };
+
+  const renameFolder = (folderId, newName) => {
+    if (!newName.trim()) { setRenamingFolderId(null); return; }
+    updateStore(s => ({
+      ...s,
+      folders: s.folders.map(f => f.id === folderId ? { ...f, name: newName.trim() } : f)
+    }));
+    setRenamingFolderId(null);
+  };
+
+  const addSubfolder = (parentId, name) => {
+    if (!name.trim()) { setCreatingSubfolderId(null); setCreatingSubfolderName(""); return; }
+    const id = `fld_${Date.now()}`;
+    updateStore(s => ({
+      ...s,
+      folders: [...s.folders, { id, name: name.trim(), parentId, createdAt: TODAY }]
+    }));
+    setCreatingSubfolderId(null);
+    setCreatingSubfolderName("");
+    setExpandedFolders(prev => new Set([...prev, parentId]));
+  };
+
+  const moveFolderTo = (folderId, newParentId) => {
+    if (folderId === newParentId) return;
+    if (folderId === ROOT_NOTES_FOLDER_ID) return;
+    if (isDescendantOf(newParentId, folderId)) return;
+    updateStore(s => ({
+      ...s,
+      folders: s.folders.map(f => f.id === folderId ? { ...f, parentId: newParentId === ROOT_NOTES_FOLDER_ID ? null : newParentId } : f)
+    }));
+    setMovingFolderId(null);
+    setContextMenuFolderId(null);
+  };
+
+  const deleteFolderAction = (folderId) => {
+    if (folderId === ROOT_NOTES_FOLDER_ID) return;
+    if (!window.confirm(isAr ? "حذف المجلد؟ سيتم نقل الملاحظات إلى 'كل الملاحظات'" : "Delete folder? Notes will be moved to 'All Notes'")) return;
+    const descendantIds = collectFolderIds(folderId);
+    updateStore(s => ({
+      ...s,
+      folders: s.folders.filter(f => !descendantIds.has(f.id) || f.id === ROOT_NOTES_FOLDER_ID),
+      notes: s.notes.map(n => descendantIds.has(n.folderId) ? { ...n, folderId: ROOT_NOTES_FOLDER_ID } : n)
+    }));
+    if (descendantIds.has(activeFolderId)) setActiveFolderId(ROOT_NOTES_FOLDER_ID);
+    setContextMenuFolderId(null);
   };
 
   const deleteNote = (id, e) => {
@@ -300,13 +401,100 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     ],
   }), []);
 
-  // --- RENDERING COMPONENTS ---
+  // --- Eligible folders for "Move to..." ---
+  const getEligibleMoveTargets = (folderId) => {
+    const descendantIds = collectFolderIds(folderId);
+    return folders.filter(f => f.id !== folderId && !descendantIds.has(f.id));
+  };
+
+  // --- RENDERING ---
+
+  const renderFolderContextMenu = (f) => {
+    if (contextMenuFolderId !== f.id) return null;
+
+    // "Move to..." sub-view
+    if (movingFolderId === f.id) {
+      const targets = getEligibleMoveTargets(f.id);
+      return (
+        <div className="folder-ctx-menu" onClick={e => e.stopPropagation()} style={{
+          position: "absolute", top: "100%", right: 0, zIndex: 9999, width: 200,
+          background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12,
+          boxShadow: "0 10px 40px rgba(0,0,0,0.6)", padding: 6, maxHeight: 220, overflowY: "auto"
+        }}>
+          <div style={{ fontSize: 11, color: bg.muted, padding: "4px 10px", fontWeight: 700, marginBottom: 2 }}>
+            {isAr ? "نقل إلى..." : "Move to..."}
+          </div>
+          <button onClick={() => { moveFolderTo(f.id, ROOT_NOTES_FOLDER_ID); }} style={{
+            width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
+            textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 6
+          }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+            🏛️ {isAr ? "كل الملاحظات" : "All Notes (Root)"}
+          </button>
+          {targets.filter(tf => tf.id !== ROOT_NOTES_FOLDER_ID).map(tf => (
+            <button key={tf.id} onClick={() => moveFolderTo(f.id, tf.id)} style={{
+              width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
+              textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 6
+            }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+              {tf.icon || "📁"} {tf.name}
+            </button>
+          ))}
+          <div style={{ borderTop: `1px solid ${bg.border}44`, marginTop: 4, paddingTop: 4 }}>
+            <button onClick={() => setMovingFolderId(null)} style={{
+              width: "100%", background: "transparent", border: "none", color: bg.muted, padding: "6px 10px",
+              textAlign: "center", cursor: "pointer", borderRadius: 8, fontSize: 12
+            }}>← {isAr ? "رجوع" : "Back"}</button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="folder-ctx-menu" onClick={e => e.stopPropagation()} style={{
+        position: "absolute", top: "100%", right: 0, zIndex: 9999, width: 180,
+        background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12,
+        boxShadow: "0 10px 40px rgba(0,0,0,0.6)", padding: 6
+      }}>
+        <button onClick={() => { setRenamingFolderId(f.id); setRenamingFolderName(f.name); setContextMenuFolderId(null); }} style={{
+          width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+        }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+          ✏️ {isAr ? "إعادة تسمية" : "Rename"}
+        </button>
+        <button onClick={() => { setCreatingSubfolderId(f.id); setCreatingSubfolderName(""); setContextMenuFolderId(null); setExpandedFolders(prev => new Set([...prev, f.id])); }} style={{
+          width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+        }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+          ➕ {isAr ? "مجلد فرعي" : "Add Subfolder"}
+        </button>
+        <button onClick={() => setMovingFolderId(f.id)} style={{
+          width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+        }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+          📁 {isAr ? "نقل إلى..." : "Move to..."}
+        </button>
+        <div style={{ borderTop: `1px solid ${bg.border}33`, margin: "4px 0" }} />
+        <button onClick={() => deleteFolderAction(f.id)} style={{
+          width: "100%", background: "transparent", border: "none", color: "#ef4444", padding: "8px 10px",
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+        }} onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.1)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+          🗑️ {isAr ? "حذف" : "Delete"}
+        </button>
+      </div>
+    );
+  };
 
   const renderFolderItem = (f, depth = 0) => {
     const isSelected = activeFolderId === f.id;
     const children = folderChildren(f.id);
+    const hasChildren = children.length > 0;
+    const isExpanded = expandedFolders.has(f.id);
+    const noteCount = countNotesInFolder(f.id);
+    const isRenaming = renamingFolderId === f.id;
+    const isCreatingSub = creatingSubfolderId === f.id;
+    const isRoot = f.id === ROOT_NOTES_FOLDER_ID;
+
     return (
-      <div key={f.id} style={{ marginLeft: depth * 12 }}>
+      <div key={f.id} style={{ marginLeft: depth * 14 }}>
         <div 
           onClick={() => setActiveFolderId(f.id)}
           onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.background = `${accent}33`; }}
@@ -318,40 +506,187 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
             if (noteId) patchNote(noteId, { folderId: f.id });
           }}
           style={{ 
-            display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 10, cursor: "pointer",
+            display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", borderRadius: 10, cursor: "pointer",
             background: isSelected ? `${accent}15` : "transparent",
             borderRight: isSelected ? `3px solid ${accent}` : "none",
             transition: "all 0.2s",
-            marginBottom: 2
+            marginBottom: 1,
+            position: "relative"
           }}
           onMouseEnter={e => !isSelected && (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
           onMouseLeave={e => !isSelected && (e.currentTarget.style.background = "transparent")}
         >
-          <span style={{ fontSize: 16, color: f.color || "#facc15" }}>
+          {/* Expand/Collapse toggle */}
+          {hasChildren ? (
+            <button onClick={(e) => toggleFolderExpand(f.id, e)} style={{
+              background: "transparent", border: "none", cursor: "pointer", padding: 0, width: 16, height: 16,
+              color: bg.muted, fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+            }}>
+              {isExpanded ? "▾" : "▸"}
+            </button>
+          ) : (
+            <span style={{ width: 16, flexShrink: 0 }} />
+          )}
+
+          {/* Icon */}
+          <span style={{ fontSize: 14, color: f.color || "#facc15", flexShrink: 0 }}>
             {f.icon || "📁"}
           </span>
-          <span style={{ flex: 1, fontSize: 13, fontWeight: isSelected ? 600 : 400, color: isSelected ? bg.text : bg.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {f.name}
-          </span>
-          <button onClick={(e) => { e.stopPropagation(); setEditingFolderId(f.id); setEditingFolderName(f.name); setEditingFolderIcon(f.icon||"📁"); setEditingFolderColor(f.color||""); }} style={{ opacity: isSelected ? 1 : 0, background: "transparent", border: "none", cursor: "pointer", fontSize: 12 }}>⚙️</button>
+
+          {/* Name or Rename Input */}
+          {isRenaming ? (
+            <input
+              autoFocus
+              value={renamingFolderName}
+              onChange={e => setRenamingFolderName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === "Enter") renameFolder(f.id, renamingFolderName);
+                if (e.key === "Escape") setRenamingFolderId(null);
+              }}
+              onBlur={() => renameFolder(f.id, renamingFolderName)}
+              onClick={e => e.stopPropagation()}
+              style={{
+                flex: 1, background: "rgba(0,0,0,0.3)", border: `1px solid ${accent}`, borderRadius: 6,
+                padding: "2px 6px", fontSize: 12, color: bg.text, outline: "none", minWidth: 0
+              }}
+            />
+          ) : (
+            <span style={{ flex: 1, fontSize: 12, fontWeight: isSelected ? 600 : 400, color: isSelected ? bg.text : bg.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {f.name}
+            </span>
+          )}
+
+          {/* Note count badge */}
+          {noteCount > 0 && !isRenaming && (
+            <span style={{
+              fontSize: 10, color: bg.muted, background: "rgba(255,255,255,0.06)", borderRadius: 10,
+              padding: "1px 6px", fontWeight: 600, flexShrink: 0
+            }}>
+              {noteCount}
+            </span>
+          )}
+
+          {/* Context menu button (not on root All Notes) */}
+          {!isRoot && !isRenaming && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setContextMenuFolderId(prev => prev === f.id ? null : f.id);
+                setMovingFolderId(null);
+              }}
+              style={{
+                opacity: isSelected || contextMenuFolderId === f.id ? 0.8 : 0,
+                background: "transparent", border: "none", cursor: "pointer", fontSize: 14, color: bg.muted,
+                padding: "0 2px", flexShrink: 0, transition: "opacity 0.2s"
+              }}
+              onMouseEnter={e => e.currentTarget.style.opacity = 1}
+            >
+              ⋯
+            </button>
+          )}
+
+          {/* Context menu dropdown */}
+          {renderFolderContextMenu(f)}
         </div>
-        {children.map(c => renderFolderItem(c, depth + 1))}
+
+        {/* Children (only if expanded) */}
+        {isExpanded && children.map(c => renderFolderItem(c, depth + 1))}
+
+        {/* Inline subfolder creation input */}
+        {isCreatingSub && isExpanded && (
+          <div style={{ marginLeft: (depth + 1) * 14 + 22, padding: "4px 0" }}>
+            <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+              <span style={{ fontSize: 12 }}>📁</span>
+              <input
+                autoFocus
+                value={creatingSubfolderName}
+                onChange={e => setCreatingSubfolderName(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") addSubfolder(f.id, creatingSubfolderName);
+                  if (e.key === "Escape") { setCreatingSubfolderId(null); setCreatingSubfolderName(""); }
+                }}
+                onBlur={() => { if (creatingSubfolderName.trim()) addSubfolder(f.id, creatingSubfolderName); else { setCreatingSubfolderId(null); setCreatingSubfolderName(""); } }}
+                placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
+                style={{
+                  flex: 1, background: "rgba(0,0,0,0.3)", border: `1px solid ${accent}`, borderRadius: 6,
+                  padding: "4px 8px", fontSize: 12, color: bg.text, outline: "none"
+                }}
+              />
+            </div>
+          </div>
+        )}
+        {isCreatingSub && !isExpanded && (
+          <div style={{ marginLeft: (depth + 1) * 14 + 22, padding: "4px 0" }}>
+            <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+              <span style={{ fontSize: 12 }}>📁</span>
+              <input
+                autoFocus
+                value={creatingSubfolderName}
+                onChange={e => setCreatingSubfolderName(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") addSubfolder(f.id, creatingSubfolderName);
+                  if (e.key === "Escape") { setCreatingSubfolderId(null); setCreatingSubfolderName(""); }
+                }}
+                onBlur={() => { if (creatingSubfolderName.trim()) addSubfolder(f.id, creatingSubfolderName); else { setCreatingSubfolderId(null); setCreatingSubfolderName(""); } }}
+                placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
+                style={{
+                  flex: 1, background: "rgba(0,0,0,0.3)", border: `1px solid ${accent}`, borderRadius: 6,
+                  padding: "4px 8px", fontSize: 12, color: bg.text, outline: "none"
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   };
 
   return (
-    <div style={{ display: "flex", height: "calc(100vh - 20px)", gap: 12, padding: 8, color: bg.text }}>
+    <div style={{ display: "flex", height: "calc(100vh - 120px)", width: "100%", gap: 12, padding: 8, color: bg.text, overflow: "hidden" }}>
       
       {/* COLUMN 1: FOLDERS TREE */}
       {!isSidebarCollapsed && (
-        <GlassPanel style={{ width: 240, display: "flex", flexDirection: "column", padding: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: accent, letterSpacing: 1.5 }}>STRIDE NOTES</div>
+        <GlassPanel style={{ width: 240, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: accent, letterSpacing: 1.5 }}>STRIDE NOTES</div>
             <button onClick={() => setIsSidebarCollapsed(true)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer" }}>←</button>
           </div>
 
-          <div className="custom-scrollbar" style={{ flex: 1, overflowY: "auto", marginBottom: 12 }}>
+          {/* + New Folder button */}
+          <button
+            onClick={() => setShowNewFolderInput(prev => !prev)}
+            style={{
+              width: "100%", background: showNewFolderInput ? `${accent}22` : "rgba(255,255,255,0.04)",
+              border: `1px dashed ${showNewFolderInput ? accent : bg.border + "55"}`, borderRadius: 10,
+              padding: "7px 10px", color: showNewFolderInput ? accent : bg.muted, cursor: "pointer",
+              fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 6,
+              marginBottom: 8, transition: "all 0.2s"
+            }}
+          >
+            <span style={{ fontSize: 14 }}>+</span> {isAr ? "مجلد جديد" : "New Folder"}
+          </button>
+
+          {/* Inline new folder input */}
+          {showNewFolderInput && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+              <input
+                autoFocus
+                value={newFolderName}
+                onChange={e => setNewFolderName(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") createFolder(null, newFolderName);
+                  if (e.key === "Escape") { setShowNewFolderInput(false); setNewFolderName(""); }
+                }}
+                placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
+                style={{ flex: 1, background: "rgba(0,0,0,0.2)", border: `1px solid ${accent}55`, borderRadius: 8, padding: "6px 10px", fontSize: 12, color: bg.text, outline: "none" }}
+              />
+              <button onClick={() => createFolder(null, newFolderName)} style={{ width: 30, background: accent, border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontWeight: 700, fontSize: 14 }}>✓</button>
+            </div>
+          )}
+
+          {/* Folder tree */}
+          <div className="custom-scrollbar" style={{ flex: 1, overflowY: "auto" }}>
+            {/* All Notes (root) */}
             <div 
               onClick={() => setActiveFolderId(ROOT_NOTES_FOLDER_ID)} 
               onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.background = `${accent}33`; }}
@@ -362,35 +697,41 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
                 const noteId = e.dataTransfer.getData("noteId");
                 if (noteId) patchNote(noteId, { folderId: ROOT_NOTES_FOLDER_ID });
               }}
-              style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 10, cursor: "pointer", background: activeFolderId === ROOT_NOTES_FOLDER_ID ? `${accent}15` : "transparent", marginBottom: 8, borderRight: activeFolderId === ROOT_NOTES_FOLDER_ID ? `3px solid ${accent}` : "none" }}
+              style={{
+                display: "flex", alignItems: "center", gap: 8, padding: "9px 10px", borderRadius: 10, cursor: "pointer",
+                background: activeFolderId === ROOT_NOTES_FOLDER_ID ? `${accent}15` : "transparent",
+                marginBottom: 4,
+                borderRight: activeFolderId === ROOT_NOTES_FOLDER_ID ? `3px solid ${accent}` : "none"
+              }}
+              onMouseEnter={e => activeFolderId !== ROOT_NOTES_FOLDER_ID && (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
+              onMouseLeave={e => activeFolderId !== ROOT_NOTES_FOLDER_ID && (e.currentTarget.style.background = "transparent")}
             >
-              <span>🏛️</span>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>{isAr ? "كل الملاحظات" : "All Notes"}</span>
+              <span style={{ width: 16 }} />
+              <span style={{ fontSize: 14 }}>🏛️</span>
+              <span style={{ fontSize: 12, fontWeight: 700, flex: 1 }}>{isAr ? "كل الملاحظات" : "All Notes"}</span>
+              <span style={{ fontSize: 10, color: bg.muted, background: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "1px 6px", fontWeight: 600 }}>
+                {notesList.length}
+              </span>
             </div>
-            {folderChildren(null).map(f => renderFolderItem(f))}
-          </div>
 
-          <div style={{ borderTop: `1px solid ${bg.border}33`, paddingTop: 12 }}>
-            <div style={{ display: "flex", gap: 6 }}>
-              <input value={newFolderName} onChange={e => setNewFolderName(e.target.value)} placeholder={isAr ? "مجلد جديد..." : "New folder..."} style={{ flex: 1, background: "rgba(0,0,0,0.2)", border: `1px solid ${bg.border}55`, borderRadius: 8, padding: "6px 10px", fontSize: 12, color: bg.text }} />
-              <button onClick={createFolder} style={{ width: 32, background: accent, border: "none", borderRadius: 8, color: "#fff", cursor: "pointer" }}>+</button>
-            </div>
+            {/* Top-level folders */}
+            {folderChildren(null).filter(f => f.id !== ROOT_NOTES_FOLDER_ID).map(f => renderFolderItem(f))}
           </div>
         </GlassPanel>
       )}
 
       {/* COLUMN 2: NOTES LIST */}
-      <GlassPanel style={{ width: 320, display: "flex", flexDirection: "column", padding: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+      <GlassPanel style={{ width: 280, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           {isSidebarCollapsed && <button onClick={() => setIsSidebarCollapsed(false)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", fontSize: 18 }}>→</button>}
           <div style={{ position: "relative", flex: 1 }}>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder={isAr ? "بحث..." : "Search..."} style={{ width: "100%", background: "rgba(0,0,0,0.2)", border: `1px solid ${bg.border}55`, borderRadius: 10, padding: "8px 10px 8px 32px", fontSize: 13, color: bg.text }} />
             <span style={{ position: "absolute", left: 10, top: 8, opacity: 0.5 }}>🔍</span>
           </div>
-          <button onClick={createNote} style={{ width: 34, height: 34, background: accent, border: "none", borderRadius: 10, color: "#fff", fontWeight: 800, cursor: "pointer", boxShadow: `0 4px 12px ${accent}44` }}>+</button>
+          <button onClick={createNote} style={{ width: 34, height: 34, background: accent, border: "none", borderRadius: 10, color: "#fff", fontWeight: 800, cursor: "pointer", boxShadow: `0 4px 12px ${accent}44`, flexShrink: 0 }}>+</button>
         </div>
 
-        <div className="custom-scrollbar" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="custom-scrollbar" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
           {filtered.length === 0 && <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "لا توجد ملاحظات" : "No notes found"}</div>}
           {filtered.map(n => {
             const isSelected = active === n.id;
@@ -408,7 +749,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
                   e.currentTarget.style.opacity = '1';
                 }}
                 style={{ 
-                  padding: 14, borderRadius: 14, cursor: "pointer", position: "relative",
+                  padding: 12, borderRadius: 12, cursor: "pointer", position: "relative",
                   background: isSelected ? "rgba(255,255,255,0.06)" : "transparent",
                   border: `1px solid ${isSelected ? `${accent}44` : "rgba(255,255,255,0.04)"}`,
                   boxShadow: isSelected ? `0 4px 20px rgba(0,0,0,0.2)` : "none",
@@ -419,11 +760,11 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                   <span style={{ fontSize: 16 }}>{n.icon || "📄"}</span>
-                  <div style={{ flex: 1, fontWeight: 700, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isSelected ? accent : bg.text }}>{n.title}</div>
+                  <div style={{ flex: 1, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isSelected ? accent : bg.text }}>{n.title}</div>
                   <button onClick={(e) => deleteNote(n.id, e)} style={{ opacity: isSelected ? 0.6 : 0, background: "transparent", border: "none", color: "#ef4444", cursor: "pointer" }}>×</button>
                 </div>
-                <div style={{ fontSize: 12, color: bg.muted, lineHeight: 1.4, height: 34, overflow: "hidden" }}>{snippet || "..."}</div>
-                <div style={{ fontSize: 10, color: bg.muted, marginTop: 8, textAlign: isAr ? "left" : "right", opacity: 0.5 }}>{n.created}</div>
+                <div style={{ fontSize: 11, color: bg.muted, lineHeight: 1.4, height: 30, overflow: "hidden" }}>{snippet || "..."}</div>
+                <div style={{ fontSize: 10, color: bg.muted, marginTop: 6, textAlign: isAr ? "left" : "right", opacity: 0.5 }}>{n.created}</div>
               </div>
             );
           })}
@@ -431,23 +772,23 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       </GlassPanel>
 
       {/* COLUMN 3: EDITOR */}
-      <GlassPanel style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <GlassPanel style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
         {activeNote ? (
           <>
-            <div style={{ padding: "16px 20px", borderBottom: `1px solid ${bg.border}33`, display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.01)" }}>
+            <div style={{ padding: "12px 20px", borderBottom: `1px solid ${bg.border}33`, display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.01)", flexShrink: 0 }}>
               <div 
                 onClick={() => {}} 
-                style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, cursor: "pointer" }}
+                style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, cursor: "pointer", flexShrink: 0 }}
               >
                 {activeNote.icon}
               </div>
               <input 
                 value={activeNote.title} 
                 onChange={e => patchNote(activeNote.id, { title: e.target.value })} 
-                style={{ flex: 1, background: "transparent", border: "none", fontSize: 22, fontWeight: 800, color: bg.text, outline: "none" }} 
+                style={{ flex: 1, background: "transparent", border: "none", fontSize: 20, fontWeight: 800, color: bg.text, outline: "none", minWidth: 0 }} 
               />
               
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
                 <button onClick={() => handleAIAction("Summarize key points in professional Arabic with bullets.", "📝 Summary")} disabled={isAiLoading} style={{ background: "linear-gradient(135deg, #a855f7, #ec4899)", border: "none", borderRadius: 10, padding: "8px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", opacity: isAiLoading ? 0.6 : 1 }}>✨ {isAr ? "تلخيص" : "Summary"}</button>
                 <button onClick={() => handleAIAction("Organize this note professionally using HTML headings and clean structure in Arabic.", "✨ Cleaned")} disabled={isAiLoading} style={{ background: "linear-gradient(135deg, #3b82f6, #06b6d4)", border: "none", borderRadius: 10, padding: "8px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", opacity: isAiLoading ? 0.6 : 1 }}>🪄 {isAr ? "تحسين" : "Logic"}</button>
                 <div style={{ position: "relative" }}>
@@ -466,14 +807,15 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
               </div>
             </div>
 
-            <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
+            {/* Editor area - fills remaining space */}
+            <div className="notes-editor-wrap" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%" }}>
               <ReactQuill 
                 ref={editorRef} 
                 theme="snow" 
                 value={localContent} 
                 onChange={handleEditorChange} 
                 modules={modules} 
-                style={{ height: "calc(100% - 50px)", color: bg.text }} 
+                style={{ flex: 1, display: "flex", flexDirection: "column", color: bg.text }} 
               />
             </div>
           </>
@@ -532,13 +874,16 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
 
       {/* --- Styles --- */}
       <style>{`
-        .ql-toolbar.ql-snow { border: none !important; background: rgba(0,0,0,0.1) !important; border-radius: 8px !important; margin-bottom: 8px !important; }
-        .ql-container.ql-snow { border: none !important; font-family: inherit !important; font-size: 16px !important; line-height: 1.8 !important; }
+        .ql-toolbar.ql-snow { border: none !important; background: rgba(0,0,0,0.1) !important; border-radius: 8px !important; margin: 8px 0 !important; flex-shrink: 0 !important; }
+        .ql-container.ql-snow { border: none !important; font-family: inherit !important; font-size: 16px !important; line-height: 1.8 !important; flex: 1 !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+        .ql-editor { flex: 1 !important; overflow-y: auto !important; }
+        .notes-editor-wrap .quill { display: flex !important; flex-direction: column !important; height: 100% !important; }
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: ${accent}88; }
-      `}</style>
+      `}
+      </style>
 
     </div>
   );

@@ -1,0 +1,966 @@
+import { useState, useEffect, useRef, useMemo } from "react";
+import { useStorage } from "./useStorage";
+import { useGoogleAuth } from "../auth/useGoogleAuth";
+import { useCloudSync } from "./useCloudSync";
+import { toDateKey, reorderByIds } from "../utils/helpers";
+import { flattenSubtasks } from "../utils/subtasks";
+
+export function useAppState({
+  ROOT_MY_LIFE_ID,
+  ROOT_MY_LIFE_NAME,
+  ROOT_CONTENT_FOLDER_ID,
+  ROOT_CONTENT_FOLDER_NAME,
+  GRAPH_SETTINGS_DEFAULT,
+  CORE_FOLDER_PAGES_DEFAULT,
+  PAGE_TYPES,
+  TODAY,
+  COURSES_BASE,
+  HABITS_BASE,
+  THEMES,
+  ACCENTS,
+  FONTS,
+  DEFAULT_ICONS,
+  ICON_POOL,
+  T,
+}) {
+  const { user, loading: authLoading, error: authError, configured, signIn, logout } = useGoogleAuth();
+  const isDemoMode = !configured;
+  const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
+  const [settings, setSettings, sL] = useStorage("mlpv4_settings", {
+    lang: "en",
+    theme: "midnight",
+    accent: "blue",
+    bgStyle: "circuit",
+    font: "system",
+    iconMode: "specific",
+    sideNavPosition: "left",
+    bottomNavOrder: ["today", "tasks", "habits", "settings", "more", "notes", "stats", "graph"],
+    bottomNavVisible: ["today", "tasks", "habits", "settings", "more"],
+    sideNavOrder: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
+    sideNavVisible: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
+    railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
+    railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
+    profileDisplayName: "",
+    profileAvatarUrl: "",
+    profileGender: "",
+    customBackgrounds: [],
+    notifyChannel: "notification",
+    notifySound: "tick",
+    pomodoroSound: "focus",
+  });
+  const [icons, setIcons, iL] = useStorage("mlpv4_icons", DEFAULT_ICONS);
+  const [iconLibrary, setIconLibrary, ilL] = useStorage("mlpv4_icon_library", ICON_POOL);
+  const [courseDefs, setCourseDefs, cdL] = useStorage("mlpv5_course_defs", COURSES_BASE);
+  const [habitDefs, setHabitDefs, hdL] = useStorage("mlpv5_habit_defs", HABITS_BASE);
+  const [folders, setFolders, fdL] = useStorage("mlpv4_folders", [
+    { id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null },
+    { id: ROOT_CONTENT_FOLDER_ID, name: ROOT_CONTENT_FOLDER_NAME, color: "#f59e0b", parentId: ROOT_MY_LIFE_ID },
+  ]);
+  const [tasks, setTasks, tkL] = useStorage("mlpv4_tasks", []);
+  const [customFilters, setCustomFilters] = useStorage("mlpv4_custom_filters", []);
+  const [customTags, setCustomTags] = useStorage("mlpv4_custom_tags", []);
+  const [graphSettings, setGraphSettings, gsL] = useStorage("mlpv4_graph_settings", GRAPH_SETTINGS_DEFAULT);
+  const [progress, setProgress, pL] = useStorage("mlpv4_prog", {});
+  const [subProg, setSubProg, spL] = useStorage("mlpv4_sub", {});
+  const [habits, setHabits, hL] = useStorage("mlpv4_hab", {});
+  const [habHist, setHabHist] = useStorage("mlpv4_hist", {});
+  const [notes, setNotes] = useStorage("mlpv4_notes", []);
+  const noteCount = Array.isArray(notes) ? notes.length : Array.isArray(notes?.notes) ? notes.notes.length : 0;
+
+  useEffect(() => {
+    if (notes == null) {
+      setNotes([]);
+      return;
+    }
+    if (Array.isArray(notes)) return;
+    if (notes && typeof notes === "object" && Array.isArray(notes.notes) && Array.isArray(notes.folders)) return;
+    if (notes && typeof notes === "object" && Array.isArray(notes.notes)) {
+      setNotes({
+        ...notes,
+        version: 2,
+        folders: [{ id: "notes_root", name: "All Notes", parentId: null, createdAt: TODAY }],
+      });
+      return;
+    }
+    setNotes([]);
+  }, [notes, setNotes, TODAY]);
+
+  const [notificationLog, setNotificationLog] = useStorage("mlpv4_notification_log", []);
+  const pushNotificationEntry = (entry) => {
+    if (!entry) return;
+    setNotificationLog(prev => [entry, ...(prev || [])].slice(0, 300));
+  };
+  const markNotificationsRead = () => {
+    setNotificationLog(prev => (prev || []).map(item => item.readAt ? item : { ...item, readAt: Date.now() }));
+  };
+  const [coreFolderPages, setCoreFolderPages, cfpL] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
+  const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", [
+    { id: "courses", name: "Courses", nameAr: "الكورسات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
+    { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }
+  ]);
+  const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
+  const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
+  const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
+  const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 900 : false);
+  const [leftSidebarW, setLeftSidebarW] = useStorage("mlpv4_left_sidebar_w", 220);
+  const [rightSidebarW, setRightSidebarW] = useStorage("mlpv4_right_sidebar_w", 320);
+  const resizeLRef = useRef(null);
+  const resizeRRef = useRef(null);
+  const [isResizing, setIsResizing] = useState(false);
+
+  const [tab, setTab] = useState("today");
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [todayFocusDate, setTodayFocusDate] = useState(() => toDateKey());
+  const [liveTodayKey, setLiveTodayKey] = useState(() => toDateKey());
+  const [isNavEditMode, setIsNavEditMode] = useState(false);
+  const navLongPressTimerRef = useRef(null);
+  const [dayCenterTick, setDayCenterTick] = useState(0);
+  const [todayOpen, setTodayOpen] = useState({ timeline: true, habits: true, study: true });
+  const [expandedTodayTaskId, setExpandedTodayTaskId] = useState(null);
+  const [dragTodayTaskId, setDragTodayTaskId] = useState(null);
+  const [folderSidebarOpen, setFolderSidebarOpen] = useState(false);
+  const [activeFolderId, setActiveFolderId] = useState(ROOT_MY_LIFE_ID);
+  const [folderCollapsed, setFolderCollapsed] = useState({});
+  const [editingFolderId, setEditingFolderId] = useState(null);
+  const [editingFolderName, setEditingFolderName] = useState("");
+  const [addingChildForId, setAddingChildForId] = useState(null);
+  const [newChildFolderName, setNewChildFolderName] = useState("");
+  const [newRootFolderName, setNewRootFolderName] = useState("");
+  const [sidebarAddingFolder, setSidebarAddingFolder] = useState(null); // null | parentId for inline add
+  const [sidebarNewFolderName, setSidebarNewFolderName] = useState("");
+  const [sidebarFolderCollapsed, setSidebarFolderCollapsed] = useState({});
+  const [addingFilter, setAddingFilter] = useState(false);
+  const [newFilterName, setNewFilterName] = useState("");
+  const [newFilterPreset, setNewFilterPreset] = useState("daily_focus");
+  const [editingFilterId, setEditingFilterId] = useState(null);
+  const [editingFilterName, setEditingFilterName] = useState("");
+  const [addingTag, setAddingTag] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
+  const [editingTagId, setEditingTagId] = useState(null);
+  const [editingTagName, setEditingTagName] = useState("");
+  const [sidebarTaskTitle, setSidebarTaskTitle] = useState("");
+  const [sidebarTaskSubInput, setSidebarTaskSubInput] = useState("");
+  const [sidebarHabitName, setSidebarHabitName] = useState("");
+  const [sidebarCourseName, setSidebarCourseName] = useState("");
+  const [folderSwipePage, setFolderSwipePage] = useState("habits");
+  const [activeFolderPageId, setActiveFolderPageId] = useState("tasks");
+  const [sidebarAddingPage, setSidebarAddingPage] = useState(null);
+  const [newFolderPageName, setNewFolderPageName] = useState("");
+  const [editingPageId, setEditingPageId] = useState(null);
+  const [editingPageName, setEditingPageName] = useState("");
+  const [editingCourseId, setEditingCourseId] = useState(null);
+  const [editingCourseName, setEditingCourseName] = useState("");
+  const [editingHabitId, setEditingHabitId] = useState(null);
+  const [editingHabitName, setEditingHabitName] = useState("");
+  const [habitEditorId, setHabitEditorId] = useState(null);
+  const [habitEditorDraft, setHabitEditorDraft] = useState({ name: "", targetDays: 7, color: "#10b981", iconKey: "" });
+  const [editingSessionRef, setEditingSessionRef] = useState(null);
+  const [editingSessionName, setEditingSessionName] = useState("");
+  const [editingSubtaskRef, setEditingSubtaskRef] = useState(null);
+  const [editingSubtaskName, setEditingSubtaskName] = useState("");
+  const [newCourseInlineName, setNewCourseInlineName] = useState("");
+  const [newHabitInlineName, setNewHabitInlineName] = useState("");
+  const [habitMenuId, setHabitMenuId] = useState(null);
+  const [taskCtxMenu, setTaskCtxMenu] = useState(null);
+  const [taskCtxSubMenu, setTaskCtxSubMenu] = useState(null);
+  const [taskCtxCal, setTaskCtxCal] = useState(false);
+  const [taskCtxCalMonth, setTaskCtxCalMonth] = useState(() => new Date());
+  const [taskCtxConfirm, setTaskCtxConfirm] = useState(null);
+  const [taskCtxCalMode, setTaskCtxCalMode] = useState(null);
+  const [courseCtxMenu, setCourseCtxMenu] = useState(null);
+  const [courseCtxMode, setCourseCtxMode] = useState(null);
+  const [courseCtxInput, setCourseCtxInput] = useState("");
+  const [courseCtxCal, setCourseCtxCal] = useState(false);
+  const [courseCtxCalMonth, setCourseCtxCalMonth] = useState(() => new Date());
+  const [courseCtxCalMode, setCourseCtxCalMode] = useState(null);
+  const [sessionCtxMenu, setSessionCtxMenu] = useState(null);
+  const [sessionCtxMode, setSessionCtxMode] = useState(null);
+  const [sidebarSelection, setSidebarSelection] = useState({ type: null, id: null });
+  const [openSubtaskId, setOpenSubtaskId] = useState(null);
+  const [sidebarCourseExpSession, setSidebarCourseExpSession] = useState(null);
+  const [sidebarCourseNewSubInput, setSidebarCourseNewSubInput] = useState("");
+  const [sidebarCourseNewSessionInput, setSidebarCourseNewSessionInput] = useState("");
+  const [pomodoroActive, setPomodoroActive] = useState(false);
+  const [pomodoroEnd, setPomodoroEnd] = useState(null);
+  const [pomodoroSec, setPomodoroSec] = useState(0);
+  const [pomodoroTaskId, setPomodoroTaskId] = useState(null);
+  const [taskBoardPreset, setTaskBoardPreset] = useState(null);
+  const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
+  const [folderPageItemInput, setFolderPageItemInput] = useState("");
+  const [expSubtaskTaskId, setExpSubtaskTaskId] = useState(null);
+  const [expC, setExpC] = useState(null);
+  const [expS, setExpS] = useState(null);
+  const dndSessRef = useRef(null);
+  const dndSubRef = useRef(null);
+  const dndCourseRef = useRef(null);
+  const [dndOver, setDndOver] = useState(null);
+
+  const [editingCourseSubKey, setEditingCourseSubKey] = useState(null);
+  const [editingCourseSubTitle, setEditingCourseSubTitle] = useState("");
+  const [viewingCourseSubKey, setViewingCourseSubKey] = useState(null);
+  const [viewingCourseSubNote, setViewingCourseSubNote] = useState("");
+  const [editingPanelTitle, setEditingPanelTitle] = useState(false);
+  const [panelTitleDraft, setPanelTitleDraft] = useState("");
+  const [newSubSubInput, setNewSubSubInput] = useState("");
+  const [settingsPreferredTab, setSettingsPreferredTab] = useState("appearance");
+  const [iconTarget, setIconTarget] = useState(null);
+  const [gentleTaskNotice, setGentleTaskNotice] = useState("");
+  const [railDragId, setRailDragId] = useState(null);
+  const [bgParallaxOffset, setBgParallaxOffset] = useState(0);
+  const [railGhostPos, setRailGhostPos] = useState({ x: 0, y: 0 });
+  const habitSwipeStartRef = useRef(null);
+  const railPressTimerRef = useRef(null);
+  const suppressRailClickRef = useRef(false);
+  const longPressTimerRef = useRef(null);
+  const dayStripRef = useRef(null);
+  const dayDragRef = useRef({ active: false, startX: 0, scrollLeft: 0, moved: false });
+  const suppressDayClickRef = useRef(false);
+  const didCenterDayRef = useRef(false);
+  const cleanedLegacyDefaultsRef = useRef(false);
+
+  const focusDateObj = useMemo(() => new Date(`${todayFocusDate}T00:00:00`), [todayFocusDate]);
+  const focusMonthLabel = useMemo(() => {
+    if (Number.isNaN(focusDateObj.getTime())) return "";
+    return focusDateObj.toLocaleDateString(settings.lang === "ar" ? "ar-EG" : "en-US", { month: "long", year: "numeric" });
+  }, [focusDateObj, settings.lang]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => setIsMobile(window.innerWidth < 900);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onScroll = () => {
+      if (tab !== "today") { setBgParallaxOffset(0); return; }
+      setBgParallaxOffset(Math.min(48, window.scrollY * 0.14));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [tab]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPointerUp = () => {
+      clearTimeout(railPressTimerRef.current);
+      railPressTimerRef.current = null;
+      setRailDragId(null);
+    };
+    const onPointerMove = (e) => { if (railDragId) setRailGhostPos({ x: e.clientX, y: e.clientY }); };
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointermove", onPointerMove);
+    return () => {
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointermove", onPointerMove);
+    };
+  }, [railDragId]);
+
+  useEffect(() => {
+    let timerId;
+    const syncDay = () => {
+      const nextKey = toDateKey();
+      setLiveTodayKey(prev => {
+        if (prev === nextKey) return prev;
+        didCenterDayRef.current = false;
+        setTodayFocusDate(nextKey);
+        return nextKey;
+      });
+    };
+    const schedule = () => {
+      const now = new Date();
+      const nextMidnight = new Date(now);
+      nextMidnight.setHours(24, 0, 0, 20);
+      const wait = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      timerId = setTimeout(() => {
+        syncDay();
+        schedule();
+      }, wait);
+    };
+    schedule();
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      syncDay();
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearTimeout(timerId);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  const loaded = sL && iL && ilL && cdL && hdL && fdL && tkL && gsL && pL && spL && hL && fpL && fpiL && rL && cfpL;
+
+  const bg = THEMES[settings.theme || "midnight"] || THEMES.midnight;
+  const accentObj = ACCENTS.find(a => a.id === (settings.accent || "blue")) || ACCENTS[0];
+  const accent = accentObj.color;
+  const fontStyle = FONTS.find(f => f.id === settings.font)?.style || "system-ui,sans-serif";
+  const t = T[settings.lang || "en"] || T.en;
+  const isRTL = settings.lang === "ar";
+
+  const folderChildrenMap = useMemo(() => {
+    const map = new Map();
+    (folders || []).forEach((folder) => {
+      const pid = folder.parentId ?? null;
+      if (!map.has(pid)) map.set(pid, []);
+      map.get(pid).push(folder);
+    });
+    return map;
+  }, [folders]);
+
+  const collectFolderScopeIds = (rootId) => {
+    if (!rootId || rootId === "all") return null;
+    const stack = [rootId];
+    const seen = new Set();
+    while (stack.length) {
+      const id = stack.pop();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      (folderChildrenMap.get(id) || []).forEach((child) => stack.push(child.id));
+    }
+    return seen;
+  };
+
+  const activeFolderScope = collectFolderScopeIds(activeFolderId);
+
+  const HABITS = (habitDefs || [])
+    .filter(h => h.id !== "recovery")
+    .map(h => ({
+      ...h,
+      folderId: h.folderId || ROOT_MY_LIFE_ID,
+      targetDays: Number(h.targetDays) || 7,
+      name: settings.lang === "ar" ? h.nameAr : h.nameEn,
+    }));
+  const COURSES = (courseDefs || []).map(c => ({
+    ...c,
+    folderId: c.folderId || ROOT_MY_LIFE_ID,
+    name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),
+  }));
+  const visibleCoursesForFolder = COURSES.filter(c => {
+    if (!activeFolderScope) return true;
+    if (activeFolderId === "today" && !c.locked) return true;
+    return activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID);
+  });
+  const iconMode = settings.iconMode || "specific";
+  const getCourseIcon = (key) => iconMode === "generic" ? (icons.course_generic || "📘") : (icons[key] || icons.course_generic || "📘");
+  const getHabitIcon = (key) => iconMode === "generic" ? (icons.habit_generic || "✅") : (icons[key] || icons.habit_generic || "✅");
+
+  const NAV_CATALOG = [
+    { id: "today", label: t.today, ik: "tab_today" },
+    { id: "tasks", label: t.tasks, ik: "tab_tasks" },
+    { id: "habits", label: t.habits, ik: "tab_habits" },
+    { id: "courses", label: settings.lang === "ar" ? "كورسات" : "Courses", ik: "tab_courses" },
+    { id: "notes", label: t.notes, ik: "tab_notes" },
+    { id: "stats", label: t.stats, ik: "tab_stats" },
+    { id: "graph", label: t.graph, ik: "tab_graph" },
+    { id: "settings", label: t.settings, ik: "tab_settings" },
+    { id: "more", label: settings.lang === "ar" ? "المزيد" : "More", ik: "tab_graph" },
+  ];
+  const NAV_CATALOG_IDS = NAV_CATALOG.map(x => x.id);
+  const normalizeOrder = (order, fallback) => {
+    const raw = Array.isArray(order) ? order : [];
+    const cleaned = raw.filter(id => NAV_CATALOG_IDS.includes(id));
+    const unique = [...new Set(cleaned)];
+    const finalOrder = unique.length ? unique : [...fallback];
+    NAV_CATALOG_IDS.forEach(id => { if (!finalOrder.includes(id)) finalOrder.push(id); });
+    return finalOrder;
+  };
+
+  const bottomFallback = ["today", "tasks", "habits", "courses", "settings", "more", "notes", "stats", "graph"];
+  const sideFallback = ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings", "more"];
+  const bottomNavOrder = normalizeOrder(settings.bottomNavOrder, bottomFallback);
+  const sideNavOrder = normalizeOrder(settings.sideNavOrder, sideFallback);
+  const normalizeVisible = (visible, order, fallback) => {
+    const raw = Array.isArray(visible) ? visible : [];
+    const filtered = [...new Set(raw.filter(id => NAV_CATALOG_IDS.includes(id)))];
+    if (filtered.length) return filtered;
+    return fallback.filter(id => order.includes(id));
+  };
+  const bottomNavVisible = normalizeVisible(settings.bottomNavVisible, bottomNavOrder, ["today", "tasks", "habits", "settings", "more"]);
+  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "notes", "stats", "graph", "settings"]);
+  const sideNavPosition = settings.sideNavPosition === "right" ? "right" : "left";
+
+  const RAIL_CATALOG = [
+    { id: "tasks", label: t.tasks, icon: "tasks", action: "tasks" },
+    { id: "today", label: t.today, icon: "today", action: "today" },
+    { id: "courses", label: settings.lang === "ar" ? "كورسات" : "Courses", icon: "courses", action: "courses" },
+    { id: "calendar", label: settings.lang === "ar" ? "التقويم" : "Calendar", icon: "calendar", action: "calendar" },
+    { id: "next7", label: settings.lang === "ar" ? "7 أيام" : "Next 7", icon: "smartlist", action: "next7" },
+    { id: "notes", label: t.notes, icon: "notes", action: "notes" },
+    { id: "pomodoro", label: t.pomodoroTitle, icon: "datetime", action: "pomodoro" },
+    { id: "settings", label: t.settings, icon: "settings", action: "settings" },
+  ];
+  const RAIL_IDS = RAIL_CATALOG.map(x => x.id);
+  const normalizeRail = (input, fallback) => {
+    const raw = Array.isArray(input) ? input : [];
+    const filtered = [...new Set(raw.filter(id => RAIL_IDS.includes(id)))];
+    const next = filtered.length ? filtered : [...fallback];
+    RAIL_IDS.forEach(id => { if (!next.includes(id)) next.push(id); });
+    return next;
+  };
+  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "courses", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "courses", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
+
+  const APP_ORDERED_BOTTOM = (bottomNavOrder || []).map(id => NAV_CATALOG.find(x => x.id === id)).filter(Boolean);
+
+  const PRIMARY_TABS = bottomNavOrder
+    .filter(id => bottomNavVisible.includes(id))
+    .map(id => NAV_CATALOG.find(item => item.id === id))
+    .filter(Boolean);
+  const bottomNavNeedsScroll = PRIMARY_TABS.length > 5;
+  const desktopSideTabs = sideNavOrder
+    .filter(id => sideNavVisible.includes(id))
+    .map(id => NAV_CATALOG.find(item => item.id === id))
+    .filter(Boolean);
+  const MORE_TABS = ["graph", "notes", "stats"];
+
+  const todayH = habits[TODAY] || {};
+  const focusDayHabits = habits[todayFocusDate] || {};
+  const visibleHabitsForFolder = HABITS.filter(h => !activeFolderScope || activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID));
+  const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
+  const visibleTodayHabits = visibleHabitsForFolder;
+  const selectedTaskForSidebar = sidebarSelection.type === "task" ? (tasks || []).find(x => x.id === sidebarSelection.id) : null;
+  const selectedHabitForSidebar = sidebarSelection.type === "habit" ? HABITS.find(x => x.id === sidebarSelection.id) : null;
+  const selectedGenericItemForSidebar = useMemo(() => {
+    if (sidebarSelection.type !== "course" && sidebarSelection.type !== "page_item") return null;
+    const isCourse = sidebarSelection.type === "course";
+    const itemId = isCourse ? sidebarSelection.courseId : sidebarSelection.itemId;
+
+    let item = null;
+    if (isCourse) {
+      item = (COURSES || []).find(c => c.id === itemId);
+    } else {
+      Object.values(folderPageItems || {}).forEach(list => {
+        const found = (list || []).find(x => x.id === itemId);
+        if (found) item = found;
+      });
+    }
+
+    if (!item) return null;
+
+    const cid = item.id;
+    const rawIdx = Number.isInteger(sidebarSelection.sessionIndex) ? sidebarSelection.sessionIndex : (isCourse ? (progress[cid] || 0) : 0);
+    const sessions = item.sessions || [];
+    const sessionIndex = Math.max(0, Math.min(rawIdx, Math.max(sessions.length - 1, 0)));
+    const session = sessions[sessionIndex] || null;
+    const leavesFlat = session ? flattenSubtasks(session.subs) : [];
+
+    let doneCount = 0;
+    if (isCourse) {
+      doneCount = subProg[`${cid}_${sessionIndex}`] || 0;
+    } else {
+      doneCount = leavesFlat.filter(l => l.done).length;
+    }
+
+    const leafIndex = Number.isInteger(sidebarSelection.leafIndex) ? sidebarSelection.leafIndex : null;
+    const activeLeaf = leafIndex != null ? leavesFlat[leafIndex] : null;
+
+    return { item, course: item, type: sidebarSelection.type, isCourse, sessionIndex, session, leaves: leavesFlat, doneCount, activeLeaf, leafIndex };
+  }, [sidebarSelection, COURSES, folderPageItems, progress, subProg]);
+
+  const selectedCourseForSidebar = selectedGenericItemForSidebar;
+  const habDone = visibleTodayHabits.filter(h => focusDayHabits[h.id]).length;
+  const statusOf = (task) => task?.status || (task?.done ? "done" : "open");
+  const tasksToday = (tasks || []).filter(x => x.dueDate === TODAY && statusOf(x) === "open").length;
+  const todayDateKey = liveTodayKey;
+  const quickPanelDate = tab === "today" ? todayFocusDate : todayDateKey;
+  const quickPanelDateLabel = (tab === "today" && todayFocusDate !== todayDateKey)
+    ? (settings.lang === "ar" ? "اليوم المختار" : "Selected day")
+    : (settings.lang === "ar" ? "اليوم" : "Today");
+  const profileName = (settings.profileDisplayName || "").trim() || user?.displayName || "M";
+  const userPhoto = (settings.profileAvatarUrl || "").trim() || ((user && user.photoURL) || "");
+  const next7DateKey = toDateKey(new Date(Date.now() + 7 * 86400000));
+  const allOpenTasks = (tasks || []).filter(x => statusOf(x) === "open");
+  const todayOpenCount = allOpenTasks.filter(x => x.dueDate === todayDateKey).length;
+  const next7OpenCount = allOpenTasks.filter(x => x.dueDate && x.dueDate >= todayDateKey && x.dueDate <= next7DateKey).length;
+  const inboxOpenCount = allOpenTasks.filter(x => (x.folderId || ROOT_MY_LIFE_ID) === ROOT_MY_LIFE_ID).length;
+  const summaryCount = (tasks || []).length;
+  const dailyFocusCount = allOpenTasks.filter(task => task.dueDate === todayDateKey || task.repeat === "daily" || task.repeat === "weekdays").length;
+  const overdueOpenCount = allOpenTasks.filter(task => task.dueDate && task.dueDate < todayDateKey).length;
+  const unreadNotices = (notificationLog || []).filter(n => !n.readAt).length;
+
+  useEffect(() => {
+    if (sidebarSelection.type === "task" && sidebarSelection.id && !selectedTaskForSidebar) {
+      setSidebarSelection({ type: null, id: null });
+    }
+  }, [sidebarSelection, selectedTaskForSidebar]);
+
+  useEffect(() => {
+    if (sidebarSelection.type === "habit" && sidebarSelection.id && !selectedHabitForSidebar) {
+      setSidebarSelection({ type: null, id: null });
+    }
+  }, [sidebarSelection, selectedHabitForSidebar]);
+
+  useEffect(() => {
+    if (sidebarSelection.type === "course" && sidebarSelection.courseId && !selectedCourseForSidebar) {
+      setSidebarSelection({ type: null, id: null });
+    }
+  }, [sidebarSelection, selectedCourseForSidebar]);
+
+  useEffect(() => {
+    if (!pomodoroActive || !pomodoroEnd) return;
+    const iv = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((pomodoroEnd - Date.now()) / 1000));
+      setPomodoroSec(remaining);
+      if (remaining <= 0) {
+        clearInterval(iv);
+        setPomodoroActive(false);
+        setPomodoroEnd(null);
+        setPomodoroSec(0);
+        const didComplete = window.confirm(settings.lang === "ar" ? "هل أكملت هذه المهمة؟" : "Did you complete this task?");
+        if (didComplete && pomodoroTaskId) {
+          setTasks(prev => (prev || []).map(t => t.id === pomodoroTaskId ? { ...t, done: true, completedAt: Date.now(), completedOn: todayDateKey } : t));
+        }
+        setPomodoroTaskId(null);
+      }
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [pomodoroActive, pomodoroEnd, pomodoroTaskId, settings.lang, todayDateKey, setTasks]);
+
+  useEffect(() => {
+    if (sidebarSelection.type !== "task") { /* Sidebar input clearing moved to component logic */ }
+  }, [sidebarSelection]);
+
+  const todayStart = useMemo(() => {
+    const d = new Date(`${todayDateKey}T00:00:00`);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, [todayDateKey]);
+  const yesterdayDateKey = toDateKey(new Date(todayStart.getTime() - 86400000));
+  const tomorrowDateKey = toDateKey(new Date(todayStart.getTime() + 86400000));
+
+  const dayStrip = Array.from({ length: 1441 }, (_, i) => {
+    const d = new Date(todayStart);
+    d.setDate(d.getDate() + (i - 720));
+    const iso = toDateKey(d);
+    const isTodayDay = iso === todayDateKey;
+    const isYesterday = iso === yesterdayDateKey;
+    const isTomorrow = iso === tomorrowDateKey;
+    let label = d.toLocaleDateString(settings.lang === "ar" ? "ar-EG" : "en-US", { weekday: "short" });
+    if (settings.lang === "ar") {
+      if (isYesterday) label = "أمس";
+      if (isTodayDay) label = "اليوم";
+      if (isTomorrow) label = "غدًا";
+    } else {
+      if (isYesterday) label = "Yesterday";
+      if (isTodayDay) label = "Today";
+      if (isTomorrow) label = "Tomorrow";
+    }
+    return { iso, day: d.getDate(), label, isTodayDay };
+  });
+
+  useEffect(() => {
+    if (tab !== "today" || !todayOpen.timeline || !dayStripRef.current) return;
+    const scroller = dayStripRef.current;
+    const centerTarget = () => {
+      const target = scroller.querySelector(`[data-day-iso="${todayFocusDate}"]`);
+      if (!target) return;
+      const targetCenter = target.offsetLeft + (target.offsetWidth / 2);
+      const rawLeft = targetCenter - (scroller.clientWidth / 2);
+      const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const nextLeft = Math.max(0, Math.min(rawLeft, maxLeft));
+      scroller.scrollTo({
+        left: nextLeft,
+        behavior: didCenterDayRef.current ? "smooth" : "auto",
+      });
+      didCenterDayRef.current = true;
+    };
+    const rafId = requestAnimationFrame(centerTarget);
+    const retryId = setTimeout(centerTarget, 60);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(retryId);
+    };
+  }, [tab, todayFocusDate, todayDateKey, dayStrip.length, todayOpen.timeline, dayCenterTick]);
+
+  useEffect(() => {
+    if (tab !== "today") return;
+    didCenterDayRef.current = false;
+    setTodayFocusDate(todayDateKey);
+    setDayCenterTick(v => v + 1);
+  }, [tab, todayDateKey]);
+
+  const todayFocusTasks = (tasks || [])
+    .filter((task) => task.dueDate === todayFocusDate)
+    .filter((task) => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .sort((a, b) => {
+      if ((a.done ? 1 : 0) !== (b.done ? 1 : 0)) return (a.done ? 1 : 0) - (b.done ? 1 : 0);
+      const ao = a.order ?? a.createdAt ?? 0;
+      const bo = b.order ?? b.createdAt ?? 0;
+      return ao - bo;
+    });
+
+  const todayPendingTasks = todayFocusTasks.filter(task => !task.done);
+  const todaySubtaskTasks = todayFocusTasks.filter(task => !task.done && (task.subtasks || []).length > 0);
+  const todayCompletedTasks = (tasks || [])
+    .filter(task => task.done)
+    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter(task => {
+      const completedDay = task.completedOn || (task.done ? task.dueDate : null);
+      return completedDay === todayFocusDate;
+    })
+    .sort((a, b) => (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0));
+
+  const tasksWithSubtasks = (tasks || [])
+    .filter(task => (task.subtasks || []).length > 0)
+    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  function getHabitWeekDone(hid) {
+    const base = new Date(`${TODAY}T00:00:00`);
+    const day = base.getDay();
+    const diffToMonday = (day + 6) % 7;
+    const weekStart = new Date(base);
+    weekStart.setDate(base.getDate() - diffToMonday);
+    let done = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(weekStart);
+      d.setDate(weekStart.getDate() + i);
+      const k = toDateKey(d);
+      if ((habHist[k] || {})[hid]) done += 1;
+    }
+    return done;
+  }
+
+  const activeHabitWeekDone = useMemo(() => {
+    const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
+    return activeHabitEditor ? getHabitWeekDone(activeHabitEditor.id) : 0;
+  }, [HABITS, habitEditorId, habHist, TODAY]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const moved = [];
+    setTasks(prev => {
+      const src = (prev || []);
+      let changed = false;
+      const next = src.map(task => {
+        if (task.done) return task;
+        if (!task.dueDate || task.dueDate >= todayDateKey) return task;
+        changed = true;
+        moved.push(task.title);
+        return { ...task, dueDate: todayDateKey };
+      });
+      return changed ? next : src;
+    });
+    if (moved.length) {
+      const count = moved.length;
+      setGentleTaskNotice(settings.lang === "ar" ? `تم تحديث ${count} مهمة بتاريخ اليوم حتى لا تضيع منك.` : `Updated ${count} task(s) to today so they stay visible.`);
+    }
+  }, [todayDateKey, loaded, setTasks, settings.lang]);
+
+  useEffect(() => {
+    const current = folders || [];
+    const byId = new Map(current.map(f => [f.id, f]));
+    const next = [];
+    const pushIfMissing = (folder) => {
+      if (!next.some(x => x.id === folder.id)) {
+        next.push(folder);
+        return true;
+      }
+      return false;
+    };
+    const myLife = byId.get(ROOT_MY_LIFE_ID) || { id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null };
+    pushIfMissing({ ...myLife, name: ROOT_MY_LIFE_NAME, parentId: null });
+    current.forEach(f => {
+      if ([ROOT_MY_LIFE_ID, "work", "personal", "folder_courses", "folder_habits"].includes(f.id)) return;
+      if (f.name === "Content" || f.id === ROOT_CONTENT_FOLDER_ID) return;
+      const parentId = (f.parentId ?? null) === null ? ROOT_MY_LIFE_ID : (f.parentId ?? null);
+      pushIfMissing({ ...f, parentId });
+    });
+    const changed = JSON.stringify(current) !== JSON.stringify(next);
+    if (changed) {
+      setFolders(next);
+      setTasks(prev => (prev || []).map(task => {
+        if (["work", "personal", "folder_courses", "folder_habits", ROOT_CONTENT_FOLDER_ID].includes(task.folderId)) return { ...task, folderId: ROOT_MY_LIFE_ID };
+        return task;
+      }));
+    }
+  }, [folders, setFolders, setTasks, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID]);
+
+  useEffect(() => {
+    let changed = false;
+    const next = (folders || []).map(f => {
+      const normalized = { ...f };
+      if (typeof normalized.parentId === "undefined") {
+        normalized.parentId = normalized.id === ROOT_MY_LIFE_ID ? null : ROOT_MY_LIFE_ID;
+        changed = true;
+      }
+      if (normalized.id !== ROOT_MY_LIFE_ID && (normalized.parentId ?? null) === null) {
+        normalized.parentId = ROOT_MY_LIFE_ID;
+        changed = true;
+      }
+      return normalized;
+    });
+    if (changed) setFolders(next);
+  }, [folders, setFolders, ROOT_MY_LIFE_ID]);
+
+  useEffect(() => {
+    const validFolderIds = new Set((folders || []).map(f => f.id));
+    const fallback = validFolderIds.has(ROOT_MY_LIFE_ID) ? ROOT_MY_LIFE_ID : (folders || [])[0]?.id;
+    if (!fallback) return;
+    setTasks(prev => {
+      let changed = false;
+      const next = (prev || []).map(task => {
+        if (task.folderId && validFolderIds.has(task.folderId)) return task;
+        changed = true;
+        return { ...task, folderId: fallback };
+      });
+      return changed ? next : prev;
+    });
+    setHabitDefs(prev => {
+      let changed = false;
+      const next = (prev || []).map(habit => {
+        const hid = ROOT_CONTENT_FOLDER_ID;
+        if (habit.folderId === hid) return habit;
+        changed = true;
+        return { ...habit, folderId: validFolderIds.has(hid) ? hid : fallback };
+      });
+      return changed ? next : prev;
+    });
+    setCourseDefs(prev => {
+      let changed = false;
+      const next = (prev || []).map(course => {
+        const cid = ROOT_CONTENT_FOLDER_ID;
+        if (course.folderId === cid) return course;
+        changed = true;
+        return { ...course, folderId: validFolderIds.has(cid) ? cid : fallback };
+      });
+      return changed ? next : prev;
+    });
+  }, [folders, setTasks, setHabitDefs, setCourseDefs, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
+
+  useEffect(() => {
+    if (activeFolderId !== "all" && !(folders || []).some(f => f.id === activeFolderId)) {
+      setActiveFolderId(ROOT_MY_LIFE_ID);
+    }
+  }, [folders, activeFolderId, ROOT_MY_LIFE_ID]);
+
+  useEffect(() => {
+    const currentFolderId = activeFolderId || ROOT_MY_LIFE_ID;
+    const availableIds = [];
+    if (coreFolderPages?.tasks?.enabled !== false) availableIds.push("tasks");
+    if (coreFolderPages?.habits?.enabled !== false) availableIds.push("habits");
+    if (coreFolderPages?.courses?.enabled !== false) availableIds.push("courses");
+    (folderPages || [])
+      .filter(p => (p.folderId || ROOT_MY_LIFE_ID) === currentFolderId)
+      .forEach(p => availableIds.push(p.id));
+    if (availableIds.includes(activeFolderPageId)) return;
+    const nextId = availableIds[0] || "tasks";
+    setActiveFolderPageId(nextId);
+    if (nextId === "habits" || nextId === "courses") setFolderSwipePage(nextId);
+  }, [activeFolderId, activeFolderPageId, coreFolderPages, folderPages, ROOT_MY_LIFE_ID]);
+
+  useEffect(() => {
+    if (!loaded || cleanedLegacyDefaultsRef.current) return;
+    cleanedLegacyDefaultsRef.current = true;
+    const legacyCourseIds = new Set(["oop", "mini-rag", "gen-ai", "ml", "dl", "langchain", "vlm"]);
+    const legacyHabitIds = new Set(["prayer", "quran", "english", "workout", "sleep", "recovery"]);
+    setCourseDefs(prev => {
+      const src = Array.isArray(prev) ? prev : [];
+      const filtered = src.filter(c => !legacyCourseIds.has(c.id));
+      if (filtered.length === src.length) return prev;
+      return filtered.length ? filtered : [];
+    });
+    setHabitDefs(prev => {
+      const src = Array.isArray(prev) ? prev : [];
+      const filtered = src.filter(h => !legacyHabitIds.has(h.id));
+      if (filtered.length === src.length) return prev;
+      return filtered.length ? filtered : [];
+    });
+  }, [loaded, setCourseDefs, setHabitDefs, COURSES_BASE, HABITS_BASE]);
+
+  const allActiveCourses = COURSES.filter(c => !c.locked);
+  const todayCourses = allActiveCourses.filter(c => !activeFolderScope || activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID));
+  const totS = allActiveCourses.reduce((a, c) => a + c.sessions.length, 0);
+  const donS = allActiveCourses.reduce((a, c) => a + (progress[c.id] || 0), 0);
+  const ovPct = totS ? Math.round(donS / totS * 100) : 0;
+  const recDays = Math.max(0, Math.floor((new Date(TODAY) - new Date(recStart || TODAY)) / (864e5)));
+  const last7 = Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5)));
+
+  const quickUpcomingTasks = allOpenTasks
+    .filter(t => t.dueDate && t.dueDate > todayDateKey)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 5);
+  const quickRecentTasks = (tasks || [])
+    .filter(t => t.done)
+    .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
+    .slice(0, 5);
+
+  const syncPayload = useMemo(
+    () => ({
+      settings,
+      icons,
+      iconLibrary,
+      courseDefs,
+      habitDefs,
+      folders,
+      tasks,
+      graphSettings,
+      progress,
+      subProg,
+      habits,
+      habHist,
+      notes,
+      recStart,
+    }),
+    [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart]
+  );
+
+  const cloudSetters = useMemo(
+    () => ({
+      setSettings,
+      setIcons,
+      setIconLibrary,
+      setCourseDefs,
+      setHabitDefs,
+      setFolders,
+      setTasks,
+      setGraphSettings,
+      setProgress,
+      setSubProg,
+      setHabits,
+      setHabHist,
+      setNotes,
+      setRecStart,
+    }),
+    [setSettings, setIcons, setIconLibrary, setCourseDefs, setHabitDefs, setFolders, setTasks, setGraphSettings, setProgress, setSubProg, setHabits, setHabHist, setNotes, setRecStart]
+  );
+
+  const cloudSync = useCloudSync({
+    user,
+    ready: loaded,
+    enabled: Boolean(user) && configured,
+    payload: syncPayload,
+    setters: cloudSetters,
+  });
+
+  const syncIcon = isDemoMode ? "💾" : cloudSync.status === "saving" ? "🔄" : cloudSync.status === "pulling" ? "☁️" : cloudSync.status === "error" ? "⚠️" : cloudSync.status === "synced" ? "✅" : "☁️";
+
+  useEffect(() => {
+    if (!taskCtxMenu) return;
+    const close = () => { setTaskCtxMenu(null); setTaskCtxSubMenu(null); setTaskCtxCal(false); setTaskCtxConfirm(null); setTaskCtxCalMode(null); };
+    const timer = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [taskCtxMenu]);
+  useEffect(() => {
+    if (!courseCtxMenu) return;
+    const close = () => { setCourseCtxMenu(null); setCourseCtxMode(null); setCourseCtxInput(""); setCourseCtxCal(false); setCourseCtxCalMode(null); };
+    const timer = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [courseCtxMenu]);
+  useEffect(() => {
+    if (!sessionCtxMenu) return;
+    const close = () => { setSessionCtxMenu(null); setSessionCtxMode(null); };
+    const timer = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => { clearTimeout(timer); document.removeEventListener("click", close); };
+  }, [sessionCtxMenu]);
+
+  const cs = { ...bg };
+  const appIconBtnBase = { width: 38, height: 38, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 18, flexShrink: 0, transition: "all 0.15s" };
+  const graphPrefs = { ...GRAPH_SETTINGS_DEFAULT, ...graphSettings };
+
+  const folderChildren = (pid) => folderChildrenMap.get(pid ?? null) || [];
+  const selectedFolder = (folders || []).find(f => f.id === activeFolderId) || (folders || []).find(f => f.id === ROOT_MY_LIFE_ID) || null;
+  const selectedFolderChildren = selectedFolder ? folderChildren(selectedFolder.id) : [];
+  const selectedFolderTaskIds = selectedFolder ? collectFolderScopeIds(selectedFolder.id) : null;
+  const selectedFolderTasks = (tasks || [])
+    .filter(task => !selectedFolderTaskIds || selectedFolderTaskIds.has(task.folderId))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const selectedFolderHabits = HABITS.filter(h => !selectedFolderTaskIds || selectedFolderTaskIds.has(h.folderId || ROOT_MY_LIFE_ID));
+  const selectedFolderCourses = COURSES.filter(c => !selectedFolderTaskIds || selectedFolderTaskIds.has(c.folderId || ROOT_MY_LIFE_ID));
+  const folderCustomPages = (folderPages || []).filter(p => (p.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
+  const folderViewPages = folderCustomPages;
+  const currentFolderPage = folderViewPages.find(p => p.id === activeFolderPageId) || folderViewPages[0];
+  const folderPageKey = `${activeFolderId || ROOT_MY_LIFE_ID}__${activeFolderPageId}`;
+  const folderPageList = folderPageItems[folderPageKey] || [];
+
+  return {
+    user, authLoading, authError, configured, signIn, logout, isDemoMode, effectiveUser,
+    settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
+    courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
+    tasks, setTasks, tkL, customFilters, setCustomFilters, customTags, setCustomTags,
+    graphSettings, setGraphSettings, gsL, progress, setProgress, pL, subProg, setSubProg, spL,
+    habits, setHabits, hL, habHist, setHabHist, notes, setNotes, noteCount,
+    notificationLog, setNotificationLog, coreFolderPages, setCoreFolderPages, cfpL,
+    folderPages, setFolderPages, fpL, folderPageItems, setFolderPageItems, fpiL,
+    folderPageNotebooks, setFolderPageNotebooks, recStart, setRecStart, rL,
+    isMobile, setIsMobile, leftSidebarW, setLeftSidebarW, rightSidebarW, setRightSidebarW,
+    resizeLRef, resizeRRef, isResizing, setIsResizing,
+    tab, setTab, mobileDrawerOpen, setMobileDrawerOpen,
+    todayFocusDate, setTodayFocusDate, liveTodayKey, setLiveTodayKey,
+    isNavEditMode, setIsNavEditMode, navLongPressTimerRef,
+    dayCenterTick, setDayCenterTick, todayOpen, setTodayOpen,
+    expandedTodayTaskId, setExpandedTodayTaskId, dragTodayTaskId, setDragTodayTaskId,
+    folderSidebarOpen, setFolderSidebarOpen, activeFolderId, setActiveFolderId,
+    folderCollapsed, setFolderCollapsed, editingFolderId, setEditingFolderId,
+    editingFolderName, setEditingFolderName, addingChildForId, setAddingChildForId,
+    newChildFolderName, setNewChildFolderName, newRootFolderName, setNewRootFolderName,
+    sidebarAddingFolder, setSidebarAddingFolder, sidebarNewFolderName, setSidebarNewFolderName,
+    sidebarFolderCollapsed, setSidebarFolderCollapsed, addingFilter, setAddingFilter,
+    newFilterName, setNewFilterName, newFilterPreset, setNewFilterPreset,
+    editingFilterId, setEditingFilterId, editingFilterName, setEditingFilterName,
+    addingTag, setAddingTag, newTagName, setNewTagName, editingTagId, setEditingTagId,
+    editingTagName, setEditingTagName, sidebarTaskTitle, setSidebarTaskTitle,
+    sidebarTaskSubInput, setSidebarTaskSubInput, sidebarHabitName, setSidebarHabitName,
+    sidebarCourseName, setSidebarCourseName, folderSwipePage, setFolderSwipePage,
+    activeFolderPageId, setActiveFolderPageId, sidebarAddingPage, setSidebarAddingPage,
+    newFolderPageName, setNewFolderPageName, editingPageId, setEditingPageId,
+    editingPageName, setEditingPageName, editingCourseId, setEditingCourseId,
+    editingCourseName, setEditingCourseName, editingHabitId, setEditingHabitId,
+    editingHabitName, setEditingHabitName, habitEditorId, setHabitEditorId,
+    habitEditorDraft, setHabitEditorDraft, editingSessionRef, setEditingSessionRef,
+    editingSessionName, setEditingSessionName, editingSubtaskRef, setEditingSubtaskRef,
+    editingSubtaskName, setEditingSubtaskName, newCourseInlineName, setNewCourseInlineName,
+    newHabitInlineName, setNewHabitInlineName, habitMenuId, setHabitMenuId,
+    taskCtxMenu, setTaskCtxMenu, taskCtxSubMenu, setTaskCtxSubMenu, taskCtxCal, setTaskCtxCal,
+    taskCtxCalMonth, setTaskCtxCalMonth, taskCtxConfirm, setTaskCtxConfirm, taskCtxCalMode, setTaskCtxCalMode,
+    courseCtxMenu, setCourseCtxMenu, courseCtxMode, setCourseCtxMode,
+    courseCtxInput, setCourseCtxInput, courseCtxCal, setCourseCtxCal,
+    courseCtxCalMonth, setCourseCtxCalMonth, courseCtxCalMode, setCourseCtxCalMode,
+    sessionCtxMenu, setSessionCtxMenu, sessionCtxMode, setSessionCtxMode,
+    sidebarSelection, setSidebarSelection, openSubtaskId, setOpenSubtaskId,
+    sidebarCourseExpSession, setSidebarCourseExpSession,
+    sidebarCourseNewSubInput, setSidebarCourseNewSubInput,
+    sidebarCourseNewSessionInput, setSidebarCourseNewSessionInput,
+    pomodoroActive, setPomodoroActive, pomodoroEnd, setPomodoroEnd,
+    pomodoroSec, setPomodoroSec, pomodoroTaskId, setPomodoroTaskId,
+    taskBoardPreset, setTaskBoardPreset, notificationCenterOpen, setNotificationCenterOpen,
+    folderPageItemInput, setFolderPageItemInput, expSubtaskTaskId, setExpSubtaskTaskId,
+    expC, setExpC, expS, setExpS, dndSessRef, dndSubRef, dndCourseRef, dndOver, setDndOver,
+    settingsPreferredTab, setSettingsPreferredTab, iconTarget, setIconTarget,
+    gentleTaskNotice, setGentleTaskNotice, railDragId, setRailDragId,
+    bgParallaxOffset, setBgParallaxOffset, railGhostPos, setRailGhostPos,
+    habitSwipeStartRef, railPressTimerRef, suppressRailClickRef, longPressTimerRef,
+    dayStripRef, dayDragRef, suppressDayClickRef, didCenterDayRef, cleanedLegacyDefaultsRef,
+    focusDateObj, focusMonthLabel, loaded, bg, accentObj, accent, fontStyle, t, isRTL,
+    folderChildrenMap, collectFolderScopeIds, activeFolderScope, HABITS, COURSES,
+    visibleCoursesForFolder, iconMode, getCourseIcon, getHabitIcon, NAV_CATALOG,
+    NAV_CATALOG_IDS, bottomNavOrder, sideNavOrder, bottomNavVisible, sideNavVisible,
+    sideNavPosition, RAIL_CATALOG, railOrder, railVisible, desktopRailTabs,
+    APP_ORDERED_BOTTOM, PRIMARY_TABS, bottomNavNeedsScroll, desktopSideTabs, MORE_TABS,
+    todayH, focusDayHabits, visibleHabitsForFolder, activeHabitEditor, visibleTodayHabits,
+    selectedTaskForSidebar, selectedHabitForSidebar, selectedGenericItemForSidebar,
+    selectedCourseForSidebar, habDone, statusOf, tasksToday, todayDateKey,
+    quickPanelDate, quickPanelDateLabel, profileName, userPhoto, next7DateKey,
+    allOpenTasks, todayOpenCount, next7OpenCount, inboxOpenCount, summaryCount,
+    dailyFocusCount, overdueOpenCount, unreadNotices, todayStart, yesterdayDateKey,
+    tomorrowDateKey, dayStrip, todayFocusTasks, todayPendingTasks, todaySubtaskTasks,
+    todayCompletedTasks, tasksWithSubtasks, allActiveCourses, todayCourses, totS, donS, ovPct,
+    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs,
+    folderChildren, selectedFolder, selectedFolderChildren, selectedFolderTaskIds,
+    selectedFolderTasks, selectedFolderHabits, selectedFolderCourses, folderCustomPages,
+    folderViewPages, currentFolderPage, folderPageKey, folderPageList,
+    editingCourseSubKey, setEditingCourseSubKey, editingCourseSubTitle, setEditingCourseSubTitle,
+    viewingCourseSubKey, setViewingCourseSubKey, viewingCourseSubNote, setViewingCourseSubNote,
+    editingPanelTitle, setEditingPanelTitle, panelTitleDraft, setPanelTitleDraft,
+    newSubSubInput, setNewSubSubInput,
+    activeHabitWeekDone, getHabitWeekDone,
+    pushNotificationEntry, markNotificationsRead,
+    ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID, ROOT_CONTENT_FOLDER_NAME,
+    GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY,
+    THEMES, ACCENTS, FONTS, toDateKey, reorderByIds,
+  };
+}

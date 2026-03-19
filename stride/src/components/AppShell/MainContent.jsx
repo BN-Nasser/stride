@@ -1,0 +1,372 @@
+import React from "react";
+import { LeftSidebar } from "../../LeftSidebar";
+import { RightSidebar } from "../../RightSidebar";
+import { TodayView } from "../../views/TodayView";
+import { CoursesView } from "../../views/CoursesView";
+import { HabitsView } from "../../views/HabitsView";
+import { FolderView } from "../../views/FolderView";
+import { GraphView } from "../GraphView";
+import ProfessionalNotes from "../ProfessionalNotes";
+import { Pomodoro } from "../../features/pomodoro";
+import { StatsView } from "../../views/StatsView";
+import { SettingsPanel } from "../../views/SettingsView/SettingsPanel";
+import { TaskBoard } from "../TaskBoard";
+import { HabitEditorModal } from "../HabitEditorModal";
+import { IconPicker } from "../IconPicker";
+import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
+import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
+
+export const MainContent = (P) => {
+  const {
+    isMobile, sideNavPosition, tab, leftSidebarW, rightSidebarW, isResizing, mobileDrawerOpen, setMobileDrawerOpen,
+    cs, accent, settings, allOpenTasks, todayOpenCount, next7OpenCount, inboxOpenCount, summaryCount,
+    activeFolderId, setActiveFolderId, taskBoardPreset, applyTaskPreset, ROOT_MY_LIFE_ID,
+    sidebarAddingFolder, setSidebarAddingFolder, sidebarNewFolderName, setSidebarNewFolderName,
+    addFolder, folderChildrenMap, sidebarFolderCollapsed, setSidebarFolderCollapsed,
+    editingFolderId, editingFolderName, setEditingFolderName, commitFolderRename, cancelFolderRename,
+    setTab, openByFolder, beginFolderRename, deleteFolder, customFilters, setCustomFilters,
+    addingFilter, setAddingFilter, newFilterName, setNewFilterName, newFilterPreset, setNewFilterPreset,
+    editingFilterId, setEditingFilterId, editingFilterName, setEditingFilterName,
+    setTaskBoardPreset, customTags, setCustomTags, addingTag, setAddingTag, newTagName, setNewTagName,
+    editingTagId, setEditingTagId, editingTagName, setEditingTagName, topTaskTags, tasks, statusOf,
+    renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, setGentleTaskNotice, t, isRTL,
+    visibleTodayHabits, focusDayHabits, todayH, todayPendingTasks, todayCompletedTasks, setTasks,
+    folders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
+    todayFocusDate, setTodayFocusDate, todayDateKey, dayCenterTick, setDayCenterTick, dayStripRef,
+    onDayStripMouseDown, onDayStripMouseMove, onDayStripMouseUp, onDayStripTouchStart, onDayStripTouchMove, onDayStripTouchEnd,
+    dayDragRef, suppressDayClickRef, dayStrip, setSidebarSelection, dragTodayTaskId, setDragTodayTaskId,
+    startTodayTaskPress, endTodayTaskPress, reorderTodayTasks, toggleTaskDone, expandedTodayTaskId,
+    setExpandedTodayTaskId, openTaskCtxMenu, icons, habDone, toggleHab, getHabitIcon,
+    todaySubtaskTasks, completeNextSubtaskForTask, visibleCoursesForFolder, renderCourseCard,
+    appIconBtnBase, tasksWithSubtasks, expSubtaskTaskId, setExpSubtaskTaskId, newCourseInlineName,
+    setNewCourseInlineName, addInlineCourse, pushNotificationEntry, newHabitInlineName,
+    setNewHabitInlineName, addInlineHabit, streakFn, getHabitWeekDone, habHist, setHabitMenuId,
+    habitMenuId, openHabitEditor, deleteHabit, onHabitsTouchStart, onHabitsTouchEnd, PAGE_TYPES,
+    courseDefs, setCourseDefs, habitDefs, setHabitDefs, folderViewPages, currentFolderPage, activeFolderPageId,
+    setActiveFolderPageId, editingPageId, editingPageName, setEditingPageName,
+    commitRenameFolderPage, cancelRenameFolderPage, addFolderCustomPage, deleteFolderCustomPage,
+    sidebarAddingPage, setSidebarAddingPage, newFolderPageName, setNewFolderPageName,
+    folderPageNotebooks, setFolderPageNotebooks, folderPageItemInput, setFolderPageItemInput,
+    addFolderPageItem, folderPageList, openSubtaskId, setOpenSubtaskId, deleteFolderPageItem,
+    setIconTarget, sidebarTaskTitle, setSidebarTaskTitle, addSidebarTask, TODAY, progress,
+    iconMode, graphSettings, setGraphSettings, GRAPH_SETTINGS_DEFAULT, graphPrefs,
+    visibleHabitsForFolder, selectedFolderTasks, coreFolderPages, notes, setNotes, habits,
+    COURSES, HABITS, getCourseIcon, last7, donS, totS, recDays, noteCount, cloudSync, isDemoMode,
+    handleExportBackup, handleImportBackup, setSettings, iconLibrary, setIconLibrary,
+    renameFolder, user, configured, authError, signIn, logout, NAV_CATALOG,
+    bottomNavOrder, bottomNavVisible, sideNavOrder, sideNavVisible, RAIL_CATALOG, railOrder, railVisible,
+    notificationLog, setNotificationLog, markNotificationsRead, settingsPreferredTab,
+    iconTarget, onResizeRightStart, desktopSideTabs, activeHabitEditor, closeHabitEditor,
+    habitEditorDraft, setHabitEditorDraft, saveHabitEditor, activeHabitWeekDone,
+    renderTaskCtxMenu, renderCourseCtxMenu, renderSessionCtxMenu, setIcons, setFolderPageItems,
+    setFolderCollapsed, startAddChildFolder, addingChildForId, newChildFolderName, setNewChildFolderName,
+    commitAddChildFolder, cancelAddChildFolder
+  } = P;
+
+  return (
+    <div style={{ maxWidth: "100%", margin: "0 auto", padding: isMobile ? "6px" : 0, [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, position: "relative", zIndex: 1, paddingBottom: 58 }} className="tc">
+      <div style={{ display: isMobile ? "block" : "grid", gridTemplateColumns: isMobile ? "1fr" : (tab === "notes" ? `${leftSidebarW}px 10px minmax(0,1fr)` : `${leftSidebarW}px 10px minmax(0,1fr) 10px ${rightSidebarW}px`), gap: 0, alignItems: "start", userSelect: isResizing ? "none" : undefined }}>
+        {isMobile && mobileDrawerOpen && <div className="mobile-overlay" onClick={() => setMobileDrawerOpen(false)} />}
+        {((!isMobile && sideNavPosition === "left") || (isMobile && mobileDrawerOpen)) && (
+          <LeftSidebar
+            isMobile={isMobile}
+            mobileDrawerOpen={mobileDrawerOpen}
+            setMobileDrawerOpen={setMobileDrawerOpen}
+            cs={cs}
+            accent={accent}
+            settings={settings}
+            allOpenTasks={allOpenTasks}
+            todayOpenCount={todayOpenCount}
+            next7OpenCount={next7OpenCount}
+            inboxOpenCount={inboxOpenCount}
+            summaryCount={summaryCount}
+            tab={tab}
+            activeFolderId={activeFolderId}
+            setActiveFolderId={setActiveFolderId}
+            taskBoardPreset={taskBoardPreset}
+            applyTaskPreset={applyTaskPreset}
+            ROOT_MY_LIFE_ID={ROOT_MY_LIFE_ID}
+            sidebarAddingFolder={sidebarAddingFolder}
+            setSidebarAddingFolder={setSidebarAddingFolder}
+            sidebarNewFolderName={sidebarNewFolderName}
+            setSidebarNewFolderName={setSidebarNewFolderName}
+            addFolder={addFolder}
+            folderChildrenMap={folderChildrenMap}
+            sidebarFolderCollapsed={sidebarFolderCollapsed}
+            setSidebarFolderCollapsed={setSidebarFolderCollapsed}
+            editingFolderId={editingFolderId}
+            editingFolderName={editingFolderName}
+            setEditingFolderName={setEditingFolderName}
+            commitFolderRename={commitFolderRename}
+            cancelFolderRename={cancelFolderRename}
+            setTab={setTab}
+            openByFolder={openByFolder}
+            beginFolderRename={beginFolderRename}
+            deleteFolder={deleteFolder}
+            customFilters={customFilters}
+            setCustomFilters={setCustomFilters}
+            addingFilter={addingFilter}
+            setAddingFilter={setAddingFilter}
+            newFilterName={newFilterName}
+            setNewFilterName={setNewFilterName}
+            newFilterPreset={newFilterPreset}
+            setNewFilterPreset={setNewFilterPreset}
+            editingFilterId={editingFilterId}
+            setEditingFilterId={setEditingFilterId}
+            editingFilterName={editingFilterName}
+            setEditingFilterName={setEditingFilterName}
+            setTaskBoardPreset={setTaskBoardPreset}
+            customTags={customTags}
+            setCustomTags={setCustomTags}
+            addingTag={addingTag}
+            setAddingTag={setAddingTag}
+            newTagName={newTagName}
+            setNewTagName={setNewTagName}
+            editingTagId={editingTagId}
+            setEditingTagId={setEditingTagId}
+            editingTagName={editingTagName}
+            setEditingTagName={setEditingTagName}
+            topTaskTags={topTaskTags}
+            tasks={tasks}
+            statusOf={statusOf}
+          />
+        )}
+
+        {!isMobile && sideNavPosition === "right" && (
+          <aside style={{ background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", paddingTop: 8 }}>
+            {renderQuickOrSelectionPanel()}
+          </aside>
+        )}
+
+        {!isMobile && (
+          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "sticky", top: 0, height: "100vh", zIndex: 5 }}>
+            <div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} />
+          </div>
+        )}
+
+        <div style={{ padding: "0 4px" }}>
+          {tab === "today" && (
+            <TodayView
+              gentleTaskNotice={gentleTaskNotice}
+              setGentleTaskNotice={setGentleTaskNotice}
+              cs={cs}
+              accent={accent}
+              isMobile={isMobile}
+              settings={settings}
+              t={t}
+              isRTL={isRTL}
+              visibleTodayHabits={visibleTodayHabits}
+              focusDayHabits={focusDayHabits}
+              todayH={todayH}
+              todayPendingTasks={todayPendingTasks}
+              todayCompletedTasks={todayCompletedTasks}
+              tasks={tasks}
+              setTasks={setTasks}
+              folders={folders}
+              collectFolderScopeIds={collectFolderScopeIds}
+              todayOpen={todayOpen}
+              setTodayOpen={setTodayOpen}
+              selectedFolder={selectedFolder}
+              focusMonthLabel={focusMonthLabel}
+              todayFocusDate={todayFocusDate}
+              setTodayFocusDate={setTodayFocusDate}
+              todayDateKey={todayDateKey}
+              dayCenterTick={dayCenterTick}
+              setDayCenterTick={setDayCenterTick}
+              dayStripRef={dayStripRef}
+              onDayStripMouseDown={onDayStripMouseDown}
+              onDayStripMouseMove={onDayStripMouseMove}
+              onDayStripMouseUp={onDayStripMouseUp}
+              onDayStripTouchStart={onDayStripTouchStart}
+              onDayStripTouchMove={onDayStripTouchMove}
+              onDayStripTouchEnd={onDayStripTouchEnd}
+              dayDragRef={dayDragRef}
+              suppressDayClickRef={suppressDayClickRef}
+              dayStrip={dayStrip}
+              setSidebarSelection={setSidebarSelection}
+              dragTodayTaskId={dragTodayTaskId}
+              setDragTodayTaskId={setDragTodayTaskId}
+              startTodayTaskPress={startTodayTaskPress}
+              endTodayTaskPress={endTodayTaskPress}
+              reorderTodayTasks={reorderTodayTasks}
+              toggleTaskDone={toggleTaskDone}
+              expandedTodayTaskId={expandedTodayTaskId}
+              setExpandedTodayTaskId={setExpandedTodayTaskId}
+              openTaskCtxMenu={openTaskCtxMenu}
+              icons={icons}
+              habDone={habDone}
+              toggleHab={toggleHab}
+              getHabitIcon={getHabitIcon}
+              todaySubtaskTasks={todaySubtaskTasks}
+              completeNextSubtaskForTask={completeNextSubtaskForTask}
+              visibleCoursesForFolder={visibleCoursesForFolder}
+              renderCourseCard={renderCourseCard}
+              appIconBtnBase={appIconBtnBase}
+            />
+          )}
+
+          {tab === "courses" && (
+            <CoursesView
+              cs={cs}
+              accent={accent}
+              isMobile={isMobile}
+              settings={settings}
+              tasksWithSubtasks={tasksWithSubtasks}
+              expSubtaskTaskId={expSubtaskTaskId}
+              setExpSubtaskTaskId={setExpSubtaskTaskId}
+              newCourseInlineName={newCourseInlineName}
+              setNewCourseInlineName={setNewCourseInlineName}
+              addInlineCourse={addInlineCourse}
+              visibleCoursesForFolder={visibleCoursesForFolder}
+              renderCourseCard={renderCourseCard}
+            />
+          )}
+
+          {tab === "tasks" && (
+            <TaskBoard tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); if (subId) setOpenSubtaskId(subId); }} externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} defaultNotifyChannel={settings.notifyChannel || "notification"} defaultNotifySound={settings.notifySound || "tick"} />
+          )}
+
+          {tab === "more" && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+              {[
+                { id: "graph", title: t.graph, desc: settings.lang === "ar" ? "نظرة بصرية شاملة" : "Visual progress map", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="graph" size={20} icons={icons} /> : icons.tab_graph },
+                { id: "notes", title: t.notes, desc: settings.lang === "ar" ? "ملاحظات وأفكار" : "Notes and ideas", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="notes" size={20} icons={icons} /> : icons.tab_notes },
+                { id: "stats", title: t.stats, desc: settings.lang === "ar" ? "تحليلات الأداء" : "Performance analytics", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="stats" size={20} icons={icons} /> : icons.tab_stats },
+              ].map(item => (
+                <button key={item.id} onClick={() => { setTab(item.id); setSidebarSelection({ type: null, id: null }); }} style={{ textAlign: "left", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px 12px", cursor: "pointer", color: cs.text, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ color: accent, display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 10, background: accent + "18", border: `1px solid ${accent}44` }}>{item.icon}</div>
+                  <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{item.title}</div>
+                  <div style={{ fontSize: 11, color: cs.muted }}>{item.desc}</div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {tab === "habits" && (
+            <HabitsView
+              cs={cs}
+              accent={accent}
+              isMobile={isMobile}
+              settings={settings}
+              t={t}
+              icons={icons}
+              newHabitInlineName={newHabitInlineName}
+              setNewHabitInlineName={setNewHabitInlineName}
+              addInlineHabit={addInlineHabit}
+              visibleHabitsForFolder={visibleHabitsForFolder}
+              todayH={todayH}
+              getHabitIcon={getHabitIcon}
+              streakFn={streakFn}
+              getHabitWeekDone={getHabitWeekDone}
+              habHist={habHist}
+              setHabitMenuId={setHabitMenuId}
+              setSidebarSelection={setSidebarSelection}
+              habitMenuId={habitMenuId}
+              openHabitEditor={openHabitEditor}
+              deleteHabit={deleteHabit}
+              toggleHab={toggleHab}
+              appIconBtnBase={appIconBtnBase}
+              onHabitsTouchStart={onHabitsTouchStart}
+              onHabitsTouchEnd={onHabitsTouchEnd}
+            />
+          )}
+
+          {tab === "folder" && (
+            <FolderView
+              cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t} icons={icons} PAGE_TYPES={PAGE_TYPES} activeFolderId={activeFolderId} ROOT_MY_LIFE_ID={ROOT_MY_LIFE_ID} selectedFolder={selectedFolder} folderChildrenMap={folderChildrenMap} courseDefs={courseDefs} habitDefs={habitDefs} folderViewPages={folderViewPages} currentFolderPage={currentFolderPage} activeFolderPageId={activeFolderPageId} setActiveFolderPageId={setActiveFolderPageId} tasks={tasks} statusOf={statusOf} toggleTaskDone={toggleTaskDone} openTaskCtxMenu={openTaskCtxMenu} appIconBtnBase={appIconBtnBase} setSidebarAddingFolder={setSidebarAddingFolder} setSidebarNewFolderName={setSidebarNewFolderName} beginFolderRename={beginFolderRename} editingPageId={editingPageId} editingPageName={editingPageName} setEditingPageName={setEditingPageName} commitRenameFolderPage={commitRenameFolderPage} cancelRenameFolderPage={cancelRenameFolderPage} addFolderCustomPage={addFolderCustomPage} deleteFolderCustomPage={deleteFolderCustomPage} sidebarAddingPage={sidebarAddingPage} setSidebarAddingPage={setSidebarAddingPage} newFolderPageName={newFolderPageName} setNewFolderPageName={setNewFolderPageName} folderPageNotebooks={folderPageNotebooks} setFolderPageNotebooks={setFolderPageNotebooks} tasksWithSubtasks={tasksWithSubtasks} expSubtaskTaskId={expSubtaskTaskId} setExpSubtaskTaskId={setExpSubtaskTaskId} newCourseInlineName={newCourseInlineName} setNewCourseInlineName={setNewCourseInlineName} addInlineCourse={addInlineCourse} renderCourseCard={renderCourseCard} folderPageItemInput={folderPageItemInput} setFolderPageItemInput={setFolderPageItemInput} addFolderPageItem={addFolderPageItem} folderPageList={folderPageList} openSubtaskId={openSubtaskId} setOpenSubtaskId={setOpenSubtaskId} deleteFolderPageItem={deleteFolderPageItem} setIconTarget={setIconTarget} setSidebarSelection={setSidebarSelection} sidebarTaskTitle={sidebarTaskTitle} setSidebarTaskTitle={setSidebarTaskTitle} addSidebarTask={addSidebarTask} newHabitInlineName={newHabitInlineName} setNewHabitInlineName={setNewHabitInlineName} addInlineHabit={addInlineHabit} todayH={todayH} getHabitIcon={getHabitIcon} toggleHab={toggleHab} TODAY={TODAY}
+            />
+          )}
+
+          {tab === "graph" && (
+            <>
+              <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px", marginBottom: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                  <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted }}>{settings.lang === "ar" ? "تحكم كامل في عرض الجراف" : "Professional graph controls"}</div>
+                  <div style={{ fontSize: 11, color: cs.muted }}>{settings.lang === "ar" ? "بدون تداخل خطوط" : "No line overlaps"}</div>
+                </div>
+                <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                  {[
+                    { key: "showHabits", label: settings.lang === "ar" ? "عرض العادات" : "Show habits" },
+                    { key: "showCourses", label: settings.lang === "ar" ? "عرض الكورسات" : "Show courses" },
+                    { key: "showTaskStages", label: settings.lang === "ar" ? "مراحل المهام" : "Task stages" },
+                    { key: "showCompletionPanel", label: settings.lang === "ar" ? "ملخص الإنجاز" : "Completion panel" },
+                  ].map(opt => (
+                    <button key={opt.key} onClick={() => setGraphSettings(p => ({ ...p, [opt.key]: !({ ...GRAPH_SETTINGS_DEFAULT, ...(p || {}) }[opt.key]) }))} style={{ padding: "6px 10px", borderRadius: 999, border: `1px solid ${graphPrefs[opt.key] ? accent : cs.border}`, background: graphPrefs[opt.key] ? accent + "22" : "transparent", color: graphPrefs[opt.key] ? accent : cs.muted, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{opt.label}</button>
+                  ))}
+                </div>
+              </div>
+              <GraphView
+                progress={progress} icons={icons} bg={cs} accent={accent} iconMode={iconMode} courses={visibleCoursesForFolder} habits={visibleHabitsForFolder} todayHabits={todayH} tasks={selectedFolderTasks} graphSettings={graphSettings} t={t} isRTL={isRTL} coursesLabel={settings.lang === "ar" ? (coreFolderPages?.courses?.nameAr || "الكورسات") : (coreFolderPages?.courses?.nameEn || "Courses")} habitsLabel={settings.lang === "ar" ? (coreFolderPages?.habits?.nameAr || "العادات") : (coreFolderPages?.habits?.nameEn || "Habits")}
+              />
+              <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(120px,1fr))", gap: 7 }}>
+                {[{ l: "Hub", c: "#fff" }, { l: "Category", c: "#8b5cf6" }, { l: "Course", c: accent }, { l: "Session", c: "#f59e0b" }, { l: "Locked", c: cs.muted }].map(x => (
+                  <div key={x.l} style={{ display: "flex", alignItems: "center", gap: 7, background: cs.card, borderRadius: 9, padding: "7px 11px", border: `1px solid ${cs.border}` }}>
+                    <div style={{ width: 9, height: 9, borderRadius: "50%", background: x.c, flexShrink: 0, boxShadow: `0 0 4px ${x.c}` }} />
+                    <span style={{ fontSize: 11, color: cs.muted }}>{x.l}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} />}
+
+          {tab === "pomodoro" && <Pomodoro t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} />}
+
+          {tab === "stats" && (
+            <StatsView
+              cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t} icons={icons} COURSES={COURSES} progress={progress} getCourseIcon={getCourseIcon} last7={last7} donS={donS} totS={totS} recDays={recDays} noteCount={noteCount} cloudSync={cloudSync} isDemoMode={isDemoMode} handleExportBackup={handleExportBackup} handleImportBackup={handleImportBackup}
+            />
+          )}
+
+          {tab === "settings" && <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />}
+        </div>
+
+        {!isMobile && tab !== "notes" && (
+          <div onMouseDown={onResizeRightStart} className="resize-handle" style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "sticky", top: 0, height: "100vh", zIndex: 5 }}>
+            <div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} />
+          </div>
+        )}
+
+        {!isMobile && sideNavPosition === "left" && tab !== "notes" && (
+          <aside style={{ background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", paddingTop: 8 }}>
+            {renderQuickOrSelectionPanel()}
+          </aside>
+        )}
+
+        {((!isMobile && sideNavPosition === "right" && tab !== "notes") || (isMobile && mobileDrawerOpen && sideNavPosition === "right")) && (
+          <RightSidebar
+            isMobile={isMobile} mobileDrawerOpen={mobileDrawerOpen} sideNavPosition={sideNavPosition} cs={cs} accent={accent} settings={settings} desktopSideTabs={desktopSideTabs} tab={tab} setTab={setTab} setSidebarSelection={setSidebarSelection} icons={icons} folders={folders} activeFolderId={activeFolderId} setActiveFolderId={setActiveFolderId}
+          />
+        )}
+      </div>
+
+      <HabitEditorModal
+        activeHabitEditor={activeHabitEditor} closeHabitEditor={closeHabitEditor} cs={cs} isMobile={isMobile} settings={settings} habitEditorDraft={habitEditorDraft} setHabitEditorDraft={setHabitEditorDraft} saveHabitEditor={saveHabitEditor} streakFn={streakFn} activeHabitWeekDone={activeHabitWeekDone} accent={accent} iconLibrary={iconLibrary} deleteHabit={deleteHabit}
+      />
+
+      {iconTarget && (
+        <IconPicker
+          current={typeof iconTarget === "string" ? iconTarget : ""}
+          onSelect={(newIcon) => {
+            if (iconTarget?.type === "course") {
+              setCourseDefs(p => (p || []).map(c => c.id === iconTarget.id ? { ...c, iconKey: newIcon } : c));
+            } else if (iconTarget?.type === "page_item") {
+              setFolderPageItems(p => {
+                const next = { ...(p || {}) };
+                Object.keys(next).forEach(k => {
+                  next[k] = next[k].map(it => it.id === iconTarget.id ? { ...it, iconKey: newIcon } : it);
+                });
+                return next;
+              });
+            } else if (typeof iconTarget === "string") {
+              setIcons(p => ({ ...p, [iconTarget]: newIcon }));
+            }
+            setIconTarget(null);
+          }}
+          onClose={() => setIconTarget(null)} t={t} iconLibrary={iconLibrary}
+        />
+      )}
+    </div>
+  );
+};

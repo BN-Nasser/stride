@@ -1,0 +1,157 @@
+import React from "react";
+import { flatSubsDeep } from "../../utils/subtasks";
+import { TrashIcon } from "../icons/Icons";
+
+export default function TaskListView({
+  filtered, folders, bg, accent, isRTL, t, isMobile,
+  priorityColor, emptyArtStyle, iconBtnBase,
+  listExpandedIds, setListExpandedIds,
+  listDragTaskId, setListDragTaskId,
+  startListPress, endListPress, reorderListTasks,
+  toggleTask, onSelectTask, pinTask, deleteTask,
+  editingId, setEditingId, updateTask, setTaskStatus, duplicateTask, renameTask,
+  editingSubId, setEditingSubId, editingSubTitle, setEditingSubTitle,
+  toggleSubtask, deleteSubtaskFromTask, addSubtaskToTask, renameSubtaskInTask,
+  getTaskStatus, isTaskDone,
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {!filtered.length && (
+        <div style={{ background: bg.card, border: `1px dashed ${bg.border}`, borderRadius: 14, padding: "24px 16px", textAlign: "center", color: bg.muted }}>
+          <div style={emptyArtStyle}>🧘</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: bg.text, marginBottom: 4 }}>{t.noTasks}</div>
+          <div style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "يوم هادئ. أضف مهمة جديدة وابدأ بخطوة صغيرة." : "Calm day. Add one small task and keep momentum."}</div>
+        </div>
+      )}
+      {filtered.map(task => {
+        const folder = (folders || []).find(f => f.id === task.folderId);
+        const status = getTaskStatus(task);
+        const done = isTaskDone(task);
+        const nonOpen = status !== "open";
+        const hasSubs = !!(task.subtasks || []).length;
+        const flatSubs = hasSubs ? flatSubsDeep(task.subtasks) : [];
+        const subsDone = flatSubs.filter(s => s.done).length;
+        const subsTotal = flatSubs.length;
+        const subsPercent = subsTotal ? Math.round(subsDone / subsTotal * 100) : 0;
+        const isExpanded = listExpandedIds.has(task.id);
+        const toggleExpand = () => setListExpandedIds(prev => { const next = new Set(prev); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next; });
+        return (
+          <div key={task.id} style={{ background: bg.card, border: `1px solid ${done ? bg.border : priorityColor[task.priority] + "44"}`, borderRadius: 12, overflow: "hidden", opacity: nonOpen ? 0.65 : 1, boxShadow: `0 2px 10px ${done ? "#0000" : priorityColor[task.priority] + "12"}` }}>
+            {/* Task Header */}
+            <div
+              onPointerDown={() => startListPress(task.id)}
+              onPointerUp={() => { endListPress(); setListDragTaskId(null); }}
+              onPointerCancel={() => { endListPress(); setListDragTaskId(null); }}
+              onPointerEnter={() => { if (listDragTaskId && listDragTaskId !== task.id) reorderListTasks(listDragTaskId, task.id); }}
+              style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", cursor: listDragTaskId === task.id ? "grabbing" : "pointer", background: listDragTaskId === task.id ? accent + "18" : "transparent" }}
+            >
+              <button onClick={() => toggleTask(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{done ? "✓" : ""}</button>
+              <div style={{ flex: 1, minWidth: 0 }} onClick={() => onSelectTask && onSelectTask(task.id)}>
+                <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                  <div style={{ fontWeight: 700, fontSize: 15, textDecoration: nonOpen ? "line-through" : "none", color: bg.text }}>{task.title}</div>
+                  {task.pinned && <span style={{ fontSize: 11, color: accent, background: accent + "18", padding: "1px 7px", borderRadius: 99 }}>📌</span>}
+                  {status === "wontdo" && <span style={{ fontSize: 11, color: "#f59e0b", background: "#f59e0b18", padding: "1px 7px", borderRadius: 99 }}>Won't Do</span>}
+                  {status === "trash" && <span style={{ fontSize: 11, color: "#ef4444", background: "#ef444418", padding: "1px 7px", borderRadius: 99 }}>Trash</span>}
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: bg.muted, marginTop: 3 }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 7h18M3 12h18M3 17h18" /></svg>{folder?.name || "Inbox"}</span>
+                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${task.dueTime}` : ""}</span>}
+                  <span style={{ color: priorityColor[task.priority], fontWeight: 600 }}>{t[task.priority]}</span>
+                  {task.taskType && <span>{t[task.taskType] || task.taskType}</span>}
+                  {task.repeat && task.repeat !== "none" && <span>🔁 {t[task.repeat] || task.repeat}</span>}
+                  {task.estimateMin > 0 && <span>⏱ {task.estimateMin}m</span>}
+                  {task.location && <span>📍 {task.location}</span>}
+                </div>
+                {!!(task.tags || []).length && <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_${i}`} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: bg.surface, border: `1px solid ${bg.border}`, color: bg.muted }}>#{tg}</span>)}</div>}
+              </div>
+              {hasSubs && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: subsPercent === 100 ? "#10b981" : accent }}>{subsPercent}%</div>
+                    <div style={{ fontSize: 11, color: bg.muted }}>{subsDone}/{subsTotal}</div>
+                  </div>
+                  <button onClick={toggleExpand} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${bg.border}`, background: isExpanded ? accent + "18" : "transparent", color: isExpanded ? accent : bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, transition: "all .15s" }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .15s" }}><polyline points="6 9 12 15 18 9" /></svg>
+                  </button>
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
+                <button onClick={() => setEditingId(x => x === task.id ? null : task.id)} title={t.editTask} style={{ ...iconBtnBase, width: 28, height: 28, fontSize: 13 }}>✎</button>
+                <button onClick={() => pinTask(task.id)} title={t.pinned} style={{ ...iconBtnBase, width: 28, height: 28, fontSize: 13, color: task.pinned ? accent : bg.muted }}>📌</button>
+                <button onClick={() => deleteTask(task.id)} title="Delete" style={{ ...iconBtnBase, width: 28, height: 28, border: "1px solid #7f1d1d", background: "#7f1d1d22", color: "#ef4444" }}><TrashIcon size={13} color="#ef4444" /></button>
+              </div>
+            </div>
+            {/* Subtask progress bar */}
+            {hasSubs && <div style={{ height: 3, background: bg.surface, margin: "0 14px" }}><div style={{ height: "100%", background: subsPercent === 100 ? "#10b981" : accent, borderRadius: 3, width: `${subsPercent}%`, transition: "width .3s" }} /></div>}
+            {/* Expanded subtasks */}
+            {hasSubs && isExpanded && (
+              <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 1 }}>
+                {flatSubs.map((st, idx) => {
+                  const isEditing = editingSubId === st.id;
+                  return (
+                    <div key={st.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 10, marginLeft: st._depth * 18, transition: "all .15s", cursor: "pointer", background: "transparent", position: "relative" }} onMouseEnter={e => e.currentTarget.style.background = bg.surface + "88"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                      {/* Depth connector line */}
+                      {st._depth > 0 && <div style={{ position: "absolute", left: st._depth * 18 - 10, top: 0, bottom: 0, width: 2, background: bg.border + "44", borderRadius: 1 }} />}
+                      {/* Animated checkbox */}
+                      <div onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, st.id); }} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${st.done ? "#10b981" : accent + "88"}`, background: st.done ? "#10b981" : "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, fontWeight: 700, cursor: "pointer", transition: "all .2s", boxShadow: st.done ? "0 0 8px #10b98144" : "none" }}>{st.done ? "✓" : ""}</div>
+                      {/* Editable title */}
+                      {isEditing ? (
+                        <input autoFocus value={editingSubTitle} onChange={e => setEditingSubTitle(e.target.value)} onBlur={() => { renameSubtaskInTask(task.id, st.id, editingSubTitle); setEditingSubId(null); }} onKeyDown={e => { if (e.key === "Enter") { renameSubtaskInTask(task.id, st.id, editingSubTitle); setEditingSubId(null); } if (e.key === "Escape") setEditingSubId(null); }} style={{ flex: 1, background: bg.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 8px", color: bg.text, fontSize: 14, outline: "none", fontWeight: 500 }} />
+                      ) : (
+                        <span onDoubleClick={() => { setEditingSubId(st.id); setEditingSubTitle(st.title); }} onClick={() => { onSelectTask && onSelectTask(task.id, st.id); }} style={{ flex: 1, fontSize: 14, color: st.done ? bg.muted : bg.text, textDecoration: st.done ? "line-through" : "none", fontWeight: st.done ? 400 : 500, lineHeight: 1.4 }}>{st.title}</span>
+                      )}
+                      {/* Action buttons - visible on hover via parent */}
+                      {!isEditing && (
+                        <div className="sub-actions" style={{ display: "flex", gap: 2, opacity: 0.4, transition: "opacity .15s" }} onMouseEnter={e => e.currentTarget.style.opacity = "1"} onMouseLeave={e => e.currentTarget.style.opacity = "0.4"}>
+                          {/* Edit button */}
+                          <button onClick={(e) => { e.stopPropagation(); setEditingSubId(st.id); setEditingSubTitle(st.title); }} title={isRTL ? "تعديل" : "Edit"} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, fontSize: 12, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = accent} onMouseLeave={e => e.currentTarget.style.color = bg.muted}>✎</button>
+                          {/* Open in sidebar */}
+                          <button onClick={(e) => { e.stopPropagation(); onSelectTask && onSelectTask(task.id, st.id); }} title={isRTL ? "ملاحظات" : "Notes"} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = accent} onMouseLeave={e => e.currentTarget.style.color = bg.muted}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>
+                          </button>
+                          {/* Delete button */}
+                          <button onClick={(e) => { e.stopPropagation(); deleteSubtaskFromTask(task.id, st.id); }} title={isRTL ? "حذف" : "Delete"} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => { e.currentTarget.style.color = "#ef4444"; e.currentTarget.style.background = "#ef444412"; }} onMouseLeave={e => { e.currentTarget.style.color = bg.muted; e.currentTarget.style.background = "transparent"; }}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                          </button>
+                        </div>
+                      )}
+                      {/* Done badge */}
+                      {st.done && !isEditing && <span style={{ fontSize: 10, color: "#10b981", background: "#10b98115", padding: "2px 8px", borderRadius: 99, fontWeight: 600, letterSpacing: 0.3 }}>{isRTL ? "✓" : "✓"}</span>}
+                    </div>
+                  );
+                })}
+                {/* Add subtask input */}
+                <div style={{ marginTop: 6, paddingLeft: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px dashed ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: accent, flexShrink: 0, fontWeight: 700 }}>+</div>
+                  <input placeholder={isRTL ? "أضف مهمة فرعية..." : "Add subtask..."} onKeyDown={e => { if (e.key !== "Enter" || !e.currentTarget.value.trim()) return; addSubtaskToTask(task.id, e.currentTarget.value.trim()); e.currentTarget.value = ""; }} onFocus={e => e.currentTarget.parentElement.style.background = bg.surface + "66"} onBlur={e => e.currentTarget.parentElement.style.background = "transparent"} style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${bg.border}33`, borderRadius: 0, padding: "8px 4px", color: bg.text, fontSize: 13, outline: "none", transition: "border-color .15s" }} />
+                </div>
+              </div>
+            )}
+            {/* Note */}
+            {!!task.note && <div style={{ fontSize: 12, color: bg.muted, padding: "0 14px 8px", lineHeight: 1.4 }}>{task.note}</div>}
+            {/* Edit form */}
+            {editingId === task.id && (
+              <div style={{ margin: "0 14px 10px", padding: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 7 }}>
+                <input defaultValue={task.title} onBlur={e => updateTask(task.id, { title: e.target.value })} placeholder={t.taskTitle} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <select defaultValue={task.priority} onChange={e => updateTask(task.id, { priority: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }}><option value="low">{t.low}</option><option value="medium">{t.medium}</option><option value="high">{t.high}</option></select>
+                <input type="date" defaultValue={task.dueDate || ""} onChange={e => updateTask(task.id, { dueDate: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <input type="time" defaultValue={task.dueTime || ""} onChange={e => updateTask(task.id, { dueTime: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <input defaultValue={(task.tags || []).join(", ")} onBlur={e => updateTask(task.id, { tags: e.target.value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 8) })} placeholder={t.tags} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <input defaultValue={task.location || ""} onBlur={e => updateTask(task.id, { location: e.target.value })} placeholder={t.location} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <input placeholder={t.addSubtask} onKeyDown={e => { if (e.key !== "Enter") return; addSubtaskToTask(task.id, e.currentTarget.value); e.currentTarget.value = ""; }} style={{ gridColumn: "1 / -1", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <textarea defaultValue={task.note || ""} onBlur={e => updateTask(task.id, { note: e.target.value })} rows={2} placeholder={t.taskNotes} style={{ gridColumn: "1 / -1", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <div style={{ gridColumn: "1 / -1", display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {status !== "wontdo" && <button onClick={() => setTaskStatus(task.id, "wontdo")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>✕ Won't Do</button>}
+                  {status !== "trash" && <button onClick={() => setTaskStatus(task.id, "trash")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>🗑 Trash</button>}
+                  {status !== "open" && <button onClick={() => setTaskStatus(task.id, "open")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>↺ Restore</button>}
+                  <button onClick={() => duplicateTask(task)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>⧉ Duplicate</button>
+                  <button onClick={() => renameTask(task.id, task.title)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>⌨ Rename</button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

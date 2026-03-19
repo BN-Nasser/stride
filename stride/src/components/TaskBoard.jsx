@@ -1,0 +1,226 @@
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
+import { TrashIcon } from "./icons/Icons";
+import { toDateKey, makeSubId } from "../utils/helpers";
+import { TODAY } from "../config/appData";
+import { SOUND_ASSET_MAP } from "../config/backgrounds";
+import TaskListView from "./TaskBoard/TaskListView";
+import TaskCalendarView from "./TaskBoard/TaskCalendarView";
+import TaskKanbanView from "./TaskBoard/TaskKanbanView";
+import TaskTimelineView from "./TaskBoard/TaskTimelineView";
+import TaskToolbar from "./TaskBoard/TaskToolbar";
+import TaskAddBar from "./TaskBoard/TaskAddBar";
+import { 
+  getTaskStatus, isTaskDone, isTaskOpen, isToday, isUpcoming, isOverdue, 
+  nextDateFromRepeat, isWithinNext7, isDueSoon, parseTimeToMinutes, minutesToTime 
+} from "../utils/taskBoardHelpers";
+import { useTaskReminders } from "../hooks/useTaskReminders";
+import { useTaskFilters } from "../hooks/useTaskFilters";
+
+const ROOT_MY_LIFE_ID = "my_life";
+
+export function TaskBoard({ isMobile = typeof window !== "undefined" && window.innerWidth < 900, tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, defaultNotifyChannel = "notification", defaultNotifySound = "tick" }) {
+  const iconBtnBase = { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 16, flexShrink: 0, transition: "all 0.15s" };
+  const fieldStyle = { background: bg.surface, border: `1px solid ${bg.border}33`, borderRadius: 8, padding: "9px 12px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" };
+  const pillStyle = (active) => ({ padding: "6px 14px", borderRadius: 99, border: "none", background: active ? accent + "22" : "transparent", color: active ? accent : bg.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: active ? 600 : 400, transition: "all 0.15s" });
+
+  const [title, setTitle] = useState("");
+  const [folderId, setFolderId] = useState(ROOT_MY_LIFE_ID);
+  const [priority, setPriority] = useState("medium");
+  const [taskType, setTaskType] = useState("personal");
+  const [startDate, setStartDate] = useState(TODAY);
+  const [dueDate, setDueDate] = useState(TODAY);
+  const [dueTime, setDueTime] = useState("");
+  const [repeat, setRepeat] = useState("none");
+  const [reminder, setReminder] = useState("none");
+  const [reminder2, setReminder2] = useState("none");
+  const [constantReminder, setConstantReminder] = useState(false);
+  const [reminderChannel, setReminderChannel] = useState(defaultNotifyChannel || "notification");
+  const [reminderSound, setReminderSound] = useState(defaultNotifySound || "tick");
+  const [estimateMin, setEstimateMin] = useState(25);
+  const [tagsInput, setTagsInput] = useState("");
+  const [subtaskInput, setSubtaskInput] = useState("");
+  const [note, setNote] = useState("");
+  const [location, setLocation] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [uiMode, setUiMode] = useState("simple");
+  const [statusFilter, setStatusFilter] = useState("open");
+  const [smartFilter, setSmartFilter] = useState("all");
+  const [dueFilter, setDueFilter] = useState("all");
+  const [folderFilter, setFolderFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [taskTypeFilter, setTaskTypeFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("created_desc");
+  const [viewMode, setViewMode] = useState("list");
+  const [editingId, setEditingId] = useState(null);
+  const [listExpandedIds, setListExpandedIds] = useState(new Set());
+  const [listDragTaskId, setListDragTaskId] = useState(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickFolderId, setQuickFolderId] = useState(ROOT_MY_LIFE_ID);
+  const [quickPriority, setQuickPriority] = useState("medium");
+  const [quickTaskType, setQuickTaskType] = useState("personal");
+  const [quickDate, setQuickDate] = useState(TODAY);
+  const [quickDateMenuOpen, setQuickDateMenuOpen] = useState(false);
+  const [quickMetaMenuOpen, setQuickMetaMenuOpen] = useState(false);
+  const [calendarMode, setCalendarMode] = useState("month");
+  const [calendarSpanDays, setCalendarSpanDays] = useState(3);
+  const [calendarSlotMinutes, setCalendarSlotMinutes] = useState(30);
+  const [overlapDensityMode, setOverlapDensityMode] = useState("auto");
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(`${TODAY}T00:00:00`));
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(TODAY);
+  const [calendarDragTaskId, setCalendarDragTaskId] = useState(null);
+  const [calendarResizeTaskId, setCalendarResizeTaskId] = useState(null);
+  const [nowMarkerTs, setNowMarkerTs] = useState(Date.now());
+  const remindedRef = useRef(new Set());
+  const listLongPressRef = useRef(null);
+
+  const myLifeFolderId = useMemo(() => ((folders || []).some(f => f.id === ROOT_MY_LIFE_ID) ? ROOT_MY_LIFE_ID : (folders || [])[0]?.id || ROOT_MY_LIFE_ID), [folders]);
+  useEffect(() => { if (!(folders || []).some(f => f.id === folderId)) setFolderId(myLifeFolderId); }, [folders, folderId, myLifeFolderId]);
+  useEffect(() => { if (!(folders || []).some(f => f.id === quickFolderId)) setQuickFolderId(myLifeFolderId); }, [folders, quickFolderId, myLifeFolderId]);
+  useEffect(() => setReminderChannel(defaultNotifyChannel || "notification"), [defaultNotifyChannel]);
+  useEffect(() => setReminderSound(defaultNotifySound || "tick"), [defaultNotifySound]);
+  useEffect(() => { if (!quickAddOpen) { setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); } }, [quickAddOpen]);
+  useEffect(() => {
+    if (!activeFolderId || activeFolderId === "all") { setFolderFilter("all"); return; }
+    setFolderFilter(activeFolderId);
+    if ((folders || []).some(f => f.id === activeFolderId)) { setFolderId(activeFolderId); setQuickFolderId(activeFolderId); }
+  }, [activeFolderId, folders]);
+
+  const folderScopeSet = useMemo(() => {
+    if (folderFilter === "all") return null;
+    const childrenByParent = new Map();
+    (folders || []).forEach(f => { const pid = f.parentId ?? null; if (!childrenByParent.has(pid)) childrenByParent.set(pid, []); childrenByParent.get(pid).push(f.id); });
+    const stack = [folderFilter], seen = new Set();
+    while (stack.length) { const id = stack.pop(); if (!id || seen.has(id)) continue; seen.add(id); (childrenByParent.get(id) || []).forEach(cid => stack.push(cid)); }
+    return seen;
+  }, [folders, folderFilter]);
+
+  const playReminderTone = (p) => { if (p === "silent") return; const src = SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
+  useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
+  const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t });
+
+  const addTask = () => {
+    const clean = (title || "").trim(); if (!clean) return;
+    const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || TODAY, dueDate: dueDate || TODAY, dueTime: dueTime || "", repeat, reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
+    setTasks(p => [task, ...(p || [])]); setTitle(""); setNote(""); setLocation(""); setTagsInput(""); setSubtaskInput(""); setDueTime(""); setRepeat("none"); setReminder("none"); setReminder2("none"); setConstantReminder(false); setReminderChannel(defaultNotifyChannel || "notification"); setReminderSound(defaultNotifySound || "tick"); setEstimateMin(25);
+  };
+  const setTaskStatus = (id, status) => setTasks(p => (p || []).map(x => (x.id !== id ? x : { ...x, status, done: status === "done", completedOn: status === "done" ? TODAY : null, completedAt: status === "done" ? Date.now() : null })));
+  const toggleTask = (id) => setTasks(p => {
+    let generated = null;
+    const next = (p || []).map(x => {
+      if (x.id !== id) return x;
+      const willDone = !isTaskDone(x);
+      if (willDone && x.repeat && x.repeat !== "none") generated = { ...x, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, dueDate: nextDateFromRepeat(x.dueDate, x.repeat), status: "open", done: false, createdAt: Date.now() };
+      return { ...x, status: willDone ? "done" : "open", done: willDone, completedOn: willDone ? TODAY : null, completedAt: willDone ? Date.now() : null };
+    });
+    return generated ? [generated, ...next] : next;
+  });
+  const deleteTask = (id) => setTasks(p => (p || []).filter(x => x.id !== id));
+  const duplicateTask = (t) => setTasks(p => [{ ...t, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, status: "open", done: false, completedOn: null, completedAt: null, createdAt: Date.now() }, ...(p || [])]);
+  const pinTask = (id) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, pinned: !x.pinned } : x));
+  const toggleSubtask = (tid, sid) => setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: toggleSubDeep(x.subtasks, sid) }));
+  const addSubtaskToTask = (tid, txt, pid) => { const cl = (txt || "").trim(); if (!cl) return; setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: addSubDeep(x.subtasks, pid || null, { id: makeSubId(), title: cl, done: false, subtasks: [], note: "", dueDate: "", priority: "none" }) })); };
+  const deleteSubtaskFromTask = (tid, sid) => setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: removeSubDeep(x.subtasks, sid) }));
+  const renameSubtaskInTask = (tid, sid, nt) => { if (!nt || !nt.trim()) return; setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: patchSubDeep(x.subtasks, sid, { title: nt.trim() }) })); };
+  const [editingSubId, setEditingSubId] = useState(null), [editingSubTitle, setEditingSubTitle] = useState("");
+  const updateTask = (id, patch) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, ...patch } : x));
+  const renameTask = (id, ot) => { const v = window.prompt(t.taskTitle, ot); if (v?.trim()) setTasks(p => (p || []).map(x => x.id === id ? { ...x, title: v.trim() } : x)); };
+  const moveTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const d = new Date(`${(task.dueDate || TODAY)}T00:00:00`); if (Number.isNaN(d.getTime())) return task; d.setDate(d.getDate() + delta); const s = new Date(`${task.startDate || task.dueDate || TODAY}T00:00:00`); if (!Number.isNaN(s.getTime())) s.setDate(s.getDate() + delta); return { ...task, startDate: toDateKey(s), dueDate: toDateKey(d) }; }));
+  const resizeTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const s = task.startDate || task.dueDate || TODAY, e = new Date(`${task.dueDate || s}T00:00:00`), sTs = new Date(`${s}T00:00:00`).getTime(); if (Number.isNaN(sTs) || Number.isNaN(e.getTime())) return task; e.setDate(e.getDate() + delta); if (e.getTime() < sTs) e.setTime(sTs); return { ...task, dueDate: toDateKey(e) }; }));
+  const moveTaskToDate = (id, dk) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const od = task.dueDate || TODAY, os = task.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return task; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); return { ...task, dueDate: dk, startDate: toDateKey(nsd) }; }));
+  const moveTaskToDateTime = (id, dk, mm) => setTasks(p => (p || []).map(t => { if (t.id !== id) return t; const od = t.dueDate || TODAY, os = t.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return t; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); const sm = Math.max(0, Math.min(1439, Math.round(Number(mm) || 0))), hh = String(Math.floor(sm / 60)).padStart(2, "0"), mi = String(sm % 60).padStart(2, "0"); return { ...t, dueDate: dk, startDate: toDateKey(nsd), dueTime: `${hh}:${mi}` }; }));
+  const resizeTaskEstimate = (id, nm) => setTasks(p => (p || []).map(t => t.id === id ? { ...t, estimateMin: nm } : t));
+
+  const quickAddTask = () => {
+    const cl = (quickTitle || "").trim(); if (!cl) return;
+    const task = { id: `task_${Date.now()}`, title: cl, folderId: quickFolderId || myLifeFolderId, priority: quickPriority, taskType: quickTaskType, startDate: quickDate || TODAY, dueDate: quickDate || TODAY, dueTime: "", repeat: "none", reminder: "none", reminderList: [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
+    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); setQuickTaskType("personal"); setQuickDate(TODAY); setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
+  };
+  const quickTomorrow = toDateKey(new Date(Date.now() + 86400000));
+  const quickDateLabel = quickDate === TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
+  const emptyArtStyle = { width: 74, height: 74, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center", background: `radial-gradient(circle at 30% 30%, ${accent}33, ${bg.surface})`, border: `1px solid ${bg.border}`, boxShadow: `0 10px 30px ${accent}22`, margin: "0 auto 10px", fontSize: 30 };
+  const priorityColor = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
+  const weekLabels = isRTL ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const calendarAnchorDate = selectedCalendarDate || TODAY;
+  const showTimeGrid = ["day", "week", "multi-day"].includes(calendarMode);
+  const slotMinutes = [15, 30, 60].includes(calendarSlotMinutes) ? calendarSlotMinutes : 30;
+  const minuteSlots = Array.from({ length: 24 * (60 / slotMinutes) + 1 }, (_, i) => Math.min(1440, i * slotMinutes));
+  const gridHeight = Math.max(560, (24 * (60 / slotMinutes)) * 16);
+  const snapMinutes = (m) => { const s = Math.max(0, Math.min(1439, Math.round(m || 0))), sn = Math.round(s / slotMinutes) * slotMinutes; return Math.max(0, Math.min(1440 - slotMinutes, sn)); };
+  const startResizeTimedTask = (e, tid, ce) => { e.preventDefault(); e.stopPropagation(); const sy = (e.touches?.[0]?.clientY ?? e.clientY); if (sy == null) return; const sd = Math.max(slotMinutes, Math.min(Number(ce) || 45, 480)), ph = gridHeight / 1440; setCalendarResizeTaskId(tid); const onMove = (mv) => { if (mv.cancelable) mv.preventDefault(); const y = (mv.touches?.[0]?.clientY ?? mv.clientY); if (y == null) return; const dm = Math.round((y - sy) / Math.max(ph, 0.1) / slotMinutes) * slotMinutes; resizeTaskEstimate(tid, Math.max(slotMinutes, Math.min(480, sd + dm))); }; const onEnd = () => { setCalendarResizeTaskId(null); window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onEnd); window.removeEventListener("touchmove", onMove); window.removeEventListener("touchend", onEnd); }; window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onEnd); window.addEventListener("touchmove", onMove, { passive: false }); window.addEventListener("touchend", onEnd); };
+  const prevMonth = () => { if (calendarMode === "month") { setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1)); return; } const s = Math.max(1, calendarSpanDays || 1), d = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); d.setDate(d.getDate() - s); setSelectedCalendarDate(toDateKey(d)); };
+  const nextMonth = () => { if (calendarMode === "month") { setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)); return; } const s = Math.max(1, calendarSpanDays || 1), d = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); d.setDate(d.getDate() + s); setSelectedCalendarDate(toDateKey(d)); };
+  const goToday = () => { const n = new Date(`${TODAY}T00:00:00`); setCalendarMonth(new Date(n.getFullYear(), n.getMonth(), 1)); setSelectedCalendarDate(TODAY); };
+  useEffect(() => { if (calendarMode !== "month") return; const a = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); if (!Number.isNaN(a.getTime())) setCalendarMonth(new Date(a.getFullYear(), a.getMonth(), 1)); }, [calendarMode, selectedCalendarDate]);
+  const doneCount = (tasks || []).filter(x => isTaskDone(x)).length, openCount = (tasks || []).filter(x => isTaskOpen(x)).length;
+  const requestNotificationPermission = async () => { if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") await Notification.requestPermission(); };
+  const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: TODAY, completedAt: Date.now() } : x)); };
+  const clearCompleted = () => setTasks(p => (p || []).filter(x => !isTaskDone(x)));
+  const timelineMin = timelineItems.length ? Math.min(...timelineItems.map(x => x._startTs)) : Date.now(), timelineMax = timelineItems.length ? Math.max(...timelineItems.map(x => x._endTs)) : Date.now() + 86400000, timelineRange = Math.max(1, timelineMax - timelineMin);
+  const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
+  const startListPress = (tid) => { clearTimeout(listLongPressRef.current); listLongPressRef.current = setTimeout(() => setListDragTaskId(tid), 260); }, endListPress = () => clearTimeout(listLongPressRef.current);
+
+  return (
+    <div style={{ paddingBottom: isMobile ? 80 : 20 }}>
+      <TaskAddBar
+        bg={bg} bgBorder22={`${bg.border}22`} accent={accent} t={t} isRTL={isRTL} isMobile={isMobile}
+        title={title} setTitle={setTitle} addTask={addTask} folderId={folderId} setFolderId={setFolderId} folders={folders}
+        priority={priority} setPriority={setPriority} taskType={taskType} setTaskType={setTaskType}
+        startDate={startDate} setStartDate={setStartDate} dueDate={dueDate} setDueDate={setDueDate} dueTime={dueTime} setDueTime={setDueTime}
+        repeat={repeat} setRepeat={setRepeat} reminder={reminder} setReminder={setReminder} reminder2={reminder2} setReminder2={setReminder2}
+        reminderChannel={reminderChannel} setReminderChannel={setReminderChannel} reminderSound={reminderSound} setReminderSound={setReminderSound}
+        constantReminder={constantReminder} setConstantReminder={setConstantReminder} estimateMin={estimateMin} setEstimateMin={setEstimateMin}
+        tagsInput={tagsInput} setTagsInput={setTagsInput} subtaskInput={subtaskInput} setSubtaskInput={setSubtaskInput}
+        note={note} setNote={setNote} location={location} setLocation={setLocation}
+        advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen}
+        fieldStyle={fieldStyle} iconBtnBase={iconBtnBase}
+        quickAddOpen={quickAddOpen} setQuickAddOpen={setQuickAddOpen} quickTitle={quickTitle} setQuickTitle={setQuickTitle} quickAddTask={quickAddTask}
+        quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={quickPriority} setQuickPriority={setQuickPriority}
+        quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={quickDate} setQuickDate={setQuickDate}
+        quickDateLabel={quickDateLabel} quickDateMenuOpen={quickDateMenuOpen} setQuickDateMenuOpen={setQuickDateMenuOpen}
+        quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} TODAY={TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
+      />
+      <TaskToolbar
+        search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}
+        uiMode={uiMode} setUiMode={setUiMode} requestNotificationPermission={requestNotificationPermission} accent={accent} iconBtnBase={iconBtnBase}
+        smartFilter={smartFilter} setSmartFilter={setSmartFilter} pillStyle={pillStyle}
+        statusFilter={statusFilter} setStatusFilter={setStatusFilter} dueFilter={dueFilter} setDueFilter={setDueFilter}
+        folderFilter={folderFilter} setFolderFilter={setFolderFilter} onActiveFolderChange={onActiveFolderChange} folders={folders}
+        sortBy={sortBy} setSortBy={setSortBy} openCount={openCount} doneCount={doneCount} completeFiltered={completeFiltered} clearCompleted={clearCompleted} fieldStyle={fieldStyle}
+      />
+      {viewMode === "list" && (
+        <TaskListView
+          filtered={filtered} folders={folders} bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile}
+          priorityColor={priorityColor} emptyArtStyle={emptyArtStyle} iconBtnBase={iconBtnBase}
+          listExpandedIds={listExpandedIds} setListExpandedIds={setListExpandedIds}
+          listDragTaskId={listDragTaskId} setListDragTaskId={setListDragTaskId}
+          startListPress={startListPress} endListPress={endListPress} reorderListTasks={reorderListTasks}
+          toggleTask={toggleTask} onSelectTask={onSelectTask} pinTask={pinTask} deleteTask={deleteTask}
+          editingId={editingId} setEditingId={setEditingId} updateTask={updateTask} setTaskStatus={setTaskStatus} duplicateTask={duplicateTask} renameTask={renameTask}
+          editingSubId={editingSubId} setEditingSubId={setEditingSubId} editingSubTitle={editingSubTitle} setEditingSubTitle={setEditingSubTitle}
+          toggleSubtask={toggleSubtask} deleteSubtaskFromTask={deleteSubtaskFromTask} addSubtaskToTask={addSubtaskToTask} renameSubtaskInTask={renameSubtaskInTask}
+          getTaskStatus={getTaskStatus} isTaskDone={isTaskDone}
+        />
+      )}
+      {viewMode === "calendar" && (
+        <TaskCalendarView
+          bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile} iconBtnBase={iconBtnBase} priorityColor={priorityColor}
+          tasks={tasks} folders={folders} filtered={filtered} calendarMode={calendarMode} setCalendarMode={setCalendarMode}
+          calendarSpanDays={calendarSpanDays} setCalendarSpanDays={setCalendarSpanDays} showTimeGrid={showTimeGrid} slotMinutes={slotMinutes}
+          calendarVisibleOpen={true} calendarVisibleDone={true} weekLabels={weekLabels} calendarMonth={calendarMonth} setCalendarMonth={setCalendarMonth}
+          selectedCalendarDate={selectedCalendarDate} setSelectedCalendarDate={setSelectedCalendarDate}
+          calendarDragTaskId={calendarDragTaskId} setCalendarDragTaskId={setCalendarDragTaskId} calendarResizeTaskId={calendarResizeTaskId}
+          prevMonth={prevMonth} nextMonth={nextMonth} goToday={goToday} toggleTask={toggleTask} onSelectTask={onSelectTask}
+          isTaskOpen={isTaskOpen} isTaskDone={isTaskDone} getTaskStatus={getTaskStatus} statusFilter={statusFilter}
+          minuteSlots={minuteSlots} gridHeight={gridHeight} minutesToTime={minutesToTime} snapMinutes={snapMinutes}
+          moveTaskToDate={moveTaskToDate} moveTaskToDateTime={moveTaskToDateTime} moveTaskDays={moveTaskDays} resizeTaskDays={resizeTaskDays}
+          startResizeTimedTask={startResizeTimedTask} nowMarkerTs={nowMarkerTs}
+        />
+      )}
+      {viewMode === "kanban" && <TaskKanbanView kanbanColumns={kanbanColumns} bg={bg} t={t} onSelectTask={onSelectTask} />}
+      {viewMode === "timeline" && <TaskTimelineView timelineItems={timelineItems} timelineMin={timelineMin} timelineRange={timelineRange} bg={bg} accent={accent} priorityColor={priorityColor} onSelectTask={onSelectTask} t={t} />}
+    </div>
+  );
+}

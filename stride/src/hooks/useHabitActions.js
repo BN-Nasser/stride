@@ -1,0 +1,121 @@
+export function useHabitActions(S) {
+  const {
+    setHabitDefs, habitDefs, setHabits, setHabHist,
+    newHabitInlineName, setNewHabitInlineName, activeFolderId, ROOT_MY_LIFE_ID,
+    ROOT_CONTENT_FOLDER_ID, ACCENTS, settings, icons, setIcons,
+    editingHabitId, setEditingHabitId, editingHabitName, setEditingHabitName,
+    habitEditorId, setHabitEditorId, habitEditorDraft, setHabitEditorDraft,
+    habHist, TODAY, toDateKey,
+  } = S;
+
+  const streakFn = (hid) => {
+    let streak = 0;
+    let d = new Date(`${TODAY}T00:00:00`);
+    while (true) {
+      const k = toDateKey(d);
+      if ((habHist[k] || {})[hid]) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  };
+
+  const addHabit = (name, folderId = ROOT_CONTENT_FOLDER_ID) => {
+    const id = `habit_${Date.now()}`;
+    const habit = {
+      id,
+      nameEn: name,
+      nameAr: name,
+      iconKey: id,
+      color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
+      targetDays: 7,
+      folderId,
+    };
+    setHabitDefs(p => [...p, habit]);
+  };
+
+  const addInlineHabit = () => {
+    const v = (newHabitInlineName || "").trim();
+    if (!v) return;
+    addHabit(v, activeFolderId || ROOT_MY_LIFE_ID);
+    setNewHabitInlineName("");
+  };
+
+  const renameHabit = (hid, name) => setHabitDefs(p => p.map(h => h.id === hid ? { ...h, nameEn: name, nameAr: name } : h));
+
+  const startHabitRename = (hid, currentName) => {
+    setEditingHabitId(hid);
+    setEditingHabitName(currentName || "");
+  };
+
+  const commitHabitRename = () => {
+    const v = (editingHabitName || "").trim();
+    if (!editingHabitId || !v) return;
+    renameHabit(editingHabitId, v);
+    setEditingHabitId(null);
+    setEditingHabitName("");
+  };
+
+  const cancelHabitRename = () => {
+    setEditingHabitId(null);
+    setEditingHabitName("");
+  };
+
+  const openHabitEditor = (habit) => {
+    if (!habit) return;
+    setHabitEditorId(habit.id);
+    setHabitEditorDraft({
+      name: settings.lang === "ar" ? (habit.nameAr || habit.nameEn || habit.name) : (habit.nameEn || habit.nameAr || habit.name),
+      targetDays: Number(habit.targetDays) || 7,
+      color: habit.color || "#10b981",
+      iconKey: icons[habit.iconKey] || icons.habit_generic || "✅",
+    });
+  };
+
+  const closeHabitEditor = () => {
+    setHabitEditorId(null);
+    setHabitEditorDraft({ name: "", targetDays: 7, color: "#10b981", iconKey: "" });
+  };
+
+  const saveHabitEditor = () => {
+    if (!habitEditorId) return;
+    const name = (habitEditorDraft.name || "").trim();
+    if (!name) return;
+    setHabitDefs(prev => (prev || []).map(h => h.id === habitEditorId ? {
+      ...h,
+      nameEn: name,
+      nameAr: name,
+      targetDays: Math.max(1, Math.min(7, Number(habitEditorDraft.targetDays) || 7)),
+      color: habitEditorDraft.color || h.color,
+    } : h));
+    const baseHabit = (habitDefs || []).find(h => h.id === habitEditorId);
+    if (baseHabit?.iconKey) {
+      setIcons(prev => ({ ...prev, [baseHabit.iconKey]: habitEditorDraft.iconKey || prev[baseHabit.iconKey] }));
+    }
+    closeHabitEditor();
+  };
+
+  const deleteHabit = (hid) => {
+    setHabitDefs(p => p.filter(h => h.id !== hid));
+    setHabits(p => {
+      const next = {};
+      Object.entries(p || {}).forEach(([day, obj]) => { const n = { ...(obj || {}) }; delete n[hid]; next[day] = n; });
+      return next;
+    });
+    setHabHist(p => {
+      const next = {};
+      Object.entries(p || {}).forEach(([day, obj]) => { const n = { ...(obj || {}) }; delete n[hid]; next[day] = n; });
+      return next;
+    });
+  };
+
+  return {
+    addHabit, addInlineHabit, renameHabit,
+    startHabitRename, commitHabitRename, cancelHabitRename,
+    openHabitEditor, closeHabitEditor, saveHabitEditor,
+    deleteHabit, streakFn,
+  };
+}

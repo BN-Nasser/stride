@@ -1,0 +1,364 @@
+import React from "react";
+import {
+  TrashIcon,
+  EditIcon,
+} from "../../components/ui/icons";
+
+export function Sidebar({
+  // UI/Data
+  cs,
+  accent,
+  isMobile,
+  isRTL,
+  settings,
+  t,
+  ROOT_MY_LIFE_ID,
+  // Tasks data
+  allOpenTasks,
+  todayOpenCount,
+  next7OpenCount,
+  inboxOpenCount,
+  summaryCount,
+  // Navigation state
+  tab,
+  activeFolderId,
+  taskBoardPreset,
+  // Folders data
+  folders,
+  folderChildrenMap,
+  // Sidebar state
+  sidebarAddingFolder,
+  setSidebarAddingFolder,
+  sidebarNewFolderName,
+  setSidebarNewFolderName,
+  sidebarFolderCollapsed,
+  setSidebarFolderCollapsed,
+  editingFolderId,
+  setEditingFolderId,
+  editingFolderName,
+  setEditingFolderName,
+  // Filters state
+  customFilters,
+  setCustomFilters,
+  addingFilter,
+  setAddingFilter,
+  newFilterName,
+  setNewFilterName,
+  newFilterPreset,
+  setNewFilterPreset,
+  editingFilterId,
+  setEditingFilterId,
+  editingFilterName,
+  setEditingFilterName,
+  // Tags state
+  customTags,
+  setCustomTags,
+  addingTag,
+  setAddingTag,
+  newTagName,
+  setNewTagName,
+  editingTagId,
+  setEditingTagId,
+  editingTagName,
+  setEditingTagName,
+  topTaskTags,
+  // Functions
+  applyTaskPreset,
+  setActiveFolderId,
+  setTab,
+  addFolder,
+  deleteFolder,
+  beginFolderRename,
+  commitFolderRename,
+  cancelFolderRename,
+  openByFolder,
+  statusOf,
+  // Mobile drawer
+  mobileDrawerOpen,
+  setMobileDrawerOpen,
+  // Folder sidebar
+  folderSidebarOpen,
+  setFolderSidebarOpen,
+  newRootFolderName,
+  setNewRootFolderName,
+  selectedFolder,
+  selectedFolderChildren,
+  renderFolderTree,
+  // Utils
+  appIconBtnBase,
+  tickTagColors,
+  leftSidebarW,
+}) {
+  const isAr = settings.lang === "ar";
+
+  // Sidebar content JSX
+  const sidebarContent = (
+    <>
+      <style>{`.sidebar-modern button:hover{opacity:1!important}.sidebar-nav-item{transition:background 0.15s,color 0.15s}.sidebar-nav-item:hover{background:${cs.surface}!important}.sidebar-section-btn{opacity:0;transition:opacity 0.15s}.sidebar-section:hover .sidebar-section-btn{opacity:0.7}`}</style>
+      
+      {/* Smart Lists */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
+        {[
+          { id: "all", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>, label: isAr ? "الكل" : "All", count: allOpenTasks.length, onClick: () => applyTaskPreset("all") },
+          { id: "today", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>, label: isAr ? "اليوم" : "Today", count: todayOpenCount, onClick: () => applyTaskPreset("today") },
+          { id: "next7", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>, label: isAr ? "الأسبوع" : "Next 7 Days", count: next7OpenCount, onClick: () => applyTaskPreset("next7") },
+          { id: "inbox", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>, label: "Inbox", count: inboxOpenCount, onClick: () => applyTaskPreset("folder", ROOT_MY_LIFE_ID) },
+          { id: "summary", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>, label: isAr ? "الملخص" : "Summary", count: summaryCount, onClick: () => applyTaskPreset("summary") },
+        ].map(item => {
+          const active = (item.id === "today" && tab === "today") || (item.id === "summary" && tab === "stats") || (item.id === "inbox" && tab === "tasks" && activeFolderId === ROOT_MY_LIFE_ID) || (item.id === "all" && tab === "tasks" && activeFolderId === "all") || (item.id === "next7" && taskBoardPreset?.key === "next7");
+          return (
+            <button key={`smart_${item.id}`} onClick={item.onClick} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 14px", borderRadius: 10, border: "none", background: active ? accent + "18" : "transparent", color: active ? accent : cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15, textAlign: "left", width: "100%", fontWeight: active ? 600 : 400, letterSpacing: "-0.01em" }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 11, overflow: "hidden" }}><span style={{ color: active ? accent : cs.muted, display: "flex", flexShrink: 0 }}>{item.icon}</span><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span></span>
+              {item.count > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? accent : cs.muted, fontWeight: 500, minWidth: 18, textAlign: "right" }}>{item.count}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ height: 1, background: cs.border + "44", margin: "4px 8px 8px" }} />
+      
+      {/* Lists Section */}
+      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 12px" }}>
+        <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "القوائم" : "Lists"}</div>
+        <button className="sidebar-section-btn" onClick={() => { setSidebarAddingFolder("__root__"); setSidebarNewFolderName(""); }} style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+      </div>
+      
+      {sidebarAddingFolder === "__root__" && (
+        <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
+          <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={isAr ? "اسم القائمة" : "List name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
+          <button onClick={() => { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "0 12px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", fontWeight: 600 }}>Add</button>
+          <button onClick={() => { setSidebarAddingFolder(null); setSidebarNewFolderName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 7, padding: "0 12px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }}>×</button>
+        </div>
+      )}
+      
+      <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
+        {(() => {
+          const renderSidebarFolders = (parentId, depth = 0) => {
+            const children = folderChildrenMap.get(parentId ?? null) || [];
+            return children.map(f => {
+              const active = (tab === "tasks" || tab === "habits" || tab === "folder") && activeFolderId === f.id;
+              const subChildren = folderChildrenMap.get(f.id) || [];
+              const open = sidebarFolderCollapsed[f.id] !== true;
+              const isEditing = editingFolderId === f.id;
+              return (
+                <div key={`sb_f_${f.id}`}>
+                  <div className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", borderRadius: 9, border: "none", background: active ? accent + "18" : "transparent", marginLeft: depth * 16, cursor: "pointer", position: "relative" }}
+                    onContextMenu={e => { e.preventDefault(); if (f.id !== ROOT_MY_LIFE_ID) { beginFolderRename(f); } }}
+                  >
+                    {subChildren.length > 0 ? (
+                      <button onClick={e => { e.stopPropagation(); setSidebarFolderCollapsed(p => ({ ...p, [f.id]: !p[f.id] })); }} style={{ width: 20, height: 20, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>{open ? "▾" : "▸"}</button>
+                    ) : (
+                      <span style={{ width: 16, flexShrink: 0 }} />
+                    )}
+                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: f.color, display: "inline-block", flexShrink: 0, boxShadow: `0 0 6px ${f.color}44` }} />
+                    {isEditing ? (
+                      <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }} onBlur={commitFolderRename} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none", minWidth: 0 }} />
+                    ) : (
+                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 400 }}>{f.name}</button>
+                    )}
+                    {openByFolder(f.id) > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 500 }}>{openByFolder(f.id)}</span>}
+                    <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); setSidebarAddingFolder(f.id); setSidebarNewFolderName(""); }} style={{ width: 20, height: 20, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "فولدر فرعي" : "Add subfolder"}>+</button>
+                    {!isEditing && (
+                      <>
+                        <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); beginFolderRename(f); }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "تعديل" : "Edit"}>✎</button>
+                        <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); if (confirm(isAr ? "حذف هذا الفولدر وكل محتوياته؟" : "Delete this folder and all contents?")) { deleteFolder(f.id); } }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "حذف" : "Delete"}>×</button>
+                      </>
+                    )}
+                  </div>
+                  {sidebarAddingFolder === f.id && (
+                    <div style={{ display: "flex", gap: 4, marginTop: 2, marginLeft: (depth + 1) * 14 + 10, paddingRight: 6 }}>
+                      <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, f.id); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={isAr ? "فولدر فرعي" : "Subfolder"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, padding: "5px 7px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none" }} />
+                      <button onClick={() => { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, f.id); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 5, padding: "0 8px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 600 }}>Add</button>
+                      <button onClick={() => { setSidebarAddingFolder(null); setSidebarNewFolderName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 5, padding: "0 8px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>×</button>
+                    </div>
+                  )}
+                  {open && subChildren.length > 0 && renderSidebarFolders(f.id, depth + 1)}
+                </div>
+              );
+            });
+          };
+          return renderSidebarFolders(null);
+        })()}
+      </div>
+
+      {/* Filters Section */}
+      {((customFilters || []).length > 0 || addingFilter) && (
+        <>
+          <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "الفلاتر" : "Filters"}</div>
+            <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+          </div>
+          {addingFilter && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 8, padding: "8px", background: cs.surface, borderRadius: 10, marginInline: 4 }}>
+              <input autoFocus value={newFilterName} onChange={e => setNewFilterName(e.target.value)} placeholder={isAr ? "اسم الفلتر" : "Filter name"} style={{ background: cs.bg, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: 13, outline: "none" }} />
+              <select value={newFilterPreset} onChange={e => setNewFilterPreset(e.target.value)} style={{ background: cs.bg, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: 13, outline: "none", appearance: "auto" }}>
+                <option value="daily_focus">{isAr ? "تركيز اليوم" : "Today's Focus"}</option>
+                <option value="today">{isAr ? "اليوم" : "Today"}</option>
+                <option value="next7">{isAr ? "السبعة أيام القادمة" : "Next 7 Days"}</option>
+                <option value="completed">{isAr ? "مكتمل" : "Completed"}</option>
+                <option value="high_priority">{isAr ? "أولوية عالية" : "High Priority"}</option>
+                <option value="no_date">{isAr ? "بدون تاريخ" : "No Date"}</option>
+              </select>
+              <div style={{ display: "flex", gap: 4 }}>
+                <button onClick={() => { const v = newFilterName.trim(); if (v) { setCustomFilters(p => [...p, { id: `filter_${Date.now()}`, name: v, preset: newFilterPreset, icon: "🔍" }]); setAddingFilter(false); setNewFilterName(""); } }} style={{ flex: 1, border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer", fontWeight: 600 }}>{isAr ? "إضافة" : "Add"}</button>
+                <button onClick={() => { setAddingFilter(false); setNewFilterName(""); }} style={{ flex: 1, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer" }}>{isAr ? "إلغاء" : "Cancel"}</button>
+              </div>
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
+            {(customFilters || []).map(cf => {
+              const active = taskBoardPreset?.key === cf.preset && taskBoardPreset?.filterId === cf.id;
+              const isEditing = editingFilterId === cf.id;
+              const presetIcons = { daily_focus: "🎯", today: "📅", next7: "📆", completed: "✅", high_priority: "🔴", no_date: "📭" };
+              return (
+                <div key={cf.id} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
+                  <span style={{ fontSize: 13, flexShrink: 0 }}>{presetIcons[cf.preset] || "🔍"}</span>
+                  {isEditing ? (
+                    <input autoFocus value={editingFilterName} onChange={e => setEditingFilterName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => p.map(x => x.id === cf.id ? { ...x, name: v } : x)); setEditingFilterId(null); } } if (e.key === "Escape") setEditingFilterId(null); }} onBlur={() => { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => p.map(x => x.id === cf.id ? { ...x, name: v } : x)); } setEditingFilterId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
+                  ) : (
+                    <button onClick={() => { applyTaskPreset(cf.preset); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 500 }}>
+                      {cf.name}
+                    </button>
+                  )}
+                  <button className="sidebar-section-btn" onClick={() => { setEditingFilterId(cf.id); setEditingFilterName(cf.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
+                  <button className="sidebar-section-btn" onClick={() => setCustomFilters(p => p.filter(x => x.id !== cf.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Tags Section */}
+      {(() => {
+        const customTagNames = new Set((customTags || []).map(t => t.name));
+        const autoOnly = topTaskTags.filter(t => !customTagNames.has(t.name));
+        const allDisplayTags = [...(customTags || []).map(ct => {
+          const autoMatch = topTaskTags.find(at => at.name === ct.name);
+          return { ...ct, count: autoMatch ? autoMatch.count : 0, isCustom: true };
+        }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))];
+        
+        if (allDisplayTags.length === 0 && !addingTag) return null;
+        
+        return (
+          <>
+            <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "الوسوم" : "Tags"}</div>
+              <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+            </div>
+            {addingTag && (
+              <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
+                <input autoFocus value={newTagName} onChange={e => setNewTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = newTagName.trim(); if (v) { setCustomTags(p => [...p, { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } } if (e.key === "Escape") { setAddingTag(false); setNewTagName(""); } }} placeholder={isAr ? "اسم الوسم" : "Tag name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, padding: "6px 8px", color: cs.text, fontSize: 13, outline: "none" }} />
+                <button onClick={() => { const v = newTagName.trim(); if (v) { setCustomTags(p => [...p, { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "0 10px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>Add</button>
+                <button onClick={() => { setAddingTag(false); setNewTagName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 6, padding: "0 10px", fontSize: 12, cursor: "pointer" }}>×</button>
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
+              {allDisplayTags.map(tag => {
+                const active = taskBoardPreset?.key === "tag" && taskBoardPreset?.value === tag.name;
+                const isEditing = editingTagId === tag.id;
+                return (
+                  <div key={`tag_${tag.id}`} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
+                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: tag.color, display: "inline-block", flexShrink: 0, boxShadow: `0 0 6px ${tag.color}44` }} />
+                    {isEditing ? (
+                      <input autoFocus value={editingTagName} onChange={e => setEditingTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingTagName.trim(); if (v) { setCustomTags(p => p.map(x => x.id === tag.id ? { ...x, name: v } : x)); setEditingTagId(null); } } if (e.key === "Escape") setEditingTagId(null); }} onBlur={() => { const v = editingTagName.trim(); if (v) { setCustomTags(p => p.map(x => x.id === tag.id ? { ...x, name: v } : x)); } setEditingTagId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
+                    ) : (
+                      <button onClick={() => { applyTaskPreset("tag", tag.name); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 500 }}>
+                        {tag.name}
+                      </button>
+                    )}
+                    {tag.isCustom && (
+                      <>
+                        <button className="sidebar-section-btn" onClick={() => { setEditingTagId(tag.id); setEditingTagName(tag.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
+                        <button className="sidebar-section-btn" onClick={() => setCustomTags(p => p.filter(x => x.id !== tag.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        );
+      })()}
+
+      {/* Completed / Won't Do / Trash */}
+      <div style={{ marginTop: "auto", paddingTop: 12, borderTop: `1px solid ${cs.border}33` }}>
+        <button onClick={() => applyTaskPreset("completed")} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 8, border: "none", background: taskBoardPreset?.key === "completed" ? accent + "18" : "transparent", color: taskBoardPreset?.key === "completed" ? accent : cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, textAlign: "left", width: "100%" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+          {isAr ? "مكتمل" : "Completed"}
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {/* Mobile Folder Sidebar Drawer */}
+      {folderSidebarOpen && (
+        <div onClick={() => setFolderSidebarOpen(false)} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 180, display: "flex", justifyContent: isRTL ? "flex-start" : "flex-end" }}>
+          <div onClick={e => e.stopPropagation()} style={{ width: "min(380px,92vw)", height: "100%", background: cs.card, borderLeft: isRTL ? "none" : `1px solid ${cs.border}`, borderRight: isRTL ? `1px solid ${cs.border}` : "none", padding: 14, overflowY: "auto" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{t.folders}</div>
+              <button onClick={() => setFolderSidebarOpen(false)} style={{ width: 32, height: 32, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15 }}>×</button>
+            </div>
+            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+              <input value={newRootFolderName} onChange={e => setNewRootFolderName(e.target.value)} placeholder={t.addFolder} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: "9px 11px", color: cs.text, outline: "none", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }} />
+              <button onClick={() => { const v = (newRootFolderName || "").trim(); if (!v) return; addFolder(v, activeFolderId === "all" ? ROOT_MY_LIFE_ID : activeFolderId); setNewRootFolderName(""); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "0 14px", fontWeight: 700, cursor: "pointer", fontSize: 16 }}>+</button>
+            </div>
+            <div>{renderFolderTree()}</div>
+
+            {selectedFolder && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid ${cs.border}33` }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                  <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, color: cs.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Sections</div>
+                  <div style={{ display: "flex", gap: 3 }}>
+                    {[{ id: "tasks", label: "Tasks" }, { id: "courses", label: "Courses" }, { id: "habits", label: "Habits" }].map(s => (
+                      <button key={s.id} onClick={() => { setTab("folder"); }} style={{ border: "none", background: "transparent", color: cs.muted, borderRadius: 6, padding: "3px 7px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", transition: "color 0.15s" }}>{s.label}</button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, marginTop: 8 }}>
+                  <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, color: cs.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Subfolders ({selectedFolderChildren.length})</div>
+                  <button onClick={() => setActiveFolderId(selectedFolder.id)} style={{ border: "none", background: "transparent", color: cs.muted, borderRadius: 6, padding: "3px 7px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>+</button>
+                </div>
+                {selectedFolderChildren.map((f) => (
+                  <div key={`sf_${f.id}`} style={{ display: "flex", alignItems: "center", gap: 6, background: cs.surface, border: `1px solid ${cs.border}22`, borderRadius: 8, padding: isMobile ? "12px 14px" : "8px 10px", marginBottom: 4 }}>
+                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: f.color, display: "inline-block" }} />
+                    {editingFolderId === f.id ? (
+                      <input
+                        autoFocus
+                        value={editingFolderName}
+                        onChange={e => setEditingFolderName(e.target.value)}
+                        onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }}
+                        style={{ flex: 1, background: cs.card, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none" }}
+                      />
+                    ) : (
+                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); setFolderSidebarOpen(false); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer", padding: 0 }}>{f.name}</button>
+                    )}
+                    {editingFolderId === f.id ? (
+                      <>
+                        <button onClick={commitFolderRename} style={{ border: "none", background: accent, color: "#fff", borderRadius: 5, padding: "2px 7px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 600 }}>OK</button>
+                        <button onClick={cancelFolderRename} style={{ ...appIconBtnBase, width: 18, height: 18, fontSize: 10 }}>×</button>
+                      </>
+                    ) : (
+                      <button onClick={() => beginFolderRename(f)} style={{ ...appIconBtnBase, width: 24, height: 24 }} title="Edit"><EditIcon size={12} color={cs.muted} /></button>
+                    )}
+                    {f.id !== ROOT_MY_LIFE_ID && <button onClick={() => deleteFolder(f.id)} style={{ ...appIconBtnBase, width: 24, height: 24, color: "#ef4444" }} title="Delete"><TrashIcon size={12} color="#ef4444" /></button>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Main Sidebar - Desktop */}
+      {((!isMobile) || mobileDrawerOpen) && (
+        <aside style={{ background: cs.bg, borderInlineEnd: `1px solid ${cs.border}22`, borderRadius: 0, padding: "12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
+          {sidebarContent}
+        </aside>
+      )}
+    </>
+  );
+}
