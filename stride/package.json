@@ -16,6 +16,7 @@
     "desktop:linux": "npm run build && env -u LD_LIBRARY_PATH -u GIO_MODULE_DIR ./node_modules/.bin/electron .",
     "desktop:dev:linux": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && env -u LD_LIBRARY_PATH -u GIO_MODULE_DIR STRIDE_DEV_URL=http://127.0.0.1:5173 ./node_modules/.bin/electron .\"",
     "package:linux": "npm run build && electron-builder --linux deb",
+    "package:win": "npm run build && electron-builder --win",
     "check": "npm run build",
     "deploy": "firebase deploy",
     "deploy:hosting": "firebase deploy --only hosting",
@@ -40,6 +41,10 @@
       "category": "Utility",
       "executableName": "stride",
       "icon": "electron/assets/icon.svg"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "electron/assets/icon.ico"
     }
   },
   "dependencies": {

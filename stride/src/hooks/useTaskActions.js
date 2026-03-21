@@ -1,4 +1,4 @@
-import { toggleSubDeep, removeSubDeep, addSubDeep, toggleCollapseDeep, patchSubDeep, findNextUndoneDeep, completeSubDeep, countSubDeep } from "../utils/subtasks";
+import { toggleSubDeep, removeSubDeep, addSubDeep, toggleCollapseDeep, patchSubDeep, findNextUndoneDeep, completeSubDeep, countSubDeep, flatSubsDeep } from "../utils/subtasks";
 import { makeSubId, toDateKey } from "../utils/helpers";
 
 export function useTaskActions(S) {

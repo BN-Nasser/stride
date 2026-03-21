@@ -59,6 +59,16 @@ export function useCourseActions(S) {
       setProgress(p => ({ ...p, [cid]: cur + 1 }));
     }
   };
+  
+  const markSessionDone = (cid, si) => {
+    const c = COURSES.find(x => x.id === cid);
+    if (!c) return;
+    const totalLeaves = flattenSubtasks(c.sessions[si].subs).length;
+    setSubProg(p => ({ ...p, [`${cid}_${si}`]: totalLeaves }));
+    // If this is the next session to be finished, advance progress
+    const cur = progress[cid] || 0;
+    if (si >= cur) setProgress(p => ({ ...p, [cid]: si + 1 }));
+  };
 
   const undo = cid => {
     const c = COURSES.find(x => x.id === cid);
@@ -349,7 +359,7 @@ export function useCourseActions(S) {
   };
 
   return {
-    getCur, getSub, isDoneS, isDoneSub, doSub, doSess, undo,
+    getCur, getSub, isDoneS, isDoneSub, doSub, doSess, markSessionDone, undo,
     addCourse, addInlineCourse, renameCourse, renameCourseSession, renameCourseLeafSubtask,
     startSessionRename, commitSessionRename, cancelSessionRename,
     startSubtaskRename, commitSubtaskRename, cancelSubtaskRename,

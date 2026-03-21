@@ -4,7 +4,7 @@ import { findSubDeep } from "../utils/subtasks";
 export function TaskSidebar({
   task, folders, cs, accent, isMobile, lang,
   openSubtaskId, setOpenSubtaskId, setSidebarSelection,
-  patchSidebarSubtask, toggleSidebarTaskDone, patchSidebarTask,
+  patchSidebarSubtask, toggleSidebarTaskDone, patchSidebarTask, toggleSidebarSubtask,
   pomodoroActive, setPomodoroActive, pomodoroSec, setPomodoroSec,
   pomodoroTaskId, setPomodoroTaskId, setPomodoroEnd, t
 }) {

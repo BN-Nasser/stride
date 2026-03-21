@@ -6,7 +6,7 @@ export function CoursesView({
   tasksWithSubtasks, expSubtaskTaskId, setExpSubtaskTaskId,
   newCourseInlineName, setNewCourseInlineName, addInlineCourse,
   visibleCoursesForFolder, renderCourseCard,
-  openSubtaskId, setOpenSubtaskId, setSidebarSelection, toggleSubtask
+  openSubtaskId, setOpenSubtaskId, setSidebarSelection, toggleSubtask, toggleTaskDone
 }) {
   return (
     <>
@@ -30,7 +30,7 @@ export function CoursesView({
                   <button
                     onClick={e => {
                       e.stopPropagation();
-                      P.toggleTaskDone ? P.toggleTaskDone(task.id) : toggleSubtask(task.id, null);
+                      toggleTaskDone ? toggleTaskDone(task.id) : toggleSubtask(task.id, null);
                     }}
                     style={{
                       width: 24, height: 24, borderRadius: "50%",
