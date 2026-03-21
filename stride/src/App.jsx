@@ -40,7 +40,14 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [ctx.undo]);
+  }, [ctx.undoStack.length, ctx.undo]);
+
+  // Notice auto-hide
+  React.useEffect(() => {
+    if (!ctx.gentleTaskNotice) return;
+    const timer = setTimeout(() => ctx.setGentleTaskNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [ctx.gentleTaskNotice, ctx.setGentleTaskNotice]);
 
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
@@ -120,25 +127,45 @@ export default function App() {
 
       {ctx.gentleTaskNotice && (
         <div style={{
-          position: "fixed", bottom: isMobile ? 90 : 40, left: "50%", transform: "translateX(-50%)",
-          background: cs.card, border: `1px solid ${accent}66`, borderRadius: 999, padding: "12px 16px 12px 24px",
-          display: "flex", alignItems: "center", gap: 16, boxShadow: `0 10px 30px ${accent}22`, zIndex: 99999,
-          animation: "scaleIn 0.2s cubic-bezier(0.17, 0.89, 0.32, 1.28)"
+          position: "fixed", bottom: 80, left: "50%", transform: "translateX(-50%)",
+          background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12,
+          padding: "10px 16px", display: "flex", alignItems: "center", gap: 12,
+          zIndex: 99999, boxShadow: "0 8px 24px #0006",
+          animation: "slideUp 0.3s ease"
         }}>
-          <div style={{ color: cs.text, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 18, color: "#10b981" }}>✅</span>
+          <span style={{ fontSize: 13, color: cs.text }}>
             {ctx.gentleTaskNotice.text || ctx.gentleTaskNotice}
-          </div>
+          </span>
           {ctx.undoStack.length > 0 && (
-            <button 
-              onClick={() => { ctx.undo(); }}
-              style={{ background: accent, color: "#fff", border: "none", borderRadius: 999, padding: "8px 16px", fontSize: 13, fontWeight: 800, cursor: "pointer", transition: "all 0.2s", boxShadow: `0 2px 8px ${accent}66` }}
-            >
-              {isRTL ? "تراجع" : "Undo"}
-            </button>
+            <button
+              onClick={() => { ctx.undo(); ctx.setGentleTaskNotice(""); }}
+              style={{
+                padding: "5px 12px", borderRadius: 8,
+                border: `1px solid ${accent}`,
+                background: accent + "22", color: accent,
+                cursor: "pointer", fontSize: 12,
+                fontWeight: 700, flexShrink: 0
+              }}
+            >↩ {isRTL ? "تراجع" : "Undo"}</button>
           )}
+          <button
+            onClick={() => ctx.setGentleTaskNotice("")}
+            style={{
+              width: 24, height: 24, borderRadius: 6,
+              border: `1px solid ${cs.border}`,
+              background: "transparent", color: cs.muted,
+              cursor: "pointer", fontSize: 13
+            }}
+          >×</button>
         </div>
       )}
+
+      <style>{`
+        @keyframes slideUp {
+          from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+          to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+      `}</style>
 
       {iconTarget && (
         <IconPicker

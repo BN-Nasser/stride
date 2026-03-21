@@ -242,6 +242,7 @@ export const MainContent = (P) => {
               setOpenSubtaskId={setOpenSubtaskId}
               setSidebarSelection={setSidebarSelection}
               toggleSubtask={toggleSubtask}
+              toggleTaskDone={toggleTaskDone}
             />
           )}
 

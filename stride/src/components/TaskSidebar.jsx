@@ -55,7 +55,24 @@ export function TaskSidebar({
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 20px)", position: "relative" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
-        <button onClick={toggleSidebarTaskDone} style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${task.done ? "#10b981" : cs.border}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11 }}>{task.done ? "✓" : ""}</button>
+        <button
+          onClick={e => {
+            e.stopPropagation();
+            toggleSidebarTaskDone();
+          }}
+          style={{
+            width: 24, height: 24, borderRadius: "50%",
+            border: `2px solid ${task.done ? "#10b981" : accent}`,
+            background: task.done ? "#10b981" : "transparent",
+            color: "#fff", cursor: "pointer", fontSize: 11,
+            display: "flex", alignItems: "center",
+            justifyContent: "center", flexShrink: 0,
+            transition: "all 0.2s",
+            boxShadow: task.done ? "0 0 8px #10b98144" : "none"
+          }}
+        >
+          {task.done ? "✓" : ""}
+        </button>
         <div style={{ flex: 1 }} />
         <button onClick={() => { const d = task.dueDate ? "" : (new Date().toISOString().slice(0, 10)); patchSidebarTask({ dueDate: d }); }} style={{ display: "flex", alignItems: "center", gap: 5, background: "transparent", border: "none", color: cs.muted, cursor: "pointer" }}><span>{isAr ? "تاريخ الاستحقاق" : "Due Date"}</span></button>
         <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}>✕</button>
@@ -77,8 +94,31 @@ export function TaskSidebar({
           </div>
         )}
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <textarea value={task.note || ""} onChange={e => patchSidebarTask({ note: e.target.value })} placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."} style={{ flex: 1, width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: 15, resize: "none" }} />
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}>
+        <textarea value={task.note || ""} onChange={e => patchSidebarTask({ note: e.target.value })} placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."} style={{ width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: 15, resize: "none", minHeight: 60, marginBottom: 12 }} />
+        
+        {/* Subtasks list in Sidebar */}
+        {(task.subtasks || []).length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingBottom: 12 }}>
+            <div style={{ fontSize: 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>{isAr ? "المهام الفرعية" : "Subtasks"}</div>
+            {(task.subtasks || []).map((sub, i) => (
+              <div key={sub.id || i} id={`sub_${sub.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 8, transition: "background 0.3s" }}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); toggleSidebarSubtask(sub.id); }}
+                  style={{ width: 20, height: 20, borderRadius: "50%", border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s" }}
+                >
+                  {sub.done ? "✓" : ""}
+                </button>
+                <div 
+                  onClick={() => setOpenSubtaskId(sub.id)}
+                  style={{ fontSize: 14, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", cursor: "pointer", flex: 1 }}
+                >
+                  {sub.title}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "6px 0 2px", borderTop: `1px solid ${cs.border}22` }}>
         <span style={{ fontSize: 12, color: cs.muted, display: "flex", alignItems: "center", gap: 4 }}>{folder?.name || "Inbox"}</span>

@@ -258,23 +258,24 @@ export function useAppState({
   const [iconTarget, setIconTarget] = useState(null);
   const [gentleTaskNotice, setGentleTaskNotice] = useState(null);
   const [undoStack, setUndoStack] = useState([]);
+  const MAX_UNDO = 20;
 
   const pushUndo = (snapshot) => {
-    setUndoStack(prev => {
-      const next = [...prev, snapshot];
-      if (next.length > 20) return next.slice(next.length - 20);
-      return next;
-    });
+    setUndoStack(prev => [snapshot, ...prev.slice(0, MAX_UNDO - 1)]);
   };
 
   const undo = () => {
     setUndoStack(prev => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
+      if (!prev.length) return prev;
+      const [last, ...rest] = prev;
       if (last.tasks) setTasks(last.tasks);
-      return prev.slice(0, -1);
+      if (last.habits) setHabits(last.habits);
+      if (last.courseDefs) setCourseDefs(last.courseDefs);
+      if (last.progress) setProgress(last.progress);
+      if (last.subProg) setSubProg(last.subProg);
+      return rest;
     });
-    setGentleTaskNotice(null);
+    setGentleTaskNotice("");
   };
 
   const [railDragId, setRailDragId] = useState(null);

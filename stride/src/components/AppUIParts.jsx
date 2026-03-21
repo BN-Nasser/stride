@@ -97,6 +97,7 @@ export const AppSelectionPanel = ({ ctx }) => {
       editingPanelTitle={ctx.editingPanelTitle} setEditingPanelTitle={ctx.setEditingPanelTitle} panelTitleDraft={ctx.panelTitleDraft}
       setPanelTitleDraft={ctx.setPanelTitleDraft} renameSubtaskInSession={ctx.renameSubtaskInSession} doSub={ctx.doSub}
       addSubtaskToSession={ctx.addSubtaskToSession} toggleSubtaskInCourse={ctx.toggleSubtaskInCourse} markSessionDone={ctx.markSessionDone}
+      toggleSidebarSubtask={ctx.toggleSidebarSubtask}
       tasks={ctx.tasks} quickPanelDate={ctx.quickPanelDate} quickPanelDateLabel={ctx.quickPanelDateLabel}
       quickUpcomingTasks={ctx.quickUpcomingTasks} quickRecentTasks={ctx.quickRecentTasks}
     />

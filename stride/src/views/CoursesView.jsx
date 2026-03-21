@@ -26,13 +26,33 @@ export function CoursesView({
             const flatList = flatSubsDeep(task.subtasks);
             return (
               <div key={`subhub_${task.id}`} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 9, padding: "9px 11px" }}>
-                <button onClick={() => setExpSubtaskTaskId(isExp ? null : task.id)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
-                  <div style={{ flex: 1, textAlign: "left" }}>
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{task.title}</div>
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{done}/{total} • {pct}%</div>
-                  </div>
-                  <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{isExp ? "▲" : "▼"}</div>
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, padding: 0, width: "100%" }}>
+                  <button
+                    onClick={e => {
+                      e.stopPropagation();
+                      P.toggleTaskDone ? P.toggleTaskDone(task.id) : toggleSubtask(task.id, null);
+                    }}
+                    style={{
+                      width: 24, height: 24, borderRadius: "50%",
+                      border: `2px solid ${task.done ? "#10b981" : accent}`,
+                      background: task.done ? "#10b981" : "transparent",
+                      color: "#fff", cursor: "pointer", fontSize: 11,
+                      display: "flex", alignItems: "center",
+                      justifyContent: "center", flexShrink: 0,
+                      transition: "all 0.2s",
+                      boxShadow: task.done ? "0 0 8px #10b98144" : "none"
+                    }}
+                  >
+                    {task.done ? "✓" : ""}
+                  </button>
+                  <button onClick={() => setExpSubtaskTaskId(isExp ? null : task.id)} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
+                    <div style={{ flex: 1, textAlign: "left" }}>
+                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, textDecoration: task.done ? "line-through" : "none" }}>{task.title}</div>
+                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{done}/{total} • {pct}%</div>
+                    </div>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{isExp ? "▲" : "▼"}</div>
+                  </button>
+                </div>
                 <div style={{ height: 3, background: cs.border, borderRadius: 99, overflow: "hidden", marginTop: 6 }}>
                   <div style={{ height: "100%", width: `${pct}%`, background: accent, borderRadius: 99 }} />
                 </div>

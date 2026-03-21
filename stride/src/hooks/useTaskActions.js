@@ -14,7 +14,7 @@ export function useTaskActions(S) {
     const allSubs = flatSubsDeep(newSubtasks);
     const allDone = allSubs.length > 0 && allSubs.every(s => s.done);
     if (allDone && !task.done) {
-      setGentleTaskNotice({ text: settings.lang === "ar" ? `🎉 أتممت "${task.title}" بالكامل!` : `🎉 "${task.title}" completed!`, id: task.id });
+      setGentleTaskNotice(settings.lang === "ar" ? `🎉 أتممت "${task.title}" بالكامل!` : `🎉 "${task.title}" completed!`);
       return { ...task, subtasks: newSubtasks, done: true, completedOn: TODAY, completedAt: Date.now() };
     }
     return { ...task, subtasks: newSubtasks };
@@ -52,8 +52,7 @@ export function useTaskActions(S) {
     });
 
     if (isNowDone) {
-      setGentleTaskNotice({ text: settings.lang === "ar" ? `مهمة مكتملة: ${tTitle}` : `Task done: ${tTitle}`, id });
-      setTimeout(() => setGentleTaskNotice(current => current?.id === id ? null : current), 6000);
+      setGentleTaskNotice(settings.lang === "ar" ? `مهمة مكتملة: ${tTitle}` : `Task done: ${tTitle}`);
     } else {
       setGentleTaskNotice(null);
     }

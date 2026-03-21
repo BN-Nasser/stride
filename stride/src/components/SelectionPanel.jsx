@@ -23,7 +23,7 @@ export function SelectionPanel({
   viewingCourseSubNote, setViewingCourseSubNote, editingPanelTitle,
   setEditingPanelTitle, panelTitleDraft, setPanelTitleDraft,
   renameSubtaskInSession, doSub, addSubtaskToSession,
-  toggleSubtaskInCourse, markSessionDone, tasks, quickPanelDate,
+  toggleSubtaskInCourse, markSessionDone, toggleSidebarSubtask, tasks, quickPanelDate,
   quickPanelDateLabel, quickUpcomingTasks, quickRecentTasks
 }) {
   if (selectedTaskForSidebar) {
@@ -41,6 +41,7 @@ export function SelectionPanel({
         patchSidebarSubtask={patchSidebarSubtask}
         toggleSidebarTaskDone={toggleSidebarTaskDone}
         patchSidebarTask={patchSidebarTask}
+        toggleSidebarSubtask={toggleSidebarSubtask}
         pomodoroActive={pomodoroActive}
         setPomodoroActive={setPomodoroActive}
         pomodoroSec={pomodoroSec}
