@@ -10,7 +10,9 @@ import { MainContent } from "./components/AppShell/MainContent";
 import { BottomNav } from "./components/BottomNav";
 import { BottomNavEditor } from "./components/BottomNavEditor";
 import { LoadingScreen } from "./components/LoadingScreen";
+import { IconPicker } from "./components/IconPicker";
 import { useAppContext } from "./hooks/useAppContext";
+import { useHabitNotifications } from "./hooks/useHabitNotifications";
 import { AppFolderTree, AppTaskCtxMenu, AppCourseCtxMenu, AppSessionCtxMenu, AppSelectionPanel, AppCourseCard } from "./components/AppUIParts";
 
 export default function App() {
@@ -22,8 +24,23 @@ export default function App() {
     addFolder, selectedFolder, setActiveFolderPageId, selectedFolderChildren, editingFolderId, editingFolderName, setEditingFolderName,
     commitFolderRename, cancelFolderRename, setActiveFolderId, beginFolderRename, deleteFolder, appIconBtnBase, tasksToday, ovPct, cloudSync,
     syncIcon, isDemoMode, logout, sidebarSelection, isNavEditMode, setIsNavEditMode, PRIMARY_TABS, icons, handleStartNavPress, handleEndNavPress,
-    APP_ORDERED_BOTTOM, bottomNavVisible
+    APP_ORDERED_BOTTOM, bottomNavVisible, ACCENTS, setIconTarget, editingFolderColor, setEditingFolderColor, editingFolderIcon, setEditingFolderIcon,
+    iconTarget, iconLibrary, setIcons, updateTask, setSettings, toggleBottomNavItem, moveBottomNavItem, habitDefs
   } = ctx;
+
+  useHabitNotifications(habitDefs);
+
+  // Ctrl+Z Undo Listener
+  React.useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+        e.preventDefault();
+        ctx.undo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [ctx.undo]);
 
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
@@ -33,6 +50,8 @@ export default function App() {
     renderFolderTree: (p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />,
     renderQuickOrSelectionPanel: () => <AppSelectionPanel ctx={ctx} />,
   };
+
+
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, color: cs.text, fontFamily: fontStyle, paddingBottom: 70, position: "relative" }}>
@@ -64,6 +83,9 @@ export default function App() {
         setEditingFolderName={setEditingFolderName} commitFolderRename={commitFolderRename} cancelFolderRename={cancelFolderRename}
         setActiveFolderId={setActiveFolderId} beginFolderRename={beginFolderRename} deleteFolder={deleteFolder}
         appIconBtnBase={appIconBtnBase} accent={accent}
+        ACCENTS={ACCENTS} setIconTarget={setIconTarget} editingFolderColor={editingFolderColor}
+        setEditingFolderColor={setEditingFolderColor} editingFolderIcon={editingFolderIcon}
+        setEditingFolderIcon={setEditingFolderIcon}
       />
 
       <AppHeader
@@ -89,9 +111,49 @@ export default function App() {
       />
 
       <BottomNavEditor
-        isNavEditMode={isNavEditMode} setIsNavEditMode={setIsNavEditMode} settings={settings} cs={cs} accent={accent}
-        APP_ORDERED_BOTTOM={ctx.APP_ORDERED_BOTTOM} bottomNavVisible={bottomNavVisible}
+        isNavEditMode={isNavEditMode} setIsNavEditMode={setIsNavEditMode} settings={settings} setSettings={setSettings} cs={cs} accent={accent}
+        APP_ORDERED_BOTTOM={ctx.APP_ORDERED_BOTTOM} bottomNavVisible={bottomNavVisible} icons={icons}
+        toggleBottomNavItem={toggleBottomNavItem} moveBottomNavItem={moveBottomNavItem}
       />
+
+
+
+      {ctx.gentleTaskNotice && (
+        <div style={{
+          position: "fixed", bottom: isMobile ? 90 : 40, left: "50%", transform: "translateX(-50%)",
+          background: cs.card, border: `1px solid ${accent}66`, borderRadius: 999, padding: "12px 16px 12px 24px",
+          display: "flex", alignItems: "center", gap: 16, boxShadow: `0 10px 30px ${accent}22`, zIndex: 99999,
+          animation: "scaleIn 0.2s cubic-bezier(0.17, 0.89, 0.32, 1.28)"
+        }}>
+          <div style={{ color: cs.text, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 18, color: "#10b981" }}>✅</span>
+            {ctx.gentleTaskNotice.text || ctx.gentleTaskNotice}
+          </div>
+          {ctx.undoStack.length > 0 && (
+            <button 
+              onClick={() => { ctx.undo(); }}
+              style={{ background: accent, color: "#fff", border: "none", borderRadius: 999, padding: "8px 16px", fontSize: 13, fontWeight: 800, cursor: "pointer", transition: "all 0.2s", boxShadow: `0 2px 8px ${accent}66` }}
+            >
+              {isRTL ? "تراجع" : "Undo"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {iconTarget && (
+        <IconPicker
+          current={iconTarget.type === "task" ? (tasks.find(t => t.id === iconTarget.id)?.iconKey || "📋") : (iconTarget.type === "folder_editing" ? editingFolderIcon : "")}
+          onSelect={(ic) => {
+            if (iconTarget.type === "task") updateTask(iconTarget.id, { iconKey: ic });
+            else if (iconTarget.type === "folder_editing") setEditingFolderIcon(ic);
+            else if (iconTarget.type === "global") setIcons(p => ({ ...p, [iconTarget.id]: ic }));
+            setIconTarget(null);
+          }}
+          onClose={() => setIconTarget(null)}
+          t={t}
+          iconLibrary={iconLibrary}
+        />
+      )}
     </div>
   );
 }

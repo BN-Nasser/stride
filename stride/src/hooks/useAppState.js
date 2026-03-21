@@ -3,7 +3,8 @@ import { useStorage } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useCloudSync } from "./useCloudSync";
 import { toDateKey, reorderByIds } from "../utils/helpers";
-import { flattenSubtasks } from "../utils/subtasks";
+import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
+import moData from "../../mo.json";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -95,9 +96,58 @@ export function useAppState({
   };
   const [coreFolderPages, setCoreFolderPages, cfpL] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
   const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", [
-    { id: "courses", name: "Courses", nameAr: "الكورسات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
+    { id: "courses", name: "Courses", nameAr: "كورسَات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
     { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }
   ]);
+
+  useEffect(() => {
+    // Wait for all essential storage to be hydrated
+    if (!fdL || !cdL || !hdL || !fpL) return;
+    if (!folders || !Array.isArray(folders) || folders.length === 0) return;
+
+    // Try to find "My Life" folder specifically, otherwise fallback to first
+    const myLifeFolder = folders.find(f => 
+      f.nameAr === "ماي لايف" || 
+      f.nameEn === "My Life" || 
+      f.name === "My Life" || 
+      f.name === "ماي لايف"
+    );
+    // 2. Import/Migrate courses from mo.json (runs once)
+    const targetId = ROOT_MY_LIFE_ID;
+    const importFlagV21 = "mo_json_imported_v21";
+    if (!localStorage.getItem(importFlagV21)) {
+      setCourseDefs(moData.courses.map(c => ({ ...c, name: c.name || c.title || "Untitled Course", folderId: targetId })));
+      setHabitDefs(moData.habits.map(h => ({ ...h, id: h.id || `h_${Math.random()}`, folderId: targetId })));
+      setFolderPages(prev => {
+        const others = (prev || []).filter(p => p.folderId !== targetId);
+        return [
+          { id: "courses_v21", name: "Courses", nameAr: "كورسات", folderId: targetId, pageType: "courses" },
+          { id: "habits_v21", name: "Habits", nameAr: "عادات", folderId: targetId, pageType: "habits" },
+          ...others
+        ];
+      });
+      localStorage.setItem(importFlagV21, "true");
+    }
+
+    // v22: Remove Habits page and change Courses page to 'tasks' type
+    const importFlagV22 = "folder_pages_refactored_v22";
+    if (!localStorage.getItem(importFlagV22)) {
+      setFolderPages(prev => {
+        const others = (prev || []).filter(p => p.folderId !== targetId && p.id !== "habits_v21");
+        const coursesPage = (prev || []).find(p => p.id === "courses_v21");
+        const newCoursesPage = coursesPage ? { ...coursesPage, pageType: "tasks" } : { id: "courses_v21", name: "Courses", nameAr: "كورسات", folderId: targetId, pageType: "tasks" };
+        return [newCoursesPage, ...others];
+      });
+      localStorage.setItem(importFlagV22, "true");
+    }
+
+    // v23: Unlock all courses
+    const importFlagV23 = "courses_unlocked_v23";
+    if (!localStorage.getItem(importFlagV23)) {
+      setCourseDefs(prev => (prev || []).map(c => ({ ...c, locked: false })));
+      localStorage.setItem(importFlagV23, "true");
+    }
+  }, [folders, fdL, cdL, hdL, fpL, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, moData]);
   const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
   const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
@@ -123,6 +173,8 @@ export function useAppState({
   const [folderCollapsed, setFolderCollapsed] = useState({});
   const [editingFolderId, setEditingFolderId] = useState(null);
   const [editingFolderName, setEditingFolderName] = useState("");
+  const [editingFolderColor, setEditingFolderColor] = useState("");
+  const [editingFolderIcon, setEditingFolderIcon] = useState("");
   const [addingChildForId, setAddingChildForId] = useState(null);
   const [newChildFolderName, setNewChildFolderName] = useState("");
   const [newRootFolderName, setNewRootFolderName] = useState("");
@@ -204,7 +256,27 @@ export function useAppState({
   const [newSubSubInput, setNewSubSubInput] = useState("");
   const [settingsPreferredTab, setSettingsPreferredTab] = useState("appearance");
   const [iconTarget, setIconTarget] = useState(null);
-  const [gentleTaskNotice, setGentleTaskNotice] = useState("");
+  const [gentleTaskNotice, setGentleTaskNotice] = useState(null);
+  const [undoStack, setUndoStack] = useState([]);
+
+  const pushUndo = (snapshot) => {
+    setUndoStack(prev => {
+      const next = [...prev, snapshot];
+      if (next.length > 20) return next.slice(next.length - 20);
+      return next;
+    });
+  };
+
+  const undo = () => {
+    setUndoStack(prev => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      if (last.tasks) setTasks(last.tasks);
+      return prev.slice(0, -1);
+    });
+    setGentleTaskNotice(null);
+  };
+
   const [railDragId, setRailDragId] = useState(null);
   const [bgParallaxOffset, setBgParallaxOffset] = useState(0);
   const [railGhostPos, setRailGhostPos] = useState({ x: 0, y: 0 });
@@ -330,7 +402,6 @@ export function useAppState({
     .map(h => ({
       ...h,
       folderId: h.folderId || ROOT_MY_LIFE_ID,
-      targetDays: Number(h.targetDays) || 7,
       name: settings.lang === "ar" ? h.nameAr : h.nameEn,
     }));
   const COURSES = (courseDefs || []).map(c => ({
@@ -341,7 +412,20 @@ export function useAppState({
   const visibleCoursesForFolder = COURSES.filter(c => {
     if (!activeFolderScope) return true;
     if (activeFolderId === "today" && !c.locked) return true;
+    // Allow root folder to see all folder_content items too
+    if (activeFolderId === ROOT_MY_LIFE_ID) {
+      return c.folderId === ROOT_MY_LIFE_ID || c.folderId === ROOT_CONTENT_FOLDER_ID;
+    }
     return activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID);
+  });
+
+  const visibleHabitsForFolder = HABITS.filter(h => {
+    if (!activeFolderScope) return true;
+    if (activeFolderId === "today") return true;
+    if (activeFolderId === ROOT_MY_LIFE_ID) {
+      return h.folderId === ROOT_MY_LIFE_ID || h.folderId === ROOT_CONTENT_FOLDER_ID;
+    }
+    return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
   });
   const iconMode = settings.iconMode || "specific";
   const getCourseIcon = (key) => iconMode === "generic" ? (icons.course_generic || "📘") : (icons[key] || icons.course_generic || "📘");
@@ -385,7 +469,6 @@ export function useAppState({
   const RAIL_CATALOG = [
     { id: "tasks", label: t.tasks, icon: "tasks", action: "tasks" },
     { id: "today", label: t.today, icon: "today", action: "today" },
-    { id: "courses", label: settings.lang === "ar" ? "كورسات" : "Courses", icon: "courses", action: "courses" },
     { id: "calendar", label: settings.lang === "ar" ? "التقويم" : "Calendar", icon: "calendar", action: "calendar" },
     { id: "next7", label: settings.lang === "ar" ? "7 أيام" : "Next 7", icon: "smartlist", action: "next7" },
     { id: "notes", label: t.notes, icon: "notes", action: "notes" },
@@ -400,8 +483,8 @@ export function useAppState({
     RAIL_IDS.forEach(id => { if (!next.includes(id)) next.push(id); });
     return next;
   };
-  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "courses", "calendar", "next7", "notes", "pomodoro", "settings"]);
-  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "courses", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
   const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
 
   const APP_ORDERED_BOTTOM = (bottomNavOrder || []).map(id => NAV_CATALOG.find(x => x.id === id)).filter(Boolean);
@@ -419,7 +502,6 @@ export function useAppState({
 
   const todayH = habits[TODAY] || {};
   const focusDayHabits = habits[todayFocusDate] || {};
-  const visibleHabitsForFolder = HABITS.filter(h => !activeFolderScope || activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID));
   const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
   const visibleTodayHabits = visibleHabitsForFolder;
   const selectedTaskForSidebar = sidebarSelection.type === "task" ? (tasks || []).find(x => x.id === sidebarSelection.id) : null;
@@ -756,21 +838,29 @@ export function useAppState({
   useEffect(() => {
     if (!loaded || cleanedLegacyDefaultsRef.current) return;
     cleanedLegacyDefaultsRef.current = true;
-    const legacyCourseIds = new Set(["oop", "mini-rag", "gen-ai", "ml", "dl", "langchain", "vlm"]);
-    const legacyHabitIds = new Set(["prayer", "quran", "english", "workout", "sleep", "recovery"]);
+
+    // Rename "Courses" -> "كورسَات" for ROOT_MY_LIFE_ID if it hasn't happened yet
+    setFolderPages(prev => (prev || []).map(p => 
+      (p.id === "courses" && p.folderId === ROOT_MY_LIFE_ID && p.nameAr === "الكورسات") 
+      ? { ...p, nameAr: "كورسَات" } 
+      : p
+    ));
+
     setCourseDefs(prev => {
       const src = Array.isArray(prev) ? prev : [];
-      const filtered = src.filter(c => !legacyCourseIds.has(c.id));
-      if (filtered.length === src.length) return prev;
-      return filtered.length ? filtered : [];
+      if (src.length === 0) return [...COURSES_BASE];
+      return src;
     });
+
+    const legacyHabitIds = new Set([
+      "prayer", "quran", "english",
+      "workout", "sleep", "recovery"
+    ]);
     setHabitDefs(prev => {
       const src = Array.isArray(prev) ? prev : [];
-      const filtered = src.filter(h => !legacyHabitIds.has(h.id));
-      if (filtered.length === src.length) return prev;
-      return filtered.length ? filtered : [];
+      return src.filter(h => !legacyHabitIds.has(h.id));
     });
-  }, [loaded, setCourseDefs, setHabitDefs, COURSES_BASE, HABITS_BASE]);
+  }, [loaded, setCourseDefs, setHabitDefs, COURSES_BASE]);
 
   const allActiveCourses = COURSES.filter(c => !c.locked);
   const todayCourses = allActiveCourses.filter(c => !activeFolderScope || activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID));
@@ -895,8 +985,9 @@ export function useAppState({
     dayCenterTick, setDayCenterTick, todayOpen, setTodayOpen,
     expandedTodayTaskId, setExpandedTodayTaskId, dragTodayTaskId, setDragTodayTaskId,
     folderSidebarOpen, setFolderSidebarOpen, activeFolderId, setActiveFolderId,
-    folderCollapsed, setFolderCollapsed, editingFolderId, setEditingFolderId,
-    editingFolderName, setEditingFolderName, addingChildForId, setAddingChildForId,
+    folderCollapsed, setFolderCollapsed,    editingFolderId, setEditingFolderId, editingFolderName, setEditingFolderName,
+    editingFolderColor, setEditingFolderColor, editingFolderIcon, setEditingFolderIcon,
+    addingChildForId, setAddingChildForId,
     newChildFolderName, setNewChildFolderName, newRootFolderName, setNewRootFolderName,
     sidebarAddingFolder, setSidebarAddingFolder, sidebarNewFolderName, setSidebarNewFolderName,
     sidebarFolderCollapsed, setSidebarFolderCollapsed, addingFilter, setAddingFilter,
@@ -932,6 +1023,7 @@ export function useAppState({
     expC, setExpC, expS, setExpS, dndSessRef, dndSubRef, dndCourseRef, dndOver, setDndOver,
     settingsPreferredTab, setSettingsPreferredTab, iconTarget, setIconTarget,
     gentleTaskNotice, setGentleTaskNotice, railDragId, setRailDragId,
+    undoStack, pushUndo, undo,
     bgParallaxOffset, setBgParallaxOffset, railGhostPos, setRailGhostPos,
     habitSwipeStartRef, railPressTimerRef, suppressRailClickRef, longPressTimerRef,
     dayStripRef, dayDragRef, suppressDayClickRef, didCenterDayRef, cleanedLegacyDefaultsRef,
@@ -962,5 +1054,6 @@ export function useAppState({
     ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID, ROOT_CONTENT_FOLDER_NAME,
     GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY,
     THEMES, ACCENTS, FONTS, toDateKey, reorderByIds,
+    flattenSubtasks, normalizeSubtasks,
   };
 }

@@ -63,3 +63,8 @@ input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-s
 }
 .resize-handle:hover .resize-bar{opacity:0.9!important;width:4px!important}
 .resize-handle:active .resize-bar{opacity:1!important;width:5px!important}
+
+@keyframes scaleIn {
+  0% { transform: translateX(-50%) scale(0.9); opacity: 0; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}

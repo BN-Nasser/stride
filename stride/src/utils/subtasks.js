@@ -1,5 +1,6 @@
-function normalizeSubtasks(items = []) {
-  return (items || []).map((item) => {
+export function normalizeSubtasks(items = []) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => {
     if (typeof item === "string") {
       return { title: item, children: [] };
     }
@@ -10,10 +11,11 @@ function normalizeSubtasks(items = []) {
 }
 
 // Flatten nested subtask tree to an ordered leaf list for auto-progress.
-function flattenSubtasks(items = [], depth = 0, out = []) {
+export function flattenSubtasks(items = [], depth = 0, out = []) {
+  if (!Array.isArray(items)) return out;
   const normalized = normalizeSubtasks(items);
   normalized.forEach((node) => {
-    if (!node.children.length) {
+    if (!node.children || !node.children.length) {
       out.push({ title: node.title, depth });
       return;
     }
@@ -25,7 +27,7 @@ function flattenSubtasks(items = [], depth = 0, out = []) {
 // ═══════════════════════════════════════════════════════════════
 // RECURSIVE SUBTASK HELPERS
 // ═══════════════════════════════════════════════════════════════
-function toggleSubDeep(subs, subId) {
+export function toggleSubDeep(subs, subId) {
   return (subs || []).map(s => {
     if (s.id === subId) return { ...s, done: !s.done };
     if (s.subtasks && s.subtasks.length) {
@@ -36,14 +38,14 @@ function toggleSubDeep(subs, subId) {
   });
 }
 
-function removeSubDeep(subs, subId) {
+export function removeSubDeep(subs, subId) {
   return (subs || []).filter(s => s.id !== subId).map(s => {
     if (s.subtasks && s.subtasks.length) return { ...s, subtasks: removeSubDeep(s.subtasks, subId) };
     return s;
   });
 }
 
-function addSubDeep(subs, parentId, newSub) {
+export function addSubDeep(subs, parentId, newSub) {
   if (!parentId) return [...(subs || []), newSub];
   return (subs || []).map(s => {
     if (s.id === parentId) return { ...s, subtasks: [...(s.subtasks || []), newSub] };
@@ -55,7 +57,7 @@ function addSubDeep(subs, parentId, newSub) {
   });
 }
 
-function countSubDeep(subs) {
+export function countSubDeep(subs) {
   let done = 0, total = 0;
   (subs || []).forEach(s => {
     total++; if (s.done) done++;
@@ -67,7 +69,7 @@ function countSubDeep(subs) {
   return { done, total };
 }
 
-function toggleCollapseDeep(subs, subId) {
+export function toggleCollapseDeep(subs, subId) {
   return (subs || []).map(s => {
     if (s.id === subId) return { ...s, collapsed: !s.collapsed };
     if (s.subtasks && s.subtasks.length) {
@@ -78,7 +80,7 @@ function toggleCollapseDeep(subs, subId) {
   });
 }
 
-function findNextUndoneDeep(subs) {
+export function findNextUndoneDeep(subs) {
   for (const s of (subs || [])) {
     if (!s.done) {
       if (s.subtasks && s.subtasks.length) {
@@ -91,7 +93,7 @@ function findNextUndoneDeep(subs) {
   return null;
 }
 
-function completeSubDeep(subs, subId) {
+export function completeSubDeep(subs, subId) {
   return (subs || []).map(s => {
     if (s.id === subId) return { ...s, done: true };
     if (s.subtasks && s.subtasks.length) {
@@ -102,7 +104,7 @@ function completeSubDeep(subs, subId) {
   });
 }
 
-function flatSubsDeep(subs, depth = 0) {
+export function flatSubsDeep(subs, depth = 0) {
   const out = [];
   (subs || []).forEach(s => {
     out.push({ ...s, _depth: depth });
@@ -111,7 +113,7 @@ function flatSubsDeep(subs, depth = 0) {
   return out;
 }
 
-function patchSubDeep(subs, subId, patch) {
+export function patchSubDeep(subs, subId, patch) {
   return (subs || []).map(s => {
     if (s.id === subId) return { ...s, ...patch };
     if (s.subtasks && s.subtasks.length) {
@@ -122,7 +124,7 @@ function patchSubDeep(subs, subId, patch) {
   });
 }
 
-function findSubDeep(subs, subId) {
+export function findSubDeep(subs, subId) {
   for (const s of (subs || [])) {
     if (s.id === subId) return s;
     if (s.subtasks && s.subtasks.length) {
@@ -133,17 +135,3 @@ function findSubDeep(subs, subId) {
   return null;
 }
 
-export {
-  normalizeSubtasks,
-  flattenSubtasks,
-  toggleSubDeep,
-  removeSubDeep,
-  addSubDeep,
-  countSubDeep,
-  toggleCollapseDeep,
-  findNextUndoneDeep,
-  completeSubDeep,
-  flatSubsDeep,
-  patchSubDeep,
-  findSubDeep,
-};

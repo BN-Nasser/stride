@@ -18,7 +18,11 @@ export const AppFolderTree = ({ ctx, parentId = null, depth = 0 }) => {
       beginFolderRename={ctx.beginFolderRename} ROOT_MY_LIFE_ID={ctx.ROOT_MY_LIFE_ID} deleteFolder={ctx.deleteFolder}
       addingChildForId={ctx.addingChildForId} newChildFolderName={ctx.newChildFolderName}
       setNewChildFolderName={ctx.setNewChildFolderName} commitAddChildFolder={ctx.commitAddChildFolder}
-      cancelAddChildFolder={ctx.cancelAddChildFolder} settings={ctx.settings} renderFolderTree={(p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />}
+      cancelAddChildFolder={ctx.cancelAddChildFolder} settings={ctx.settings}
+      ACCENTS={ctx.ACCENTS} setIconTarget={ctx.setIconTarget} editingFolderColor={ctx.editingFolderColor}
+      setEditingFolderColor={ctx.setEditingFolderColor} editingFolderIcon={ctx.editingFolderIcon}
+      setEditingFolderIcon={ctx.setEditingFolderIcon}
+      renderFolderTree={(p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />}
     />
   );
 };
@@ -33,6 +37,8 @@ export const AppTaskCtxMenu = ({ ctx }) => {
       taskCtxConfirm={ctx.taskCtxConfirm} setTaskCtxConfirm={ctx.setTaskCtxConfirm} taskCtxSubMenu={ctx.taskCtxSubMenu}
       setTaskCtxSubMenu={ctx.setTaskCtxSubMenu} folders={ctx.folders} allTagEntries={ctx.allTagEntries}
       setSidebarSelection={ctx.setSidebarSelection} setTab={ctx.setTab} setNotes={ctx.setNotes}
+      setOpenSubtaskId={ctx.setOpenSubtaskId} setPomodoroActive={ctx.setPomodoroActive}
+      setPomodoroEnd={ctx.setPomodoroEnd} setPomodoroSec={ctx.setPomodoroSec} setPomodoroTaskId={ctx.setPomodoroTaskId}
     />
   );
 };

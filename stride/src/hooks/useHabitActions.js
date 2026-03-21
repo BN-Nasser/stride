@@ -72,12 +72,20 @@ export function useHabitActions(S) {
       targetDays: Number(habit.targetDays) || 7,
       color: habit.color || "#10b981",
       iconKey: icons[habit.iconKey] || icons.habit_generic || "✅",
+      duration: habit.duration || "forever",
+      durationDays: habit.durationDays || null,
+      startDate: habit.startDate || null,
+      reminderEnabled: !!habit.reminderEnabled,
+      reminderTime: habit.reminderTime || "08:00",
+      reminderDays: habit.reminderDays || [0, 1, 2, 3, 4, 5, 6],
+      reminderSound: habit.reminderSound || "default",
+      note: habit.note || "",
     });
   };
 
   const closeHabitEditor = () => {
     setHabitEditorId(null);
-    setHabitEditorDraft({ name: "", targetDays: 7, color: "#10b981", iconKey: "" });
+    setHabitEditorDraft({ name: "", targetDays: 7, color: "#10b981", iconKey: "", duration: "forever", durationDays: null, startDate: null, reminderEnabled: false, reminderTime: "08:00", reminderDays: [0, 1, 2, 3, 4, 5, 6], reminderSound: "default", note: "" });
   };
 
   const saveHabitEditor = () => {
@@ -90,6 +98,14 @@ export function useHabitActions(S) {
       nameAr: name,
       targetDays: Math.max(1, Math.min(7, Number(habitEditorDraft.targetDays) || 7)),
       color: habitEditorDraft.color || h.color,
+      duration: habitEditorDraft.duration,
+      durationDays: habitEditorDraft.durationDays,
+      startDate: habitEditorDraft.startDate,
+      reminderEnabled: habitEditorDraft.reminderEnabled,
+      reminderTime: habitEditorDraft.reminderTime,
+      reminderDays: habitEditorDraft.reminderDays,
+      reminderSound: habitEditorDraft.reminderSound,
+      note: habitEditorDraft.note,
     } : h));
     const baseHabit = (habitDefs || []).find(h => h.id === habitEditorId);
     if (baseHabit?.iconKey) {

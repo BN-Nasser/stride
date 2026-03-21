@@ -28,7 +28,7 @@ export function useAppActions(S) {
   };
   const handleStartNavPress = () => {
     clearTimeout(navLongPressTimerRef.current);
-    navLongPressTimerRef.current = setTimeout(() => setIsNavEditMode(true), 500);
+    navLongPressTimerRef.current = setTimeout(() => setIsNavEditMode(true), 600);
   };
   const handleEndNavPress = () => {
     clearTimeout(navLongPressTimerRef.current);
@@ -155,6 +155,6 @@ export function useAppActions(S) {
     beginRailHold, endRailHold, openByFolder, applyTaskPreset,
     onDayStripMouseDown, onDayStripMouseMove, onDayStripMouseUp,
     onDayStripTouchStart, onDayStripTouchMove, onDayStripTouchEnd,
-    topTaskTags
+    topTaskTags, allTagEntries
   };
 }

@@ -21,19 +21,15 @@ export function TodayView({
   openTaskCtxMenu, icons, habDone, toggleHab, getHabitIcon,
   todaySubtaskTasks, completeNextSubtaskForTask,
   visibleCoursesForFolder, renderCourseCard,
-  appIconBtnBase
+  appIconBtnBase, toggleSubtask, addSubtaskToTask,
+  openSubtaskId, setOpenSubtaskId
 }) {
   const updateTask = (id, patch) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, ...patch } : x));
   const isAr = settings.lang === "ar";
 
   return (
     <>
-      {!!gentleTaskNotice && (
-        <div style={{ background: accent + "15", border: `1px solid ${accent}55`, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <div style={{ fontSize: 11, color: cs.text }}>{gentleTaskNotice}</div>
-          <button onClick={() => setGentleTaskNotice("")} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer" }}>×</button>
-        </div>
-      )}
+
       {/* Daily Progress Summary */}
       {(() => {
         const todayHabTotal = visibleTodayHabits.length;
@@ -117,7 +113,7 @@ export function TodayView({
                   style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 12px", background: dragTodayTaskId === task.id ? accent + "22" : cs.surface, border: `1px solid ${dragTodayTaskId === task.id ? accent : cs.border}`, borderRadius: 10, opacity: task.done ? 0.65 : 1, cursor: dragTodayTaskId === task.id ? "grabbing" : "pointer" }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <button onClick={() => toggleTaskDone(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.done ? "#10b981" : cs.border}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{task.done ? "✓" : ""}</button>
+                    <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.done ? "#10b981" : accent}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: task.done ? "0 0 8px #10b98144" : "none" }}>{task.done ? "✓" : ""}</button>
                     <div onClick={() => setExpandedTodayTaskId(x => x === task.id ? null : task.id)} style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 16, fontWeight: 600, textDecoration: task.done ? "line-through" : "none" }}>{task.title}</div>
                       <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{folder?.name || "Inbox"} • {t[task.taskType] || task.taskType} • {task.priority}</div>
@@ -131,9 +127,49 @@ export function TodayView({
                     {!!task.dueTime && <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{task.dueTime}</div>}
                   </div>
                   {expandedTodayTaskId === task.id && (
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 8, padding: 8, lineHeight: 1.5 }}>
-                      {(task.note || "").trim() || "No details"}
-                      {!!(task.tags || []).length && <div style={{ marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_tg_${i}`} style={{ marginInlineEnd: 4 }}>#{tg}</span>)}</div>}
+                    <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                      {(task.note || "").trim() && <div style={{ fontSize: 13, color: cs.muted, borderBottom: `1px solid ${cs.border}55`, paddingBottom: 6, marginBottom: 4 }}>{task.note}</div>}
+                      
+                      {/* Render Subtasks if any */}
+                      {(task.subtasks || []).length > 0 ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                          {(task.subtasks || []).map((sub, i) => (
+                            <div key={sub.id || i} id={`sub_${sub.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "2px 0", transition: "background 0.3s" }}>
+                              <button 
+                                onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, sub.id); }}
+                                style={{ width: 20, height: 20, borderRadius: "50%", border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s" }}
+                              >
+                                {sub.done ? "✓" : ""}
+                              </button>
+                              <div 
+                                onClick={(e) => { e.stopPropagation(); setSidebarSelection({ type: "task", id: task.id, subId: sub.id }); setOpenSubtaskId(sub.id); }}
+                                style={{ fontSize: 13, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", cursor: "pointer" }}
+                              >
+                                {sub.title}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 12, color: cs.muted, fontStyle: "italic" }}>{isAr ? "لا توجد مهام فرعية" : "No subtasks"}</div>
+                      )}
+
+                      {/* Add Subtask Quick Input */}
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+                        <div style={{ width: 18, height: 18, borderRadius: "50%", border: `1px dashed ${accent}88`, color: accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>+</div>
+                        <input 
+                          placeholder={isAr ? "أضف مهمة فرعية..." : "Add subtask..."}
+                          onKeyDown={e => {
+                            if (e.key === "Enter" && e.target.value.trim()) {
+                              addSubtaskToTask(task.id, null, { id: "sub_" + Date.now(), title: e.target.value.trim(), done: false });
+                              e.target.value = "";
+                            }
+                          }}
+                          style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${cs.border}55`, color: cs.text, fontSize: 13, outline: "none", padding: "2px 0" }}
+                        />
+                      </div>
+
+                      {!!(task.tags || []).length && <div style={{ borderTop: `1px solid ${cs.border}33`, paddingTop: 6, marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_tg_${i}`} style={{ marginInlineEnd: 4, fontSize: 11, color: accent }}>#{tg}</span>)}</div>}
                     </div>
                   )}
                 </div>
@@ -147,7 +183,7 @@ export function TodayView({
                     const folder = (folders || []).find(f => f.id === task.folderId);
                     return (
                       <div key={`done_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, opacity: 0.7, cursor: "pointer" }}>
-                        <button onClick={() => toggleTaskDone(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: "2px solid #10b981", background: "#10b981", color: "#fff", cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>✓</button>
+                        <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: "2px solid #10b981", background: "#10b981", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: "0 0 8px #10b98144" }}>✓</button>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 16, fontWeight: 600, textDecoration: "line-through" }}>{task.title}</div>
                           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{folder?.name || "My Life"} • {t[task.taskType] || task.taskType} • {task.priority}</div>
@@ -216,9 +252,19 @@ export function TodayView({
                     const isDone = !!sub.done;
                     const isCur = sub.id === nextUndone?.id;
                     return (
-                      <div key={`today_sub_${task.id}_${sub.id || xi}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 7, marginBottom: 2, marginLeft: sub._depth * 14, background: isCur ? accent + "12" : "transparent", border: isCur ? `1px solid ${accent}33` : "1px solid transparent" }}>
-                        <div style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0, fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", background: isDone ? accent : (isCur ? accent + "55" : cs.border), color: isDone ? "#fff" : cs.muted }}>{isDone ? "✓" : xi + 1}</div>
-                        <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : (isCur ? cs.text : cs.muted), textDecoration: isDone ? "line-through" : "none" }}>{sub.title}</span>
+                      <div key={`today_sub_${task.id}_${sub.id || xi}`} id={`sub_${sub.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 7, marginBottom: 2, marginLeft: sub._depth * 14, background: isCur ? accent + "12" : "transparent", border: isCur ? `1px solid ${accent}33` : "1px solid transparent", transition: "background 0.3s" }}>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, sub.id); }}
+                          style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0, fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", border: `2px solid ${isDone ? "#10b981" : cs.border}`, background: isDone ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", transition: "all 0.2s" }}
+                        >
+                          {isDone ? "✓" : ""}
+                        </button>
+                        <span 
+                          onClick={(e) => { e.stopPropagation(); setSidebarSelection({ type: "task", id: task.id, subId: sub.id }); setOpenSubtaskId(sub.id); }}
+                          style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : (isCur ? cs.text : cs.muted), textDecoration: isDone ? "line-through" : "none", cursor: "pointer" }}
+                        >
+                          {sub.title}
+                        </span>
                         {isCur && <span style={{ marginLeft: "auto", fontSize: 10, background: accent, color: "#fff", padding: "2px 7px", borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>{t.now}</span>}
                       </div>
                     );

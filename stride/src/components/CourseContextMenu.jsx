@@ -30,7 +30,7 @@ export function CourseContextMenu({
   deleteCourse
 }) {
   if (!courseCtxMenu) return null;
-  const course = (courseDefs || []).find(c => c.id === courseCtxMenu.id);
+  const course = (courseDefs || []).find(c => c.id === courseCtxMenu.cid);
   if (!course) return null;
 
   const isAr = lang === "ar";

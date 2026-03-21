@@ -13,6 +13,16 @@ export function TaskSidebar({
   const pColor = priorityColorMap[task.priority] || accent;
   const openSub = openSubtaskId ? findSubDeep(task.subtasks, openSubtaskId) : null;
   
+  React.useEffect(() => {
+    if (!openSubtaskId) return;
+    const el = document.getElementById(`sub_${openSubtaskId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.style.background = accent + "22";
+      setTimeout(() => { el.style.background = ""; }, 1500);
+    }
+  }, [openSubtaskId, accent]);
+  
   const toolbarBtns = [
     { title: "Undo", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg> },
     { title: "Heading", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>H</span> },

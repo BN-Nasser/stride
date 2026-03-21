@@ -8,6 +8,8 @@ export function useCourseActions(S) {
     editingSessionRef, setEditingSessionRef, editingSessionName, setEditingSessionName,
     editingSubtaskRef, setEditingSubtaskRef, editingSubtaskName, setEditingSubtaskName,
     editingCourseId, setEditingCourseId, editingCourseName, setEditingCourseName,
+    setCourseCtxMenu, setCourseCtxMode, setCourseCtxInput, setCourseCtxCal,
+    setCourseCtxCalMonth, setCourseCtxCalMode, setSessionCtxMenu, setSessionCtxMode,
   } = S;
 
   const getCur = cid => {
@@ -328,6 +330,23 @@ export function useCourseActions(S) {
       return { ...c, sessions };
     }));
   };
+  const openCourseCtxMenu = (e, cid) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setCourseCtxMenu({ cid, x: rect.left, y: rect.bottom + 4 });
+    setCourseCtxMode(null);
+    setCourseCtxInput("");
+    setCourseCtxCal(false);
+    setCourseCtxCalMode(null);
+    setCourseCtxCalMonth(new Date());
+  };
+
+  const openSessionCtxMenu = (e, cid, si) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setSessionCtxMenu({ cid, si, x: rect.left, y: rect.bottom + 4 });
+    setSessionCtxMode(null);
+  };
 
   return {
     getCur, getSub, isDoneS, isDoneSub, doSub, doSess, undo,
@@ -336,6 +355,7 @@ export function useCourseActions(S) {
     startSubtaskRename, commitSubtaskRename, cancelSubtaskRename,
     startCourseRename, commitCourseRename, cancelCourseRename,
     reorderCourses, deleteCourse, addSessionToCourse, addSubtaskToSession, removeSubtaskFromSession,
-    renameSubtaskInSession, removeSessionFromCourse, reorderSessionsInCourse, reorderSubsInSession
+    renameSubtaskInSession, removeSessionFromCourse, reorderSessionsInCourse, reorderSubsInSession,
+    openCourseCtxMenu, openSessionCtxMenu
   };
 }

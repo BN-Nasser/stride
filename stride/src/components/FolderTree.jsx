@@ -7,7 +7,9 @@ export function FolderTree({
   setActiveFolderId, setTab, setFolderSidebarOpen, activeFolderId,
   startAddChildFolder, beginFolderRename, ROOT_MY_LIFE_ID, deleteFolder,
   addingChildForId, newChildFolderName, setNewChildFolderName,
-  commitAddChildFolder, cancelAddChildFolder, settings, renderFolderTree
+  commitAddChildFolder, cancelAddChildFolder, settings, renderFolderTree,
+  ACCENTS, setIconTarget, editingFolderColor, setEditingFolderColor,
+  editingFolderIcon, setEditingFolderIcon
 }) {
   return folderChildren(parentId).map(f => {
     const children = folderChildren(f.id);
@@ -19,13 +21,17 @@ export function FolderTree({
           <button onClick={() => setFolderCollapsed(p => ({ ...p, [f.id]: !(p?.[f.id]) }))} style={{ width: 20, height: 20, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}>{children.length ? (open ? "▾" : "▸") : "•"}</button>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: f.color, display: "inline-block" }} />
           {isEditing ? (
-            <input
-              autoFocus
-              value={editingFolderName}
-              onChange={e => setEditingFolderName(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }}
-              style={{ flex: 1, background: cs.card, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }}
-            />
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 5 }}>
+              <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }} style={{ width: "100%", background: cs.card, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <button onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "folder_editing" }); }} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 6, width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 14 }}>{editingFolderIcon || "📁"}</button>
+                <div style={{ display: "flex", gap: 3 }}>
+                  {(ACCENTS || []).map(a => (
+                    <button key={a.id} onClick={(e) => { e.stopPropagation(); setEditingFolderColor(a.color); }} style={{ width: 14, height: 14, borderRadius: "50%", background: a.color, border: editingFolderColor === a.color ? `2px solid ${cs.text}` : "none", cursor: "pointer", boxShadow: editingFolderColor === a.color ? `0 0 0 1px ${a.color}` : "none" }} />
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : (
             <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); setFolderSidebarOpen(false); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: activeFolderId === f.id ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", padding: 0, fontWeight: activeFolderId === f.id ? 700 : 500 }}>{f.name}</button>
           )}

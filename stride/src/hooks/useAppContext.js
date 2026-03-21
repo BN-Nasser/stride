@@ -36,8 +36,6 @@ const CORE_FOLDER_PAGES_DEFAULT = {};
 const PAGE_TYPES = [
   { id: 'tasks', icon: '📋', nameEn: 'Tasks', nameAr: 'مهام', descEn: 'Regular list.', descAr: 'قائمة مهام.', color: '#94a3b8' },
   { id: 'notebook', icon: '📓', nameEn: 'Notebook', nameAr: 'ملاحظات', descEn: 'Rich notes.', descAr: 'ملاحظات نصية.', color: '#38bdf8' },
-  { id: 'habits', icon: '🔁', nameEn: 'Habits', nameAr: 'عادات', descEn: 'Daily habits.', descAr: 'عادات يومية.', color: '#22c55e' },
-  { id: 'courses', icon: '🎓', nameEn: 'Courses', nameAr: 'كورسات', descEn: 'Study tracking.', descAr: 'متابعة المواد.', color: '#ec4899' },
   { id: 'goal', icon: '🎯', nameEn: 'Goal', nameAr: 'My Goal', descAr: 'هدفي.', descEn: 'Track progress.', color: '#f97316' },
   { id: 'review', icon: '📖', nameEn: 'Review', nameAr: 'مراجعة', descEn: 'Flashcards.', descAr: 'بطاقات تعليمية.', color: '#8b5cf6' },
 ];

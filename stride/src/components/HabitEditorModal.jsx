@@ -1,61 +1,489 @@
-import React from "react";
-import { ACCENTS } from "../config/appData";
+import React, { useState } from "react";
+
+const ICON_GROUPS = {
+  "Goals": ["🎯","🏆","⭐","🥇","💎","🔥","⚡","✨","🚀","💪","🧠","📈"],
+  "Health": ["🏋","🧘","🚴","🏃","🤸","🥗","💊","🛌","🧬","❤","🫀","🩺"],
+  "Study": ["📚","📖","✏","🎓","🔬","💡","🧮","📐","🔭","🖊","📝","🗂"],
+  "Spirit": ["🕌","⛪","🕍","🙏","☮","🕊","📿","🌙","☀","🌟","🪔","🕯"],
+  "Create": ["🎨","🎸","🎵","🎬","📷","✍","🖌","🎭","🎪","🎤","🎹","🎻"],
+  "Life": ["🏠","☕","🌿","🌊","🏔","✈","🌍","🎮","📱","💻","🚗","🌺"],
+};
 
 export function HabitEditorModal({
-  activeHabitEditor, closeHabitEditor, cs, isMobile, settings,
-  habitEditorDraft, setHabitEditorDraft, saveHabitEditor,
-  streakFn, activeHabitWeekDone, accent, iconLibrary, deleteHabit
+  activeHabitEditor, closeHabitEditor, saveHabitEditor,
+  cs, accent, isMobile, settings, habitEditorDraft,
+  setHabitEditorDraft, streakFn, activeHabitWeekDone,
+  iconLibrary, deleteHabit
 }) {
   if (!activeHabitEditor) return null;
 
+  const [activeIconGroup, setActiveIconGroup] = useState(
+    Object.keys(ICON_GROUPS)[0]
+  );
+  const draft = habitEditorDraft;
+  const set = (patch) => setHabitEditorDraft(p => ({...p, ...patch}));
+  const streak = streakFn?.(activeHabitEditor.id) || 0;
+  const weekDone = activeHabitWeekDone || 0;
+
+  const endDate = draft.duration === "custom" &&
+    draft.startDate && draft.durationDays
+    ? (() => {
+        const d = new Date(`${draft.startDate}T00:00:00`);
+        d.setDate(d.getDate() + Number(draft.durationDays) - 1);
+        return d.toLocaleDateString("en-US", {
+          year: "numeric", month: "short", day: "numeric"
+        });
+      })()
+    : null;
+
   return (
-    <div onClick={closeHabitEditor} style={{ position: "fixed", inset: 0, background: "#0009", zIndex: 190, display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "min(560px,100%)", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: 14, boxShadow: "0 20px 50px #0008" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 800 }}>{settings.lang === "ar" ? "تحرير العادة" : "Edit Habit"}</div>
-          <button onClick={closeHabitEditor} style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer" }}>×</button>
+    <div style={{
+      position: "fixed", inset: 0, background: "#0009",
+      zIndex: 500, display: "flex", alignItems: "center",
+      justifyContent: "center", padding: 16
+    }}>
+      <div style={{
+        width: "min(560px, 100%)", background: cs.card,
+        border: `1px solid ${cs.border}`, borderRadius: 20,
+        maxHeight: "90vh", overflowY: "auto",
+        boxShadow: "0 24px 60px #0009"
+      }}>
+
+        {/* Header */}
+        <div style={{
+          display: "flex", justifyContent: "space-between",
+          alignItems: "center", padding: "18px 20px 14px",
+          borderBottom: `1px solid ${cs.border}22`
+        }}>
+          <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>
+            ✏️ Edit Habit
+          </div>
+          <button onClick={closeHabitEditor} style={{
+            width: 32, height: 32, borderRadius: 8,
+            border: `1px solid ${cs.border}`, background: cs.surface,
+            color: cs.muted, cursor: "pointer", fontSize: 16
+          }}>×</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8, marginBottom: 10 }}>
-          <div style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px" }}>
-            <div style={{ fontSize: 10, color: cs.muted }}>{settings.lang === "ar" ? "الاستمرارية" : "Streak"}</div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: habitEditorDraft.color || accent }}>{streakFn(activeHabitEditor.id)} {settings.lang === "ar" ? "يوم" : "days"}</div>
-          </div>
-          <div style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px" }}>
-            <div style={{ fontSize: 10, color: cs.muted }}>{settings.lang === "ar" ? "هذا الأسبوع" : "This week"}</div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: habitEditorDraft.color || accent }}>{activeHabitWeekDone}/{Math.max(1, Math.min(7, Number(habitEditorDraft.targetDays) || 7))}</div>
-          </div>
-        </div>
+        <div style={{ padding: "16px 20px" }}>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
-          <label style={{ fontSize: 11, color: cs.muted }}>
-            {settings.lang === "ar" ? "اسم العادة" : "Habit name"}
+          {/* Stats */}
+          <div style={{
+            display: "grid", gridTemplateColumns: "1fr 1fr",
+            gap: 10, marginBottom: 18
+          }}>
+            {[
+              { label: "Streak", value: `${streak} days`,
+                icon: "🔥", color: streak > 0 ? "#f59e0b" : cs.muted },
+              { label: "This week", value: `${weekDone}/7`,
+                icon: "📅", color: accent }
+            ].map((stat, i) => (
+              <div key={i} style={{
+                background: cs.surface,
+                border: `1px solid ${cs.border}22`,
+                borderRadius: 12, padding: "12px 14px"
+              }}>
+                <div style={{
+                  fontSize: 11, color: cs.muted, marginBottom: 4
+                }}>
+                  {stat.icon} {stat.label}
+                </div>
+                <div style={{
+                  fontSize: 20, fontWeight: 800, color: stat.color
+                }}>{stat.value}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Name */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 6
+            }}>Habit name</label>
             <input
-              value={habitEditorDraft.name}
-              onChange={e => setHabitEditorDraft(p => ({ ...p, name: e.target.value }))}
-              onKeyDown={e => e.key === "Enter" && saveHabitEditor()}
-              style={{ width: "100%", marginTop: 5, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", color: cs.text, outline: "none" }}
+              value={draft.name || ""}
+              onChange={e => set({ name: e.target.value })}
+              style={{
+                width: "100%", background: cs.surface,
+                border: `1px solid ${cs.border}`, borderRadius: 10,
+                padding: "11px 14px", color: cs.text, fontSize: 15,
+                outline: "none", fontWeight: 500
+              }}
             />
-          </label>
-
-          <label style={{ fontSize: 11, color: cs.muted }}>
-            {settings.lang === "ar" ? "هدف الأيام أسبوعيًا" : "Target days per week"}: {Math.max(1, Math.min(7, Number(habitEditorDraft.targetDays) || 7))}
-            <input type="range" min="1" max="7" value={Math.max(1, Math.min(7, Number(habitEditorDraft.targetDays) || 7))} onChange={e => setHabitEditorDraft(p => ({ ...p, targetDays: Number(e.target.value) }))} style={{ width: "100%", marginTop: 6 }} />
-          </label>
-
-          <div>
-            <div style={{ fontSize: 11, color: cs.muted, marginBottom: 6 }}>{settings.lang === "ar" ? "اللون" : "Color"}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{ACCENTS.map(a => (<button key={a.id} onClick={() => setHabitEditorDraft(p => ({ ...p, color: a.color }))} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${(habitEditorDraft.color || "") === a.color ? "#fff" : "transparent"}`, boxShadow: (habitEditorDraft.color || "") === a.color ? `0 0 0 2px ${a.color}` : "none", background: a.color, cursor: "pointer" }} title={settings.lang === "ar" ? a.nameAr : a.name} />))}</div>
           </div>
 
-          <div>
-            <div style={{ fontSize: 11, color: cs.muted, marginBottom: 6 }}>{settings.lang === "ar" ? "الأيقونة" : "Icon"}</div>
-            <div style={{ display: "flex", gap: 7, flexWrap: "wrap", maxHeight: 110, overflow: "auto", padding: 2 }}>{(iconLibrary || []).slice(0, 48).map((ic, idx) => (<button key={idx} onClick={() => setHabitEditorDraft(p => ({ ...p, iconKey: ic }))} style={{ background: habitEditorDraft.iconKey === ic ? accent + "22" : "transparent", border: `1px solid ${habitEditorDraft.iconKey === ic ? accent : cs.border}`, borderRadius: 8, padding: 6, fontSize: 18, cursor: "pointer" }}>{ic}</button>))}</div>
+          {/* Icons */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 8
+            }}>Icon</label>
+
+            <div style={{
+              display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 10
+            }}>
+              {Object.keys(ICON_GROUPS).map(group => (
+                <button key={group} onClick={() => setActiveIconGroup(group)}
+                  style={{
+                    padding: "4px 10px", borderRadius: 99,
+                    border: `1px solid ${activeIconGroup === group
+                      ? accent : cs.border}`,
+                    background: activeIconGroup === group
+                      ? accent+"22" : "transparent",
+                    color: activeIconGroup === group ? accent : cs.muted,
+                    cursor: "pointer", fontSize: 11,
+                    fontWeight: activeIconGroup === group ? 700 : 400
+                  }}
+                >{group}</button>
+              ))}
+            </div>
+
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(8, 1fr)", gap: 6
+            }}>
+              {ICON_GROUPS[activeIconGroup].map(emoji => {
+                const isSelected = draft.iconKey === emoji;
+                return (
+                  <button key={emoji} onClick={() => set({ iconKey: emoji })}
+                    style={{
+                      width: "100%", aspectRatio: "1",
+                      borderRadius: 10, fontSize: 22,
+                      border: `2px solid ${isSelected ? accent : "transparent"}`,
+                      background: isSelected ? accent+"18" : cs.surface,
+                      cursor: "pointer",
+                      display: "flex", alignItems: "center",
+                      justifyContent: "center",
+                      transition: "all 0.15s",
+                      boxShadow: isSelected ? `0 0 10px ${accent}44` : "none"
+                    }}
+                  >{emoji}</button>
+                );
+              })}
+            </div>
           </div>
 
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-            <button onClick={saveHabitEditor} style={{ flex: 2, background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "12px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>{settings.lang === "ar" ? "حفظ التغييرات" : "Save changes"}</button>
-            <button onClick={() => deleteHabit(activeHabitEditor.id)} style={{ flex: 1, background: "#7f1d1d33", border: "1px solid #7f1d1d66", borderRadius: 10, color: "#ef4444", padding: "12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "مسح" : "Delete"}</button>
+          {/* Color */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 8
+            }}>Color</label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {[
+                "#3b82f6","#8b5cf6","#10b981","#f59e0b",
+                "#ec4899","#06b6d4","#f97316","#ef4444",
+                "#84cc16","#6366f1","#14b8a6","#64748b"
+              ].map(color => (
+                <button key={color} onClick={() => set({ color })} style={{
+                  width: 32, height: 32, borderRadius: "50%",
+                  background: color, border: "none", cursor: "pointer",
+                  outline: draft.color === color ? `3px solid ${color}` : "none",
+                  outlineOffset: 2,
+                  transform: draft.color === color ? "scale(1.15)" : "scale(1)",
+                  transition: "all 0.15s",
+                  boxShadow: draft.color === color ? `0 0 12px ${color}88` : "none"
+                }} />
+              ))}
+            </div>
+          </div>
+
+          {/* Target days */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 8
+            }}>Target days per week</label>
+            <div style={{ display: "flex", gap: 6 }}>
+              {[1,2,3,4,5,6,7].map(n => (
+                <button key={n} onClick={() => set({ targetDays: n })} style={{
+                  flex: 1, height: 38, borderRadius: 10,
+                  border: `1px solid ${draft.targetDays === n
+                    ? accent : cs.border}`,
+                  background: draft.targetDays === n ? accent : cs.surface,
+                  color: draft.targetDays === n ? "#fff" : cs.muted,
+                  cursor: "pointer", fontWeight: 700,
+                  fontSize: 14, transition: "all 0.15s"
+                }}>{n}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Duration */}
+          <div style={{
+            marginBottom: 16, background: cs.surface,
+            border: `1px solid ${cs.border}22`,
+            borderRadius: 12, padding: 14
+          }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 10
+            }}>Duration</label>
+
+            {[
+              { id: "forever", label: "Forever", desc: "No end date" },
+              { id: "custom", label: "Custom period",
+                desc: "Set specific number of days" }
+            ].map(opt => (
+              <button key={opt.id} onClick={() => set({ duration: opt.id })}
+                style={{
+                  display: "flex", alignItems: "center", gap: 10,
+                  width: "100%", padding: "10px 12px", borderRadius: 9,
+                  border: `1px solid ${draft.duration === opt.id
+                    ? accent : cs.border}`,
+                  background: draft.duration === opt.id
+                    ? accent+"12" : "transparent",
+                  cursor: "pointer", marginBottom: 6, textAlign: "left"
+                }}
+              >
+                <div style={{
+                  width: 18, height: 18, borderRadius: "50%",
+                  border: `2px solid ${draft.duration === opt.id
+                    ? accent : cs.border}`,
+                  background: draft.duration === opt.id
+                    ? accent : "transparent",
+                  display: "flex", alignItems: "center",
+                  justifyContent: "center", flexShrink: 0
+                }}>
+                  {draft.duration === opt.id && (
+                    <div style={{
+                      width: 8, height: 8, borderRadius: "50%",
+                      background: "#fff"
+                    }} />
+                  )}
+                </div>
+                <div>
+                  <div style={{
+                    fontSize: 13, fontWeight: 600,
+                    color: draft.duration === opt.id ? accent : cs.text
+                  }}>{opt.label}</div>
+                  <div style={{ fontSize: 11, color: cs.muted }}>
+                    {opt.desc}
+                  </div>
+                </div>
+              </button>
+            ))}
+
+            {draft.duration === "custom" && (
+              <div style={{
+                marginTop: 10,
+                display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8
+              }}>
+                <div>
+                  <label style={{
+                    fontSize: 11, color: cs.muted,
+                    display: "block", marginBottom: 4
+                  }}>Start date</label>
+                  <input type="date" value={draft.startDate || ""}
+                    onChange={e => set({ startDate: e.target.value })}
+                    style={{
+                      width: "100%", background: cs.card,
+                      border: `1px solid ${cs.border}`, borderRadius: 8,
+                      padding: "8px 10px", color: cs.text, fontSize: 13
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{
+                    fontSize: 11, color: cs.muted,
+                    display: "block", marginBottom: 4
+                  }}>Duration (days)</label>
+                  <input type="number" min="1" max="365"
+                    value={draft.durationDays || ""}
+                    onChange={e => set({ durationDays: e.target.value })}
+                    placeholder="e.g. 30"
+                    style={{
+                      width: "100%", background: cs.card,
+                      border: `1px solid ${cs.border}`, borderRadius: 8,
+                      padding: "8px 10px", color: cs.text, fontSize: 13
+                    }}
+                  />
+                </div>
+                {endDate && (
+                  <div style={{
+                    gridColumn: "1 / -1", fontSize: 12, color: accent,
+                    background: accent+"12", border: `1px solid ${accent}33`,
+                    borderRadius: 8, padding: "8px 12px", fontWeight: 600
+                  }}>
+                    📅 Ends: {endDate}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Reminders */}
+          <div style={{
+            marginBottom: 16, background: cs.surface,
+            border: `1px solid ${cs.border}22`,
+            borderRadius: 12, padding: 14
+          }}>
+            <div style={{
+              display: "flex", alignItems: "center",
+              justifyContent: "space-between", marginBottom: 12
+            }}>
+              <div>
+                <div style={{
+                  fontSize: 13, fontWeight: 700, color: cs.text
+                }}>🔔 Reminders</div>
+                <div style={{ fontSize: 11, color: cs.muted }}>
+                  Get notified even when app is closed
+                </div>
+              </div>
+              <button
+                onClick={() => set({ reminderEnabled: !draft.reminderEnabled })}
+                style={{
+                  width: 48, height: 28, borderRadius: 99, border: "none",
+                  background: draft.reminderEnabled ? accent : cs.border,
+                  cursor: "pointer", position: "relative",
+                  transition: "background 0.2s"
+                }}
+              >
+                <div style={{
+                  width: 22, height: 22, borderRadius: "50%",
+                  background: "#fff", position: "absolute", top: 3,
+                  left: draft.reminderEnabled ? 23 : 3,
+                  transition: "left 0.2s",
+                  boxShadow: "0 2px 4px #0004"
+                }} />
+              </button>
+            </div>
+
+            {draft.reminderEnabled && (
+              <>
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{
+                    fontSize: 11, color: cs.muted,
+                    display: "block", marginBottom: 4
+                  }}>Time</label>
+                  <input type="time"
+                    value={draft.reminderTime || "08:00"}
+                    onChange={e => set({ reminderTime: e.target.value })}
+                    style={{
+                      background: cs.card, border: `1px solid ${cs.border}`,
+                      borderRadius: 8, padding: "8px 12px",
+                      color: cs.text, fontSize: 15, fontWeight: 600
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 12 }}>
+                  <label style={{
+                    fontSize: 11, color: cs.muted,
+                    display: "block", marginBottom: 6
+                  }}>Days</label>
+                  <div style={{ display: "flex", gap: 5 }}>
+                    {["Su","Mo","Tu","We","Th","Fr","Sa"].map((day, i) => {
+                      const days = draft.reminderDays || [0,1,2,3,4,5,6];
+                      const active = days.includes(i);
+                      return (
+                        <button key={i}
+                          onClick={() => {
+                            const next = active
+                              ? days.filter(d => d !== i)
+                              : [...days, i].sort();
+                            set({ reminderDays: next });
+                          }}
+                          style={{
+                            flex: 1, height: 36, borderRadius: 8,
+                            border: `1px solid ${active ? accent : cs.border}`,
+                            background: active ? accent : "transparent",
+                            color: active ? "#fff" : cs.muted,
+                            cursor: "pointer", fontSize: 11, fontWeight: 700,
+                            transition: "all 0.15s"
+                          }}
+                        >{day}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{
+                    fontSize: 11, color: cs.muted,
+                    display: "block", marginBottom: 4
+                  }}>Sound</label>
+                  <select
+                    value={draft.reminderSound || "default"}
+                    onChange={e => set({ reminderSound: e.target.value })}
+                    style={{
+                      background: cs.card, border: `1px solid ${cs.border}`,
+                      borderRadius: 8, padding: "8px 12px",
+                      color: cs.text, fontSize: 13
+                    }}
+                  >
+                    <option value="default">🔔 Default</option>
+                    <option value="tick">🎵 Tick</option>
+                    <option value="soft">🎶 Soft Bell</option>
+                    <option value="focus">🎯 Focus</option>
+                    <option value="urgent">⚡ Urgent</option>
+                    <option value="silent">🔕 Silent</option>
+                  </select>
+                </div>
+
+                <div style={{
+                  background: accent+"12",
+                  border: `1px solid ${accent}33`,
+                  borderRadius: 8, padding: "10px 12px",
+                  fontSize: 12, color: accent
+                }}>
+                  ℹ️ For background notifications on Ubuntu/Windows:
+                  install the app as PWA from browser menu
+                  → "Install app" / "Add to Home Screen"
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Note */}
+          <div style={{ marginBottom: 20 }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 6
+            }}>Note (optional)</label>
+            <textarea
+              value={draft.note || ""}
+              onChange={e => set({ note: e.target.value })}
+              placeholder="Why is this habit important to you?"
+              rows={2}
+              style={{
+                width: "100%", background: cs.surface,
+                border: `1px solid ${cs.border}`, borderRadius: 10,
+                padding: "10px 14px", color: cs.text, fontSize: 13,
+                outline: "none", resize: "vertical", fontFamily: "inherit"
+              }}
+            />
+          </div>
+
+          {/* Buttons */}
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={saveHabitEditor} style={{
+              flex: 1, padding: "13px", borderRadius: 12, border: "none",
+              background: `linear-gradient(135deg,${accent},${accent}cc)`,
+              color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer",
+              boxShadow: `0 4px 16px ${accent}44`
+            }}>Save changes</button>
+            <button
+              onClick={() => {
+                if (window.confirm("Delete this habit?")) {
+                  deleteHabit(activeHabitEditor.id);
+                  closeHabitEditor();
+                }
+              }}
+              style={{
+                padding: "13px 20px", borderRadius: 12,
+                border: "1px solid #7f1d1d", background: "#7f1d1d22",
+                color: "#ef4444", fontWeight: 700, fontSize: 14,
+                cursor: "pointer"
+              }}
+            >Delete</button>
           </div>
         </div>
       </div>

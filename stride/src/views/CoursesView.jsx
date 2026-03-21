@@ -5,7 +5,8 @@ export function CoursesView({
   cs, accent, isMobile, settings,
   tasksWithSubtasks, expSubtaskTaskId, setExpSubtaskTaskId,
   newCourseInlineName, setNewCourseInlineName, addInlineCourse,
-  visibleCoursesForFolder, renderCourseCard
+  visibleCoursesForFolder, renderCourseCard,
+  openSubtaskId, setOpenSubtaskId, setSidebarSelection, toggleSubtask
 }) {
   return (
     <>
@@ -38,7 +39,20 @@ export function CoursesView({
                 {isExp && (
                   <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 3 }}>
                     {flatList.map(sub => (
-                      <div key={sub.id} style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", marginLeft: sub._depth * 14 }}>{sub.done ? "✓" : "•"} {sub.title}</div>
+                      <div key={sub.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", marginLeft: sub._depth * 14 }}>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, sub.id); }}
+                          style={{ width: 20, height: 20, borderRadius: "50%", border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s" }}
+                        >
+                          {sub.done ? "✓" : ""}
+                        </button>
+                        <div 
+                          onClick={(e) => { e.stopPropagation(); setSidebarSelection({ type: "task", id: task.id, subId: sub.id }); setOpenSubtaskId(sub.id); }}
+                          style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", cursor: "pointer" }}
+                        >
+                          {sub.title}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}

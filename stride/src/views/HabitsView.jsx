@@ -11,6 +11,23 @@ export function HabitsView({
   openHabitEditor, deleteHabit, toggleHab, appIconBtnBase,
   onHabitsTouchStart, onHabitsTouchEnd
 }) {
+  const getWeekDays = () => {
+    const today = new Date();
+    const diffToMonday = (today.getDay() + 6) % 7;
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - diffToMonday);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const iso = toDateKey(d);
+      return {
+        iso,
+        label: ["Mo","Tu","We","Th","Fr","Sa","Su"][i],
+        isToday: iso === TODAY
+      };
+    });
+  };
+  const weekDays = getWeekDays();
   return (
     <div onTouchStart={onHabitsTouchStart} onTouchEnd={onHabitsTouchEnd} style={{ marginBottom: 8 }}>
       <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: isMobile ? "var(--mob-p)" : "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
@@ -24,30 +41,188 @@ export function HabitsView({
         <button onClick={addInlineHabit} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "8px 16px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>+</button>
       </div>
 
-      {visibleHabitsForFolder.map(h => (
-        <div key={h.id} onClick={() => { setHabitMenuId(null); setSidebarSelection({ type: "habit", id: h.id }); }} style={{ display: "flex", alignItems: "center", gap: 12, background: todayH[h.id] ? h.color + "12" : cs.card, border: `1px solid ${todayH[h.id] ? h.color + "33" : cs.border + "22"}`, borderRadius: 10, padding: "13px 14px", cursor: "pointer", transition: "all 0.15s", marginBottom: 4, position: "relative" }}>
-          <div style={{ width: 42, height: 42, borderRadius: 10, background: todayH[h.id] ? h.color : cs.surface, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, transition: "all 0.2s", flexShrink: 0 }}>{todayH[h.id] ? "✓" : getHabitIcon(h.iconKey)}</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 600, color: todayH[h.id] ? h.color : cs.text }}>{h.name}</div>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{icons.recovery} {streakFn(h.id)}{streakFn(h.id) >= 3 ? " 🔥" : ""} {t.streak} · {getHabitWeekDone(h.id)}/{h.targetDays || 7} {settings.lang === "ar" ? "أيام" : "days"}</div>
-            <div style={{ display: "flex", gap: 3, marginTop: 4 }}>{Array.from({ length: 7 }, (_, i) => { const d = new Date(); const dayOfWeek = d.getDay(); const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; d.setDate(d.getDate() + mondayOffset + i); const dk = toDateKey(d); const done = !!(habHist[dk] || {})[h.id]; return <div key={i} style={{ width: 14, height: 14, borderRadius: 3, background: done ? h.color : cs.border + "55", transition: "background 0.2s", boxShadow: done ? `0 0 4px ${h.color}44` : "none" }} title={dk} />; })}</div>
-          </div>
-          <button onClick={e => { e.stopPropagation(); setHabitMenuId(prev => prev === h.id ? null : h.id); }} style={{ ...appIconBtnBase, width: 26, height: 26 }} title={settings.lang === "ar" ? "إجراءات" : "Actions"}>
-            <MoreIcon size={13} color={cs.muted} />
-          </button>
-          {habitMenuId === h.id && (
-            <div onClick={e => e.stopPropagation()} style={{ position: "absolute", top: 42, right: 12, background: cs.card, border: `1px solid ${cs.border}33`, borderRadius: 10, padding: 4, minWidth: 130, boxShadow: "0 8px 24px #0006", zIndex: 60 }}>
-              <button onClick={() => { setHabitMenuId(null); openHabitEditor(h); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", border: "none", background: "transparent", color: cs.text, cursor: "pointer", borderRadius: 8, textAlign: "left", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
-                <EditIcon size={12} color={cs.muted} /><span>{settings.lang === "ar" ? "تعديل" : "Edit"}</span>
-              </button>
-              <button onClick={() => { setHabitMenuId(null); deleteHabit(h.id); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", borderRadius: 8, textAlign: "left", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
-                <TrashIcon size={12} color="#ef4444" /><span>{settings.lang === "ar" ? "حذف" : "Delete"}</span>
-              </button>
+      {(visibleHabitsForFolder || []).map(habit => {
+        const isDoneToday = (todayH || {})[habit.id];
+        const streak = streakFn(habit.id);
+        const weekDone = getHabitWeekDone(habit.id);
+        const targetDays = habit.targetDays || 7;
+        const pct = Math.min(100, Math.round(weekDone / targetDays * 100));
+
+        return (
+          <div key={habit.id} style={{
+            background: cs.card,
+            border: `1px solid ${isDoneToday ? habit.color + "55" : cs.border}`,
+            borderRadius: 18,
+            marginBottom: 12,
+            overflow: "hidden",
+            cursor: "pointer",
+            transition: "all 0.2s",
+            boxShadow: isDoneToday ? `0 6px 24px ${habit.color}22` : "none"
+          }}>
+
+            {/* Header */}
+            <div style={{
+              display: "flex", alignItems: "center",
+              gap: 12, padding: "14px 16px 10px"
+            }}>
+              {/* أيقونة */}
+              <div onClick={(e) => { e.stopPropagation(); toggleHab(habit.id, TODAY); }} style={{
+                width: 50, height: 50, borderRadius: 14,
+                background: isDoneToday ? habit.color : habit.color + "22",
+                border: `2px solid ${habit.color}55`,
+                display: "flex", alignItems: "center",
+                justifyContent: "center", fontSize: 26,
+                flexShrink: 0, transition: "all 0.2s",
+                transform: isDoneToday ? "scale(1.05)" : "scale(1)"
+              }}>
+                {getHabitIcon(habit.iconKey)}
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0 }}
+                onClick={() => { setHabitMenuId(null); setSidebarSelection({ type: "habit", id: habit.id }); }}>
+                <div style={{
+                  fontSize: 15, fontWeight: 700,
+                  color: cs.text, whiteSpace: "nowrap",
+                  overflow: "hidden", textOverflow: "ellipsis"
+                }}>
+                  {habit.name}
+                </div>
+                {isDoneToday && (
+                  <span style={{
+                    fontSize: 11, fontWeight: 600,
+                    color: habit.color, background: habit.color + "18",
+                    padding: "2px 8px", borderRadius: 99,
+                    display: "inline-block", marginTop: 3
+                  }}>✓ Done today</span>
+                )}
+              </div>
+
+              {/* زر ⋯ */}
+              <button onClick={e => {
+                e.stopPropagation();
+                setHabitMenuId(habitMenuId === habit.id ? null : habit.id);
+              }} style={{
+                width: 32, height: 32, borderRadius: 8,
+                border: `1px solid ${cs.border}`,
+                background: "transparent", color: cs.muted,
+                cursor: "pointer", fontSize: 16,
+                display: "flex", alignItems: "center", justifyContent: "center"
+              }}>⋯</button>
             </div>
-          )}
-          <button onClick={(e) => { e.stopPropagation(); toggleHab(h.id, TODAY); }} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${todayH[h.id] ? h.color : cs.border}`, background: todayH[h.id] ? h.color : "transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#fff", flexShrink: 0, transition: "all 0.2s", cursor: "pointer" }}>{todayH[h.id] ? "✓" : ""}</button>
-        </div>
-      ))}
+
+            {/* Divider */}
+            <div style={{ height: 1, background: cs.border + "33", margin: "0 16px" }} />
+
+            {/* Week strip */}
+            <div style={{
+              display: "flex", alignItems: "center",
+              gap: 8, padding: "10px 16px 6px"
+            }}>
+              {/* Streak */}
+              <div style={{
+                display: "flex", alignItems: "center",
+                gap: 4, minWidth: 65
+              }}>
+                <span style={{ fontSize: 15 }}>🔥</span>
+                <span style={{
+                  fontSize: 14, fontWeight: 800,
+                  color: streak > 0 ? "#f59e0b" : cs.muted
+                }}>{streak}</span>
+                <span style={{ fontSize: 10, color: cs.muted }}>days</span>
+              </div>
+
+              {/* أيام الأسبوع */}
+              <div style={{
+                flex: 1, display: "flex",
+                justifyContent: "center", gap: 5
+              }}>
+                {weekDays.map(day => {
+                  const done = (habHist[day.iso] || {})[habit.id];
+                  return (
+                    <div key={day.iso} onClick={e => {
+                      e.stopPropagation();
+                      toggleHab(habit.id, day.iso);
+                    }} style={{
+                      display: "flex", flexDirection: "column",
+                      alignItems: "center", gap: 3, cursor: "pointer"
+                    }}>
+                      <span style={{
+                        fontSize: 9,
+                        color: day.isToday ? habit.color : cs.muted,
+                        fontWeight: day.isToday ? 800 : 400
+                      }}>{day.label}</span>
+                      <div style={{
+                        width: 28, height: 28, borderRadius: "50%",
+                        background: done ? habit.color : "transparent",
+                        border: `2px solid ${done ? habit.color : day.isToday ? habit.color + "99" : cs.border}`,
+                        display: "flex", alignItems: "center",
+                        justifyContent: "center",
+                        transition: "all 0.15s",
+                        boxShadow: done ? `0 2px 8px ${habit.color}55` : "none"
+                      }}>
+                        {done && <span style={{ color: "#fff", fontSize: 11, fontWeight: 700 }}>✓</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* عداد */}
+              <div style={{ minWidth: 35, textAlign: "right" }}>
+                <span style={{
+                  fontSize: 14, fontWeight: 800,
+                  color: weekDone >= targetDays ? "#10b981" : habit.color
+                }}>{weekDone}</span>
+                <span style={{ fontSize: 11, color: cs.muted }}>/{targetDays}</span>
+              </div>
+            </div>
+
+            {/* Progress bar */}
+            <div style={{ height: 4, background: cs.border + "33" }}>
+              <div style={{
+                height: "100%", width: `${pct}%`,
+                background: pct >= 100 ? "#10b981" : habit.color,
+                borderRadius: "0 99px 99px 0",
+                transition: "width 0.4s",
+                boxShadow: pct > 0 ? `0 0 8px ${habit.color}55` : "none"
+              }} />
+            </div>
+
+            {/* Context menu */}
+            {habitMenuId === habit.id && (
+              <div onClick={e => e.stopPropagation()} style={{
+                margin: "6px 12px 10px",
+                background: cs.surface,
+                border: `1px solid ${cs.border}22`,
+                borderRadius: 12, overflow: "hidden"
+              }}>
+                {[
+                  { icon: <EditIcon size={16} color={cs.muted} />, label: settings.lang === "ar" ? "تعديل العادة" : "Edit habit",
+                    action: () => { openHabitEditor(habit); setHabitMenuId(null); } },
+                  { icon: "📊", label: settings.lang === "ar" ? "عرض التفاصيل" : "View details",
+                    action: () => { setSidebarSelection({ type: "habit", id: habit.id }); setHabitMenuId(null); } },
+                  { icon: <TrashIcon size={16} color="#ef4444" />, label: settings.lang === "ar" ? "حذف" : "Delete", danger: true,
+                    action: () => { deleteHabit(habit.id); setHabitMenuId(null); } }
+                ].map((item, i) => (
+                  <button key={i} onClick={item.action} style={{
+                    display: "flex", alignItems: "center", gap: 10,
+                    width: "100%", padding: "11px 14px",
+                    border: "none",
+                    borderTop: i > 0 ? `1px solid ${cs.border}22` : "none",
+                    background: "transparent",
+                    color: item.danger ? "#ef4444" : cs.text,
+                    cursor: "pointer", fontSize: 13, textAlign: "left",
+                    fontWeight: item.danger ? 600 : 500
+                  }}>
+                    <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 20 }}>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
       {visibleHabitsForFolder.length === 0 && <div style={{ textAlign: "center", padding: "24px 0", color: cs.muted, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{settings.lang === "ar" ? "لا توجد عادات" : "No habits yet"}</div>}
     </div>
   );

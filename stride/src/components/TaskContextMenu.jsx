@@ -25,7 +25,12 @@ export function TaskContextMenu({
   allTagEntries,
   setSidebarSelection,
   setTab,
-  setNotes
+  setNotes,
+  setOpenSubtaskId,
+  setPomodoroActive,
+  setPomodoroEnd,
+  setPomodoroSec,
+  setPomodoroTaskId
 }) {
   if (!taskCtxMenu) return null;
   const task = (tasks || []).find(t => t.id === taskCtxMenu.id);
@@ -100,7 +105,13 @@ export function TaskContextMenu({
           ))}
         </div>
         {divider()}
-        <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { setTaskCtxMenu(null); setSidebarSelection({ type: "task", id: task.id }); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg><span>{isAr ? "إضافة مهمة فرعية" : "Add Subtask"}</span></button>
+        <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { 
+          const newSubId = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          setTasks(p => (p || []).map(x => x.id === task.id ? { ...x, subtasks: [...(x.subtasks || []), { id: newSubId, title: "", done: false, subtasks: [], note: "", dueDate: "", priority: "none" }] } : x));
+          setTaskCtxMenu(null); 
+          setSidebarSelection({ type: "task", id: task.id }); 
+          if(setOpenSubtaskId) setOpenSubtaskId(newSubId);
+        }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg><span>{isAr ? "إضافة مهمة فرعية" : "Add Subtask"}</span></button>
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { pinTask(task.id); setTaskCtxMenu(null); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill={task.pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="17" x2="12" y2="22" /><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24z" /></svg><span>{task.pinned ? (isAr ? "إلغاء التثبيت" : "Unpin") : (isAr ? "تثبيت" : "Pin")}</span></button>
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { setTaskStatus(task.id, "wontdo"); setTaskCtxMenu(null); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="4.93" y1="4.93" x2="19.07" y2="19.07" /></svg><span>{isAr ? "لن أفعل" : "Won't Do"}</span></button>
         {divider()}
@@ -129,7 +140,10 @@ export function TaskContextMenu({
           )}
         </div>
         {divider()}
-        <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { setTab("pomodoro"); setTaskCtxMenu(null); }} style={{ ...itemStyle, justifyContent: "space-between" }}><span style={{ display: "flex", alignItems: "center", gap: 10 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg><span>{isAr ? "بدء التركيز" : "Start Focus"}</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={cs.muted} strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg></button>
+        <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { 
+          if(setPomodoroActive) { setPomodoroActive(true); setPomodoroEnd(Date.now() + 25 * 60 * 1000); setPomodoroSec(25 * 60); setPomodoroTaskId(task.id); } 
+          setTab("pomodoro"); setTaskCtxMenu(null); 
+        }} style={{ ...itemStyle, justifyContent: "space-between" }}><span style={{ display: "flex", alignItems: "center", gap: 10 }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg><span>{isAr ? "بدء التركيز" : "Start Focus"}</span></span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={cs.muted} strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg></button>
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { duplicateTask(task); setTaskCtxMenu(null); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg><span>{isAr ? "تكرار" : "Duplicate"}</span></button>
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { const info = `${task.title}${task.dueDate ? `\n📅 ${task.dueDate}` : ""}${task.note ? `\n${task.note}` : ""}`; navigator.clipboard.writeText(info).catch(() => { }); setTaskCtxMenu(null); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg><span>{isAr ? "نسخ الرابط" : "Copy Link"}</span></button>
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { setNotes(prev => { const store = (prev && typeof prev === "object" && !Array.isArray(prev) && Array.isArray(prev.notes)) ? prev : { version: 2, folders: prev?.folders || [{ id: "notes_root", name: "All Notes", parentId: null, createdAt: new Date().toISOString().slice(0, 10) }], notes: Array.isArray(prev) ? prev : [] }; const newNote = { id: `note_${Date.now()}`, title: task.title, content: task.note || "", folderId: "notes_root", createdAt: new Date().toISOString().slice(0, 10), updatedAt: Date.now() }; return { ...store, notes: [newNote, ...store.notes] }; }); setTab("notes"); setTaskCtxMenu(null); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg><span>{isAr ? "تحويل إلى ملاحظة" : "Convert to Note"}</span></button>

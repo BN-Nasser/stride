@@ -1,26 +1,62 @@
+import { toggleSubDeep, removeSubDeep, addSubDeep, toggleCollapseDeep, patchSubDeep, findNextUndoneDeep, completeSubDeep, countSubDeep } from "../utils/subtasks";
+import { makeSubId, toDateKey } from "../utils/helpers";
+
 export function useTaskActions(S) {
   const {
-    setTasks, TODAY, findNextUndoneDeep, completeSubDeep, countSubDeep,
+    tasks, setTasks, TODAY,
     settings, setGentleTaskNotice, todayDateKey, todayFocusDate,
     longPressTimerRef, setDragTodayTaskId, selectedTaskForSidebar,
-    setSidebarSelection, makeSubId, toggleSubDeep, removeSubDeep, addSubDeep,
-    toggleCollapseDeep, patchSubDeep, setTaskCtxMenu, setTaskCtxSubMenu,
+    setSidebarSelection, setTaskCtxMenu, setTaskCtxSubMenu,
     setTaskCtxCal, setTaskCtxConfirm, setTaskCtxCalMode, setTaskCtxCalMonth,
   } = S;
 
-  const deleteTask = (id) => setTasks(p => (p || []).filter(x => x.id !== id));
+  const checkSubtasksCompletion = (task, newSubtasks) => {
+    const allSubs = flatSubsDeep(newSubtasks);
+    const allDone = allSubs.length > 0 && allSubs.every(s => s.done);
+    if (allDone && !task.done) {
+      setGentleTaskNotice({ text: settings.lang === "ar" ? `🎉 أتممت "${task.title}" بالكامل!` : `🎉 "${task.title}" completed!`, id: task.id });
+      return { ...task, subtasks: newSubtasks, done: true, completedOn: TODAY, completedAt: Date.now() };
+    }
+    return { ...task, subtasks: newSubtasks };
+  };
+
+  const deleteTask = (id) => {
+    S.pushUndo && S.pushUndo({ tasks: [...tasks] });
+    setTasks(p => (p || []).filter(x => x.id !== id));
+  };
 
   const toggleTaskDone = (id) => {
-    setTasks((prev) => (prev || []).map((task) => {
-      if (task.id !== id) return task;
-      const nextDone = !task.done;
-      return {
-        ...task,
-        done: nextDone,
-        completedOn: nextDone ? TODAY : null,
-        completedAt: nextDone ? Date.now() : null,
-      };
-    }));
+    S.pushUndo && S.pushUndo({ tasks: [...tasks] });
+    let tTitle = "";
+    let isNowDone = false;
+    
+    setTasks((prev) => {
+      const list = prev || [];
+      const task = list.find(x => x.id === id);
+      if (!task) {
+        console.warn(`DEBUG: Task ${id} not found for toggle.`);
+        return list;
+      }
+      isNowDone = !task.done;
+      tTitle = task.title;
+      
+      return list.map((t) => {
+        if (t.id !== id) return t;
+        return {
+          ...t,
+          done: isNowDone,
+          completedOn: isNowDone ? TODAY : null,
+          completedAt: isNowDone ? Date.now() : null,
+        };
+      });
+    });
+
+    if (isNowDone) {
+      setGentleTaskNotice({ text: settings.lang === "ar" ? `مهمة مكتملة: ${tTitle}` : `Task done: ${tTitle}`, id });
+      setTimeout(() => setGentleTaskNotice(current => current?.id === id ? null : current), 6000);
+    } else {
+      setGentleTaskNotice(null);
+    }
   };
 
   const completeNextSubtaskForTask = (taskId) => {
@@ -39,7 +75,7 @@ export function useTaskActions(S) {
 
       const base = new Date(`${task.dueDate || todayDateKey}T00:00:00`);
       base.setDate(base.getDate() + 1);
-      const nextDue = S.toDateKey(base);
+      const nextDue = toDateKey(base);
       nextMessage = settings.lang === "ar" ? `تقدم ممتاز. تم تأجيل "${task.title}" إلى ${nextDue}` : `Nice progress. "${task.title}" moved to ${nextDue}`;
       return { ...task, subtasks: newSubs, dueDate: nextDue };
     }));
@@ -105,28 +141,47 @@ export function useTaskActions(S) {
 
   const toggleSidebarSubtask = (subId) => {
     if (!selectedTaskForSidebar) return;
+    S.pushUndo && S.pushUndo({ tasks: [...tasks] });
     setTasks(prev => (prev || []).map(task => {
       if (task.id !== selectedTaskForSidebar.id) return task;
-      return { ...task, subtasks: toggleSubDeep(task.subtasks, subId) };
+      return checkSubtasksCompletion(task, toggleSubDeep(task.subtasks, subId));
+    }));
+  };
+
+  const removeSubtaskFromTask = (taskId, subId) => {
+    setTasks(prev => (prev || []).map(task => {
+      if (task.id !== taskId) return task;
+      return { ...task, subtasks: removeSubDeep(task.subtasks, subId) };
     }));
   };
 
   const removeSidebarSubtask = (subId) => {
     if (!selectedTaskForSidebar) return;
+    removeSubtaskFromTask(selectedTaskForSidebar.id, subId);
+  };
+
+  const addSubtaskToTask = (taskId, title, parentSubId = null) => {
+    const clean = (title || "").trim();
+    if (!clean) return;
+    const newSub = { id: makeSubId(), title: clean, done: false, subtasks: [], note: "", dueDate: "", priority: "none" };
     setTasks(prev => (prev || []).map(task => {
-      if (task.id !== selectedTaskForSidebar.id) return task;
-      return { ...task, subtasks: removeSubDeep(task.subtasks, subId) };
+      if (task.id !== taskId) return task;
+      return { ...task, subtasks: addSubDeep(task.subtasks, parentSubId, newSub) };
+    }));
+  };
+
+  const toggleSubtask = (taskId, subId) => {
+    S.pushUndo && S.pushUndo({ tasks: [...tasks] });
+    setTasks(prev => (prev || []).map(task => {
+      if (task.id !== taskId) return task;
+      return checkSubtasksCompletion(task, toggleSubDeep(task.subtasks, subId));
     }));
   };
 
   const addSidebarSubtask = (parentSubId) => {
     const clean = (S.sidebarTaskSubInput || "").trim();
     if (!clean || !selectedTaskForSidebar) return;
-    const newSub = { id: makeSubId(), title: clean, done: false, subtasks: [], note: "", dueDate: "", priority: "none" };
-    setTasks(prev => (prev || []).map(task => {
-      if (task.id !== selectedTaskForSidebar.id) return task;
-      return { ...task, subtasks: addSubDeep(task.subtasks, parentSubId || null, newSub) };
-    }));
+    addSubtaskToTask(selectedTaskForSidebar.id, clean, parentSubId);
     S.setSidebarTaskSubInput("");
   };
 
@@ -138,12 +193,21 @@ export function useTaskActions(S) {
     }));
   };
 
+  const patchSubtaskInTask = (taskId, subId, patch) => {
+    S.pushUndo && S.pushUndo({ tasks: [...tasks] });
+    setTasks(prev => (prev || []).map(task => {
+      if (task.id !== taskId) return task;
+      return checkSubtasksCompletion(task, patchSubDeep(task.subtasks, subId, patch));
+    }));
+  };
+
   const patchSidebarSubtask = (subId, patch) => {
     if (!selectedTaskForSidebar) return;
-    setTasks(prev => (prev || []).map(task => {
-      if (task.id !== selectedTaskForSidebar.id) return task;
-      return { ...task, subtasks: patchSubDeep(task.subtasks, subId, patch) };
-    }));
+    patchSubtaskInTask(selectedTaskForSidebar.id, subId, patch);
+  };
+
+  const updateTask = (taskId, patch) => {
+    setTasks(prev => (prev || []).map(task => (task.id === taskId ? { ...task, ...patch } : task)));
   };
 
   const openTaskCtxMenu = (e, taskId) => {
@@ -162,6 +226,7 @@ export function useTaskActions(S) {
     startTodayTaskPress, endTodayTaskPress, patchSidebarTask, toggleSidebarTaskDone,
     pinSidebarTask, duplicateSidebarTask, deleteSidebarTask, toggleSidebarSubtask,
     removeSidebarSubtask, addSidebarSubtask, toggleSidebarSubCollapse,
-    patchSidebarSubtask, openTaskCtxMenu
+    patchSidebarSubtask, openTaskCtxMenu, toggleSubtask, addSubtaskToTask,
+    removeSubtaskFromTask, patchSubtaskInTask, updateTask
   };
 }

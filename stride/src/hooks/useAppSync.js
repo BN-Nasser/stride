@@ -28,25 +28,5 @@ export function useAppSync(S) {
     if (nextId === "habits" || nextId === "courses") setFolderSwipePage(nextId);
   }, [activeFolderId, activeFolderPageId, coreFolderPages, folderPages, ROOT_MY_LIFE_ID, setActiveFolderPageId, setFolderSwipePage]);
 
-  useEffect(() => {
-    if (!loaded || cleanedLegacyDefaultsRef.current) return;
-    cleanedLegacyDefaultsRef.current = true;
 
-    const legacyCourseIds = new Set(["oop", "mini-rag", "gen-ai", "ml", "dl", "langchain", "vlm"]);
-    const legacyHabitIds = new Set(["prayer", "quran", "english", "workout", "sleep", "recovery"]);
-
-    setCourseDefs(prev => {
-      const src = Array.isArray(prev) ? prev : [];
-      const filtered = src.filter(c => !legacyCourseIds.has(c.id));
-      if (filtered.length === src.length) return prev;
-      return filtered.length ? filtered : [];
-    });
-
-    setHabitDefs(prev => {
-      const src = Array.isArray(prev) ? prev : [];
-      const filtered = src.filter(h => !legacyHabitIds.has(h.id));
-      if (filtered.length === src.length) return prev;
-      return filtered.length ? filtered : [];
-    });
-  }, [loaded, cleanedLegacyDefaultsRef, setCourseDefs, setHabitDefs]);
 }

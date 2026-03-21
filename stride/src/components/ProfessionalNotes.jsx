@@ -3,6 +3,7 @@ import ReactQuill, { Quill } from "react-quill";
 import ImageDropAndPaste from "quill-image-drop-and-paste";
 import "react-quill/dist/quill.snow.css";
 import html2pdf from "html2pdf.js";
+import { ResizableImage } from "./ResizableImage.jsx";
 
 Quill.register("modules/imageDropAndPaste", ImageDropAndPaste);
 
@@ -44,6 +45,15 @@ const GlassPanel = ({ children, style, ...props }) => (
   >
     {children}
   </div>
+);
+
+const FolderIcon = ({ color, size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
+    <path d="M10 4H4C2.89 4 2.01 4.89 2.01 6L2 18C2 19.11 2.89 20 4 20H20C21.11 20 22 19.11 22 18V8C22 6.89 21.11 6 20 6H12L10 4Z" 
+      fill={color || "#facc15"} fillOpacity="0.9" />
+    <path d="M10 4L12 6H20C21.11 6 22 6.89 22 8V9H2L2.01 6C2.01 4.89 2.89 4 4 4H10Z" 
+      fill="white" fillOpacity="0.2" />
+  </svg>
 );
 
 export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {} }) {
@@ -94,6 +104,23 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   const [creatingSubfolderName, setCreatingSubfolderName] = useState("");
   const [movingFolderId, setMovingFolderId] = useState(null);
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  const [colorPickerFolderId, setColorPickerFolderId] = useState(null);
+
+  const FOLDER_COLORS = [
+    "#3b82f6", "#8b5cf6", "#ec4899", "#f59e0b",
+    "#10b981", "#ef4444", "#06b6d4", "#f97316",
+    "#84cc16", "#6366f1", "#14b8a6", "#f43f5e"
+  ];
+
+  useEffect(() => {
+    if (!colorPickerFolderId) return;
+    const close = () => setColorPickerFolderId(null);
+    const timer = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", close);
+    };
+  }, [colorPickerFolderId]);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -106,7 +133,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       return {
         version: 2,
         folders: raw.folders.length ? raw.folders : [{ id: ROOT_NOTES_FOLDER_ID, name: isAr ? "كل الملاحظات" : "All Notes", parentId: null, createdAt: TODAY }],
-        notes: raw.notes.map(n => ({ ...n, folderId: n.folderId || ROOT_NOTES_FOLDER_ID })),
+        notes: raw.notes.map(n => ({ ...n, folderId: n.folderId || ROOT_NOTES_FOLDER_ID, images: n.images || [] })),
       };
     }
     const legacy = Array.isArray(raw) ? raw : [];
@@ -123,7 +150,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         tags: Array.isArray(n.tags) ? n.tags : [],
         attachments: Array.isArray(n.attachments) ? n.attachments : [],
         cover: n.cover || null,
-        icon: n.icon || "📄"
+        icon: n.icon || "📄",
+        images: n.images || []
       })),
     };
   };
@@ -142,6 +170,44 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     if (note) setLocalContent(note.html || "");
     else setLocalContent("");
   }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+    const handlePaste = (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (!item.type.startsWith("image/")) continue;
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (!file) continue;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const src = ev.target.result;
+          addImageToNote(src);
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [active]);
+
+  const addImageToNote = (src) => {
+    const imgObj = {
+      id: `img_${Date.now()}`,
+      type: "image",
+      src,
+      x: 40,
+      y: 40,
+      width: 320,
+      height: "auto"
+    };
+    updateStore(s => ({
+      ...s,
+      notes: s.notes.map(n => n.id === active ? { ...n, images: [...(n.images || []), imgObj] } : n)
+    }));
+  };
 
   // Close context menu on outside click
   useEffect(() => {
@@ -294,9 +360,15 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   };
 
   const deleteNote = (id, e) => {
-    e?.stopPropagation();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (!window.confirm(isAr ? "حذف الملاحظة؟" : "Delete note?")) return;
     updateStore(s => ({ ...s, notes: s.notes.filter(n => n.id !== id) }));
+    if (active === id) {
+      setActive(null);
+    }
   };
 
   const handleEditorChange = (content) => {
@@ -528,10 +600,73 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
             <span style={{ width: 16, flexShrink: 0 }} />
           )}
 
+          {/* Color Picker / Dot */}
+          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <button
+              onClick={e => {
+                e.stopPropagation();
+                setColorPickerFolderId(
+                  colorPickerFolderId === f.id ? null : f.id
+                );
+              }}
+              style={{
+                width: 12, height: 12,
+                borderRadius: "50%",
+                background: f.color || "#3b82f6",
+                border: "none",
+                cursor: "pointer",
+                flexShrink: 0,
+                boxShadow: `0 0 4px ${f.color || "#3b82f6"}66`
+              }}
+            />
+
+            {colorPickerFolderId === f.id && (
+              <div
+                onClick={e => e.stopPropagation()}
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 6px)",
+                  left: 0,
+                  background: bg.card,
+                  border: `1px solid ${bg.border}`,
+                  borderRadius: 10,
+                  padding: 8,
+                  zIndex: 300,
+                  boxShadow: "0 8px 24px #0008",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(6, 1fr)",
+                  gap: 5,
+                  width: 160
+                }}
+              >
+                {FOLDER_COLORS.map(color => (
+                  <button
+                    key={color}
+                    onClick={() => {
+                      setNotes(prev => {
+                        const folders = Array.isArray(prev) ? [] : (prev?.folders || []);
+                        const updated = folders.map(fld => fld.id === f.id ? { ...fld, color } : fld);
+                        if (Array.isArray(prev)) return prev;
+                        return { ...prev, folders: updated };
+                      });
+                      setColorPickerFolderId(null);
+                    }}
+                    style={{
+                      width: 20, height: 20,
+                      borderRadius: "50%",
+                      background: color,
+                      border: `2px solid ${f.color === color ? "#fff" : "transparent"}`,
+                      cursor: "pointer",
+                      transition: "transform 0.15s"
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Icon */}
-          <span style={{ fontSize: 14, color: f.color || "#facc15", flexShrink: 0 }}>
-            {f.icon || "📁"}
-          </span>
+          <FolderIcon color={f.color} size={16} />
 
           {/* Name or Rename Input */}
           {isRenaming ? (
@@ -642,7 +777,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   };
 
   return (
-    <div style={{ display: "flex", height: "calc(100vh - 120px)", width: "100%", gap: 12, padding: 8, color: bg.text, overflow: "hidden" }}>
+    <div className="notes-container" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 60px)", width: "100%", color: bg.text, overflow: "hidden", position: "relative" }}>
+      <div style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden", minHeight: 0, gap: 12, padding: 8 }}>
       
       {/* COLUMN 1: FOLDERS TREE */}
       {!isSidebarCollapsed && (
@@ -707,7 +843,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
               onMouseLeave={e => activeFolderId !== ROOT_NOTES_FOLDER_ID && (e.currentTarget.style.background = "transparent")}
             >
               <span style={{ width: 16 }} />
-              <span style={{ fontSize: 14 }}>🏛️</span>
+              <span style={{ fontSize: 14 }}><FolderIcon color={isAr ? "#facc15" : "#facc15"} size={16} /></span>
               <span style={{ fontSize: 12, fontWeight: 700, flex: 1 }}>{isAr ? "كل الملاحظات" : "All Notes"}</span>
               <span style={{ fontSize: 10, color: bg.muted, background: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "1px 6px", fontWeight: 600 }}>
                 {notesList.length}
@@ -731,7 +867,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           <button onClick={createNote} style={{ width: 34, height: 34, background: accent, border: "none", borderRadius: 10, color: "#fff", fontWeight: 800, cursor: "pointer", boxShadow: `0 4px 12px ${accent}44`, flexShrink: 0 }}>+</button>
         </div>
 
-        <div className="custom-scrollbar" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className="custom-scrollbar notes-list-scroll" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
           {filtered.length === 0 && <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "لا توجد ملاحظات" : "No notes found"}</div>}
           {filtered.map(n => {
             const isSelected = active === n.id;
@@ -740,6 +876,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
               <div 
                 key={n.id} 
                 onClick={() => setActive(n.id)}
+                className={`note-item ${isSelected ? 'selected' : ''}`}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.setData("noteId", n.id);
@@ -761,7 +898,16 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                   <span style={{ fontSize: 16 }}>{n.icon || "📄"}</span>
                   <div style={{ flex: 1, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isSelected ? accent : bg.text }}>{n.title}</div>
-                  <button onClick={(e) => deleteNote(n.id, e)} style={{ opacity: isSelected ? 0.6 : 0, background: "transparent", border: "none", color: "#ef4444", cursor: "pointer" }}>×</button>
+                  <button 
+                    className="delete-note-btn"
+                    onClick={(e) => deleteNote(n.id, e)} 
+                    style={{ 
+                      background: "transparent", border: "none", color: "#ef4444", cursor: "pointer", 
+                      fontSize: 18, padding: "0 4px", display: "flex", alignItems: "center", justifyContent: "center"
+                    }}
+                  >
+                    ×
+                  </button>
                 </div>
                 <div style={{ fontSize: 11, color: bg.muted, lineHeight: 1.4, height: 30, overflow: "hidden" }}>{snippet || "..."}</div>
                 <div style={{ fontSize: 10, color: bg.muted, marginTop: 6, textAlign: isAr ? "left" : "right", opacity: 0.5 }}>{n.created}</div>
@@ -780,7 +926,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
                 onClick={() => {}} 
                 style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, cursor: "pointer", flexShrink: 0 }}
               >
-                {activeNote.icon}
+                <FolderIcon color={activeNote.folderId === ROOT_NOTES_FOLDER_ID ? "#facc15" : folders.find(f => f.id === activeNote.folderId)?.color} size={24} />
               </div>
               <input 
                 value={activeNote.title} 
@@ -808,7 +954,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
             </div>
 
             {/* Editor area - fills remaining space */}
-            <div className="notes-editor-wrap" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%" }}>
+            {/* Editor area - fills remaining space */}
+            <div className="notes-editor-wrap" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%", position: "relative" }}>
               <ReactQuill 
                 ref={editorRef} 
                 theme="snow" 
@@ -817,6 +964,34 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
                 modules={modules} 
                 style={{ flex: 1, display: "flex", flexDirection: "column", color: bg.text }} 
               />
+              
+              {/* Layer for draggable images */}
+              {activeNote?.images?.map(img => (
+                <ResizableImage
+                  key={img.id}
+                  img={img}
+                  accent={accent}
+                  cs={bg}
+                  onUpdate={(patch) => {
+                    updateStore(s => ({
+                      ...s,
+                      notes: s.notes.map(n => n.id === active ? {
+                        ...n,
+                        images: (n.images || []).map(i => i.id === img.id ? { ...i, ...patch } : i)
+                      } : n)
+                    }));
+                  }}
+                  onDelete={() => {
+                    updateStore(s => ({
+                      ...s,
+                      notes: s.notes.map(n => n.id === active ? {
+                        ...n,
+                        images: (n.images || []).filter(i => i.id !== img.id)
+                      } : n)
+                    }));
+                  }}
+                />
+              ))}
             </div>
           </>
         ) : (
@@ -877,14 +1052,19 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         .ql-toolbar.ql-snow { border: none !important; background: rgba(0,0,0,0.1) !important; border-radius: 8px !important; margin: 8px 0 !important; flex-shrink: 0 !important; }
         .ql-container.ql-snow { border: none !important; font-family: inherit !important; font-size: 16px !important; line-height: 1.8 !important; flex: 1 !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; }
         .ql-editor { flex: 1 !important; overflow-y: auto !important; }
-        .notes-editor-wrap .quill { display: flex !important; flex-direction: column !important; height: 100% !important; }
+        .notes-editor-wrap .quill { display: flex !important; flex-direction: column !important; height: 100% !important; flex: 1 !important; }
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: ${accent}88; }
+        .delete-note-btn { opacity: 0; transition: opacity 0.2s; }
+        .note-item:hover .delete-note-btn { opacity: 0.6; }
+        .note-item.selected .delete-note-btn { opacity: 0.6; }
+        .delete-note-btn:hover { opacity: 1 !important; transform: scale(1.2); }
       `}
       </style>
 
+      </div>
     </div>
   );
 }

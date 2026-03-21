@@ -1,15 +1,15 @@
 import React from "react";
 import { TabIcon, MoreIcon } from "../components/icons/Icons";
-import { countSubDeep, flatSubsDeep } from "../utils/subtasks";
+import { countSubDeep, flatSubsDeep, flattenSubtasks } from "../utils/subtasks";
 
 export function FolderView({
-  cs, accent, isMobile, settings, t, icons, PAGE_TYPES,
-  activeFolderId, ROOT_MY_LIFE_ID, selectedFolder, folderChildrenMap,
+  cs, accent, isMobile, settings, t, icons, PAGE_TYPES, isRTL,
+  activeFolderId, setActiveFolderId, ROOT_MY_LIFE_ID, selectedFolder, folderChildrenMap,
   courseDefs, habitDefs, folderViewPages, currentFolderPage,
   activeFolderPageId, setActiveFolderPageId, tasks, statusOf,
   toggleTaskDone, openTaskCtxMenu, appIconBtnBase,
-  setSidebarAddingFolder, setSidebarNewFolderName, beginFolderRename,
-  editingPageId, editingPageName, setEditingPageName,
+  setSidebarAddingFolder, setSidebarNewFolderName, beginFolderRename, beginRenameFolderPage,
+  editingPageId, setEditingPageId, editingPageName, setEditingPageName,
   commitRenameFolderPage, cancelRenameFolderPage,
   addFolderCustomPage, deleteFolderCustomPage,
   sidebarAddingPage, setSidebarAddingPage,
@@ -22,18 +22,280 @@ export function FolderView({
   deleteFolderPageItem, setIconTarget, setSidebarSelection,
   sidebarTaskTitle, setSidebarTaskTitle, addSidebarTask,
   newHabitInlineName, setNewHabitInlineName, addInlineHabit,
-  todayH, getHabitIcon, toggleHab, TODAY
+  todayH, getHabitIcon, toggleHab, TODAY,
+  toggleSubtask, addSubtaskToTask,
+  removeSubtaskFromTask, patchSubtaskInTask, updateTask,
+  setFolderPages, setFolderPageItems, folders,
+  progress, subProg,
+  editingFolderId, editingFolderName, setEditingFolderName,
+  commitFolderRename, cancelFolderRename,
+  editingFolderColor, setEditingFolderColor,
+  editingFolderIcon, setEditingFolderIcon,
+  ACCENTS
 }) {
+  const [expandedTaskIds, setExpandedTaskIds] = React.useState(new Set());
+  const [expandedSubIds, setExpandedSubIds] = React.useState(new Set());
+  
+  const [hoveredSubId, setHoveredSubId] = React.useState(null);
+  const [renamingSubId, setRenamingSubId] = React.useState(null);
+  const [renameSubValue, setRenameSubValue] = React.useState("");
+  
+  const [addingSubSubId, setAddingSubSubId] = React.useState(null);
+  const [addingSubSubValue, setAddingSubSubValue] = React.useState("");
+
+  const [renamingTaskId, setRenamingTaskId] = React.useState(null);
+  const [renameTaskValue, setRenameTaskValue] = React.useState("");
+
+  const [pageMenuId, setPageMenuId] = React.useState(null);
+  const [pageMenuPos, setPageMenuPos] = React.useState({ x: 0, y: 0 });
+  const [showMoveMenu, setShowMoveMenu] = React.useState(null);
+
+  React.useEffect(() => {
+    if (!pageMenuId) return;
+    const close = () => {
+      setPageMenuId(null);
+      setShowMoveMenu(null);
+    };
+    const timer = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", close);
+    };
+  }, [pageMenuId]);
+
+  const handleAddPage = () => {
+    const newPage = {
+      id: `page_${Date.now()}`,
+      name: settings.lang === "ar" ? "صفحة جديدة" : "New Page",
+      nameAr: "صفحة جديدة",
+      nameEn: "New Page",
+      folderId: activeFolderId,
+      pageType: "tasks"
+    };
+    setFolderPages(prev => [...(prev || []), newPage]);
+    setActiveFolderPageId(newPage.id);
+    setEditingPageId(newPage.id);
+    setEditingPageName(newPage.name);
+  };
+
+  const toggleTaskExpand = (taskId) => {
+    setExpandedTaskIds(prev => {
+      const next = new Set(prev);
+      if (next.has(taskId)) {
+        next.delete(taskId);
+      } else {
+        next.add(taskId);
+      }
+      return next;
+    });
+  };
+
+  const toggleSubExpand = (subId) => {
+    setExpandedSubIds(prev => {
+      const next = new Set(prev);
+      next.has(subId) ? next.delete(subId) : next.add(subId);
+      return next;
+    });
+  };
+
+  const calcProgress = (subtasks) => {
+    if (!Array.isArray(subtasks) || !subtasks.length) return null;
+    const flatten = (arr) => (Array.isArray(arr) ? arr : []).flatMap(s => 
+      s && Array.isArray(s.subtasks) && s.subtasks.length ? [s, ...flatten(s.subtasks)] : [s]
+    );
+    const all = flatten(subtasks).filter(s => s && (s.title || "").trim() !== "");
+    if (!all.length) return null;
+    const done = all.filter(s => s.done).length;
+    return { done, total: all.length, pct: Math.round(done / Math.max(all.length, 1) * 100) };
+  };
+
+  const renderSubtasks = (subtasks, taskId, depth = 0) => {
+    const validSubs = (subtasks || []).filter(s => s != null);
+    if (!validSubs.length && addingSubSubId === null) return null;
+    
+    return (
+      <>
+        {validSubs.map(sub => {
+          const hasSubs = sub.subtasks?.length > 0;
+          const isExpanded = expandedSubIds.has(sub.id);
+          const isRenaming = renamingSubId === sub.id;
+          const isHovered = hoveredSubId === sub.id;
+
+          return (
+            <div key={sub.id}
+              id={`sub_${sub.id}`}
+              onMouseEnter={() => setHoveredSubId(sub.id)}
+              onMouseLeave={() => setHoveredSubId(null)}
+            >
+              <div style={{
+                display: "flex", alignItems: "center", gap: 6, padding: "6px 10px",
+                paddingLeft: 12 + depth * 20, borderRadius: 8, marginBottom: 2,
+                background: isHovered ? cs.border + "11" : (!sub.done && depth === 0 ? accent + "0d" : "transparent"),
+                borderLeft: depth > 0 ? `2px solid ${accent}33` : "none",
+                marginLeft: depth > 0 ? 8 : 0, transition: "background 0.3s"
+              }}>
+                {hasSubs ? (
+                  <button onClick={() => toggleSubExpand(sub.id)} style={{ width: 18, height: 18, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 10 }}>{isExpanded ? "▾" : "▸"}</button>
+                ) : (
+                  <div style={{ width: 18, flexShrink: 0 }} />
+                )}
+
+                <button
+                  onClick={(e) => { e.stopPropagation(); toggleSubtask(taskId, sub.id); }}
+                  style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0, border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.2s" }}
+                >
+                  {sub.done ? "✓" : ""}
+                </button>
+
+                {isRenaming ? (
+                  <input
+                    autoFocus
+                    value={renameSubValue}
+                    onChange={e => setRenameSubValue(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") {
+                        patchSubtaskInTask(taskId, sub.id, { title: renameSubValue });
+                        setRenamingSubId(null);
+                      }
+                      if (e.key === "Escape") setRenamingSubId(null);
+                    }}
+                    onBlur={() => {
+                      if (renameSubValue.trim()) patchSubtaskInTask(taskId, sub.id, { title: renameSubValue });
+                      setRenamingSubId(null);
+                    }}
+                    style={{ flex: 1, background: cs.bg, border: `1px solid ${accent}`, borderRadius: 4, padding: "2px 6px", color: cs.text, fontSize: 13, outline: "none" }}
+                  />
+                ) : (
+                  <span 
+                    onClick={() => {
+                      setSidebarSelection({ type: "task", id: taskId, subId: sub.id });
+                      setOpenSubtaskId(sub.id);
+                    }}
+                    onDoubleClick={() => {
+                      setRenamingSubId(sub.id);
+                      setRenameSubValue(sub.title || "");
+                    }}
+                    style={{ flex: 1, fontSize: 13, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", opacity: sub.done ? 0.6 : 1, cursor: "pointer" }}
+                  >
+                    {sub.title || (settings.lang === "ar" ? "[بدون عنوان]" : "[Untitled]")}
+                  </span>
+                )}
+
+                {isHovered && !isRenaming && (
+                  <div style={{ display: "flex", gap: 3 }}>
+                    <button onClick={() => { setRenamingSubId(sub.id); setRenameSubValue(sub.title); }} style={{ background: "transparent", border: "none", color: cs.muted, cursor: "pointer", fontSize: 12, padding: "0 4px" }}>✎</button>
+                    <button onClick={() => { setAddingSubSubId(sub.id); setAddingSubSubValue(""); }} style={{ background: "transparent", border: "none", color: cs.muted, cursor: "pointer", fontSize: 12, padding: "0 4px" }}>+</button>
+                    <button onClick={() => removeSubtaskFromTask(taskId, sub.id)} style={{ background: "transparent", border: "none", color: "#ef4444", cursor: "pointer", fontSize: 12, padding: "0 4px" }}>×</button>
+                  </div>
+                )}
+              </div>
+              
+              {addingSubSubId === sub.id && (
+                <div style={{ paddingLeft: 12 + (depth + 1) * 20, marginTop: 4, marginBottom: 8 }}>
+                  <input
+                    autoFocus
+                    placeholder="Add sub-subtask..."
+                    value={addingSubSubValue}
+                    onChange={e => setAddingSubSubValue(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter" && addingSubSubValue.trim()) {
+                        const newSub = { id: `sub_${Date.now()}`, title: addingSubSubValue.trim(), done: false, subtasks: [] };
+                        patchSubtaskInTask(taskId, sub.id, { subtasks: [...(sub.subtasks || []), newSub] });
+                        setAddingSubSubValue("");
+                        setAddingSubSubId(null);
+                        setExpandedSubIds(prev => new Set([...prev, sub.id]));
+                      }
+                      if (e.key === "Escape") { setAddingSubSubId(null); setAddingSubSubValue(""); }
+                    }}
+                    style={{ width: "90%", background: cs.bg, border: `1px solid ${accent}44`, borderRadius: 7, padding: "5px 8px", color: cs.text, fontSize: 12, outline: "none" }}
+                  />
+                </div>
+              )}
+
+              {hasSubs && isExpanded && renderSubtasks(sub.subtasks, taskId, depth + 1)}
+            </div>
+          );
+        })}
+      </>
+    );
+  };
+
   const children = folderChildrenMap.get(activeFolderId) || [];
-  const folderCourses = (courseDefs || []).filter(c => (c.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
-  const folderHabits = (habitDefs || []).filter(h => (h.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
+  const folderCourses = (courseDefs || []).filter(c => {
+    const cid = c.folderId || ROOT_MY_LIFE_ID;
+    const aid = activeFolderId || ROOT_MY_LIFE_ID;
+    if (aid === ROOT_MY_LIFE_ID) return cid === ROOT_MY_LIFE_ID || cid === "folder_content";
+    return cid === aid;
+  });
+  const folderHabits = (habitDefs || []).filter(h => h.folderId === activeFolderId || (activeFolderId === ROOT_MY_LIFE_ID && (h.folderId === "folder_content" || h.folderId === ROOT_MY_LIFE_ID)));
+
   const activePage = currentFolderPage || folderViewPages[0];
+  const isCoursesPage = activePage?.id === "courses_v21" || (activeFolderId === ROOT_MY_LIFE_ID && (activePage?.name?.toLowerCase()?.includes("course") || activePage?.name?.includes("كورس")));
+
+  const calculateCourseProgress = () => {
+    let total = 0;
+    let done = 0;
+    (folderCourses || []).forEach(c => {
+      (c.sessions || []).forEach((sess, si) => {
+        const leaves = flattenSubtasks(sess.subs || []);
+        total += leaves.length;
+        const key = `${c.id}_${si}`;
+        const sd = subProg[key] || 0;
+        done += Math.min(sd, leaves.length);
+      });
+    });
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return { total, done, pct };
+    return { total, done, pct };
+  };
+
 
   return (
     <>
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div style={{ fontSize: isMobile ? 26 : 22, fontWeight: 800, color: cs.text, letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "قائمة" : "List")}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1 }}>
+            {editingFolderId === activeFolderId ? (
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input
+                    autoFocus
+                    value={editingFolderName}
+                    onChange={e => setEditingFolderName(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") commitFolderRename();
+                      if (e.key === "Escape") cancelFolderRename();
+                    }}
+                    style={{ flex: 1, background: cs.bg, border: `2px solid ${accent}`, borderRadius: 12, padding: "8px 14px", color: cs.text, fontSize: isMobile ? 22 : 20, fontWeight: 700, outline: "none" }}
+                  />
+                  <button onClick={commitFolderRename} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 16px", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>{settings.lang === "ar" ? "حفظ" : "Save"}</button>
+                  <button onClick={cancelFolderRename} style={{ ...appIconBtnBase, width: 36, height: 36, fontSize: 18 }}>×</button>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "folder_editing" }); }}
+                    style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, width: 42, height: 42, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 24 }}
+                  >
+                    {editingFolderIcon || "📁"}
+                  </button>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {(ACCENTS || []).map(a => (
+                      <button
+                        key={a.id}
+                        onClick={(e) => { e.stopPropagation(); setEditingFolderColor(a.color); }}
+                        style={{ width: 22, height: 22, borderRadius: "50%", background: a.color, border: editingFolderColor === a.color ? `3px solid ${cs.text}` : "none", cursor: "pointer", boxShadow: editingFolderColor === a.color ? `0 0 0 1px ${a.color}` : "none" }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div style={{ fontSize: isMobile ? 26 : 22, fontWeight: 800, color: cs.text, letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "قائمة" : "List")}</div>
+                <button onClick={() => beginFolderRename(selectedFolder)} style={{ ...appIconBtnBase, width: 32, height: 32 }} title="Edit Folder"><TabIcon id="settings" size={18} icons={icons} /></button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -86,7 +348,7 @@ export function FolderView({
                       <button onClick={commitRenameFolderPage} style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", fontWeight: 800 }}>✓</button>
                     </div>
                   ) : (
-                    <div style={{ display: "flex", alignItems: "center", background: isActive ? accent : cs.card, borderRadius: 12, border: `1px solid ${isActive ? accent : cs.border}33`, transition: "all 0.2s", padding: "0 10px" }}>
+                    <div style={{ display: "flex", alignItems: "center", background: isActive ? accent : cs.card, borderRadius: 12, border: `1px solid ${isActive ? accent : cs.border}33`, transition: "all 0.2s", padding: "0 10px", position: "relative" }}>
                       {(() => {
                         const pt = PAGE_TYPES.find(x => x.id === (p.pageType || 'tasks')) || PAGE_TYPES[0];
                         return (
@@ -95,93 +357,483 @@ export function FolderView({
                           </div>
                         );
                       })()}
-                      <button onClick={() => setActiveFolderPageId(p.id)} onContextMenu={e => { e.preventDefault(); beginRenameFolderPage(p); }} style={{ padding: "10px 14px", fontSize: 14, fontWeight: 700, background: "transparent", border: "none", color: isActive ? "#fff" : cs.text, whiteSpace: "nowrap", cursor: "pointer" }}>
-                        {settings.lang === "ar" ? (p.nameAr || p.name) : (p.nameEn || p.name)}
+                      <button 
+                        onClick={() => setActiveFolderPageId(p.id)} 
+                        onContextMenu={e => { e.preventDefault(); beginRenameFolderPage(p); }} 
+                        onDoubleClick={() => { 
+                          setEditingPageId(p.id); 
+                          setEditingPageName(settings.lang === "ar" ? (p.nameAr || p.name) : (p.nameEn || p.name)); 
+                        }}
+                        style={{ padding: "10px 14px", fontSize: 14, fontWeight: 700, background: "transparent", border: "none", color: isActive ? "#fff" : cs.text, whiteSpace: "nowrap", cursor: "pointer" }}
+                      >
+                        {editingPageId === p.id ? (
+                          <input
+                            autoFocus
+                            value={editingPageName}
+                            onChange={e => setEditingPageName(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === "Enter") commitRenameFolderPage();
+                              if (e.key === "Escape") cancelRenameFolderPage();
+                            }}
+                            onBlur={commitRenameFolderPage}
+                            onClick={e => e.stopPropagation()}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              borderBottom: `2px solid ${isActive ? "#fff" : accent}`,
+                              color: isActive ? "#fff" : cs.text,
+                              fontSize: 14,
+                              fontWeight: 800,
+                              outline: "none",
+                              width: 80,
+                              padding: "0 2px"
+                            }}
+                          />
+                        ) : (
+                          <span>{settings.lang === "ar" ? (p.nameAr || p.name) : (p.nameEn || p.name)}</span>
+                        )}
                       </button>
-                      <button onClick={() => deleteFolderCustomPage(p.id)} style={{ background: "transparent", border: "none", color: isActive ? "#fff" : cs.muted, cursor: "pointer", opacity: 0.6, fontSize: 16, padding: "0 4px" }}>×</button>
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setPageMenuPos({ x: rect.left, y: rect.bottom + 8 });
+                          setPageMenuId(p.id === pageMenuId ? null : p.id);
+                        }} 
+                        style={{ background: "transparent", border: "none", color: isActive ? "#fff" : cs.muted, cursor: "pointer", opacity: 0.8, fontSize: 16, padding: "0 4px", display: "flex", alignItems: "center" }}
+                      >
+                        ⋯
+                      </button>
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
-          <button onClick={() => { setNewFolderPageName(""); setSidebarAddingPage(activeFolderId); }} style={{ width: 38, height: 38, borderRadius: 12, background: cs.card, border: `1px solid ${cs.border}55`, color: accent, fontSize: 22, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.2s", flexShrink: 0 }}>+</button>
+          <button onClick={handleAddPage} style={{ width: 38, height: 38, borderRadius: 12, background: cs.card, border: `1px solid ${cs.border}55`, color: accent, fontSize: 22, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.2s", flexShrink: 0 }}>+</button>
         </div>
+
+        {/* PAGE MENU (RENDERED OUTSIDE OVERFLOW) */}
+        {pageMenuId && (() => {
+          const p = folderViewPages.find(x => x.id === pageMenuId);
+          if (!p) return null;
+          return (
+            <div
+              onClick={e => e.stopPropagation()}
+              style={{
+                position: "fixed",
+                top: pageMenuPos.y,
+                left: pageMenuPos.x,
+                minWidth: 180,
+                background: cs.card,
+                border: `1px solid ${cs.border}`,
+                borderRadius: 12,
+                padding: 6,
+                zIndex: 9999,
+                boxShadow: "0 12px 30px rgba(0,0,0,0.4)",
+                animation: "scaleIn 0.15s ease-out"
+              }}
+            >
+              <button onClick={() => { setEditingPageId(p.id); setEditingPageName(settings.lang === "ar" ? (p.nameAr || p.name) : (p.nameEn || p.name)); setPageMenuId(null); }} style={menuItemStyle}>
+                ✏️ {settings.lang === "ar" ? "إعادة تسمية" : "Rename"}
+              </button>
+
+              <button onClick={() => {
+                const copyId = `page_${Date.now()}`;
+                const oldName = settings.lang === "ar" ? (p.nameAr || p.name) : (p.nameEn || p.name);
+                const copy = {
+                  ...p,
+                  id: copyId,
+                  name: `${oldName} (${settings.lang === "ar" ? "نسخة" : "copy"})`,
+                  nameAr: `${p.nameAr || p.name} (نسخة)`,
+                  nameEn: `${p.nameEn || p.name} (copy)`,
+                };
+                setFolderPages(prev => [...(prev || []), copy]);
+                const oldKey = `${p.folderId}__${p.id}`;
+                const newKey = `${p.folderId}__${copyId}`;
+                setFolderPageItems(prev => ({
+                  ...(prev || {}),
+                  [newKey]: [...((prev || {})[oldKey] || [])]
+                }));
+                if (folderPageNotebooks && folderPageNotebooks[oldKey]) {
+                  setFolderPageNotebooks(prev => ({
+                    ...(prev || {}),
+                    [newKey]: prev[oldKey]
+                  }));
+                }
+                setPageMenuId(null);
+              }} style={menuItemStyle}>
+                📋 {settings.lang === "ar" ? "تكرار" : "Duplicate"}
+              </button>
+
+              <div style={{ position: "relative" }}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowMoveMenu(showMoveMenu === p.id ? null : p.id); }}
+                  style={{ ...menuItemStyle, justifyContent: "space-between" }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>📁 {settings.lang === "ar" ? "نقل إلى..." : "Move to..."}</div>
+                  <span>›</span>
+                </button>
+                {showMoveMenu === p.id && (
+                  <div style={{
+                    position: "absolute",
+                    left: isRTL ? "auto" : "100%",
+                    right: isRTL ? "100%" : "auto",
+                    top: 0,
+                    minWidth: 160,
+                    background: cs.card,
+                    border: `1px solid ${cs.border}`,
+                    borderRadius: 12,
+                    padding: 6,
+                    zIndex: 10000,
+                    boxShadow: "0 12px 30px rgba(0,0,0,0.4)",
+                    maxHeight: 200,
+                    overflowY: "auto",
+                    animation: "fadeIn 0.2s ease-out"
+                  }}>
+                    {(folders || []).filter(f => f.id !== activeFolderId).map(f => (
+                      <button
+                        key={f.id}
+                        onClick={() => {
+                          setFolderPages(prev => (prev || []).map(page =>
+                            page.id === p.id ? { ...page, folderId: f.id } : page
+                          ));
+                          setPageMenuId(null);
+                          setShowMoveMenu(null);
+                        }}
+                        style={menuItemStyle}
+                      >
+                        📁 {f.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ height: 1, background: cs.border, margin: "6px 2px", opacity: 0.3 }} />
+
+              <button onClick={() => { deleteFolderCustomPage(p.id); setPageMenuId(null); }} style={{ ...menuItemStyle, color: "#ef4444" }}>
+                🗑️ {settings.lang === "ar" ? "حذف" : "Delete"}
+              </button>
+            </div>
+          );
+        })()}
 
         {/* 3. ACTIVE PAGE CONTENT */}
         <div style={{ flex: 1, position: "relative" }}>
-          {sidebarAddingPage === activeFolderId && (
-            <div style={{ position: "absolute", top: 10, left: 10, right: 10, background: cs.surface, border: `1px solid ${cs.border}55`, borderRadius: 24, padding: "20px", boxShadow: "0 20px 50px rgba(0,0,0,0.3)", zIndex: 1000, display: "flex", flexDirection: "column", gap: 16, backdropFilter: "blur(10px)", animation: "fadeIn 0.2s ease-out" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: cs.text }}>{settings.lang === "ar" ? "اختر نوع الصفحة" : "Choose Page Type"}</div>
-                <button onClick={() => setSidebarAddingPage(null)} style={{ background: cs.card, border: "none", color: cs.muted, cursor: "pointer", width: 32, height: 32, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-              </div>
-              <div style={{ display: "flex", flexDirection: "row", gap: 12, justifyContent: "space-between", margin: "8px 0" }}>
-                {PAGE_TYPES.filter(pt => ["tasks","notebook","habits","goal","review"].includes(pt.id)).map(pt => (
-                  <button key={pt.id} onClick={() => { addFolderCustomPage(pt.id); setSidebarAddingPage(null); }} onMouseOver={e => e.currentTarget.style.border = `2px solid ${pt.color}`} onMouseOut={e => e.currentTarget.style.border = `1.5px solid ${cs.border}55`} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 7, padding: "18px 8px 14px 8px", borderRadius: 14, border: `1.5px solid ${cs.border}55`, background: cs.card, cursor: "pointer", boxShadow: "none", transition: "border 0.18s, background 0.18s", outline: "none" }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 12, background: pt.color + "22", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, color: pt.color, marginBottom: 2, boxShadow: "none" }}>{pt.icon}</div>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: pt.color }}>{settings.lang === "ar" ? pt.nameAr : pt.nameEn}</span>
-                    <span style={{ fontSize: 11, color: cs.muted, marginTop: 2, textAlign: "center", minHeight: 18, lineHeight: 1.3 }}>{settings.lang === "ar" ? pt.descAr : pt.descEn}</span>
-                  </button>
-                ))}
-              </div>
-              <div style={{ position: "relative" }}>
-                <input autoFocus placeholder={settings.lang === "ar" ? "اسم الصفحة (اختياري)..." : "Page name (optional)..."} value={newFolderPageName} onChange={e => setNewFolderPageName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && newFolderPageName.trim()) { addFolderCustomPage(); setSidebarAddingPage(null); } if (e.key === "Escape") setSidebarAddingPage(null); }} style={{ width: "100%", background: cs.card, border: `1px solid ${cs.border}22`, color: cs.text, outline: "none", fontSize: 14, padding: "12px 16px", borderRadius: 14, boxSizing: "border-box" }} />
-              </div>
-            </div>
-          )}
 
           {(() => {
             if (!activePage) return null;
             const type = activePage.pageType || 'tasks';
 
             if (type === 'tasks') {
+              const cp = calculateCourseProgress();
+              const gradColor = cp.pct >= 80 ? '#22c55e' : cp.pct >= 40 ? '#f59e0b' : accent;
+              
+              const folderPageTasks = (tasks || []).filter(x => statusOf(x) === "open" && x.folderId === activeFolderId && x.pageId === activePage.id);
+              const allFolderTasks = (tasks || []).filter(x => x.folderId === activeFolderId && !x.deleted && x.pageId === activePage.id);
+              const doneTasksCount = allFolderTasks.filter(x => x.done).length;
+              const totalTasksCount = allFolderTasks.length;
+              const tasksPct = totalTasksCount ? Math.round((doneTasksCount / totalTasksCount) * 100) : 0;
+              const taskGradColor = tasksPct >= 80 ? '#22c55e' : tasksPct >= 40 ? '#f59e0b' : accent;
+
               return (
-                <>
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  {isCoursesPage && (
+                    <div style={{ background: cs.card, borderRadius: 20, padding: '20px 24px', border: `1px solid ${cs.border}22`, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز الكلية' : 'Total Progress'}</div>
+                          <div style={{ fontSize: 36, fontWeight: 900, color: gradColor, lineHeight: 1.1 }}>{cp.pct}%</div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: 28 }}>🎯</div>
+                          <div style={{ fontSize: 13, color: cs.muted, fontWeight: 600, marginTop: 4 }}>{cp.done}/{cp.total} {settings.lang === 'ar' ? 'مهام' : 'tasks'}</div>
+                        </div>
+                      </div>
+                      <div style={{ height: 10, background: cs.border + '44', borderRadius: 10, overflow: 'hidden', border: `1px solid ${cs.border}11` }}>
+                        <div style={{ height: '100%', width: `${cp.pct}%`, background: `linear-gradient(90deg, ${gradColor}bb, ${gradColor})`, borderRadius: 10, transition: 'width 0.5s ease', boxShadow: cp.pct > 0 ? `0 0 15px ${gradColor}44` : 'none' }} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Integrated Courses for My Life folder */}
+                  {isCoursesPage && folderCourses.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase', paddingLeft: 4 }}>
+                        {settings.lang === 'ar' ? '📚 الكورسات النشطة' : '📚 Active Courses'}
+                      </div>
+                      {folderCourses.map(renderCourseCard)}
+                      <div style={{ height: 1, background: cs.border + '22', margin: '8px 0' }} />
+                    </div>
+                  )}
+
+                  {/* Progress Header For Tasks */}
+                  {!isCoursesPage && totalTasksCount > 0 && (
+                    <div style={{ background: cs.card, borderRadius: 20, padding: '20px 24px', border: `1px solid ${cs.border}22`, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز' : 'Progress'}</div>
+                          <div style={{ fontSize: 36, fontWeight: 900, color: taskGradColor, lineHeight: 1.1 }}>{tasksPct}%</div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: 28 }}>🎯</div>
+                          <div style={{ fontSize: 12, color: cs.muted, marginTop: 4 }}>{doneTasksCount}/{totalTasksCount} {settings.lang === 'ar' ? 'مهمة' : 'tasks'}</div>
+                        </div>
+                      </div>
+                      <div style={{ height: 10, background: cs.border + '44', borderRadius: 10, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${tasksPct}%`, background: `linear-gradient(90deg, ${taskGradColor}bb, ${taskGradColor})`, borderRadius: 10, transition: 'width 0.5s ease' }} />
+                      </div>
+                    </div>
+                  )}
+
                   <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 12, display: "flex", alignItems: "center", gap: 10 }}>
                     <input value={sidebarTaskTitle} onChange={e => setSidebarTaskTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { addSidebarTask(); } }} placeholder={settings.lang === "ar" ? "أضف مهمة جديدة..." : "Add a new task..."} style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} />
                     <button onClick={addSidebarTask} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button>
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, paddingBottom: 20 }}>
-                    {(tasks || []).filter(x => statusOf(x) === "open" && x.folderId === activeFolderId).map(task => (
-                      <div key={`ft_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ display: "flex", alignItems: "center", gap: 12, background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 14, padding: "14px 16px", cursor: "pointer", transition: "all 0.15s" }}>
-                        <button onClick={e => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.priority === "high" ? "#ef4444" : task.priority === "medium" ? "#f59e0b" : cs.border}`, background: "transparent", cursor: "pointer", flexShrink: 0 }} />
-                        <div style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 15 }}>{task.title}</div>
-                        <button onClick={e => openTaskCtxMenu(e, task.id)} style={{ ...appIconBtnBase, width: 28, height: 28 }}><MoreIcon size={14} color={cs.muted} /></button>
+                  {folderPageTasks.map(task => {
+                    const hasSubs = task.subtasks?.length > 0;
+                    const isExpanded = expandedTaskIds.has(task.id);
+                    const prog = calcProgress(task.subtasks);
+                    const isDone = task.done;
+
+                    return (
+                      <div key={task.id} style={{
+                        background: cs.card,
+                        border: `1px solid ${cs.border}22`,
+                        borderRadius: 14,
+                        marginBottom: 4,
+                        overflow: "hidden",
+                        opacity: isDone ? 0.6 : 1,
+                        transition: "all 0.2s"
+                      }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px" }}>
+                          {hasSubs ? (
+                            <button
+                              onClick={() => toggleTaskExpand(task.id)}
+                              style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}33`, background: isExpanded ? accent + "18" : "transparent", color: isExpanded ? accent : cs.muted, cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+                            >
+                              {isExpanded ? "▾" : "▸"}
+                            </button>
+                          ) : (
+                            <div style={{ width: 22, flexShrink: 0 }} />
+                          )}
+
+                          <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.done ? "#10b981" : accent}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: task.done ? "0 0 8px #10b98144" : "none" }}>{task.done ? "✓" : ""}</button>
+
+                          <div style={{ position: "relative", flexShrink: 0 }}>
+                            <button 
+                              onClick={() => setIconTarget({ type: "task", id: task.id })}
+                              style={{ 
+                                width: 30, height: 30, borderRadius: 8,
+                                background: accent + "11", border: "1px solid " + cs.border + "33",
+                                display: "flex", alignItems: "center", justifyContent: "center",
+                                fontSize: 16, cursor: "pointer", transition: "all 0.2s"
+                              }}
+                            >
+                              {task.iconKey || "📋"}
+                            </button>
+                            {task.iconKey && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); updateTask(task.id, { iconKey: null }); }}
+                                style={{
+                                  position: "absolute", top: -4, right: -4, width: 14, height: 14,
+                                  borderRadius: "50%", background: "#ef4444", color: "#fff",
+                                  border: "none", fontSize: 9, cursor: "pointer",
+                                  display: "flex", alignItems: "center", justifyContent: "center",
+                                  boxShadow: "0 1px 3px rgba(0,0,0,0.3)"
+                                }}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+
+                          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                            {renamingTaskId === task.id ? (
+                              <input
+                                autoFocus
+                                value={renameTaskValue}
+                                onChange={e => setRenameTaskValue(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === "Enter" && renameTaskValue.trim()) {
+                                    updateTask(task.id, { title: renameTaskValue.trim() });
+                                    setRenamingTaskId(null);
+                                  }
+                                  if (e.key === "Escape") setRenamingTaskId(null);
+                                }}
+                                onBlur={() => setRenamingTaskId(null)}
+                                style={{ flex: 1, width: "100%", background: cs.bg, border: `1px solid ${accent}`, borderRadius: 7, padding: "3px 8px", color: cs.text, fontSize: 14, fontWeight: 600, outline: "none" }}
+                              />
+                            ) : (
+                              <div 
+                                onDoubleClick={() => { setRenamingTaskId(task.id); setRenameTaskValue(task.title); }}
+                                style={{ fontSize: 14, fontWeight: 700, color: isDone ? cs.muted : cs.text, textDecoration: isDone ? "line-through" : "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}
+                              >
+                                {task.title}
+                              </div>
+                            )}
+                            
+                            {prog && (
+                              <div style={{ flex: 1, height: 4, background: cs.border + "11", borderRadius: 99, position: "relative", overflow: "hidden" }}>
+                                <div style={{ 
+                                  height: "100%", width: `${prog.pct}%`, 
+                                  background: prog.pct === 100 ? "linear-gradient(90deg, #10b981, #34d399)" : `linear-gradient(90deg, ${accent}, ${accent}dd)`, 
+                                  borderRadius: 99, transition: "width 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
+                                  boxShadow: `0 0 8px ${prog.pct === 100 ? "#10b981" : accent}44`
+                                }} />
+                              </div>
+                            )}
+                          </div>
+
+                          {prog && (
+                            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0, minWidth: 44 }}>
+                              <span style={{ fontSize: 13, fontWeight: 800, color: prog.pct === 100 ? "#10b981" : accent, textShadow: `0 0 10px ${prog.pct === 100 ? "#10b981" : accent}33` }}>{prog.pct}%</span>
+                              <span style={{ fontSize: 10, color: cs.muted, fontWeight: 600, opacity: 0.8 }}>{prog.done}/{prog.total}</span>
+                            </div>
+                          )}
+
+                          <button onClick={e => openTaskCtxMenu(e, task.id)} style={{ ...appIconBtnBase, width: 28, height: 28 }}><MoreIcon size={14} color={cs.muted} /></button>
+                        </div>
+
+                        {isExpanded && (
+                          <div style={{ borderTop: `1px solid ${cs.border}11`, padding: "6px 8px 8px", background: cs.bg + "44" }}>
+                            {renderSubtasks(task.subtasks, task.id)}
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 10px 0", marginTop: 4 }}>
+                              <div style={{ width: 18 }} />
+                              <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px dashed ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: accent, flexShrink: 0 }}>+</div>
+                              <input
+                                placeholder={settings.lang === "ar" ? "أضف مهمة فرعية..." : "Add subtask..."}
+                                onKeyDown={e => {
+                                  if (e.key === "Enter" && e.target.value.trim()) {
+                                    addSubtaskToTask(task.id, e.target.value.trim());
+                                    e.target.value = "";
+                                  }
+                                }}
+                                style={{ flex: 1, background: "transparent", border: "none", color: cs.text, fontSize: 13, outline: "none" }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    ))}
-                    {(tasks || []).filter(x => statusOf(x) === "open" && x.folderId === activeFolderId).length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد مهام حالياً" : "No open tasks"}</div>}
-                  </div>
-                </>
+                    );
+                  })}
+                  {(folderPageTasks).length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد مهام حالياً" : "No open tasks"}</div>}
+                </div>
               );
             }
 
-            if (type === 'habits') {
-              return (
-                <>
-                  <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
-                    <input value={newHabitInlineName} onChange={e => setNewHabitInlineName(e.target.value)} onKeyDown={e => e.key === "Enter" && addInlineHabit()} placeholder={settings.lang === "ar" ? "أضف عادة جديدة..." : "Add a new habit..."} style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} />
-                    <button onClick={addInlineHabit} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8, overflowY: "auto", flex: 1, paddingBottom: 20 }}>
-                    {folderHabits.map(h => (
-                      <div key={h.id} onClick={() => setSidebarSelection({ type: "habit", id: h.id })} style={{ display: "flex", alignItems: "center", gap: 14, background: cs.card, padding: "16px", borderRadius: 16, border: `1px solid ${cs.border}22`, cursor: "pointer" }}>
-                        <div style={{ fontSize: 24, width: 44, height: 44, borderRadius: 12, background: h.color + "15", display: "flex", alignItems: "center", justifyContent: "center", color: h.color }}>{getHabitIcon(h.iconKey)}</div>
-                        <div style={{ flex: 1, fontWeight: 700, fontSize: 16 }}>{h.name}</div>
-                        <button onClick={e => { e.stopPropagation(); toggleHab(h.id, TODAY); }} style={{ width: 28, height: 28, borderRadius: "50%", border: `2px solid ${todayH[h.id] ? h.color : cs.border}`, background: todayH[h.id] ? h.color : "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800, transition: "all 0.2s" }}>{todayH[h.id] ? "✓" : ""}</button>
-                      </div>
-                    ))}
-                    {folderHabits.length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد عادات مضافة" : "No habits added yet"}</div>}
-                  </div>
-                </>
-              );
-            }
 
             if (type === 'notebook') return (<div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 12 }}><textarea value={folderPageNotebooks[activePage.id] || ""} onChange={e => setFolderPageNotebooks(p => ({ ...p, [activePage.id]: e.target.value }))} placeholder={settings.lang === "ar" ? "ابدأ الكتابة هنا..." : "Start writing here..."} style={{ flex: 1, minHeight: 300, background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 16, padding: 20, color: cs.text, fontSize: 16, lineHeight: 1.6, outline: "none", resize: "none" }} /></div>);
 
-            if (type === 'goal') return (<div style={{ background: cs.card, padding: 20, borderRadius: 20, border: `1px solid ${cs.border}22` }}><div style={{ fontSize: 14, color: cs.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "نسبة الإنجاز" : "Completion Progress"}</div><div style={{ height: 12, background: cs.border + "44", borderRadius: 10, overflow: "hidden", marginBottom: 12 }}><div style={{ height: "100%", width: "45%", background: "linear-gradient(90deg, #f97316, #fb923c)", borderRadius: 10 }} /></div><div style={{ fontSize: 18, fontWeight: 800 }}>45% Done</div><div style={{ marginTop: 20, padding: 12, background: cs.bg, borderRadius: 12, border: `1px solid ${cs.border}11`, fontSize: 13, color: cs.text }}>{settings.lang === "ar" ? "🎯 هل اشتغلت على هدفك اليوم؟" : "🎯 Did you work on your goal today?"}</div></div>);
+            if (type === 'goal') {
+              const goalKey = `${activeFolderId}__${activePage.id}`;
+              const goalItems = folderPageList; // items already filtered by page key
+              const milestones = goalItems.filter(it => it.kind === 'milestone');
+              const checkIns = goalItems.filter(it => it.kind === 'checkin');
+              const doneMilestones = milestones.filter(m => m.done).length;
+              const totalMilestones = milestones.length;
+              const pct = totalMilestones ? Math.round((doneMilestones / totalMilestones) * 100) : 0;
+              const gradColor = pct >= 80 ? '#22c55e' : pct >= 40 ? '#f59e0b' : accent;
 
-            if (type === 'courses') return (<div style={{ display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", flex: 1, paddingBottom: 20 }}>{tasksWithSubtasks.length > 0 && (<div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 16, padding: 16 }}><div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12, display: "flex", justifyContent: "space-between", color: cs.text }}><span>{settings.lang === "ar" ? "مهام فرعية" : "Tasks with Subtasks"}</span><span style={{ color: cs.muted }}>{tasksWithSubtasks.length}</span></div><div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{tasksWithSubtasks.map(task => { const sc = countSubDeep(task.subtasks); const pct = Math.round(sc.done / Math.max(sc.total, 1) * 100); const isExp = expSubtaskTaskId === task.id; return (<div key={`f_subhub_${task.id}`} style={{ background: cs.bg, border: `1px solid ${cs.border}11`, borderRadius: 12, padding: 12 }}><button onClick={() => setExpSubtaskTaskId(isExp ? null : task.id)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}><div style={{ flex: 1, textAlign: "left" }}><div style={{ fontSize: 14, fontWeight: 700 }}>{task.title}</div><div style={{ fontSize: 12, color: cs.muted }}>{sc.done}/{sc.total} • {pct}%</div></div><div style={{ fontSize: 16 }}>{isExp ? "▲" : "▼"}</div></button><div style={{ height: 4, background: cs.border + "44", borderRadius: 10, overflow: "hidden", marginTop: 8 }}><div style={{ height: "100%", width: `${pct}%`, background: accent, borderRadius: 10 }} /></div>{isExp && (<div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>{flatSubsDeep(task.subtasks).map(sub => (<div key={sub.id} style={{ fontSize: 13, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", marginLeft: sub._depth * 16, display: "flex", alignItems: "center", gap: 8 }}><span>{sub.done ? "✓" : "○"}</span>{sub.title}</div>))}</div>)}</div>); })}</div></div>)}<div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 16, padding: 14, display: "flex", alignItems: "center", gap: 10 }}><input value={newCourseInlineName} onChange={e => setNewCourseInlineName(e.target.value)} onKeyDown={e => e.key === "Enter" && addInlineCourse()} placeholder={settings.lang === "ar" ? "أضف كورس جديد..." : "Add a new course..."} style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} /><button onClick={addInlineCourse} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button></div><div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{folderCourses.map(renderCourseCard)}{folderCourses.length === 0 && (<div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد كورسات مضافة" : "No courses added yet"}</div>)}</div></div>);
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  {/* Progress Header */}
+                  <div style={{ background: cs.card, borderRadius: 20, padding: '20px 24px', border: `1px solid ${cs.border}22`, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز' : 'Progress'}</div>
+                        <div style={{ fontSize: 36, fontWeight: 900, color: gradColor, lineHeight: 1.1 }}>{pct}%</div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: 28 }}>🎯</div>
+                        <div style={{ fontSize: 12, color: cs.muted, marginTop: 4 }}>{doneMilestones}/{totalMilestones} {settings.lang === 'ar' ? 'مراحل' : 'milestones'}</div>
+                      </div>
+                    </div>
+                    <div style={{ height: 10, background: cs.border + '44', borderRadius: 10, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${pct}%`, background: `linear-gradient(90deg, ${gradColor}bb, ${gradColor})`, borderRadius: 10, transition: 'width 0.5s ease' }} />
+                    </div>
+                  </div>
+
+                  {/* Daily Check-in */}
+                  <div style={{ background: cs.card, borderRadius: 16, padding: 16, border: `1px solid ${cs.border}22` }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: cs.text, marginBottom: 10 }}>
+                      {settings.lang === 'ar' ? '📅 تسجيل يومي' : '📅 Daily Check-in'}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        value={folderPageItemInput}
+                        onChange={e => setFolderPageItemInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter' && folderPageItemInput.trim()) {
+                            addFolderPageItem('checkin');
+                          }
+                        }}
+                        placeholder={settings.lang === 'ar' ? 'ماذا فعلت اليوم؟...' : 'What did you do today?...'}
+                        style={{ flex: 1, background: cs.bg, border: `1px solid ${cs.border}33`, borderRadius: 10, padding: '8px 12px', color: cs.text, fontSize: 14, outline: 'none' }}
+                      />
+                      <button
+                        onClick={() => addFolderPageItem('checkin')}
+                        style={{ background: accent, border: 'none', borderRadius: 10, color: '#fff', padding: '8px 14px', cursor: 'pointer', fontWeight: 700, fontSize: 18 }}
+                      >+</button>
+                    </div>
+                    {checkIns.length > 0 && (
+                      <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+                        {[...checkIns].reverse().map(ci => (
+                          <div key={ci.id} style={{ display: 'flex', alignItems: 'center', gap: 8, background: cs.bg, borderRadius: 10, padding: '8px 12px', fontSize: 13 }}>
+                            <span style={{ fontSize: 14 }}>✅</span>
+                            <span style={{ flex: 1, color: cs.text }}>{ci.text}</span>
+                            <span style={{ fontSize: 10, color: cs.muted, flexShrink: 0 }}>{ci.date || TODAY}</span>
+                            <button onClick={() => deleteFolderPageItem(ci.id)} style={{ background: 'transparent', border: 'none', color: cs.muted, cursor: 'pointer', fontSize: 14 }}>×</button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Milestones */}
+                  <div style={{ background: cs.card, borderRadius: 16, padding: 16, border: `1px solid ${cs.border}22` }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: cs.text, marginBottom: 10 }}>
+                      {settings.lang === 'ar' ? '🏁 المراحل' : '🏁 Milestones'}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                      <input
+                        value={sidebarTaskTitle}
+                        onChange={e => setSidebarTaskTitle(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter' && sidebarTaskTitle.trim()) addFolderPageItem('milestone');
+                        }}
+                        placeholder={settings.lang === 'ar' ? 'أضف مرحلة...' : 'Add a milestone...'}
+                        style={{ flex: 1, background: cs.bg, border: `1px solid ${cs.border}33`, borderRadius: 10, padding: '8px 12px', color: cs.text, fontSize: 14, outline: 'none' }}
+                      />
+                      <button
+                        onClick={() => addFolderPageItem('milestone')}
+                        style={{ background: accent, border: 'none', borderRadius: 10, color: '#fff', padding: '8px 14px', cursor: 'pointer', fontWeight: 700, fontSize: 18 }}
+                      >+</button>
+                    </div>
+                    {milestones.length === 0 && (
+                      <div style={{ textAlign: 'center', padding: '20px 0', color: cs.muted, fontSize: 13 }}>
+                        {settings.lang === 'ar' ? 'لا توجد مراحل بعد' : 'No milestones yet'}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {milestones.map(m => (
+                        <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: m.done ? accent + '11' : cs.bg, borderRadius: 12, padding: '10px 14px', border: `1px solid ${m.done ? accent + '44' : cs.border + '22'}`, transition: 'all 0.2s' }}>
+                          <button
+                            onClick={() => deleteFolderPageItem(m.id, !m.done)}
+                            style={{ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${m.done ? accent : cs.border}`, background: m.done ? accent : 'transparent', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12, transition: 'all 0.2s' }}
+                          >{m.done ? '✓' : ''}</button>
+                          <span style={{ flex: 1, fontSize: 14, color: m.done ? cs.muted : cs.text, textDecoration: m.done ? 'line-through' : 'none' }}>{m.text}</span>
+                          <button onClick={() => deleteFolderPageItem(m.id)} style={{ background: 'transparent', border: 'none', color: cs.muted, cursor: 'pointer', fontSize: 16, opacity: 0.5 }}>×</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+
 
             if (type === 'review') return (<div style={{ display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", flex: 1, paddingBottom: 20 }}><div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}><input value={folderPageItemInput} onChange={e => setFolderPageItemInput(e.target.value)} onKeyDown={e => e.key === "Enter" && addFolderPageItem()} placeholder={settings.lang === "ar" ? "مثال: عاصمة مصر | القاهرة" : "Example: Capital of Egypt | Cairo"} style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} /><button onClick={addFolderPageItem} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", fontWeight: 700 }}>+</button></div><div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 12 }}>{folderPageList.map(item => { const parts = item.text.split('|'); const q = parts[0].trim(); const a = parts[1] ? parts[1].trim() : ""; const isRevealed = openSubtaskId === item.id; return (<div key={item.id} style={{ background: cs.card, padding: 20, borderRadius: 20, border: `1px solid ${isRevealed ? accent : cs.border}44`, cursor: 'default' }}><div style={{ fontSize: 14, color: accent, fontWeight: 700, marginBottom: 8, opacity: 0.8 }}>{settings.lang === 'ar' ? 'البطاقة' : 'Flashcard'}</div><div style={{ fontWeight: 800, fontSize: 18, marginBottom: 12, color: cs.text }}>{q}</div><div onClick={() => setOpenSubtaskId(isRevealed ? null : item.id)} style={{ padding: 16, background: isRevealed ? accent + "08" : cs.bg, borderRadius: 14, minHeight: 60, color: isRevealed ? cs.text : cs.muted, fontSize: 15, border: `1px dashed ${isRevealed ? accent : cs.border}66`, cursor: "pointer", transition: 'all 0.2s', display: 'flex', alignItems: 'center', justifyContent: isRevealed ? 'flex-start' : 'center' }}>{isRevealed ? a : (settings.lang === "ar" ? "اضغط للإظهار..." : "Click to show answer...")}</div><div style={{ display: "flex", gap: 8, marginTop: 16 }}><button onClick={() => deleteFolderPageItem(item.id)} style={{ width: 44, height: 44, background: cs.border + "44", border: "none", borderRadius: 12, color: cs.muted, cursor: "pointer" }}>✕</button><button onClick={() => { setOpenSubtaskId(null); }} style={{ flex: 1, background: accent, border: "none", borderRadius: 12, color: "#fff", padding: "10px", fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "تمت المراجعة بنجاح ✅" : "Mark as Reviewed ✅"}</button></div></div>); })}{folderPageList.length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد بطاقات مراجعة" : "No revision cards yet"}</div>}</div></div>);
 
@@ -197,3 +849,20 @@ export function FolderView({
     </>
   );
 }
+
+const menuItemStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  width: "100%",
+  padding: "10px 12px",
+  borderRadius: 8,
+  border: "none",
+  background: "transparent",
+  color: "inherit",
+  cursor: "pointer",
+  fontSize: 13,
+  fontWeight: 600,
+  textAlign: "left",
+  transition: "background 0.2s"
+};

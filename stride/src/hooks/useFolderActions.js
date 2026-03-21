@@ -10,7 +10,8 @@ export function useFolderActions(S, CA, HA) {
     setFolderSwipePage, setCoreFolderPages, CORE_FOLDER_PAGES_DEFAULT,
     folderCustomPages, folderPageKey, folderPageItemInput, setFolderPageItemInput,
     accent, addingChildForId, setAddingChildForId, newChildFolderName, setNewChildFolderName,
-    activeFolderId, setActiveFolderId, activeFolderPageId, settings
+    activeFolderId, setActiveFolderId, activeFolderPageId, settings,
+    editingFolderColor, setEditingFolderColor, editingFolderIcon, setEditingFolderIcon
   } = S;
 
   const { addCourse } = CA;
@@ -23,7 +24,7 @@ export function useFolderActions(S, CA, HA) {
     setFolders(p => [...p, { id, name, color, parentId }]);
   };
 
-  const renameFolder = (fid, name) => setFolders(p => (p || []).map(f => f.id === fid ? { ...f, name } : f));
+  const renameFolder = (fid, name, color, iconKey) => setFolders(p => (p || []).map(f => f.id === fid ? { ...f, name, color: color || f.color, iconKey: iconKey || f.iconKey } : f));
 
   const deleteFolder = (fid) => {
     if (fid === ROOT_MY_LIFE_ID) return;
@@ -48,6 +49,8 @@ export function useFolderActions(S, CA, HA) {
     if (!folder) return;
     setEditingFolderId(folder.id);
     setEditingFolderName(folder.name || "");
+    setEditingFolderColor(folder.color || "");
+    setEditingFolderIcon(folder.iconKey || "");
   };
 
   const commitFolderRename = () => {
@@ -55,11 +58,15 @@ export function useFolderActions(S, CA, HA) {
     const nextName = (editingFolderName || "").trim();
     if (!fid) {
       setEditingFolderName("");
+      setEditingFolderColor("");
+      setEditingFolderIcon("");
       return;
     }
-    if (nextName) renameFolder(fid, nextName);
+    if (nextName) renameFolder(fid, nextName, editingFolderColor, editingFolderIcon);
     setEditingFolderId(null);
     setEditingFolderName("");
+    setEditingFolderColor("");
+    setEditingFolderIcon("");
   };
 
   const cancelFolderRename = () => {
@@ -70,7 +77,7 @@ export function useFolderActions(S, CA, HA) {
   const addSidebarTask = () => {
     const v = (sidebarTaskTitle || "").trim();
     if (!v || !selectedFolder) return;
-    setTasks(p => [{ id: `task_${Date.now()}`, title: v, folderId: selectedFolder.id, priority: "medium", taskType: "personal", startDate: TODAY, dueDate: TODAY, dueTime: "", repeat: "none", reminder: "none", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() }, ...(p || [])]);
+    setTasks(p => [{ id: `task_${Date.now()}`, title: v, folderId: selectedFolder.id, pageId: activeFolderPageId, priority: "medium", taskType: "personal", startDate: TODAY, dueDate: TODAY, dueTime: "", repeat: "none", reminder: "none", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() }, ...(p || [])]);
     setSidebarTaskTitle("");
   };
 
@@ -169,23 +176,44 @@ export function useFolderActions(S, CA, HA) {
     });
   };
 
-  const addFolderPageItem = () => {
-    const v = (folderPageItemInput || "").trim();
+  const addFolderPageItem = (kind) => {
+    // For milestones the input comes from sidebarTaskTitle; for others from folderPageItemInput
+    const isMilestone = kind === 'milestone';
+    const raw = isMilestone ? (S.sidebarTaskTitle || "") : (folderPageItemInput || "");
+    const v = raw.trim();
     if (!v) return;
+    const today = new Date().toISOString().slice(0, 10);
     setFolderPageItems(p => ({
       ...(p || {}),
       [folderPageKey]: [{
         id: `fitem_${Date.now()}`,
         text: v,
+        kind: kind || 'item',
+        date: today,
+        done: false,
         iconKey: "default",
         color: accent,
         sessions: [{ name: "First Section", subs: [] }]
       }, ...((p || {})[folderPageKey] || [])],
     }));
-    setFolderPageItemInput("");
+    if (isMilestone) {
+      setSidebarTaskTitle("");
+    } else {
+      setFolderPageItemInput("");
+    }
   };
 
-  const deleteFolderPageItem = (itemId) => {
+  const deleteFolderPageItem = (itemId, toggleDone) => {
+    if (toggleDone !== undefined) {
+      // Toggle the done state instead of deleting
+      setFolderPageItems(p => ({
+        ...(p || {}),
+        [folderPageKey]: ((p || {})[folderPageKey] || []).map(x =>
+          x.id === itemId ? { ...x, done: toggleDone } : x
+        ),
+      }));
+      return;
+    }
     setFolderPageItems(p => ({
       ...(p || {}),
       [folderPageKey]: (((p || {})[folderPageKey] || []).filter(x => x.id !== itemId)),

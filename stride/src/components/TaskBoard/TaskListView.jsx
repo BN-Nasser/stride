@@ -64,17 +64,21 @@ export default function TaskListView({
                 </div>
                 {!!(task.tags || []).length && <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_${i}`} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: bg.surface, border: `1px solid ${bg.border}`, color: bg.muted }}>#{tg}</span>)}</div>}
               </div>
-              {hasSubs && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                {hasSubs && (
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: subsPercent === 100 ? "#10b981" : accent }}>{subsPercent}%</div>
                     <div style={{ fontSize: 11, color: bg.muted }}>{subsDone}/{subsTotal}</div>
                   </div>
-                  <button onClick={toggleExpand} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${bg.border}`, background: isExpanded ? accent + "18" : "transparent", color: isExpanded ? accent : bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, transition: "all .15s" }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .15s" }}><polyline points="6 9 12 15 18 9" /></svg>
-                  </button>
-                </div>
-              )}
+                )}
+                <button 
+                  onClick={(e) => { e.stopPropagation(); toggleExpand(); }} 
+                  style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${bg.border}`, background: isExpanded ? accent + "18" : "transparent", color: isExpanded ? accent : bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, transition: "all .15s", opacity: hasSubs ? 1 : 0.6 }}
+                  title={isRTL ? "مهام فرعية" : "Subtasks"}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .15s" }}><polyline points="6 9 12 15 18 9" /></svg>
+                </button>
+              </div>
               <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
                 <button onClick={() => setEditingId(x => x === task.id ? null : task.id)} title={t.editTask} style={{ ...iconBtnBase, width: 28, height: 28, fontSize: 13 }}>✎</button>
                 <button onClick={() => pinTask(task.id)} title={t.pinned} style={{ ...iconBtnBase, width: 28, height: 28, fontSize: 13, color: task.pinned ? accent : bg.muted }}>📌</button>
@@ -84,7 +88,7 @@ export default function TaskListView({
             {/* Subtask progress bar */}
             {hasSubs && <div style={{ height: 3, background: bg.surface, margin: "0 14px" }}><div style={{ height: "100%", background: subsPercent === 100 ? "#10b981" : accent, borderRadius: 3, width: `${subsPercent}%`, transition: "width .3s" }} /></div>}
             {/* Expanded subtasks */}
-            {hasSubs && isExpanded && (
+            {isExpanded && (
               <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 1 }}>
                 {flatSubs.map((st, idx) => {
                   const isEditing = editingSubId === st.id;
@@ -122,8 +126,8 @@ export default function TaskListView({
                 })}
                 {/* Add subtask input */}
                 <div style={{ marginTop: 6, paddingLeft: 10, display: "flex", alignItems: "center", gap: 6 }}>
-                  <div style={{ width: 18, height: 18, borderRadius: "50%", border: `2px dashed ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: accent, flexShrink: 0, fontWeight: 700 }}>+</div>
-                  <input placeholder={isRTL ? "أضف مهمة فرعية..." : "Add subtask..."} onKeyDown={e => { if (e.key !== "Enter" || !e.currentTarget.value.trim()) return; addSubtaskToTask(task.id, e.currentTarget.value.trim()); e.currentTarget.value = ""; }} onFocus={e => e.currentTarget.parentElement.style.background = bg.surface + "66"} onBlur={e => e.currentTarget.parentElement.style.background = "transparent"} style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${bg.border}33`, borderRadius: 0, padding: "8px 4px", color: bg.text, fontSize: 13, outline: "none", transition: "border-color .15s" }} />
+                  <button onClick={(e) => { e.stopPropagation(); const inp = document.getElementById(`sub_inp_${task.id}`); if (inp && inp.value.trim()) { addSubtaskToTask(task.id, inp.value.trim()); inp.value = ""; } }} style={{ width: 18, height: 18, borderRadius: "50%", border: `2px dashed ${accent}44`, background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: accent, flexShrink: 0, fontWeight: 700, cursor: "pointer" }}>+</button>
+                  <input id={`sub_inp_${task.id}`} onClick={e => e.stopPropagation()} placeholder={isRTL ? "أضف مهمة فرعية..." : "Add subtask..."} onKeyDown={e => { if (e.key !== "Enter" || !e.currentTarget.value.trim()) return; e.stopPropagation(); addSubtaskToTask(task.id, e.currentTarget.value.trim()); e.currentTarget.value = ""; }} onFocus={e => e.currentTarget.parentElement.style.background = bg.surface + "66"} onBlur={e => e.currentTarget.parentElement.style.background = "transparent"} style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${bg.border}33`, borderRadius: 0, padding: "8px 4px", color: bg.text, fontSize: 13, outline: "none", transition: "border-color .15s" }} />
                 </div>
               </div>
             )}
