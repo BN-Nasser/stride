@@ -14,6 +14,7 @@ import { IconPicker } from "./components/IconPicker";
 import { useAppContext } from "./hooks/useAppContext";
 import { useHabitNotifications } from "./hooks/useHabitNotifications";
 import { AppFolderTree, AppTaskCtxMenu, AppCourseCtxMenu, AppSessionCtxMenu, AppSelectionPanel, AppCourseCard } from "./components/AppUIParts";
+import { FloatingActionButton } from "./components/FloatingActionButton";
 
 export default function App() {
   const ctx = useAppContext();
@@ -25,7 +26,9 @@ export default function App() {
     commitFolderRename, cancelFolderRename, setActiveFolderId, beginFolderRename, deleteFolder, appIconBtnBase, tasksToday, ovPct, cloudSync,
     syncIcon, isDemoMode, logout, sidebarSelection, isNavEditMode, setIsNavEditMode, PRIMARY_TABS, icons, handleStartNavPress, handleEndNavPress,
     APP_ORDERED_BOTTOM, bottomNavVisible, ACCENTS, setIconTarget, editingFolderColor, setEditingFolderColor, editingFolderIcon, setEditingFolderIcon,
-    iconTarget, iconLibrary, setIcons, updateTask, setSettings, toggleBottomNavItem, moveBottomNavItem, habitDefs
+    iconTarget, iconLibrary, setIcons, updateTask, setSettings, toggleBottomNavItem, moveBottomNavItem, habitDefs, setCourseDefs, tasks,
+    sidebarTaskTitle, setSidebarTaskTitle, addSidebarTask, activeFolderPageId, currentFolderPage,
+    newCourseInlineName, setNewCourseInlineName, addInlineCourse
   } = ctx;
 
   useHabitNotifications(habitDefs);
@@ -167,12 +170,29 @@ export default function App() {
         }
       `}</style>
 
+    {(tab === "tasks" || tab === "folder") && (() => {
+        const isCoursesPage = currentFolderPage?.pageType === "courses" || currentFolderPage?.id === "courses_v21" || currentFolderPage?.name?.toLowerCase()?.includes("course") || currentFolderPage?.name?.includes("كورس") || currentFolderPage?.name?.includes("كورسات");
+        const computedPageType = isCoursesPage ? "courses" : (currentFolderPage?.pageType || tab);
+
+        return (
+          <FloatingActionButton
+            cs={cs} accent={accent} isRTL={isRTL} settings={settings}
+            sidebarTaskTitle={sidebarTaskTitle} setSidebarTaskTitle={setSidebarTaskTitle}
+            addSidebarTask={addSidebarTask} activeFolderPageId={currentFolderPage?.id || activeFolderPageId}
+            activePageType={computedPageType}
+            newCourseInlineName={newCourseInlineName} setNewCourseInlineName={setNewCourseInlineName}
+            addInlineCourse={(pageId) => addInlineCourse(pageId, tab === "tasks" ? null : undefined)} isMobile={isMobile}
+          />
+        );
+      })()}
+
       {iconTarget && (
         <IconPicker
           current={iconTarget.type === "task" ? (tasks.find(t => t.id === iconTarget.id)?.iconKey || "📋") : (iconTarget.type === "folder_editing" ? editingFolderIcon : "")}
           onSelect={(ic) => {
             if (iconTarget.type === "task") updateTask(iconTarget.id, { iconKey: ic });
             else if (iconTarget.type === "folder_editing") setEditingFolderIcon(ic);
+            else if (iconTarget.type === "course") setCourseDefs(p => p.map(c => c.id === iconTarget.id ? { ...c, iconKey: ic } : c));
             else if (iconTarget.type === "global") setIcons(p => ({ ...p, [iconTarget.id]: ic }));
             setIconTarget(null);
           }}

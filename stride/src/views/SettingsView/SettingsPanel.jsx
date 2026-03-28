@@ -1,13 +1,29 @@
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
 import { BackgroundCropModal } from "../../components/BackgroundCropModal";
-import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS } from "../../config/backgrounds";
+import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon } from "../../components/icons/Icons";
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS PANEL
 // ═══════════════════════════════════════════════════════════════
+
+export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
+  if (settingsTab !== group) return null;
+  return (
+    <div className="section-card" style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px", marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}66`, background: accent + "1a", color: accent }}>
+          <SettingsGlyph icon={icon} size={13} color={accent} />
+        </span>
+        <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1 }}>{title}</div>
+      </div>
+      {children}
+    </div>
+  );
+};
+
 export function SettingsPanel({
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
@@ -157,6 +173,40 @@ export function SettingsPanel({
     rd.readAsDataURL(file);
   };
 
+  const handleSoundUpload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !String(file.type || "").startsWith("audio/")) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      const src = String(ev.target?.result || "");
+      if (src) {
+        const nextId = `custom_sound_${Date.now()}`;
+        setSettings(prev => {
+          const existing = Array.isArray(prev.customSounds) ? prev.customSounds : [];
+          const idx = existing.length + 1;
+          const nextLabel = settings.lang === "ar" ? `صوت ${idx}` : `Sound ${idx}`;
+          const nextItem = { id: nextId, label: file.name.slice(0, 16) || nextLabel, labelAr: settings.lang === "ar" ? `صوت ${idx}` : nextLabel, src };
+          return { ...prev, customSounds: [...existing, nextItem].slice(-20) };
+        });
+      }
+    };
+    rd.readAsDataURL(file);
+  };
+
+  const removeCustomSound = (id) => {
+    setSettings(prev => {
+      const existing = Array.isArray(prev.customSounds) ? prev.customSounds : [];
+      return { ...prev, customSounds: existing.filter(s => s.id !== id) };
+    });
+  };
+
+  const playPreview = (src) => {
+    if (!src) return;
+    const a = new Audio(src);
+    a.play().catch(()=>{});
+  };
+
   const saveCroppedBackground = (dataUrl) => {
     const nextId = `custom_bg_${Date.now()}`;
     setSettings(prev => {
@@ -196,20 +246,6 @@ export function SettingsPanel({
     });
   };
 
-  const Section = ({ title, children, group = "appearance", icon = "more" }) => {
-    if (settingsTab !== group) return null;
-    return (
-      <div className="section-card" style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px", marginBottom: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}66`, background: accent + "1a", color: accent }}>
-            <SettingsGlyph icon={icon} size={13} color={accent} />
-          </span>
-          <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1 }}>{title}</div>
-        </div>
-        {children}
-      </div>
-    );
-  };
 
   const settingsTabs = [
     { id: "account", icon: "account", label: settings.lang === "ar" ? "الحساب" : "Account", desc: settings.lang === "ar" ? "الهوية والمزامنة" : "Identity and sync" },
@@ -323,7 +359,7 @@ export function SettingsPanel({
           </div>
         )}
 
-        <Section title="Smart List" group="smartlist" icon="smartlist">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Smart List" group="smartlist" icon="smartlist">
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
               {["Today", "Next 7 days", "Due soon", "High priority", "Pinned", "Repeating"].map(key => (
@@ -337,7 +373,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Notifications" group="notifications" icon="notifications">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Notifications" group="notifications" icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button onClick={onOpenNotificationCenter} style={{ background: accent + "1f", border: `1px solid ${accent}`, borderRadius: 9, color: accent, padding: "9px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "فتح مركز الإشعارات" : "Open notifications center"}</button>
@@ -371,28 +407,50 @@ export function SettingsPanel({
               <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
                 {settings.lang === "ar" ? "صوت الإشعار" : "Notification sound"}
                 <select value={settings.notifySound || "tick"} onChange={e => setSettings(p => ({ ...p, notifySound: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
-                  <option value="tick">Tick</option>
-                  <option value="soft">Soft Bell</option>
-                  <option value="focus">Focus Ping</option>
-                  <option value="urgent">Urgent Beep</option>
-                  <option value="silent">Silent</option>
+                  <option value="silent">{settings.lang === "ar" ? "صامت" : "Silent"}</option>
+                  {[...DEFAULT_SOUNDS, ...(settings.customSounds || [])].map(s => <option key={`n_${s.id}`} value={s.id}>{settings.lang === "ar" && s.labelAr ? s.labelAr : s.label}</option>)}
                 </select>
               </label>
               <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
                 {settings.lang === "ar" ? "صوت البومودورو" : "Pomodoro sound"}
                 <select value={settings.pomodoroSound || "focus"} onChange={e => setSettings(p => ({ ...p, pomodoroSound: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
-                  <option value="focus">Focus Ping</option>
-                  <option value="tick">Tick</option>
-                  <option value="soft">Soft Bell</option>
-                  <option value="urgent">Urgent Beep</option>
-                  <option value="silent">Silent</option>
+                  <option value="silent">{settings.lang === "ar" ? "صامت" : "Silent"}</option>
+                  {[...DEFAULT_SOUNDS, ...(settings.customSounds || [])].map(s => <option key={`p_${s.id}`} value={s.id}>{settings.lang === "ar" && s.labelAr ? s.labelAr : s.label}</option>)}
                 </select>
               </label>
+            </div>
+
+            <div style={{ marginTop: 12, borderTop: `1px solid ${bg.border}`, paddingTop: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 800, color: bg.text }}>
+                  {settings.lang === "ar" ? "مكتبة الأصوات" : "Sound Library"}
+                </div>
+                <label style={{ fontSize: 11, padding: "6px 10px", borderRadius: 9, border: `1px solid ${accent}`, background: accent + "18", color: accent, cursor: "pointer", fontWeight: 700 }}>
+                  {settings.lang === "ar" ? "رفع صوت مخصص" : "Upload Custom Sound"}
+                  <input type="file" accept="audio/*" style={{ display: "none" }} onChange={handleSoundUpload} />
+                </label>
+              </div>
+              
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
+                {[...DEFAULT_SOUNDS, ...(settings.customSounds || [])].map((s, idx) => (
+                  <div key={s.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "8px 10px", boxShadow: "0 2px 4px rgba(0,0,0,0.02)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                      <button onClick={() => playPreview(s.src)} style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", border: "none", background: accent + "22", color: accent, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "transform 0.15s" }} onMouseEnter={e => e.currentTarget.style.transform="scale(1.1)"} onMouseLeave={e => e.currentTarget.style.transform="scale(1)"}>
+                         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                      </button>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{settings.lang === "ar" && s.labelAr ? s.labelAr : s.label}</div>
+                    </div>
+                    {idx >= DEFAULT_SOUNDS.length && (
+                      <button onClick={() => removeCustomSound(s.id)} style={{ padding: "4px 8px", fontSize: 10, background: "#ef444415", color: "#ef4444", border: "1px solid #ef444444", borderRadius: 6, cursor: "pointer", fontWeight: 700 }}>{settings.lang === "ar" ? "حذف" : "Del"}</button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </Section>
 
-        <Section title="Date & Time" group="datetime" icon="datetime">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Date & Time" group="datetime" icon="datetime">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
             <label style={{ fontSize: 11, color: bg.muted }}>
               Week starts on
@@ -416,7 +474,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Integrations & Import" group="integrations" icon="integrations">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Integrations & Import" group="integrations" icon="integrations">
           <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Calendar</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8, marginBottom: 12 }}>
             {calendarProviders.map(item => {
@@ -449,7 +507,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Collaborate" group="collaborate" icon="collaborate">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Collaborate" group="collaborate" icon="collaborate">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
               <div style={{ fontSize: 11, color: bg.muted }}>Max sharing members</div>
@@ -462,7 +520,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Shortcuts" group="shortcuts" icon="shortcuts">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Shortcuts" group="shortcuts" icon="shortcuts">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
             {[
               { k: "A", d: "Quick add task" },
@@ -478,7 +536,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="About" group="about" icon="about">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="About" group="about" icon="about">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Product</div>
@@ -496,7 +554,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Language */}
-        <Section title={t.language} group="appearance" icon="language">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.language} group="appearance" icon="language">
           <div style={{ display: "flex", gap: 8 }}>
             {[{ id: "en", label: "English 🇬🇧" }, { id: "ar", label: "العربية 🇪🇬" }].map(l => (
               <button key={l.id} onClick={() => setSettings(p => ({ ...p, lang: l.id }))} style={{
@@ -509,7 +567,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Navigation Layout" group="appearance" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Navigation Layout" group="appearance" icon="features">
           <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "مكان الشريط الجانبي" : "Side strip position"}</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             {[{ id: "left", label: settings.lang === "ar" ? "يسار" : "Left" }, { id: "right", label: settings.lang === "ar" ? "يمين" : "Right" }].map(pos => (
@@ -574,7 +632,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Theme */}
-        <Section title={t.theme} group="appearance" icon="appearance">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.theme} group="appearance" icon="appearance">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(100px,1fr))", gap: 8 }}>
             {Object.entries(THEMES).map(([id, th]) => (
               <button key={id} onClick={() => setSettings(p => ({ ...p, theme: id }))} style={{
@@ -595,7 +653,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Accent */}
-        <Section title={t.accent} group="appearance" icon="appearance">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.accent} group="appearance" icon="appearance">
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {ACCENTS.map(a => (
               <button key={a.id} onClick={() => setSettings(p => ({ ...p, accent: a.id }))} style={{
@@ -609,7 +667,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Background */}
-        <Section title={t.background} group="appearance" icon="appearance">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.background} group="appearance" icon="appearance">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
             <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "مكتبة الخلفيات" : "Background gallery"}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -669,7 +727,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Font */}
-        <Section title={t.font} group="appearance" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.font} group="appearance" icon="features">
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             {FONTS.map(f => (
               <button key={f.id} onClick={() => setSettings(p => ({ ...p, font: f.id }))} style={{
@@ -682,7 +740,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
           {!user ? (
             /* ─── NOT SIGNED IN: Premium Welcome + Sign-in Cards ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -857,7 +915,7 @@ export function SettingsPanel({
           )}
         </Section>
 
-        <Section title={settings.lang === "ar" ? "الملف الشخصي" : "Profile"} group="account" icon="account">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الملف الشخصي" : "Profile"} group="account" icon="account">
           <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <div style={{ width: 44, height: 44, borderRadius: 12, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.surface, display: "flex", alignItems: "center", justifyContent: "center", color: bg.muted, fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>
@@ -905,7 +963,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Icon Mode" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Mode" group="features" icon="features">
           <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
             {[{ id: "specific", label: "Specific per item" }, { id: "generic", label: "General icons" }].map(m => (
               <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconMode: m.id }))} style={{
@@ -919,7 +977,7 @@ export function SettingsPanel({
           <div style={{ fontSize: 11, color: bg.muted }}>Use `General icons` if your courses/habits are different from defaults.</div>
         </Section>
 
-        <Section title="Icon Style" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Style" group="features" icon="features">
           <div style={{ display: "flex", gap: 8 }}>
             {[{ id: "modern", label: "Modern (TickTick-style)" }, { id: "emoji", label: "Emoji" }].map(m => (
               <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconStyle: m.id }))} style={{
@@ -932,7 +990,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title={settings.lang === "ar" ? "سلوك المهام والمهام الفرعية" : "Task & Subtask Behavior"} group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "سلوك المهام والمهام الفرعية" : "Task & Subtask Behavior"} group="features" icon="features">
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {[
               { key: "showSubtaskDetails", label: settings.lang === "ar" ? "فتح تفاصيل المهمة الفرعية عند الضغط" : "Open subtask detail panel on click", desc: settings.lang === "ar" ? "اضغط على أي مهمة فرعية لعرض الوصف والتاريخ والأولوية" : "Click any subtask to view description, date and priority" },
@@ -956,7 +1014,7 @@ export function SettingsPanel({
 
 
 
-        <Section title={t.folders} group="features" icon="smartlist">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.folders} group="features" icon="smartlist">
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
             <input value={newFolderName} onChange={e => setNewFolderName(e.target.value)} placeholder={t.addFolder} style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
             <button onClick={() => { const v = (newFolderName || "").trim(); if (!v) return; onAddFolder(v); setNewFolderName(""); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "7px 11px", cursor: "pointer", fontWeight: 700 }}>Add</button>
@@ -973,7 +1031,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title={t.graphSettings} group="more" icon="more">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.graphSettings} group="more" icon="more">
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <label style={{ fontSize: 11, color: bg.muted }}>{t.linkDistance}: {graphPrefs.linkDistance}
               <input type="range" min="70" max="190" value={graphPrefs.linkDistance} onChange={e => setGraphSettings(p => ({ ...p, linkDistance: Number(e.target.value) }))} style={{ width: "100%" }} />
@@ -1004,7 +1062,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section title="Icon Library" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Library" group="features" icon="features">
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
             <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add emoji icon" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
             <button onClick={() => {
@@ -1022,7 +1080,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Custom Icons */}
-        <Section title={t.customIcons} group="features" icon="appearance">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.customIcons} group="features" icon="appearance">
           <div style={{ fontSize: 11, color: bg.muted, marginBottom: 10 }}>{t.iconPicker}</div>
           <div style={{ fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted, marginBottom: 7 }}>Habits</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
@@ -1063,7 +1121,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Danger Zone */}
-        <Section title="Danger Zone" group="more" icon="more">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Danger Zone" group="more" icon="more">
           {!resetConfirm ? (
             <button onClick={() => setResetConfirm(true)} style={{ width: "100%", background: "#7f1d1d22", border: "1px solid #7f1d1d", borderRadius: 10, color: "#ef4444", padding: "10px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{t.resetData}</button>
           ) : (

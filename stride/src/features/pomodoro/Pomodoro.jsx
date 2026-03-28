@@ -1,29 +1,25 @@
 import React, { useState, useEffect, useRef } from "react";
-
+import { SOUND_ASSET_MAP } from "../../config/backgrounds";
 // ═══════════════════════════════════════════════════════════════
 // POMODORO
 // ═══════════════════════════════════════════════════════════════
-export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "notification", isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon }) {
-  const [viewMode, setViewMode] = useState("pomo");
-  const [sessionMode, setSessionMode] = useState("work");
-  const [workMinutes, setWorkMinutes] = useState(40);
-  const [breakMinutes, setBreakMinutes] = useState(10);
-  const [isRunning, setIsRunning] = useState(false);
-  const [remainingSecs, setRemainingSecs] = useState(40 * 60);
-  const [stopwatchSecs, setStopwatchSecs] = useState(0);
-  const [autoStartBreak, setAutoStartBreak] = useState(true);
-  const [autoStartWork, setAutoStartWork] = useState(false);
-  const [todayPomo, setTodayPomo] = useState(0);
-  const [todayFocusSecs, setTodayFocusSecs] = useState(0);
-  const [totalPomo, setTotalPomo] = useState(0);
-  const [totalFocusSecs, setTotalFocusSecs] = useState(0);
-  const [records, setRecords] = useState([]);
-  const timerRef = useRef(null);
+export function Pomodoro({ ctx, t, accent, bg, soundProfile = "focus", channel = "notification", isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon }) {
+  const {
+    viewMode, setViewMode, sessionMode, setSessionMode,
+    workMinutes, setWorkMinutes, workSeconds, setWorkSeconds,
+    breakMinutes, setBreakMinutes, breakSeconds, setBreakSeconds,
+    isRunning, setIsRunning, remainingSecs, setRemainingSecs,
+    stopwatchSecs, setStopwatchSecs, autoStartBreak, setAutoStartBreak,
+    autoStartWork, setAutoStartWork, todayPomo, setTodayPomo,
+    todayFocusSecs, setTodayFocusSecs, totalPomo, setTotalPomo,
+    totalFocusSecs, setTotalFocusSecs, records, setRecords,
+    selectedItem, setSelectedItem, currentTargetSecs
+  } = ctx;
+
 
   // --- Task/Habit picker ---
   const [pickerTab, setPickerTab] = useState("task");
   const [pickerSearch, setPickerSearch] = useState("");
-  const [selectedItem, setSelectedItem] = useState(null);
   const [showPicker, setShowPicker] = useState(false);
 
   // --- Click-to-edit timer ---
@@ -55,79 +51,7 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
     return `${h}h ${m}m`;
   };
 
-  const playTone = (profile) => {
-    if (profile === "silent") return;
-    const src = SOUND_ASSET_MAP[profile] || SOUND_ASSET_MAP.tick;
-    if (!src) return;
-    const audio = new Audio(src);
-    audio.volume = profile === "urgent" ? 1 : 0.75;
-    audio.play().catch(() => { });
-  };
 
-  const emitPomodoroAlert = (mode) => {
-    const doneText = mode === "work"
-      ? (isRTL ? "انتهت جلسة التركيز" : "Focus session completed")
-      : (isRTL ? "انتهت الاستراحة" : "Break completed");
-    if (channel === "voice" && typeof window !== "undefined" && "speechSynthesis" in window) {
-      const utter = new SpeechSynthesisUtterance(doneText);
-      utter.rate = 0.96;
-      utter.pitch = 1;
-      window.speechSynthesis.speak(utter);
-      return;
-    }
-    playTone(soundProfile);
-  };
-
-  useEffect(() => {
-    if (viewMode !== "pomo" || isRunning) return;
-    setRemainingSecs((sessionMode === "work" ? workMinutes : breakMinutes) * 60);
-  }, [viewMode, sessionMode, workMinutes, breakMinutes, isRunning]);
-
-  useEffect(() => {
-    if (!isRunning) return undefined;
-    timerRef.current = setInterval(() => {
-      if (viewMode === "stopwatch") {
-        setStopwatchSecs((s) => s + 1);
-        return;
-      }
-
-      setRemainingSecs((prev) => {
-        if (prev > 1) return prev - 1;
-
-        const finishedMode = sessionMode;
-        emitPomodoroAlert(finishedMode);
-        setIsRunning(false);
-
-        if (finishedMode === "work") {
-          const focusSec = workMinutes * 60;
-          setTodayPomo((v) => v + 1);
-          setTotalPomo((v) => v + 1);
-          setTodayFocusSecs((v) => v + focusSec);
-          setTotalFocusSecs((v) => v + focusSec);
-          setRecords((prevRecords) => [
-            {
-              id: `pomo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              mode: "work",
-              label: selectedItem ? `${selectedItem.icon} ${selectedItem.label}` : (isRTL ? "جلسة تركيز" : "Focus session"),
-              startedAt: Date.now(),
-              durationSec: focusSec,
-            },
-            ...prevRecords,
-          ].slice(0, 60));
-        }
-
-        const nextMode = finishedMode === "work" ? "break" : "work";
-        setSessionMode(nextMode);
-        const nextSeconds = (nextMode === "work" ? workMinutes : breakMinutes) * 60;
-        const shouldAutoStart = (finishedMode === "work" && autoStartBreak) || (finishedMode === "break" && autoStartWork);
-        if (shouldAutoStart) setTimeout(() => setIsRunning(true), 120);
-        return nextSeconds;
-      });
-    }, 1000);
-    return () => clearInterval(timerRef.current);
-  }, [isRunning, viewMode, sessionMode, workMinutes, breakMinutes, autoStartBreak, autoStartWork, soundProfile, channel, isRTL]);
-
-  const currentTargetSecs = (sessionMode === "work" ? workMinutes : breakMinutes) * 60;
   const elapsedSecs = Math.max(0, currentTargetSecs - remainingSecs);
   const progress = currentTargetSecs > 0 ? Math.min(1, elapsedSecs / currentTargetSecs) : 0;
   const ringSize = 290;
@@ -137,7 +61,9 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
 
   const applyPreset = (work, rest) => {
     setWorkMinutes(work);
+    setWorkSeconds(0);
     setBreakMinutes(rest);
+    setBreakSeconds(0);
     if (!isRunning && viewMode === "pomo") {
       if (sessionMode === "work") setRemainingSecs(work * 60);
       if (sessionMode === "break") setRemainingSecs(rest * 60);
@@ -148,14 +74,25 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
   const handleTimerClick = () => {
     if (isRunning || viewMode !== "pomo") return;
     const mins = sessionMode === "work" ? workMinutes : breakMinutes;
-    setEditTimerValue(String(mins));
+    const secs = sessionMode === "work" ? workSeconds : breakSeconds;
+    setEditTimerValue(`${mins}:${String(secs).padStart(2, '0')}`);
     setEditingTimer(true);
     setTimeout(() => editTimerRef.current?.select(), 30);
   };
   const handleTimerEditDone = () => {
-    const v = Math.max(1, Math.min(180, Number(editTimerValue) || 1));
-    if (sessionMode === "work") { setWorkMinutes(v); setRemainingSecs(v * 60); }
-    else { setBreakMinutes(v); setRemainingSecs(v * 60); }
+    let m = 0; let s = 0;
+    if (editTimerValue.includes(":")) {
+      const parts = editTimerValue.split(":");
+      m = parseInt(parts[0]) || 0;
+      s = parseInt(parts[1]) || 0;
+    } else {
+      m = parseInt(editTimerValue) || 0;
+    }
+    const totalS = Math.max(1, Math.min(180 * 60, m * 60 + s));
+    const finalM = Math.floor(totalS / 60);
+    const finalS = totalS % 60;
+    if (sessionMode === "work") { setWorkMinutes(finalM); setWorkSeconds(finalS); setRemainingSecs(totalS); }
+    else { setBreakMinutes(finalM); setBreakSeconds(finalS); setRemainingSecs(totalS); }
     setEditingTimer(false);
   };
 
@@ -181,8 +118,9 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
   const TODAY_KEY = new Date().toISOString().slice(0, 10);
   const todayH = habits[TODAY_KEY] || {};
   const HABITS_LIST = (habitDefs || []).filter(h => h.id !== "recovery").map(h => ({ ...h, name: settings.lang === "ar" ? h.nameAr : h.nameEn }));
-  const openTasks = (tasks || []).filter(x => x.status === "open" && !x.done);
-  const filteredTasks = pickerSearch ? openTasks.filter(x => (x.title || "").toLowerCase().includes(pickerSearch.toLowerCase())) : openTasks;
+  // Modified per user request: ANY task is selectable (removed the !x.done filter)
+  const availableTasks = tasks || [];
+  const filteredTasks = pickerSearch ? availableTasks.filter(x => (x.title || "").toLowerCase().includes(pickerSearch.toLowerCase())) : availableTasks;
   const filteredHabits = pickerSearch ? HABITS_LIST.filter(h => (h.name || "").toLowerCase().includes(pickerSearch.toLowerCase())) : HABITS_LIST;
 
   return (
@@ -206,7 +144,7 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" }}>
                   {editingTimer ? (
-                    <input ref={editTimerRef} type="number" min={1} max={180} value={editTimerValue} onChange={e => setEditTimerValue(e.target.value)} onBlur={handleTimerEditDone} onKeyDown={e => { if (e.key === "Enter") handleTimerEditDone(); if (e.key === "Escape") setEditingTimer(false); }} style={{ fontSize: 52, fontWeight: 500, lineHeight: 1, fontVariantNumeric: "tabular-nums", letterSpacing: 1.2, textAlign: "center", background: "transparent", border: `2px solid ${accent}`, borderRadius: 12, color: bg.text, width: 160, outline: "none", padding: "4px 0" }} />
+                    <input ref={editTimerRef} type="text" value={editTimerValue} onChange={e => setEditTimerValue(e.target.value)} onBlur={handleTimerEditDone} onKeyDown={e => { if (e.key === "Enter") handleTimerEditDone(); if (e.key === "Escape") setEditingTimer(false); }} style={{ fontSize: 48, fontWeight: 500, lineHeight: 1, fontVariantNumeric: "tabular-nums", letterSpacing: 1.2, textAlign: "center", background: "transparent", border: `2px solid ${accent}`, borderRadius: 12, color: bg.text, width: 160, outline: "none", padding: "4px 0" }} />
                   ) : (
                     <div onClick={handleTimerClick} title={isRTL ? "اضغط لتعديل الوقت" : "Click to edit time"} style={{ fontSize: 56, fontWeight: 500, lineHeight: 1, fontVariantNumeric: "tabular-nums", letterSpacing: 1.2, cursor: isRunning ? "default" : "pointer", userSelect: "none" }}>{formatClock(remainingSecs)}</div>
                   )}
@@ -218,7 +156,7 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
 
             <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 10 }}>
               {[{ id: "work", label: isRTL ? "تركيز" : "Focus" }, { id: "break", label: isRTL ? "استراحة" : "Break" }].map(item => (
-                <button key={item.id} onClick={() => { setSessionMode(item.id); setIsRunning(false); setRemainingSecs((item.id === "work" ? workMinutes : breakMinutes) * 60); }} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${sessionMode === item.id ? accent : bg.border}`, background: sessionMode === item.id ? accent + "22" : "transparent", color: sessionMode === item.id ? accent : bg.muted, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 700 }}>{item.label}</button>
+                <button key={item.id} onClick={() => { setSessionMode(item.id); setIsRunning(false); setRemainingSecs(item.id === "work" ? (workMinutes * 60 + workSeconds) : (breakMinutes * 60 + breakSeconds)); }} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${sessionMode === item.id ? accent : bg.border}`, background: sessionMode === item.id ? accent + "22" : "transparent", color: sessionMode === item.id ? accent : bg.muted, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 700 }}>{item.label}</button>
               ))}
             </div>
 
@@ -228,15 +166,23 @@ export function Pomodoro({ t, accent, bg, soundProfile = "focus", channel = "not
               ))}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,180px))", gap: 8, justifyContent: "center", marginBottom: 12 }}>
-              <label style={{ fontSize: 11, color: bg.muted, display: "flex", flexDirection: "column", gap: 4 }}>
-                {isRTL ? "دقائق التركيز" : "Focus minutes"}
-                <input type="number" min={5} max={120} value={workMinutes} onChange={e => setWorkMinutes(Math.max(5, Math.min(120, Number(e.target.value) || 25)))} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text }} />
-              </label>
-              <label style={{ fontSize: 11, color: bg.muted, display: "flex", flexDirection: "column", gap: 4 }}>
-                {isRTL ? "دقائق الاستراحة" : "Break minutes"}
-                <input type="number" min={3} max={45} value={breakMinutes} onChange={e => setBreakMinutes(Math.max(3, Math.min(45, Number(e.target.value) || 5)))} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text }} />
-              </label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,180px))", gap: 12, justifyContent: "center", marginBottom: 16 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <span style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "وقت التركيز (د : ث)" : "Focus Time (M : S)"}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "4px 6px" }}>
+                  <input type="number" min={0} max={180} value={workMinutes} onChange={e => setWorkMinutes(Math.max(0, parseInt(e.target.value) || 0))} style={{ width: 44, background: "transparent", border: "none", color: bg.text, fontSize: 13, outline: "none", textAlign: "center" }} />
+                  <span style={{ color: bg.muted, fontWeight: 700 }}>:</span>
+                  <input type="number" min={0} max={59} value={workSeconds} onChange={e => setWorkSeconds(Math.max(0, Math.min(59, parseInt(e.target.value) || 0)))} style={{ width: 44, background: "transparent", border: "none", color: bg.text, fontSize: 13, outline: "none", textAlign: "center" }} />
+                </div>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <span style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "وقت الاستراحة (د : ث)" : "Break Time (M : S)"}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "4px 6px" }}>
+                  <input type="number" min={0} max={60} value={breakMinutes} onChange={e => setBreakMinutes(Math.max(0, parseInt(e.target.value) || 0))} style={{ width: 44, background: "transparent", border: "none", color: bg.text, fontSize: 13, outline: "none", textAlign: "center" }} />
+                  <span style={{ color: bg.muted, fontWeight: 700 }}>:</span>
+                  <input type="number" min={0} max={59} value={breakSeconds} onChange={e => setBreakSeconds(Math.max(0, Math.min(59, parseInt(e.target.value) || 0)))} style={{ width: 44, background: "transparent", border: "none", color: bg.text, fontSize: 13, outline: "none", textAlign: "center" }} />
+                </div>
+              </div>
             </div>
 
             <div style={{ display: "flex", justifyContent: "center", gap: 10, marginBottom: 10 }}>

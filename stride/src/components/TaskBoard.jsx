@@ -16,10 +16,9 @@ import {
 } from "../utils/taskBoardHelpers";
 import { useTaskReminders } from "../hooks/useTaskReminders";
 import { useTaskFilters } from "../hooks/useTaskFilters";
-
 const ROOT_MY_LIFE_ID = "my_life";
 
-export function TaskBoard({ isMobile = typeof window !== "undefined" && window.innerWidth < 900, tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, defaultNotifyChannel = "notification", defaultNotifySound = "tick" }) {
+export function TaskBoard({ isMobile = typeof window !== "undefined" && window.innerWidth < 900, tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, defaultNotifyChannel = "notification", defaultNotifySound = "tick", courses = [], renderCourseCard, settings = {} }) {
   const iconBtnBase = { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 16, flexShrink: 0, transition: "all 0.15s" };
   const fieldStyle = { background: bg.surface, border: `1px solid ${bg.border}33`, borderRadius: 8, padding: "9px 12px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" };
   const pillStyle = (active) => ({ padding: "6px 14px", borderRadius: 99, border: "none", background: active ? accent + "22" : "transparent", color: active ? accent : bg.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: active ? 600 : 400, transition: "all 0.15s" });
@@ -97,7 +96,7 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
     return seen;
   }, [folders, folderFilter]);
 
-  const playReminderTone = (p) => { if (p === "silent") return; const src = SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
+  const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
   useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
   const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t });
 
@@ -162,6 +161,8 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
   const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
   const startListPress = (tid) => { clearTimeout(listLongPressRef.current); listLongPressRef.current = setTimeout(() => setListDragTaskId(tid), 260); }, endListPress = () => clearTimeout(listLongPressRef.current);
 
+  const filteredCourses = (courses || []).filter(c => c.folderId === null || c.folderId === "global");
+
   return (
     <div style={{ paddingBottom: isMobile ? 80 : 20 }}>
       <TaskAddBar
@@ -202,6 +203,7 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
           editingSubId={editingSubId} setEditingSubId={setEditingSubId} editingSubTitle={editingSubTitle} setEditingSubTitle={setEditingSubTitle}
           toggleSubtask={toggleSubtask} deleteSubtaskFromTask={deleteSubtaskFromTask} addSubtaskToTask={addSubtaskToTask} renameSubtaskInTask={renameSubtaskInTask}
           getTaskStatus={getTaskStatus} isTaskDone={isTaskDone}
+          filteredCourses={filteredCourses} renderCourseCard={renderCourseCard}
         />
       )}
       {viewMode === "calendar" && (

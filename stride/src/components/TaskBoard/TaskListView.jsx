@@ -13,10 +13,21 @@ export default function TaskListView({
   editingSubId, setEditingSubId, editingSubTitle, setEditingSubTitle,
   toggleSubtask, deleteSubtaskFromTask, addSubtaskToTask, renameSubtaskInTask,
   getTaskStatus, isTaskDone,
+  filteredCourses = [], renderCourseCard
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      {!filtered.length && (
+      {filteredCourses.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: bg.muted, letterSpacing: 1, textTransform: 'uppercase', paddingLeft: 4 }}>
+            {isRTL ? '📚 الكورسات العامة' : '📚 Global Courses'}
+          </div>
+          {filteredCourses.map(renderCourseCard)}
+          <div style={{ height: 1, background: bg.border + '22', margin: '8px 0' }} />
+        </div>
+      )}
+
+      {!filtered.length && !filteredCourses.length && (
         <div style={{ background: bg.card, border: `1px dashed ${bg.border}`, borderRadius: 14, padding: "24px 16px", textAlign: "center", color: bg.muted }}>
           <div style={emptyArtStyle}>🧘</div>
           <div style={{ fontSize: 14, fontWeight: 700, color: bg.text, marginBottom: 4 }}>{t.noTasks}</div>

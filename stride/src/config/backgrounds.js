@@ -51,12 +51,14 @@ export const ATMOSPHERE_BACKGROUNDS = {
   photo_silence: "linear-gradient(135deg, #334155 0%, #020617 100%)",
 };
 
-export const SOUND_ASSET_MAP = {
-  tick: "/sounds/tick.mp3",
-  soft: "/sounds/soft.mp3",
-  focus: "/sounds/focus.mp3",
-  urgent: "/sounds/urgent.mp3",
-};
+export const DEFAULT_SOUNDS = [
+  { id: "tick", label: "TickTick", labelAr: "تيكتيك", src: "/sounds/tick.mp3" },
+  { id: "soft", label: "Soft Bell", labelAr: "جرس ناعم", src: "/sounds/soft.mp3" },
+  { id: "focus", label: "Focus Ping", labelAr: "قطرة ماء", src: "/sounds/focus.mp3" },
+  { id: "urgent", label: "Urgent Beep", labelAr: "تنبيه سريع", src: "/sounds/urgent.mp3" }
+];
+
+export const SOUND_ASSET_MAP = Object.fromEntries(DEFAULT_SOUNDS.map(s => [s.id, s.src]));
 
 export const BACKGROUND_GROUPS = [
   { id: "basic", title: "Basic", titleAr: "أساسي", ids: ["solid", "grid", "dots", "circuit", "noise"] },

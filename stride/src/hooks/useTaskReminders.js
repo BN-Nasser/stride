@@ -24,7 +24,8 @@ export function useTaskReminders({
           const channel = task.reminderChannel || "notification";
           const sound = task.reminderSound || defaultNotifySound || "tick";
           if (channel === "notification") {
-            new Notification(title, { body });
+            const notif = new Notification(title, { body, icon: "/icon.svg", silent: true });
+            notif.onclick = () => window.focus();
             playReminderTone(sound);
           }
           if (channel === "voice" && typeof window !== "undefined" && "speechSynthesis" in window) {

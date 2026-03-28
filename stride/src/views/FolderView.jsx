@@ -220,17 +220,28 @@ export function FolderView({
     );
   };
 
+  const activePage = currentFolderPage || folderViewPages[0];
+  const isCoursesPage = activePage?.pageType === "courses" || activePage?.id === "courses_v21" || activePage?.name?.toLowerCase()?.includes("course") || activePage?.name?.includes("كورس") || activePage?.name?.includes("كورسات");
+
   const children = folderChildrenMap.get(activeFolderId) || [];
   const folderCourses = (courseDefs || []).filter(c => {
+    if (c.folderId === null || c.folderId === "global") return false;
     const cid = c.folderId || ROOT_MY_LIFE_ID;
     const aid = activeFolderId || ROOT_MY_LIFE_ID;
-    if (aid === ROOT_MY_LIFE_ID) return cid === ROOT_MY_LIFE_ID || cid === "folder_content";
-    return cid === aid;
+    if (aid === ROOT_MY_LIFE_ID) {
+      if (cid !== ROOT_MY_LIFE_ID && cid !== "folder_content") return false;
+    } else {
+      if (cid !== aid) return false;
+    }
+    if (activePage?.pageType === 'courses') return true;
+    if (c.pageId) return c.pageId === activePage?.id;
+    return isCoursesPage;
   });
+  const activeFolderCourses = folderCourses.filter(c => !c.done);
+  const completedFolderCourses = folderCourses.filter(c => c.done);
   const folderHabits = (habitDefs || []).filter(h => h.folderId === activeFolderId || (activeFolderId === ROOT_MY_LIFE_ID && (h.folderId === "folder_content" || h.folderId === ROOT_MY_LIFE_ID)));
 
-  const activePage = currentFolderPage || folderViewPages[0];
-  const isCoursesPage = activePage?.id === "courses_v21" || (activeFolderId === ROOT_MY_LIFE_ID && (activePage?.name?.toLowerCase()?.includes("course") || activePage?.name?.includes("كورس")));
+
 
   const calculateCourseProgress = () => {
     let total = 0;
@@ -245,7 +256,6 @@ export function FolderView({
       });
     });
     const pct = total ? Math.round((done / total) * 100) : 0;
-    return { total, done, pct };
     return { total, done, pct };
   };
 
@@ -524,9 +534,9 @@ export function FolderView({
 
           {(() => {
             if (!activePage) return null;
-            const type = activePage.pageType || 'tasks';
+            const type = isCoursesPage ? 'courses' : (activePage.pageType || 'tasks');
 
-            if (type === 'tasks') {
+            if (type === 'tasks' || type === 'courses') {
               const cp = calculateCourseProgress();
               const gradColor = cp.pct >= 80 ? '#22c55e' : cp.pct >= 40 ? '#f59e0b' : accent;
               
@@ -539,11 +549,11 @@ export function FolderView({
 
               return (
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                  {isCoursesPage && (
+                  {(activeFolderCourses.length > 0) && (
                     <div style={{ background: cs.card, borderRadius: 20, padding: '20px 24px', border: `1px solid ${cs.border}22`, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 10 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز الكلية' : 'Total Progress'}</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز الكلية للكورسات' : 'Courses Progress'}</div>
                           <div style={{ fontSize: 36, fontWeight: 900, color: gradColor, lineHeight: 1.1 }}>{cp.pct}%</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
@@ -558,22 +568,49 @@ export function FolderView({
                   )}
 
                   {/* Integrated Courses for My Life folder */}
-                  {isCoursesPage && folderCourses.length > 0 && (
+                  {activeFolderCourses.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase', paddingLeft: 4 }}>
                         {settings.lang === 'ar' ? '📚 الكورسات النشطة' : '📚 Active Courses'}
                       </div>
-                      {folderCourses.map(renderCourseCard)}
+                      {activeFolderCourses.map(renderCourseCard)}
+                      <div style={{ height: 1, background: cs.border + '22', margin: '8px 0' }} />
+                    </div>
+                  )}
+
+                  {/* Completed Courses */}
+                  {completedFolderCourses.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16, opacity: 0.8 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase', paddingLeft: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {settings.lang === 'ar' ? '✅ كورسات مكتملة' : '✅ Completed Courses'}
+                        <div style={{ flex: 1, height: 1, background: cs.border + '22' }} />
+                      </div>
+                      {completedFolderCourses.map(c => (
+                        <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 14, background: cs.bg, border: `1px solid ${cs.border}22` }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <div style={{ width: 36, height: 36, borderRadius: 10, background: c.color + '15', color: c.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>
+                              {c.iconKey || '📘'}
+                            </div>
+                            <div>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: cs.muted, textDecoration: 'line-through' }}>{settings.lang === "ar" ? c.nameAr : c.nameEn}</div>
+                              <div style={{ fontSize: 12, color: cs.muted, marginTop: 2 }}>{c.sessions.length} {settings.lang === 'ar' ? 'سكشن' : 'sessions'}</div>
+                            </div>
+                          </div>
+                          <button onClick={() => undoCourseCompletion(c.id)} style={{ padding: '6px 14px', borderRadius: 8, background: 'transparent', border: `1px solid ${cs.border}`, color: cs.text, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                            {settings.lang === 'ar' ? 'تراجع' : 'Undo'}
+                          </button>
+                        </div>
+                      ))}
                       <div style={{ height: 1, background: cs.border + '22', margin: '8px 0' }} />
                     </div>
                   )}
 
                   {/* Progress Header For Tasks */}
-                  {!isCoursesPage && totalTasksCount > 0 && (
+                  {totalTasksCount > 0 && (
                     <div style={{ background: cs.card, borderRadius: 20, padding: '20px 24px', border: `1px solid ${cs.border}22`, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 12 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز' : 'Progress'}</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted, letterSpacing: 1, textTransform: 'uppercase' }}>{settings.lang === 'ar' ? 'نسبة الإنجاز للمهام' : 'Tasks Progress'}</div>
                           <div style={{ fontSize: 36, fontWeight: 900, color: taskGradColor, lineHeight: 1.1 }}>{tasksPct}%</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
@@ -587,10 +624,7 @@ export function FolderView({
                     </div>
                   )}
 
-                  <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 12, padding: 14, marginBottom: 12, display: "flex", alignItems: "center", gap: 10 }}>
-                    <input value={sidebarTaskTitle} onChange={e => setSidebarTaskTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { addSidebarTask(); } }} placeholder={settings.lang === "ar" ? "أضف مهمة جديدة..." : "Add a new task..."} style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: 15 }} />
-                    <button onClick={addSidebarTask} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "8px 14px", cursor: "pointer", fontWeight: 700 }}>+</button>
-                  </div>
+
                   {folderPageTasks.map(task => {
                     const hasSubs = task.subtasks?.length > 0;
                     const isExpanded = expandedTaskIds.has(task.id);
@@ -718,7 +752,12 @@ export function FolderView({
                       </div>
                     );
                   })}
-                  {(folderPageTasks).length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>{settings.lang === "ar" ? "لا توجد مهام حالياً" : "No open tasks"}</div>}
+                  {folderPageTasks.length === 0 && activeFolderCourses.length === 0 && completedFolderCourses.length === 0 && (
+                    <div style={{ textAlign: "center", padding: "40px 0", color: cs.muted, fontSize: 14 }}>
+                      {settings.lang === "ar" ? "لا توجد عناصر. أضف كورسات أو مهام للبدء!" : "No items yet. Add courses or tasks to begin!"}
+                    </div>
+                  )}
+
                 </div>
               );
             }

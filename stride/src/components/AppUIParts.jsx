@@ -119,6 +119,7 @@ export const AppCourseCard = ({ ctx, course }) => {
       commitSubtaskRename={ctx.commitSubtaskRename} cancelSubtaskRename={ctx.cancelSubtaskRename} startSubtaskRename={ctx.startSubtaskRename}
       openCourseCtxMenu={ctx.openCourseCtxMenu} openSessionCtxMenu={ctx.openSessionCtxMenu}
       setSidebarSelection={ctx.setSidebarSelection} setSidebarCourseExpSession={ctx.setSidebarCourseExpSession}
+      dragCourseId={ctx.dragCourseId} setDragCourseId={ctx.setDragCourseId} reorderCourses={ctx.reorderCourses}
     />
   );
 };

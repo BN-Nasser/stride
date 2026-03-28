@@ -74,10 +74,11 @@ export function useFolderActions(S, CA, HA) {
     setEditingFolderName("");
   };
 
-  const addSidebarTask = () => {
+  const addSidebarTask = (targetPageId) => {
     const v = (sidebarTaskTitle || "").trim();
     if (!v || !selectedFolder) return;
-    setTasks(p => [{ id: `task_${Date.now()}`, title: v, folderId: selectedFolder.id, pageId: activeFolderPageId, priority: "medium", taskType: "personal", startDate: TODAY, dueDate: TODAY, dueTime: "", repeat: "none", reminder: "none", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() }, ...(p || [])]);
+    const finalPageId = targetPageId || activeFolderPageId;
+    setTasks(p => [{ id: `task_${Date.now()}`, title: v, folderId: selectedFolder.id, pageId: finalPageId, priority: "medium", taskType: "personal", startDate: TODAY, dueDate: TODAY, dueTime: "", repeat: "none", reminder: "none", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() }, ...(p || [])]);
     setSidebarTaskTitle("");
   };
 

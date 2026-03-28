@@ -5,6 +5,7 @@ import { useFolderActions } from "./useFolderActions";
 import { useTaskActions } from "./useTaskActions";
 import { useAppActions } from "./useAppActions";
 import { useAppSync } from "./useAppSync";
+import { usePomodoroCore } from "./usePomodoroCore";
 
 import {
   T,
@@ -65,6 +66,7 @@ export function useAppContext() {
   const FA = useFolderActions(S, CA, HA);
   const TA = useTaskActions(S);
   const AA = useAppActions(S);
+  const PomodoroCore = usePomodoroCore({ settings: S.settings });
   
   // App-level effects
   useAppSync(S);
@@ -76,6 +78,7 @@ export function useAppContext() {
     ...FA,
     ...TA,
     ...AA,
+    ...PomodoroCore,
     PAGE_TYPES,
     GRAPH_SETTINGS_DEFAULT,
     ROOT_MY_LIFE_ID,

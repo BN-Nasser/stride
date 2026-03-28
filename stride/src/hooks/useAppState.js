@@ -168,6 +168,7 @@ export function useAppState({
   const [todayOpen, setTodayOpen] = useState({ timeline: true, habits: true, study: true });
   const [expandedTodayTaskId, setExpandedTodayTaskId] = useState(null);
   const [dragTodayTaskId, setDragTodayTaskId] = useState(null);
+  const [dragCourseId, setDragCourseId] = useState(null);
   const [folderSidebarOpen, setFolderSidebarOpen] = useState(false);
   const [activeFolderId, setActiveFolderId] = useState(ROOT_MY_LIFE_ID);
   const [folderCollapsed, setFolderCollapsed] = useState({});
@@ -405,12 +406,13 @@ export function useAppState({
       folderId: h.folderId || ROOT_MY_LIFE_ID,
       name: settings.lang === "ar" ? h.nameAr : h.nameEn,
     }));
-  const COURSES = (courseDefs || []).map(c => ({
+  const COURSES = courseDefs.map(c => ({
     ...c,
-    folderId: c.folderId || ROOT_MY_LIFE_ID,
+    folderId: (c.folderId === null || c.folderId === "global") ? c.folderId : (c.folderId || ROOT_MY_LIFE_ID),
     name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),
   }));
   const visibleCoursesForFolder = COURSES.filter(c => {
+    if (c.folderId === null || c.folderId === "global") return false;
     if (!activeFolderScope) return true;
     if (activeFolderId === "today" && !c.locked) return true;
     // Allow root folder to see all folder_content items too
@@ -429,8 +431,14 @@ export function useAppState({
     return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
   });
   const iconMode = settings.iconMode || "specific";
-  const getCourseIcon = (key) => iconMode === "generic" ? (icons.course_generic || "📘") : (icons[key] || icons.course_generic || "📘");
-  const getHabitIcon = (key) => iconMode === "generic" ? (icons.habit_generic || "✅") : (icons[key] || icons.habit_generic || "✅");
+  const resolveIcon = (key, genericFallback) => {
+    if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "📘" : "✅");
+    if (icons[key]) return icons[key];
+    if (typeof key === "string" && key.trim() !== "" && !key.match(/^[a-zA-Z0-9_]+$/)) return key;
+    return icons[genericFallback] || (genericFallback === "course_generic" ? "📘" : "✅");
+  };
+  const getCourseIcon = (key) => resolveIcon(key, "course_generic");
+  const getHabitIcon = (key) => resolveIcon(key, "habit_generic");
 
   const NAV_CATALOG = [
     { id: "today", label: t.today, ik: "tab_today" },
@@ -1023,7 +1031,7 @@ export function useAppState({
     folderPageItemInput, setFolderPageItemInput, expSubtaskTaskId, setExpSubtaskTaskId,
     expC, setExpC, expS, setExpS, dndSessRef, dndSubRef, dndCourseRef, dndOver, setDndOver,
     settingsPreferredTab, setSettingsPreferredTab, iconTarget, setIconTarget,
-    gentleTaskNotice, setGentleTaskNotice, railDragId, setRailDragId,
+    gentleTaskNotice, setGentleTaskNotice, railDragId, setRailDragId, dragCourseId, setDragCourseId,
     undoStack, pushUndo, undo,
     bgParallaxOffset, setBgParallaxOffset, railGhostPos, setRailGhostPos,
     habitSwipeStartRef, railPressTimerRef, suppressRailClickRef, longPressTimerRef,

@@ -13,12 +13,24 @@ export function CourseCard({
   editingSubtaskRef, editingSubtaskName, setEditingSubtaskName,
   commitSubtaskRename, cancelSubtaskRename, startSubtaskRename,
   openCourseCtxMenu, openSessionCtxMenu,
-  setSidebarSelection, setSidebarCourseExpSession
+  setSidebarSelection, setSidebarCourseExpSession,
+  dragCourseId, setDragCourseId, reorderCourses
 }) {
   const done = progress[course.id] || 0, pct = Math.round(done / course.sessions.length * 100);
   const isExp = expC === course.id;
   return (
-    <div key={course.id} style={{ background: course.locked ? cs.surface : cs.card, border: `1px solid ${course.locked ? cs.border : cs.border}`, borderRadius: 14, marginBottom: 9, overflow: "hidden", opacity: course.locked ? 0.55 : 1 }}>
+    <div 
+      key={course.id} 
+      onPointerDown={(e) => {
+        // Prevent drag if clicking inside buttons or inputs
+        if(e.target.tagName.toLowerCase() === 'button' || e.target.tagName.toLowerCase() === 'input') return;
+        setDragCourseId?.(course.id);
+      }}
+      onPointerUp={() => setDragCourseId?.(null)}
+      onPointerCancel={() => setDragCourseId?.(null)}
+      onPointerEnter={() => { if (dragCourseId && dragCourseId !== course.id) reorderCourses?.(dragCourseId, course.id); }}
+      style={{ background: course.locked ? cs.surface : cs.card, border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, borderRadius: 14, marginBottom: 9, overflow: "hidden", opacity: course.locked ? 0.55 : (dragCourseId === course.id ? 0.7 : 1) }}
+    >
       <div onClick={() => { setSidebarSelection({ type: "course", courseId: course.id }); setSidebarCourseExpSession(null); }} style={{ padding: isMobile ? "var(--mob-p)" : "14px 16px", display: "flex", alignItems: "center", gap: 11, cursor: "pointer" }}>
         {course.sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }} title={isExp ? (settings.lang === "ar" ? "إخفاء" : "Collapse") : (settings.lang === "ar" ? "عرض" : "Expand")}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{isExp ? <polyline points="6 15 12 9 18 15" /> : <polyline points="9 6 15 12 9 18" />}</svg>

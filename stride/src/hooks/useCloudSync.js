@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "../auth/firebase";
 
+/** Only update state if the deep value actually changed — prevents flicker from echo snapshots */
 function applyIfChanged(setter, newValue) {
   if (!setter) return;
   setter(prev => {
-    if (JSON.stringify(prev) === JSON.stringify(newValue)) {
-      return prev;
-    }
+    // Fast-path: identical reference means no change
+    if (prev === newValue) return prev;
+    try {
+      if (JSON.stringify(prev) === JSON.stringify(newValue)) return prev;
+    } catch { /* stringify failure — fall through to update */ }
     return newValue;
   });
 }
@@ -20,6 +23,11 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
   const saveTimerRef = useRef(null);
   const lastRemoteHashRef = useRef("");
   const lastWrittenHashRef = useRef("");
+  // Track ALL recent write hashes so rapid changes don't cause echo-induced re-renders
+  const recentWriteHashesRef = useRef(new Set());
+  // Timestamp of the last local write — used as a grace window to suppress echoes
+  const lastLocalWriteTimeRef = useRef(0);
+  const ECHO_SUPPRESS_MS = 5000; // suppress echoes for 5s after a local write
 
   const docRef = useMemo(() => {
     if (!db || !user?.uid) return null;
@@ -64,6 +72,8 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
     hydratedRef.current = false;
     lastRemoteHashRef.current = "";
     lastWrittenHashRef.current = "";
+    recentWriteHashesRef.current.clear();
+    lastLocalWriteTimeRef.current = 0;
     setStatus("idle");
     setError("");
   }, [enabled]);
@@ -82,11 +92,21 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
         delete remotePayload.updatedAt;
         const remoteHash = stringifySafe(remotePayload);
 
-        if (remoteHash && remoteHash !== lastWrittenHashRef.current && remoteHash !== lastRemoteHashRef.current) {
-          applyRemoteData(remotePayload);
+        // Check if this snapshot is an echo of any recent local write
+        const isEcho = recentWriteHashesRef.current.has(remoteHash) ||
+                       remoteHash === lastWrittenHashRef.current;
+        const withinGrace = (Date.now() - lastLocalWriteTimeRef.current) < ECHO_SUPPRESS_MS;
+
+        if (isEcho || (withinGrace && remoteHash === lastRemoteHashRef.current)) {
+          // Snapshot echo after local write — just align hashes, no state update
           lastRemoteHashRef.current = remoteHash;
-        } else if (remoteHash === lastWrittenHashRef.current) {
-          // Snapshot echo after local write, keep hash aligned without re-applying state.
+          // Clean up this hash from the set now that we've seen its echo
+          recentWriteHashesRef.current.delete(remoteHash);
+        } else if (remoteHash && remoteHash !== lastRemoteHashRef.current) {
+          // Genuine remote change — apply inside startTransition to avoid UI flicker
+          startTransition(() => {
+            applyRemoteData(remotePayload);
+          });
           lastRemoteHashRef.current = remoteHash;
         }
 
@@ -119,6 +139,14 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
     saveTimerRef.current = setTimeout(async () => {
       const pendingHash = payloadHash;
       lastWrittenHashRef.current = pendingHash;
+      // Track this hash so its snapshot echo is properly suppressed
+      recentWriteHashesRef.current.add(pendingHash);
+      lastLocalWriteTimeRef.current = Date.now();
+      // Cap the set size to prevent memory leak on rapid changes
+      if (recentWriteHashesRef.current.size > 10) {
+        const iter = recentWriteHashesRef.current.values();
+        recentWriteHashesRef.current.delete(iter.next().value);
+      }
       try {
         await setDoc(
           docRef,
@@ -135,6 +163,7 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
         if (lastWrittenHashRef.current === pendingHash) {
           lastWrittenHashRef.current = "";
         }
+        recentWriteHashesRef.current.delete(pendingHash);
         setStatus("error");
         setError(err?.message || "Cloud save failed");
       }

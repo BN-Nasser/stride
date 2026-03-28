@@ -442,23 +442,125 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     clearInterval(timerRef.current);
   };
 
-  const handleAIAction = async (prompt, label) => {
+  const deleteAttachment = (attId) => {
+    if (!activeNote) return;
+    patchNote(activeNote.id, { attachments: (activeNote.attachments || []).filter(a => a.id !== attId) });
+  };
+
+  // --- Export Functions ---
+  const exportToPDF = () => {
+    if (!activeNote) return;
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; padding: 40px; color: #1a1a2e; max-width: 800px; margin: 0 auto;">
+        <div style="border-bottom: 3px solid #6366f1; padding-bottom: 16px; margin-bottom: 24px;">
+          <h1 style="margin: 0; font-size: 28px; color: #1a1a2e;">${activeNote.icon || "📄"} ${activeNote.title}</h1>
+          <p style="margin: 8px 0 0; font-size: 12px; color: #64748b;">Created: ${activeNote.created} | Exported: ${new Date().toLocaleDateString()}</p>
+        </div>
+        <div style="font-size: 15px; line-height: 1.8; color: #334155;">${activeNote.html || "<p>No content</p>"}</div>
+        ${(activeNote.attachments || []).length > 0 ? `
+          <div style="border-top: 2px solid #e2e8f0; margin-top: 32px; padding-top: 16px;">
+            <h3 style="color: #6366f1; font-size: 14px;">📎 Attachments (${activeNote.attachments.length})</h3>
+            ${activeNote.attachments.map(a => `<p style="font-size: 13px; color: #64748b;">🎙️ ${a.name} — ${a.duration || ""}</p>`).join("")}
+          </div>
+        ` : ""}
+        <div style="margin-top: 40px; padding-top: 12px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 10px; color: #94a3b8;">Exported from Stride Notes</div>
+      </div>
+    `;
+    html2pdf().set({
+      margin: [10, 10, 10, 10],
+      filename: `${activeNote.title.replace(/[^a-zA-Z0-9\u0600-\u06FF ]/g, "_")}.pdf`,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+    }).from(wrapper).save();
+  };
+
+  const exportToWord = () => {
+    if (!activeNote) return;
+    const htmlContent = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"><title>${activeNote.title}</title>
+      <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; padding: 40px; color: #1a1a2e; line-height: 1.8; }
+        h1 { color: #1a1a2e; border-bottom: 3px solid #6366f1; padding-bottom: 12px; }
+        h2, h3 { color: #334155; }
+        p { font-size: 14px; }
+        table { border-collapse: collapse; width: 100%; }
+        td, th { border: 1px solid #ddd; padding: 8px; }
+      </style></head>
+      <body>
+        <h1>${activeNote.icon || "📄"} ${activeNote.title}</h1>
+        <p style="color: #64748b; font-size: 12px;">Created: ${activeNote.created} | Exported: ${new Date().toLocaleDateString()}</p>
+        <hr/>
+        ${activeNote.html || "<p></p>"}
+        ${(activeNote.attachments || []).length > 0 ? `
+          <hr/><h3>📎 Attachments</h3>
+          ${activeNote.attachments.map(a => `<p>🎙️ ${a.name} — ${a.duration || ""}</p>`).join("")}
+        ` : ""}
+        <hr/><p style="text-align:center; font-size:10px; color:#94a3b8;">Exported from Stride Notes</p>
+      </body></html>
+    `;
+    const blob = new Blob([htmlContent], { type: "application/msword" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeNote.title.replace(/[^a-zA-Z0-9\u0600-\u06FF ]/g, "_")}.doc`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // --- AI Actions ---
+  const handleAIAction = async (actionType) => {
     if (!activeNote) return;
     setIsAiLoading(true);
     try {
-      const plain = activeNote.html.replace(/<[^>]+>/g, ' ');
+      const plain = activeNote.html.replace(/<[^>]+>/g, ' ').trim();
+      if (!plain) { alert(isAr ? "الملاحظة فارغة" : "Note is empty"); setIsAiLoading(false); return; }
+
+      let systemPrompt, userPrompt, label;
+      if (actionType === "summary") {
+        systemPrompt = isAr
+          ? "أنت محرر محترف. لخّص المحتوى التالي في نقاط رئيسية منظمة باستخدام HTML نظيف. استخدم قوائم نقطية وعناوين فرعية. اكتب بالعربية."
+          : "You are a professional editor. Summarize the following content into well-organized key points using clean HTML. Use bullet lists and subheadings.";
+        userPrompt = isAr ? `لخّص هذا المحتوى بشكل احترافي:\n\n${plain}` : `Summarize this content professionally:\n\n${plain}`;
+        label = isAr ? "📝 ملخّص" : "📝 Summary";
+      } else {
+        systemPrompt = isAr
+          ? "أنت محرر محترف. أعد تنظيم وهيكلة المحتوى التالي بشكل احترافي باستخدام HTML نظيف. استخدم عناوين وفقرات منظمة وقوائم عند الحاجة. حسّن الأسلوب والوضوح. اكتب بالعربية."
+          : "You are a professional editor. Reorganize and restructure the following content professionally using clean HTML. Use headings, organized paragraphs, and lists where needed. Improve style and clarity.";
+        userPrompt = isAr ? `نظّم وحسّن هذا المحتوى:\n\n${plain}` : `Organize and improve this content:\n\n${plain}`;
+        label = isAr ? "✨ تنظيم" : "✨ Organized";
+      }
+
       const res = await fetch("https://text.pollinations.ai/", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: [{ role: "system", content: "Expert Arabic editor. Output clean HTML block." }, { role: "user", content: `${prompt}\n\n${plain}` }],
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
           model: "openai"
         })
       });
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
-      patchNote(activeNote.id, { html: activeNote.html + `<hr/><h3>${label}</h3>` + text.trim().replace(/^```html/, "").replace(/```$/, "") });
+      const cleanHtml = text.trim()
+        .replace(/^```html\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+
+      const separator = `<div style="margin: 24px 0; padding: 16px; border-left: 4px solid #6366f1; background: rgba(99,102,241,0.08); border-radius: 0 8px 8px 0;"><strong style="color: #6366f1;">${label}</strong> <span style="font-size:11px; color:#64748b;">— ${new Date().toLocaleTimeString()}</span></div>`;
+      patchNote(activeNote.id, { html: activeNote.html + separator + cleanHtml });
     } catch (err) {
-      alert(isAr ? "فشل طلب AI" : "AI request failed");
-    } finally { setIsAiLoading(false); }
+      console.error("AI Action failed:", err);
+      alert(isAr ? "فشل طلب AI. تأكد من اتصال الإنترنت." : "AI request failed. Check your internet connection.");
+    } finally {
+      setIsAiLoading(false);
+    }
   };
 
   const modules = useMemo(() => ({
@@ -921,40 +1023,146 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       <GlassPanel style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
         {activeNote ? (
           <>
-            <div style={{ padding: "12px 20px", borderBottom: `1px solid ${bg.border}33`, display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.01)", flexShrink: 0 }}>
-              <div 
-                onClick={() => {}} 
-                style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, cursor: "pointer", flexShrink: 0 }}
-              >
-                <FolderIcon color={activeNote.folderId === ROOT_NOTES_FOLDER_ID ? "#facc15" : folders.find(f => f.id === activeNote.folderId)?.color} size={24} />
+            {/* --- TOOLBAR --- */}
+            <div style={{ padding: "10px 20px", borderBottom: `1px solid ${bg.border}33`, background: "rgba(255,255,255,0.01)", flexShrink: 0 }}>
+              {/* Row 1: Title + Main Actions */}
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                <div 
+                  style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}
+                >
+                  <FolderIcon color={activeNote.folderId === ROOT_NOTES_FOLDER_ID ? "#facc15" : folders.find(f => f.id === activeNote.folderId)?.color} size={24} />
+                </div>
+                <input 
+                  value={activeNote.title} 
+                  onChange={e => patchNote(activeNote.id, { title: e.target.value })} 
+                  style={{ flex: 1, background: "transparent", border: "none", fontSize: 20, fontWeight: 800, color: bg.text, outline: "none", minWidth: 0 }} 
+                />
               </div>
-              <input 
-                value={activeNote.title} 
-                onChange={e => patchNote(activeNote.id, { title: e.target.value })} 
-                style={{ flex: 1, background: "transparent", border: "none", fontSize: 20, fontWeight: 800, color: bg.text, outline: "none", minWidth: 0 }} 
-              />
-              
-              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-                <button onClick={() => handleAIAction("Summarize key points in professional Arabic with bullets.", "📝 Summary")} disabled={isAiLoading} style={{ background: "linear-gradient(135deg, #a855f7, #ec4899)", border: "none", borderRadius: 10, padding: "8px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", opacity: isAiLoading ? 0.6 : 1 }}>✨ {isAr ? "تلخيص" : "Summary"}</button>
-                <button onClick={() => handleAIAction("Organize this note professionally using HTML headings and clean structure in Arabic.", "✨ Cleaned")} disabled={isAiLoading} style={{ background: "linear-gradient(135deg, #3b82f6, #06b6d4)", border: "none", borderRadius: 10, padding: "8px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", opacity: isAiLoading ? 0.6 : 1 }}>🪄 {isAr ? "تحسين" : "Logic"}</button>
+
+              {/* Row 2: Action Buttons */}
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                {/* AI Summary */}
+                <button 
+                  onClick={() => handleAIAction("summary")} 
+                  disabled={isAiLoading} 
+                  style={{ 
+                    background: "linear-gradient(135deg, #a855f7, #ec4899)", border: "none", borderRadius: 10, 
+                    padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", 
+                    opacity: isAiLoading ? 0.5 : 1, display: "flex", alignItems: "center", gap: 5,
+                    boxShadow: "0 2px 10px rgba(168,85,247,0.3)", transition: "all 0.2s"
+                  }}
+                  onMouseEnter={e => !isAiLoading && (e.currentTarget.style.transform = "translateY(-1px)")}
+                  onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+                >
+                  {isAiLoading ? <span className="ai-spinner">⏳</span> : "✨"} {isAr ? "تلخيص" : "Summary"}
+                </button>
+
+                {/* AI Logic */}
+                <button 
+                  onClick={() => handleAIAction("logic")} 
+                  disabled={isAiLoading} 
+                  style={{ 
+                    background: "linear-gradient(135deg, #3b82f6, #06b6d4)", border: "none", borderRadius: 10, 
+                    padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", 
+                    opacity: isAiLoading ? 0.5 : 1, display: "flex", alignItems: "center", gap: 5,
+                    boxShadow: "0 2px 10px rgba(59,130,246,0.3)", transition: "all 0.2s"
+                  }}
+                  onMouseEnter={e => !isAiLoading && (e.currentTarget.style.transform = "translateY(-1px)")}
+                  onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+                >
+                  {isAiLoading ? <span className="ai-spinner">⏳</span> : "🪄"} {isAr ? "تنظيم" : "Logic"}
+                </button>
+
+                {/* Separator */}
+                <div style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
+
+                {/* Record */}
                 <div style={{ position: "relative" }}>
-                  <button onClick={() => isRecording ? stopRecording() : setShowRecordingMenu(!showRecordingMenu)} style={{ background: isRecording ? "#ef4444" : accent, border: "none", borderRadius: 10, padding: "8px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", display: "flex", gap: 6, alignItems: "center" }}>
+                  <button 
+                    onClick={() => isRecording ? stopRecording() : setShowRecordingMenu(!showRecordingMenu)} 
+                    style={{ 
+                      background: isRecording ? "linear-gradient(135deg, #ef4444, #dc2626)" : "linear-gradient(135deg, #f59e0b, #f97316)", 
+                      border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, 
+                      fontSize: 12, cursor: "pointer", display: "flex", gap: 5, alignItems: "center",
+                      boxShadow: isRecording ? "0 2px 10px rgba(239,68,68,0.4)" : "0 2px 10px rgba(245,158,11,0.3)",
+                      animation: isRecording ? "pulse-recording 1.5s infinite" : "none", transition: "all 0.2s"
+                    }}
+                  >
                     <span>{isRecording ? "⏹️" : "🎙️"}</span>
                     {isRecording ? formatTime(recordingTime) : (isAr ? "تسجيل" : "Record")}
                   </button>
                   {showRecordingMenu && !isRecording && (
-                    <div style={{ position: "absolute", top: "110%", right: 0, background: bg.card, padding: 8, borderRadius: 12, border: `1px solid ${bg.border}`, boxShadow: "0 10px 40px rgba(0,0,0,0.5)", zIndex: 1000, width: 180 }}>
-                      <button onClick={() => startRecording("mic")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: 10, textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>🎙️ {isAr ? "الميكروفون" : "Microphone"}</button>
-                      <button onClick={() => startRecording("system")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: 10, textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>🔊 {isAr ? "صوت النظام" : "System Audio"}</button>
-                      <button onClick={() => startRecording("both")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: 10, textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.05)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>📻 {isAr ? "كلاهما معاً" : "Both (Mic + Sys)"}</button>
+                    <div style={{ position: "absolute", top: "110%", right: 0, background: bg.card, padding: 8, borderRadius: 12, border: `1px solid ${bg.border}`, boxShadow: "0 10px 40px rgba(0,0,0,0.5)", zIndex: 1000, width: 200 }}>
+                      <div style={{ fontSize: 11, color: bg.muted, padding: "4px 10px", fontWeight: 700, marginBottom: 4 }}>{isAr ? "اختر مصدر الصوت" : "Choose audio source"}</div>
+                      <button onClick={() => startRecording("mic")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>🎙️ {isAr ? "الميكروفون" : "Microphone"}</button>
+                      <button onClick={() => startRecording("system")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>🔊 {isAr ? "صوت النظام" : "System Audio"}</button>
+                      <button onClick={() => startRecording("both")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>📻 {isAr ? "كلاهما" : "Both (Mic + System)"}</button>
                     </div>
                   )}
                 </div>
+
+                {/* Separator */}
+                <div style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
+
+                {/* Export PDF */}
+                <button 
+                  onClick={exportToPDF} 
+                  style={{ 
+                    background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: 10, 
+                    padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
+                    display: "flex", alignItems: "center", gap: 5,
+                    boxShadow: "0 2px 10px rgba(16,185,129,0.3)", transition: "all 0.2s"
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
+                  onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+                >
+                  📄 PDF
+                </button>
+
+                {/* Export Word */}
+                <button 
+                  onClick={exportToWord} 
+                  style={{ 
+                    background: "linear-gradient(135deg, #2563eb, #1d4ed8)", border: "none", borderRadius: 10, 
+                    padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
+                    display: "flex", alignItems: "center", gap: 5,
+                    boxShadow: "0 2px 10px rgba(37,99,235,0.3)", transition: "all 0.2s"
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
+                  onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+                >
+                  📝 Word
+                </button>
+
+                {/* Attachments count badge */}
+                {(activeNote.attachments || []).length > 0 && (
+                  <span style={{ 
+                    fontSize: 11, color: "#f59e0b", background: "rgba(245,158,11,0.12)", 
+                    borderRadius: 20, padding: "4px 10px", fontWeight: 700, marginLeft: "auto"
+                  }}>
+                    🎙️ {activeNote.attachments.length} {isAr ? "تسجيل" : activeNote.attachments.length === 1 ? "recording" : "recordings"}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Editor area - fills remaining space */}
-            {/* Editor area - fills remaining space */}
+            {/* --- RECORDING IN PROGRESS BANNER --- */}
+            {isRecording && (
+              <div style={{ 
+                padding: "10px 20px", display: "flex", alignItems: "center", gap: 12,
+                background: "linear-gradient(90deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05))",
+                borderBottom: `1px solid rgba(239,68,68,0.2)`, flexShrink: 0
+              }}>
+                <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", animation: "pulse-dot 1s infinite" }} />
+                <span style={{ fontSize: 13, color: "#ef4444", fontWeight: 600 }}>{isAr ? "جاري التسجيل..." : "Recording..."}</span>
+                <span style={{ fontSize: 18, fontWeight: 800, color: bg.text, fontFamily: "monospace" }}>{formatTime(recordingTime)}</span>
+                <button onClick={stopRecording} style={{ marginLeft: "auto", background: "#ef4444", border: "none", borderRadius: 8, padding: "6px 16px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+                  ⏹️ {isAr ? "إيقاف" : "Stop"}
+                </button>
+              </div>
+            )}
+
+            {/* --- EDITOR AREA --- */}
             <div className="notes-editor-wrap" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%", position: "relative" }}>
               <ReactQuill 
                 ref={editorRef} 
@@ -993,6 +1201,62 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
                 />
               ))}
             </div>
+
+            {/* --- ATTACHMENTS PANEL --- */}
+            {(activeNote.attachments || []).length > 0 && (
+              <div style={{ 
+                borderTop: `1px solid ${bg.border}33`, padding: "12px 20px", flexShrink: 0, 
+                maxHeight: 180, overflowY: "auto",
+                background: "rgba(0,0,0,0.08)"
+              }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: accent, letterSpacing: 1, marginBottom: 8 }}>
+                  📎 {isAr ? "التسجيلات" : "RECORDINGS"}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {(activeNote.attachments || []).map(att => (
+                    <div key={att.id} style={{ 
+                      display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", 
+                      borderRadius: 10, background: "rgba(255,255,255,0.04)", 
+                      border: `1px solid ${bg.border}33`,
+                      transition: "all 0.2s"
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.08)"}
+                    onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                    >
+                      <div style={{ 
+                        width: 32, height: 32, borderRadius: 8, 
+                        background: "linear-gradient(135deg, #f59e0b, #f97316)",
+                        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0
+                      }}>🎙️</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{att.name}</div>
+                        <div style={{ fontSize: 11, color: bg.muted, display: "flex", gap: 8 }}>
+                          <span>⏱️ {att.duration || "—"}</span>
+                          <span>{att.createdAt ? new Date(att.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
+                        </div>
+                      </div>
+                      {att.data && (
+                        <audio controls style={{ height: 32, maxWidth: 200, flexShrink: 0 }}>
+                          <source src={att.data} />
+                        </audio>
+                      )}
+                      <button 
+                        onClick={() => deleteAttachment(att.id)} 
+                        style={{ 
+                          background: "transparent", border: "none", color: "#ef4444", 
+                          cursor: "pointer", fontSize: 16, padding: 4, borderRadius: 6, flexShrink: 0,
+                          opacity: 0.5, transition: "opacity 0.2s"
+                        }}
+                        onMouseEnter={e => e.currentTarget.style.opacity = 1}
+                        onMouseLeave={e => e.currentTarget.style.opacity = 0.5}
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.3 }}>
@@ -1061,6 +1325,20 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         .note-item:hover .delete-note-btn { opacity: 0.6; }
         .note-item.selected .delete-note-btn { opacity: 0.6; }
         .delete-note-btn:hover { opacity: 1 !important; transform: scale(1.2); }
+        @keyframes pulse-recording {
+          0%, 100% { box-shadow: 0 2px 10px rgba(239,68,68,0.4); }
+          50% { box-shadow: 0 2px 20px rgba(239,68,68,0.7); }
+        }
+        @keyframes pulse-dot {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.4; transform: scale(0.8); }
+        }
+        @keyframes ai-spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        .ai-spinner { display: inline-block; animation: ai-spin 1s linear infinite; }
+        audio::-webkit-media-controls-panel { background: rgba(255,255,255,0.08); border-radius: 8px; }
       `}
       </style>
 

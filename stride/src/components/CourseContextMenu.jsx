@@ -86,7 +86,7 @@ export function CourseContextMenu({
           <div style={{ padding: "6px 10px" }}>
             <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: "#f59e0b", marginBottom: 6, fontWeight: 600, textAlign: "center" }}>{isAr ? "هل تريد إعادة تعيين التقدم؟" : "Reset all progress?"}</div>
             <div style={{ display: "flex", gap: 6 }}>
-              <button onClick={() => { setProgress(p => ({ ...p, [course.id]: 0 })); setSubProg(p => { const n = { ...p }; Object.keys(n).forEach(k => { if (k.startsWith(`${course.id}_`)) n[k] = 0; }); return n; }); closeCM(); }} style={{ flex: 1, background: "#f59e0b22", border: "1px solid #f59e0b", borderRadius: 8, color: "#f59e0b", padding: "7px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{isAr ? "نعم" : "Yes"}</button>
+              <button onClick={() => { setProgress(p => ({ ...p, [course.id]: 0 })); setSubProg(p => { const n = { ...p }; Object.keys(n).forEach(k => { if (k.startsWith(`${course.id}_`)) n[k] = 0; }); return n; }); setCourseDefs(p => (p || []).map(c => c.id === course.id ? { ...c, done: false, completedOn: null, completedAt: null } : c)); closeCM(); }} style={{ flex: 1, background: "#f59e0b22", border: "1px solid #f59e0b", borderRadius: 8, color: "#f59e0b", padding: "7px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{isAr ? "نعم" : "Yes"}</button>
               <button onClick={() => setCourseCtxMode(null)} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "7px", cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{isAr ? "لا" : "No"}</button>
             </div>
           </div>

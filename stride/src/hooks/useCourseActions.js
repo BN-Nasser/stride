@@ -10,6 +10,7 @@ export function useCourseActions(S) {
     editingCourseId, setEditingCourseId, editingCourseName, setEditingCourseName,
     setCourseCtxMenu, setCourseCtxMode, setCourseCtxInput, setCourseCtxCal,
     setCourseCtxCalMonth, setCourseCtxCalMode, setSessionCtxMenu, setSessionCtxMode,
+    TODAY, setGentleTaskNotice, settings,
   } = S;
 
   const getCur = cid => {
@@ -33,6 +34,21 @@ export function useCourseActions(S) {
   const isDoneS = (cid, si) => (progress[cid] || 0) > si;
   const isDoneSub = (cid, si, xi) => (subProg[`${cid}_${si}`] || 0) > xi;
 
+  const checkCourseCompletion = (cid, nextProgress) => {
+    const c = COURSES.find(x => x.id === cid);
+    if (!c) return;
+    if (nextProgress >= c.sessions.length && !c.done) {
+      const todayStr = TODAY || new Date().toISOString().slice(0, 10);
+      setCourseDefs(prev => (prev || []).map(cd => 
+        cd.id === cid ? { ...cd, done: true, completedOn: todayStr, completedAt: Date.now() } : cd
+      ));
+      const msg = settings?.lang === 'ar' 
+        ? `🎉 أتممت كورس "${c.name}" بالكامل!` 
+        : `🎉 Course "${c.name}" completed!`;
+      if (setGentleTaskNotice) setGentleTaskNotice(msg);
+    }
+  };
+
   const doSub = (cid, si) => {
     const c = COURSES.find(x => x.id === cid);
     if (!c) return;
@@ -44,7 +60,11 @@ export function useCourseActions(S) {
       setSubProg(p => ({ ...p, [key]: nxt }));
       if (nxt >= totalLeaves) {
         const sd = progress[cid] || 0;
-        if (sd === si) setProgress(p => ({ ...p, [cid]: si + 1 }));
+        if (sd === si) {
+          const nextProg = si + 1;
+          setProgress(p => ({ ...p, [cid]: nextProg }));
+          checkCourseCompletion(cid, nextProg);
+        }
       }
     }
   };
@@ -56,7 +76,9 @@ export function useCourseActions(S) {
     if (cur < c.sessions.length) {
       const totalLeaves = flattenSubtasks(c.sessions[cur].subs).length;
       setSubProg(p => ({ ...p, [`${cid}_${cur}`]: totalLeaves }));
-      setProgress(p => ({ ...p, [cid]: cur + 1 }));
+      const nextProg = cur + 1;
+      setProgress(p => ({ ...p, [cid]: nextProg }));
+      checkCourseCompletion(cid, nextProg);
     }
   };
   
@@ -67,12 +89,23 @@ export function useCourseActions(S) {
     setSubProg(p => ({ ...p, [`${cid}_${si}`]: totalLeaves }));
     // If this is the next session to be finished, advance progress
     const cur = progress[cid] || 0;
-    if (si >= cur) setProgress(p => ({ ...p, [cid]: si + 1 }));
+    if (si >= cur) {
+      const nextProg = si + 1;
+      setProgress(p => ({ ...p, [cid]: nextProg }));
+      checkCourseCompletion(cid, nextProg);
+    }
   };
 
   const undo = cid => {
     const c = COURSES.find(x => x.id === cid);
     if (!c) return;
+
+    // If course was marked done, unmark it
+    if (c.done) {
+      setCourseDefs(prev => (prev || []).map(cd => 
+        cd.id === cid ? { ...cd, done: false, completedOn: null, completedAt: null } : cd
+      ));
+    }
 
     const sessionIdx = progress[cid] || 0;
     const activeIdx = Math.min(sessionIdx, c.sessions.length - 1);
@@ -92,7 +125,7 @@ export function useCourseActions(S) {
     }
   };
 
-  const addCourse = (name, folderId = ROOT_CONTENT_FOLDER_ID) => {
+  const addCourse = (name, folderId = ROOT_CONTENT_FOLDER_ID, pageId = null) => {
     const id = `course_${Date.now()}`;
     const course = {
       id,
@@ -102,16 +135,17 @@ export function useCourseActions(S) {
       iconKey: id,
       color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
       folderId,
+      pageId,
       locked: false,
       sessions: [{ name: "Session 1", subs: ["Subtask 1"] }],
     };
     setCourseDefs(p => [...p, course]);
   };
 
-  const addInlineCourse = () => {
+  const addInlineCourse = (pageId = null, overrideFolderId = undefined) => {
     const v = (newCourseInlineName || "").trim();
     if (!v) return;
-    addCourse(v, activeFolderId || ROOT_MY_LIFE_ID);
+    addCourse(v, overrideFolderId !== undefined ? overrideFolderId : (activeFolderId || ROOT_MY_LIFE_ID), pageId);
     setNewCourseInlineName("");
   };
 
