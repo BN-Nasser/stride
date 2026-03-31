@@ -3,6 +3,12 @@ const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
 
+app.on('web-contents-created', (e, webContents) => {
+  webContents.on('console-message', (e, level, message, line, sourceId) => {
+    console.log(`[Renderer] ${message}`);
+  });
+});
+
 const DIST_DIR = path.join(__dirname, "..", "dist");
 const DIST_INDEX = path.join(DIST_DIR, "index.html");
 const PRELOAD_PATH = path.join(__dirname, "preload.cjs");
@@ -38,10 +44,20 @@ function startLocalServer() {
         res.end("Not found");
       }
     });
-    // Listen on random port on localhost
-    server.listen(0, "127.0.0.1", () => {
+
+    // Use a fixed port so localStorage and Firebase Auth (IndexedDB) are preserved across restarts!
+    const FIXED_PORT = 49174;
+    server.listen(FIXED_PORT, "127.0.0.1", () => {
       localServer = server;
       resolve(`http://127.0.0.1:${server.address().port}`);
+    }).on('error', (e) => {
+      if (e.code === 'EADDRINUSE') {
+        // Fallback to random if fixed is taken, though user might lose session temporarily
+        server.listen(0, "127.0.0.1", () => {
+          localServer = server;
+          resolve(`http://127.0.0.1:${server.address().port}`);
+        });
+      }
     });
   });
 }
@@ -77,9 +93,16 @@ function createMainWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.includes('accounts.google.com') || url.includes('firebaseapp.com')) {
+    if (
+      url.includes('accounts.google.com') ||
+      url.includes('firebaseapp.com') ||
+      url === 'about:blank' ||
+      url.startsWith('http://localhost') ||
+      url.startsWith('http://127.0.0.1')
+    ) {
       return { action: "allow" };
     }
+    // External links open in default browser
     shell.openExternal(url);
     return { action: "deny" };
   });

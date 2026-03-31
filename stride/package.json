@@ -8,6 +8,7 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
+    "start": "npm run desktop:dev",
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
@@ -51,6 +52,7 @@
     "d3": "^7.9.0",
     "firebase": "^11.10.0",
     "html2pdf.js": "^0.14.0",
+    "marked": "^13.0.3",
     "quill-image-drop-and-paste": "^2.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

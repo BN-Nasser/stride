@@ -12,7 +12,7 @@ button{transition:transform 0.15s cubic-bezier(.4,0,.2,1), opacity 0.15s, backgr
 button:active{transform:scale(0.95);opacity:0.8;transition:none}
 
 /* Interactive Input Tuning */
-input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-shadow 0.2s;-webkit-appearance:none;font-size:16px!important}
+input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-shadow 0.2s;-webkit-appearance:none;appearance:none;font-size:16px!important}
 
 /* Fluid Mobile System */
 :root {
@@ -68,3 +68,150 @@ input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-s
   0% { transform: translateX(-50%) scale(0.9); opacity: 0; }
   100% { transform: translateX(-50%) scale(1); opacity: 1; }
 }
+
+/* --- Quill Editor: Normalize formatting & Fix Dark Mode --- */
+.ql-editor {
+  font-family: 'Inter', 'Segoe UI', 'SF Pro Display', -apple-system, system-ui, sans-serif !important;
+  font-size: 15px !important;
+  line-height: 1.8 !important;
+  color: inherit !important;
+  /* Don't force text-align here — let each block element auto-detect via unicode-bidi: plaintext */
+}
+
+/* Strip only margins/paddings that might have leaked in from past pastes, allow fonts/sizes */
+/* The !important overrides for font, size, color were removed to allow Quill inline styles to work */
+
+.ql-editor p { margin-bottom: 0.7em !important; }
+
+/* Force correct sizes for headers */
+.ql-editor h1 { font-size: 2em !important; margin-bottom: 0.5em !important; font-weight: 700 !important; }
+.ql-editor h2 { font-size: 1.5em !important; margin-bottom: 0.5em !important; font-weight: 600 !important; }
+.ql-editor h3 { font-size: 1.17em !important; margin-bottom: 0.5em !important; font-weight: 600 !important; }
+
+/* Ensure images inside notes scroll with content */
+.ql-editor img {
+  position: static !important;
+  max-width: 100% !important;
+  height: auto !important;
+  display: block !important;
+  margin: 12px auto !important;
+  border-radius: 6px !important;
+}
+
+/* CRITICAL: Disable Quill's internal scroll — let the PARENT wrapper handle scrolling
+   so that ResizableImage overlays (position:absolute) scroll with the content */
+.notes-editor-wrap .ql-container.ql-snow {
+  overflow: visible !important;
+  border: none !important;
+}
+.notes-editor-wrap .ql-editor {
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 300px !important;
+}
+
+/* 🚨 FIX: "White Rectangle" issue (Quill snow theme defaults for code block & pre) */
+.ql-editor pre.ql-syntax,
+.ql-editor pre,
+.ql-editor code {
+  background-color: rgba(128, 128, 128, 0.1) !important; /* Subtle dark/light agnostic background */
+  color: inherit !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(128, 128, 128, 0.2) !important;
+  padding: 2px 6px !important;
+  font-family: monospace !important;
+}
+
+.ql-editor pre {
+  padding: 12px !important;
+  overflow-x: auto !important;
+}
+
+/* FIX: Blockquotes */
+.ql-editor blockquote {
+  border-left: none !important;
+  border-right: none !important;
+  border-inline-start: 4px solid rgba(128, 128, 128, 0.4) !important;
+  background-color: rgba(128, 128, 128, 0.05) !important;
+  margin: 0 0 1em 0 !important;
+  padding: 10px 16px !important;
+  font-style: italic !important;
+  border-radius: 4px !important;
+}
+
+/* FIX: Links */
+.ql-editor a {
+  text-decoration: underline !important;
+  color: #3b82f6 !important; /* A safe blue */
+}
+
+/* FIX: Lists formatting and padding dynamically for BIDI */
+.ql-editor ul, .ql-editor ol {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-inline-start: 1.5em !important;
+  margin-bottom: 1em !important;
+}
+
+/* Bullet Point Bidi Alignment override */
+.ql-editor li::before {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  margin-inline-start: -1.5em !important;
+  margin-inline-end: 0.3em !important;
+}
+.ql-editor li {
+  margin-bottom: 0.3em !important;
+}
+
+/* Basic direction settings based on the wrapper's native dir attribute */
+.notes-editor-wrap[dir="rtl"] .ql-editor {
+  direction: rtl;
+  text-align: right;
+}
+.notes-editor-wrap[dir="ltr"] .ql-editor {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Ensure user's manual alignment choices (buttons in toolbar) are respected */
+.notes-editor-wrap.notes-editor-wrap .ql-editor .ql-align-center { text-align: center !important; }
+.notes-editor-wrap.notes-editor-wrap .ql-editor .ql-align-right { text-align: right !important; }
+.notes-editor-wrap.notes-editor-wrap .ql-editor .ql-align-left { text-align: left !important; }
+.notes-editor-wrap.notes-editor-wrap .ql-editor .ql-align-justify { text-align: justify !important; }
+
+/* Let Quill's explicit direction buttons still work if the user clicks them */
+.ql-editor .ql-direction-rtl { direction: rtl !important; text-align: right !important; unicode-bidi: embed !important; }
+.ql-editor .ql-direction-ltr { direction: ltr !important; text-align: left !important; unicode-bidi: embed !important; }
+
+/* Custom Quill Fonts & Sizes */
+.ql-snow .ql-picker.ql-font { width: 130px; }
+.ql-snow .ql-picker.ql-size { width: 70px; }
+
+/* Font labels */
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="arial"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="arial"]::before { content: 'Arial'; font-family: 'Arial', sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="cairo"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="cairo"]::before { content: 'Cairo'; font-family: 'Cairo', sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="tajawal"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="tajawal"]::before { content: 'Tajawal'; font-family: 'Tajawal', sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="almarai"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="almarai"]::before { content: 'Almarai'; font-family: 'Almarai', sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="courier"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="courier"]::before { content: 'Courier New'; font-family: 'Courier New', Courier, monospace; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="garamond"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="garamond"]::before { content: 'Garamond'; font-family: Garamond, serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="georgia"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="georgia"]::before { content: 'Georgia'; font-family: Georgia, serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="tahoma"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="tahoma"]::before { content: 'Tahoma'; font-family: Tahoma, sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="times"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="times"]::before { content: 'Times New'; font-family: 'Times New Roman', Times, serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="trebuchet"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="trebuchet"]::before { content: 'Trebuchet'; font-family: 'Trebuchet MS', sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label[data-value="verdana"]::before, .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="verdana"]::before { content: 'Verdana'; font-family: Verdana, sans-serif; }
+.ql-snow .ql-picker.ql-font .ql-picker-label:not([data-value])::before, .ql-snow .ql-picker.ql-font .ql-picker-item:not([data-value])::before { content: 'System Font'; }
+
+/* Size labels */
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="10px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="10px"]::before { content: '10'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="12px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="12px"]::before { content: '12'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="14px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="14px"]::before { content: '14'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="16px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="16px"]::before { content: '16'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="18px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="18px"]::before { content: '18'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="20px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="20px"]::before { content: '20'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="24px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="24px"]::before { content: '24'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="30px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="30px"]::before { content: '30'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="36px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="36px"]::before { content: '36'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="48px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="48px"]::before { content: '48'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="64px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="64px"]::before { content: '64'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label:not([data-value])::before, .ql-snow .ql-picker.ql-size .ql-picker-item:not([data-value])::before { content: 'Normal'; }

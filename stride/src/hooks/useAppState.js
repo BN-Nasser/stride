@@ -444,10 +444,8 @@ export function useAppState({
     { id: "today", label: t.today, ik: "tab_today" },
     { id: "tasks", label: t.tasks, ik: "tab_tasks" },
     { id: "habits", label: t.habits, ik: "tab_habits" },
-    { id: "courses", label: settings.lang === "ar" ? "كورسات" : "Courses", ik: "tab_courses" },
     { id: "notes", label: t.notes, ik: "tab_notes" },
     { id: "stats", label: t.stats, ik: "tab_stats" },
-    { id: "graph", label: t.graph, ik: "tab_graph" },
     { id: "settings", label: t.settings, ik: "tab_settings" },
     { id: "more", label: settings.lang === "ar" ? "المزيد" : "More", ik: "tab_graph" },
   ];
@@ -461,8 +459,8 @@ export function useAppState({
     return finalOrder;
   };
 
-  const bottomFallback = ["today", "tasks", "habits", "courses", "settings", "more", "notes", "stats", "graph"];
-  const sideFallback = ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings", "more"];
+  const bottomFallback = ["today", "tasks", "habits", "settings", "more", "notes", "stats"];
+  const sideFallback = ["today", "tasks", "habits", "notes", "stats", "settings", "more"];
   const bottomNavOrder = normalizeOrder(settings.bottomNavOrder, bottomFallback);
   const sideNavOrder = normalizeOrder(settings.sideNavOrder, sideFallback);
   const normalizeVisible = (visible, order, fallback) => {
@@ -472,7 +470,7 @@ export function useAppState({
     return fallback.filter(id => order.includes(id));
   };
   const bottomNavVisible = normalizeVisible(settings.bottomNavVisible, bottomNavOrder, ["today", "tasks", "habits", "settings", "more"]);
-  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "notes", "stats", "graph", "settings"]);
+  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "notes", "stats", "settings"]);
   const sideNavPosition = settings.sideNavPosition === "right" ? "right" : "left";
 
   const RAIL_CATALOG = [
@@ -507,7 +505,7 @@ export function useAppState({
     .filter(id => sideNavVisible.includes(id))
     .map(id => NAV_CATALOG.find(item => item.id === id))
     .filter(Boolean);
-  const MORE_TABS = ["graph", "notes", "stats"];
+  const MORE_TABS = ["notes", "stats"];
 
   const todayH = habits[TODAY] || {};
   const focusDayHabits = habits[todayFocusDate] || {};
@@ -888,25 +886,28 @@ export function useAppState({
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
     .slice(0, 5);
 
-  const syncPayload = useMemo(
-    () => ({
-      settings,
-      icons,
-      iconLibrary,
-      courseDefs,
-      habitDefs,
-      folders,
-      tasks,
-      graphSettings,
-      progress,
-      subProg,
-      habits,
-      habHist,
-      notes,
-      recStart,
-    }),
-    [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart]
-  );
+  const syncPayload = useMemo(() => {
+    try {
+      return JSON.parse(JSON.stringify({
+        settings,
+        icons,
+        iconLibrary,
+        courseDefs,
+        habitDefs,
+        folders,
+        tasks,
+        graphSettings,
+        progress,
+        subProg,
+        habits,
+        habHist,
+        notes,
+        recStart,
+      }));
+    } catch {
+      return {};
+    }
+  }, [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart]);
 
   const cloudSetters = useMemo(
     () => ({

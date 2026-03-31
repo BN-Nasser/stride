@@ -253,7 +253,6 @@ export const MainContent = (P) => {
           {tab === "more" && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
               {[
-                { id: "graph", title: t.graph, desc: settings.lang === "ar" ? "نظرة بصرية شاملة" : "Visual progress map", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="graph" size={20} icons={icons} /> : icons.tab_graph },
                 { id: "notes", title: t.notes, desc: settings.lang === "ar" ? "ملاحظات وأفكار" : "Notes and ideas", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="notes" size={20} icons={icons} /> : icons.tab_notes },
                 { id: "stats", title: t.stats, desc: settings.lang === "ar" ? "تحليلات الأداء" : "Performance analytics", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="stats" size={20} icons={icons} /> : icons.tab_stats },
               ].map(item => (

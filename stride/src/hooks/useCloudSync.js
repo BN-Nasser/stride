@@ -97,8 +97,9 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
                        remoteHash === lastWrittenHashRef.current;
         const withinGrace = (Date.now() - lastLocalWriteTimeRef.current) < ECHO_SUPPRESS_MS;
 
-        if (isEcho || (withinGrace && remoteHash === lastRemoteHashRef.current)) {
-          // Snapshot echo after local write — just align hashes, no state update
+        if (isEcho || withinGrace) {
+          // Snapshot echo after local write, or within grace period of a local change
+          // — just align hashes, no state update
           lastRemoteHashRef.current = remoteHash;
           // Clean up this hash from the set now that we've seen its echo
           recentWriteHashesRef.current.delete(remoteHash);
@@ -135,6 +136,8 @@ function useCloudSync({ user, ready, enabled, payload, setters }) {
 
     setStatus("saving");
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    // Mark local change time IMMEDIATELY so echo suppression covers the debounce window
+    lastLocalWriteTimeRef.current = Date.now();
 
     saveTimerRef.current = setTimeout(async () => {
       const pendingHash = payloadHash;

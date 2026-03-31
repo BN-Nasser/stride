@@ -1,0 +1,1 @@
+{"name":"STRIDE Productivity App","short_name":"STRIDE","description":"Professionally manage your tasks and notes","start_url":"./","display":"standalone","background_color":"#080b14","theme_color":"#0d1525","lang":"en","scope":"./","icons":[{"src":"icon.svg","sizes":"192x192 512x512","type":"image/svg+xml","purpose":"any maskable"}]}
