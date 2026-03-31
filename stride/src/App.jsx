@@ -15,6 +15,7 @@ import { useAppContext } from "./hooks/useAppContext";
 import { useHabitNotifications } from "./hooks/useHabitNotifications";
 import { AppFolderTree, AppTaskCtxMenu, AppCourseCtxMenu, AppSessionCtxMenu, AppSelectionPanel, AppCourseCard } from "./components/AppUIParts";
 import { FloatingActionButton } from "./components/FloatingActionButton";
+import { TitleBar } from "./components/common/TitleBar";
 
 export default function App() {
   const ctx = useAppContext();
@@ -65,8 +66,11 @@ export default function App() {
 
 
   return (
-    <div dir={isRTL ? "rtl" : "ltr"} style={{ minHeight: "100vh", background: cs.bg, color: cs.text, fontFamily: fontStyle, paddingBottom: 70, position: "relative" }}>
-      <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
+    <div dir={isRTL ? "rtl" : "ltr"} style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
+      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} appIconBtnBase={appIconBtnBase} />
+      
+      <div style={{ flex: 1, position: "relative", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: 70 }}>
+        <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
 
       <RailNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setSettingsPreferredTab={ctx.setSettingsPreferredTab}
@@ -202,6 +206,7 @@ export default function App() {
           iconLibrary={iconLibrary}
         />
       )}
+      </div>
     </div>
   );
 }

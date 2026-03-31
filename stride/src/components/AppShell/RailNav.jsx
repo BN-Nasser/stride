@@ -28,7 +28,7 @@ export const RailNav = ({
   if (isMobile) return null;
 
   return (
-    <div style={{ position: "fixed", [sideNavPosition]: 0, top: 0, bottom: 0, width: 62, background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 5px", gap: 10, paddingTop: 10 }}>
+    <div style={{ position: "fixed", [sideNavPosition]: 0, top: 0, bottom: 0, width: 62, background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 5px", gap: 10, paddingTop: 42 }}>
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
         title={settings.lang === "ar" ? "إعدادات الحساب" : "Account settings"}

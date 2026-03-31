@@ -159,7 +159,7 @@ export const MainContent = (P) => {
           </div>
         )}
 
-        <div style={{ padding: "0 4px" }}>
+        <div style={{ padding: "0 4px", marginTop: 0 }}>
           {tab === "today" && (
             <TodayView
               gentleTaskNotice={gentleTaskNotice}

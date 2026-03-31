@@ -39,14 +39,14 @@ export function TodayView({
         const coursesFolderId = (folders || []).find(f => ["OOP Python", "Mini RAG", "Gen AI"].some(n => (folders || []).some(ch => ch.name === n && ch.parentId === f.id)))?.id;
         const chaptersDone = coursesFolderId ? (() => { const scope = collectFolderScopeIds(coursesFolderId); return (tasks || []).filter(t => t.done && t.completedOn === todayFocusDate && scope && scope.has(t.folderId)).length; })() : 0;
         return (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: isMobile ? "10px 14px" : "7px 12px", marginBottom: 4, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: isMobile ? "10px 14px" : "7px 12px", marginBottom: 2, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, flexWrap: "wrap" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />{todayHabDone}/{todayHabTotal} {isAr ? "عادات" : "habits"}</span>
             <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: accent, display: "inline-block" }} />{todayTskDone}/{todayTskTotal} {isAr ? "مهام" : "tasks"}</span>
             {chaptersDone > 0 && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f59e0b", display: "inline-block" }} />{chaptersDone} {isAr ? "فصول" : "chapters"}</span>}
           </div>
         );
       })()}
-      <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px", marginBottom: 4 }}>
+      <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px", marginBottom: 2 }}>
         <button onClick={() => setTodayOpen(p => ({ ...p, timeline: !p.timeline }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
             <span>{t.today}</span>
@@ -219,7 +219,7 @@ export function TodayView({
         </>}
       </div>
 
-      <button onClick={() => setTodayOpen(p => ({ ...p, study: !p.study }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: 17, marginBottom: 4, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 7 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg> {isAr ? "مهام بخطوات" : "Task Steps"}</span> <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, color: cs.muted }}>{todayOpen.study ? "▴" : "▾"}</span></button>
+      <button onClick={() => setTodayOpen(p => ({ ...p, study: !p.study }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: 17, marginBottom: 2, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 7 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg> {isAr ? "مهام بخطوات" : "Task Steps"}</span> <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, color: cs.muted }}>{todayOpen.study ? "▴" : "▾"}</span></button>
       {todayOpen.study && (
         <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
           {!todaySubtaskTasks.length && (
@@ -280,7 +280,7 @@ export function TodayView({
         </div>
       )}
       {visibleCoursesForFolder.filter(c => !c.locked).length > 0 && (
-        <div style={{ background: cs.card, borderRadius: 14, padding: "13px", marginBottom: 4, border: `1px solid ${cs.border}` }}>
+        <div style={{ background: cs.card, borderRadius: 14, padding: "13px", marginBottom: 2, border: `1px solid ${cs.border}` }}>
           <button onClick={() => setTodayOpen(p => ({ ...p, courses: p.courses !== false ? false : true }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: 17, marginBottom: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 7 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg> {isAr ? "كورسات نشطة" : "Active Courses"}</span>
             <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{visibleCoursesForFolder.filter(c => !c.locked).length} {todayOpen.courses !== false ? "▴" : "▾"}</span>

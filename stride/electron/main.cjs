@@ -9,168 +9,220 @@ app.on('web-contents-created', (e, webContents) => {
   });
 });
 
-const DIST_DIR = path.join(__dirname, "..", "dist");
-const DIST_INDEX = path.join(DIST_DIR, "index.html");
-const PRELOAD_PATH = path.join(__dirname, "preload.cjs");
+const gotTheLock = app.requestSingleInstanceLock();
 
-let tray = null;
-let mainWindow = null;
-let localServer = null;
-
-// MIME types for the local file server
-const MIME_TYPES = {
-  ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
-  ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
-  ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff": "font/woff",
-  ".woff2": "font/woff2", ".ttf": "font/ttf", ".webp": "image/webp",
-  ".webm": "video/webm", ".mp3": "audio/mpeg", ".mp4": "video/mp4",
-  ".webmanifest": "application/manifest+json",
-};
-
-function startLocalServer() {
-  return new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      let filePath = path.join(DIST_DIR, req.url === "/" ? "index.html" : req.url.split("?")[0]);
-      // SPA fallback: if file doesn't exist, serve index.html
-      if (!fs.existsSync(filePath)) filePath = DIST_INDEX;
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] || "application/octet-stream";
-      try {
-        const data = fs.readFileSync(filePath);
-        res.writeHead(200, { "Content-Type": contentType });
-        res.end(data);
-      } catch {
-        res.writeHead(404);
-        res.end("Not found");
-      }
-    });
-
-    // Use a fixed port so localStorage and Firebase Auth (IndexedDB) are preserved across restarts!
-    const FIXED_PORT = 49174;
-    server.listen(FIXED_PORT, "127.0.0.1", () => {
-      localServer = server;
-      resolve(`http://127.0.0.1:${server.address().port}`);
-    }).on('error', (e) => {
-      if (e.code === 'EADDRINUSE') {
-        // Fallback to random if fixed is taken, though user might lose session temporarily
-        server.listen(0, "127.0.0.1", () => {
-          localServer = server;
-          resolve(`http://127.0.0.1:${server.address().port}`);
-        });
-      }
-    });
-  });
-}
-
-function resolveStartUrl() {
-  const devUrl = process.env.STRIDE_DEV_URL || "http://127.0.0.1:5173";
-  if (!app.isPackaged && process.env.STRIDE_DEV_URL) return { kind: "url", value: devUrl };
-  if (!app.isPackaged && !fs.existsSync(DIST_INDEX)) return { kind: "url", value: devUrl };
-  if (fs.existsSync(DIST_INDEX)) return { kind: "serve", value: null };
-  return null;
-}
-
-function createMainWindow() {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 980,
-    minHeight: 640,
-    backgroundColor: "#080b14",
-    autoHideMenuBar: true,
-    show: false,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: false,
-      preload: PRELOAD_PATH,
-    },
-  });
-
-  mainWindow = win;
-  win.once("ready-to-show", () => {
-    win.show();
-  });
-
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (
-      url.includes('accounts.google.com') ||
-      url.includes('firebaseapp.com') ||
-      url === 'about:blank' ||
-      url.startsWith('http://localhost') ||
-      url.startsWith('http://127.0.0.1')
-    ) {
-      return { action: "allow" };
+if (!gotTheLock) {
+  app.quit();
+} else {
+  // --- SINGLE INSTANCE SUCCESS --- (Only runs for the master instance)
+  app.setAppUserModelId('Stride');
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      if (!mainWindow.isVisible()) mainWindow.show();
+      mainWindow.focus();
     }
-    // External links open in default browser
-    shell.openExternal(url);
-    return { action: "deny" };
   });
 
-  const target = resolveStartUrl();
-  if (!target) {
-    dialog.showErrorBox("Startup Error", "No app bundle found. Run: npm run build");
-    app.quit();
-    return;
+  const DIST_DIR = path.join(__dirname, "..", "dist");
+  const DIST_INDEX = path.join(DIST_DIR, "index.html");
+  const PRELOAD_PATH = path.join(__dirname, "preload.cjs");
+
+  // Path for Linux Tray icon (Workaround for ASAR/AppIndicator issues)
+  const LINUX_TRAY_PATH = path.join(app.getPath('userData'), "stride_tray.png");
+  const STATIC_PNG_PATH = path.join(__dirname, 'assets', 'icon.png');
+  // High-fidelity Stairs icon fallback (PNG 22x22)
+  const STAIRS_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAYAAADEtGw7AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAJTSURBVHgB7VRLaxNRFP7mzkwnmTeNaNpYm6baatW0pS606kJxIbhREf8At+78A7p0I7pSXLpUBN0I6saFC90IunGhaAt9pW36SJvYxDzunY8zez7ujaZpY8NoC09yyZ055/vO+Zp7L0H/q2/VbT6T6fI6/Xm7u+vq40Gg1lfn6ejo+P6ezsjIQQ9Ho9Ojg4oMfHR7q9vaXV1VVaWVmhi4sLUqlU0vX19eL09PTh4OCgC980O9XW19d3u93uUqlUEm9vb/T8/Ezdblf0+/00OztLk5OTNDY2Rvl8XkwkEoyPZf7e3h69vLzQy8sLNRqN2NnZmdfv9zf6G8/3YOfn5y9ardZ9vV4XX7xer9NoNMTKygrDMERmsYyxGGPIMYZiNpsVp6en6eDggG9uburJZPIvC77+C/Z4PM/Ozs5is9mUnp6exIuLC2q1WtRoNCgej9PY2Bjl83mRscXpdFosFApULBam9fV1fnt7m5fL5Y8k+PL9/f3Xer0uNZtNamhokPr9PsXjcSoWi6JarYpCoSDyhXwhX+j9fp/u7+9FEAiK49v2I78TInV7vd7tarX67+vrK72vruj0uZbJby+bxYKBSEfCFfyBf6T6fTokAIiqCH8D8A8O3z+fzvfD4fXFtb86+trTEmBkmXl5diPr9XZ2dnaXV1lbE8iHq9LrAnuL+/F79+I0R7PB7fH5P7Y3Z/vB9zeuG0149p0P7m5sC0Y/owbX/849NPr6LntX5jXqN5jR79/NNDL4v0F5f56/9S/QeG6Tf2R9j/0AAAAABJRU5ErkJggg==";
+
+  let tray = null;
+  let mainWindow = null;
+  let localServer = null;
+
+  // MIME types for the local file server
+  const MIME_TYPES = {
+    ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
+    ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
+    ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff": "font/woff",
+    ".woff2": "font/woff2", ".ttf": "font/ttf", ".webp": "image/webp",
+    ".webm": "video/webm", ".mp3": "audio/mpeg", ".mp4": "video/mp4",
+    ".webmanifest": "application/manifest+json",
+  };
+
+  function startLocalServer() {
+    return new Promise((resolve) => {
+      const server = http.createServer((req, res) => {
+        let filePath = path.join(DIST_DIR, req.url === "/" ? "index.html" : req.url.split("?")[0]);
+        if (!fs.existsSync(filePath)) filePath = DIST_INDEX;
+        const ext = path.extname(filePath).toLowerCase();
+        const contentType = MIME_TYPES[ext] || "application/octet-stream";
+        try {
+          const data = fs.readFileSync(filePath);
+          res.writeHead(200, { "Content-Type": contentType });
+          res.end(data);
+        } catch {
+          res.writeHead(404);
+          res.end("Not found");
+        }
+      });
+
+      const FIXED_PORT = 49174;
+      server.listen(FIXED_PORT, "127.0.0.1", () => {
+        localServer = server;
+        resolve(`http://127.0.0.1:${server.address().port}`);
+      }).on('error', (e) => {
+        if (e.code === 'EADDRINUSE') {
+          server.listen(0, "127.0.0.1", () => {
+            localServer = server;
+            resolve(`http://127.0.0.1:${server.address().port}`);
+          });
+        }
+      });
+    });
   }
 
-  if (target.kind === "url") {
-    win.loadURL(target.value).catch((err) => {
-      dialog.showErrorBox("Desktop Startup Error", String(err?.message || err));
-      app.quit();
-    });
-    return;
+  function resolveStartUrl() {
+    const devUrl = process.env.STRIDE_DEV_URL || "http://127.0.0.1:5173";
+    if (!app.isPackaged && process.env.STRIDE_DEV_URL) return { kind: "url", value: devUrl };
+    if (!app.isPackaged && !fs.existsSync(DIST_INDEX)) return { kind: "url", value: devUrl };
+    if (fs.existsSync(DIST_INDEX)) return { kind: "serve", value: null };
+    return null;
   }
 
-  // Serve dist via local HTTP server so Firebase Auth works (needs http:// origin)
-  startLocalServer().then((localUrl) => {
-    win.loadURL(localUrl).catch((err) => {
-      dialog.showErrorBox("Desktop Startup Error", String(err?.message || err));
-      app.quit();
+  function createMainWindow() {
+    const win = new BrowserWindow({
+      width: 1280,
+      height: 840,
+      minWidth: 980,
+      minHeight: 640,
+      backgroundColor: "#080b14",
+      autoHideMenuBar: true,
+      frame: false,
+      show: false,
+      icon: path.join(__dirname, 'assets', 'icon.svg'),
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        preload: PRELOAD_PATH,
+      },
     });
+
+    mainWindow = win;
+
+    win.on('maximize', () => win.webContents.send('window-maximized-change', true));
+    win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
+
+    win.on('close', (e) => {
+      if (!app.isQuiting) {
+        e.preventDefault();
+        win.hide();
+      }
+      return false;
+    });
+
+    win.once("ready-to-show", () => {
+      win.show();
+    });
+
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (url.includes('accounts.google.com') || url.includes('firebaseapp.com') || url === 'about:blank' || url.startsWith('http://127.0.0.1')) {
+        return { action: "allow" };
+      }
+      shell.openExternal(url);
+      return { action: "deny" };
+    });
+
+    const target = resolveStartUrl();
+    if (!target) {
+      dialog.showErrorBox("Startup Error", "No app bundle found.");
+      app.quit();
+      return;
+    }
+
+    if (target.kind === "url") {
+      win.loadURL(target.value).catch(err => {
+        console.error("Load Error:", err);
+        app.quit();
+      });
+    } else {
+      startLocalServer().then((localUrl) => {
+        win.loadURL(localUrl).catch(err => {
+          console.error("Load Error:", err);
+          app.quit();
+        });
+      });
+    }
+  }
+
+  ipcMain.handle("get-desktop-sources", async (event, opts) => {
+    return await desktopCapturer.getSources(opts);
   });
+
+  ipcMain.on("window:minimize", () => { if (mainWindow) mainWindow.minimize(); });
+  ipcMain.on("window:toggleMaximize", () => {
+    if (mainWindow) {
+      if (mainWindow.isMaximized()) mainWindow.unmaximize();
+      else mainWindow.maximize();
+    }
+  });
+  ipcMain.on("window:close", () => { if (mainWindow) mainWindow.hide(); });
+  ipcMain.on("app:quit", () => { app.isQuiting = true; app.quit(); });
+
+  ipcMain.on("update-recording-status", (event, isRecording) => {
+    if (tray && !tray.isDestroyed()) {
+      try {
+        const recIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iI2Y1NTc2YyIvPjwvc3ZnPg==');
+        let trayImage;
+        if (fs.existsSync(STATIC_PNG_PATH)) {
+          trayImage = nativeImage.createFromPath(STATIC_PNG_PATH);
+        } else {
+          trayImage = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+        }
+        tray.setImage(isRecording ? recIcon : trayImage);
+      } catch (e) {
+        console.error("Tray Update Error:", e);
+      }
+    }
+  });
+
+  app.whenReady().then(() => {
+    try {
+      let trayImage;
+      if (fs.existsSync(STATIC_PNG_PATH)) {
+        trayImage = nativeImage.createFromPath(STATIC_PNG_PATH);
+      } else {
+        trayImage = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+      }
+      
+      tray = new Tray(trayImage);
+      
+      const contextMenu = Menu.buildFromTemplate([
+        { label: "Stride Notes (v1.0.3)", enabled: false },
+        { type: "separator" },
+        { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
+        { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
+      ]);
+      tray.setContextMenu(contextMenu);
+      tray.setToolTip("Stride Notes");
+      
+      tray.on('click', () => {
+        if (mainWindow) {
+          if (mainWindow.isVisible()) mainWindow.hide();
+          else { mainWindow.show(); mainWindow.focus(); }
+        }
+      });
+    } catch (err) {
+      console.error("Tray Setup Error:", err);
+      // Failsafe with Data URL
+      try {
+        const fallbackImg = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+        tray = new Tray(fallbackImg);
+        tray.setToolTip("Stride Notes (Failsafe)");
+      } catch (e2) {}
+    }
+
+    createMainWindow();
+  });
+
+  app.on("window-all-closed", () => { /* Stay in tray */ });
 }
-
-ipcMain.handle("get-desktop-sources", async (event, opts) => {
-  return await desktopCapturer.getSources(opts);
-});
-
-ipcMain.on("update-recording-status", (event, isRecording) => {
-  if (tray) {
-    const idleIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iIzAwZDJmZiIvPjwvc3ZnPg==');
-    const recIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iI2Y1NTc2YyIvPjwvc3ZnPg==');
-
-    tray.setImage(isRecording ? recIcon : idleIcon);
-    const contextMenu = Menu.buildFromTemplate([
-      { label: `Status: ${isRecording ? "🔴 Recording..." : "⚪ Idle"}`, enabled: false },
-      { type: "separator" },
-      { label: "Show App", click: () => mainWindow.show() },
-      { label: "Quit", click: () => app.quit() }
-    ]);
-    tray.setContextMenu(contextMenu);
-    tray.setToolTip(`Stride Notes - ${isRecording ? "Recording" : "Idle"}`);
-  }
-});
-
-app.whenReady().then(() => {
-  // Use a visible SVG icon for the tray (Teal/Idle)
-  const icon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iIzAwZDJmZiIvPjwvc3ZnPg==');
-  tray = new Tray(icon);
-  const contextMenu = Menu.buildFromTemplate([
-    { label: "Stride Notes", enabled: false },
-    { type: "separator" },
-    { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
-    { label: "Quit", click: () => { app.quit(); } }
-  ]);
-  tray.setContextMenu(contextMenu);
-  tray.setToolTip("Stride Notes - Idle");
-
-  createMainWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
-  });
-});
-
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
