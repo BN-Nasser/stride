@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import html2pdf from "html2pdf.js";
 import { marked } from "marked";
-import "react-quill/dist/quill.snow.css";
+import "react-quill-new/dist/quill.snow.css";
 
 // Imports from new module structure
 import { ROOT_NOTES_FOLDER_ID, EMOJI_LIST, NOTE_COLORS } from "./notes/constants.js";
@@ -656,11 +656,43 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         /* Rich Markdown Rendering in Editor */
         .ql-editor h1 { font-size: 1.8em; font-weight: 800; margin: 20px 0 12px; color: ${accent}; border-bottom: 2px solid ${accent}33; padding-bottom: 8px; }
         .ql-editor h2 { font-size: 1.45em; font-weight: 700; margin: 18px 0 10px; color: #e2e8f0; }
-        .ql-editor h3 { font-size: 1.2em; font-weight: 600; margin: 14px 0 8px; color: #cbd5e1; }
-        .ql-editor h4 { font-size: 1.05em; font-weight: 600; margin: 12px 0 6px; color: #94a3b8; }
-        .ql-editor strong, .ql-editor b { font-weight: 700; color: #f1f5f9; }
-        .ql-editor em, .ql-editor i { font-style: italic; color: #cbd5e1; }
-        .ql-editor ul { margin: 8px 0; padding-left: 0; padding-inline-start: 24px; }
+        .ql-editor h3 { font-size: 1.25em; font-weight: 600; margin: 16px 0 8px; color: #cbd5e1; }
+        .ql-editor p { margin: 8px 0; line-height: 1.7; }
+        .ql-editor blockquote { border-left: 4px solid ${accent}; padding-left: 16px; color: #94a3b8; font-style: italic; margin: 16px 0; }
+        .ql-editor ul, .ql-editor ol { padding-left: 24px; margin: 8px 0; }
+        .ql-editor li { margin: 4px 0; }
+        .ql-editor a { color: ${accent}; text-decoration: underline; text-underline-offset: 2px; }
+        
+        /* Table Styles (Quill 2.0 Native - GitHub Like) */
+        .ql-editor .ql-table-container { margin: 16px 0; overflow-x: auto; background: rgba(255,255,255,0.01); border-radius: 8px; border: 1px solid #334155; position: relative; }
+        .ql-editor table { border-collapse: collapse; width: 100%; border: none !important; table-layout: fixed; }
+        .ql-editor table td, .ql-editor table th { border: 1px solid #334155 !important; padding: 10px 14px; min-width: 40px; color: ${bg.text}; font-size: 14px; transition: background 0.2s; vertical-align: top; position: relative; }
+        .ql-editor table th { background: rgba(255,255,255,0.04); font-weight: 700; text-align: left; }
+        .ql-editor table tr:nth-child(even) { background: rgba(255,255,255,0.015); }
+        .ql-editor table tr:hover td { background: rgba(255,255,255,0.03); }
+        
+        /* Resize & Drag cursors */
+        .ql-editor .ql-table-container:hover { border-color: ${accent}99; }
+        .ql-editor table td:hover { cursor: text; }
+        .ql-editor table td::after { content: ''; position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; cursor: col-resize; z-index: 10; }
+        .ql-editor table td:hover::after { background: ${accent}44; }
+        
+        /* Neon Settings Gear */
+        .royal-gear-icon { background: #fbbf24 !important; color: #000 !important; border: 2px solid #fff !important; box-shadow: 0 0 15px #fbbf24; animation: gear-pulse 2s infinite; }
+        @keyframes gear-pulse { 0% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.1) rotate(45deg); box-shadow: 0 0 25px #fbbf24; } 100% { transform: scale(1) rotate(0deg); } }
+        
+        /* Table Resize Corner Handle */
+        .royal-table-resizer { width: 12px; height: 12px; background: #3b82f6; border: 2px solid #fff; border-radius: 2px; position: absolute; bottom: -6px; right: -6px; cursor: nwse-resize; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.5); visibility: hidden; }
+        .ql-table-container:hover .royal-table-resizer { visibility: visible; }
+        
+        /* Selection Highlight for Native Tables */
+        .ql-editor td.ql-selected, .ql-editor th.ql-selected { background: ${accent}22 !important; border: 1px solid ${accent} !important; }
+        
+        /* Editor RTL Fixes for Tables */
+        .is-rtl .ql-editor table { direction: rtl; }
+        .is-rtl .ql-editor table th { text-align: right; }
+
+
         .ql-editor ol { margin: 8px 0; padding-left: 0; padding-inline-start: 24px; }
         .ql-editor li { margin: 4px 0; line-height: 1.7; }
         .ql-editor li::marker { color: ${accent}; }

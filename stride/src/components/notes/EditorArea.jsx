@@ -1,14 +1,16 @@
 import React, { useMemo, useState, useEffect, useRef } from "react";
-import ReactQuill, { Quill } from "react-quill";
+import ReactQuill, { Quill } from "react-quill-new";
+import "react-quill-new/dist/quill.snow.css";
 import { GlassPanel, FolderIcon } from "./Shared.jsx";
 import { ResizableImage } from "../ResizableImage.jsx";
 import DrawingCanvas from "./DrawingCanvas.jsx";
 import { formatTime } from "./utils.js";
 
+// --- CORE TABLE REGISTRATION (v21 Final) ---
+// Modules are now registered in main.jsx via setupQuill()
+
 const FontAttributor = Quill.import('attributors/style/font');
 const SizeAttributor = Quill.import('attributors/style/size');
-
-// Make sure to import styles in the main component
 
 export default function EditorArea({
   activeNote, localContent, isRecording, recordingTime, showRecordingMenu, 
@@ -29,41 +31,376 @@ const PROFESSIONAL_COLORS = [
   "#5b0f00", "#660000", "#783f04", "#7f6000", "#274e13", "#0c343d", "#1c4587", "#073763", "#20124d", "#4c1130"
 ];
 
-  const modules = useMemo(() => ({
-    toolbar: [
-      [{ 'font': FontAttributor ? FontAttributor.whitelist : [] }, { 'size': SizeAttributor ? SizeAttributor.whitelist : [] }],
-      [{ 'header': [1, 2, 3, false] }],
-      ['bold', 'italic', 'underline', 'strike', 'code'],
-      [{ 'color': PROFESSIONAL_COLORS }, { 'background': PROFESSIONAL_COLORS }],
-      [{ 'list': 'ordered'}, { 'list': 'bullet' }, { 'list': 'check' }],
-      ['blockquote', 'code-block'],
-      [{ 'align': [] }, { 'direction': 'rtl' }],
-      ['link', 'image', 'video'],
-      ['clean']
-    ],
-    clipboard: {
-      matchVisual: false,
-    },
-    history: {
-      delay: 500,
-      maxStack: 500,
-      userOnly: true
-    },
+  // --- IMAGE & METADATA HANDLERS ---
+  const handleImageInsert = (blob) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const src = e.target.result;
+      const imgObj = {
+        id: `img_${Date.now()}`,
+        type: "image",
+        src,
+        x: 40, y: 40, width: 320, height: "auto"
+      };
+      updateStore(s => ({
+        ...s,
+        notes: s.notes.map(n => n.id === activeNote.id ? { ...n, images: [...(n.images || []), imgObj] } : n)
+      }));
+    };
+    reader.readAsDataURL(blob);
+  };
+
+  const editorModules = useMemo(() => ({
+    toolbar: "#notes-toolbar",
+    clipboard: { matchVisual: false },
+    table: true,
     keyboard: {
       bindings: {
-        customRedo: {
-          key: 'm',
-          shortKey: true,
+        'table-enter': {
+          key: 'Enter',
+          format: ['table-cell'],
           handler: function(range, context) {
-            this.quill.history.redo();
+            this.quill.insertText(range.index, '\n', 'user');
+            this.quill.setSelection(range.index + 1, 'silent');
             return false;
           }
         }
       }
-    }
-  }), [FontAttributor, SizeAttributor]);
+    },
+    imageDropAndPaste: {
+      handler: (dataUrl, type, imageData) => {
+        imageData.toBlob().then(blob => handleImageInsert(blob));
+      }
+    },
+    history: { delay: 500, maxStack: 500, userOnly: true }
+  }), [activeNote?.id]);
+
+  const editorFormats = [
+    'header', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'blockquote',
+    'list', 'bullet', 'indent', 'link', 'image', 'video', 'color', 'background', 'align', 'direction', 'code-block',
+    'table', 'table-container', 'table-row', 'table-cell', 'cell-background', 'cell-width', 'cell-border-color', 'cell-border-width'
+  ];
 
   const [drawingActive, setDrawingActive] = useState(false);
+  const [showGridPicker, setShowGridPicker] = useState(false);
+  const [hoverGrid, setHoverGrid] = useState({ r: 0, c: 0 });
+
+  // Word-style Professional Palette
+  const WORD_PALETTE = [
+    { name: 'None', color: 'transparent' },
+    { name: 'Dark', color: '#1e293b' },
+    { name: 'Slate', color: '#334155' },
+    { name: 'Office Blue', color: '#1e40af' },
+    { name: 'Soft Blue', color: '#3b82f6' },
+    { name: 'Office Green', color: '#065f46' },
+    { name: 'Soft Green', color: '#10b981' },
+    { name: 'Office Red', color: '#991b1b' },
+    { name: 'Soft Red', color: '#ef4444' },
+    { name: 'Amber', color: '#b45309' },
+    { name: 'Purple', color: '#6d28d9' },
+    { name: 'Pink', color: '#be185d' }
+  ];
+
+
+  // Table Context UI State (Quill 2.0 Native)
+  const [tableContext, setTableContext] = useState({ visible: false, x: 0, y: 0, node: null, container: null, fullRect: null });
+  const [resizing, setResizing] = useState(null); // {type: 'col' | 'table', node, startX, startY, ...}
+  const [showTableMenu, setShowTableMenu] = useState(false);
+
+  useEffect(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    
+    // --- SELECTION CHANGE LISTENER (DISCOVER TOOLS) ---
+    const checkSelection = (range) => {
+      if (!range) {
+        setTableContext(prev => ({ ...prev, visible: false }));
+        return;
+      }
+      const [line] = quill.getLine(range.index);
+      if (line && line.domNode) {
+        const cell = line.domNode.closest('td, th');
+        const container = line.domNode.closest('.ql-table-container');
+        
+        if (container && cell) {
+          const scrollContainer = scrollRef.current;
+          const containerRect = container.getBoundingClientRect();
+          const scrollRect = scrollContainer.getBoundingClientRect();
+
+          setTableContext({
+            visible: true,
+            x: containerRect.right - scrollRect.left + scrollContainer.scrollLeft - 35,
+            y: containerRect.top - scrollRect.top + scrollContainer.scrollTop - 20,
+            node: cell,
+            container: container,
+            fullRect: {
+              left: containerRect.left - scrollRect.left + scrollContainer.scrollLeft,
+              top: containerRect.top - scrollRect.top + scrollContainer.scrollTop,
+              width: containerRect.width,
+              height: containerRect.height,
+              right: containerRect.right - scrollRect.left + scrollContainer.scrollLeft,
+              bottom: containerRect.bottom - scrollRect.top + scrollContainer.scrollTop
+            }
+          });
+        } else {
+          setTableContext(prev => ({ ...prev, visible: false }));
+        }
+      }
+    };
+
+    const handlePaste = (e) => {
+      const range = quill.getSelection();
+      if (!range) return;
+
+      const [line] = quill.getLine(range.index);
+      if (!line || !line.domNode) return;
+
+      const cell = line.domNode.closest('td, th');
+      if (!cell) return;
+
+      const clipboardData = e.clipboardData || window.clipboardData;
+      const pastedText = clipboardData.getData('text');
+      
+      if (!pastedText || pastedText.trim().length < 2) return;
+
+      // --- ADVANCED SMART PASTE LOGIC (v2.6 REDUX) ---
+      // Use a universal regex for any space-like character (Unicode + Tabs)
+      const universalSeparator = /[\s\t\n\u00A0\u1680​\u180e\u2000-\u200a\u202f\u205f\u3000\ufeff]+/;
+      
+      // 1. Initial split by structural delimiters (Tabs, Double Spaces, Newlines)
+      let parts = pastedText.split(/\t|\r?\n| {2,}/).map(p => p.trim()).filter(p => p !== "");
+      
+      // 2. Aggressive split for Arabic headers and single spaces
+      if (parts.length <= 1) {
+        const words = pastedText.trim().split(universalSeparator).filter(w => w.length > 0);
+        const row = cell.parentElement;
+        const totalCols = row ? row.cells.length : 0;
+        const currentIdx = cell.cellIndex;
+        const remaining = totalCols - currentIdx;
+
+        // If words count fits anywhere from 2 to the remaining columns
+        if (words.length > 1 && words.length <= remaining && words.length <= 10) {
+          parts = words;
+        }
+      }
+
+      if (parts.length > 1) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        let i = 0;
+        let currentNode = cell;
+        while (i < parts.length && currentNode) {
+          const blot = Quill.find(currentNode);
+          if (blot) {
+            const index = quill.getIndex(blot);
+            // Deep clear of cell content
+            quill.deleteText(index, currentNode.innerText.length + 2, 'user');
+            // Force insert text as a new block to ensure proper rendering
+            quill.insertText(index, parts[i], 'user');
+          }
+          currentNode = currentNode.nextElementSibling;
+          i++;
+        }
+        // Force selection update to refresh UI
+        quill.setSelection(quill.getIndex(Quill.find(cell)), 0);
+        console.log("Stride: Auto-distributed " + parts.length + " items across table columns.");
+      }
+    };
+
+    quill.root.addEventListener('paste', handlePaste, true);
+    quill.on('selection-change', checkSelection);
+
+    return () => {
+      quill.off('selection-change', checkSelection);
+      quill.root.removeEventListener('paste', handlePaste, true);
+    };
+  }, [active, showTableMenu]);
+
+  // --- MOUSE TRACKING FOR TOOLS & RESIZING ---
+  const handleEditorMouseMove = (e) => {
+    if (resizing) {
+      const deltaX = e.clientX - resizing.startX;
+      const deltaY = e.clientY - (resizing.startY || 0);
+      
+      if (resizing.type === 'col') {
+        const newWidth = Math.max(40, resizing.startWidth + deltaX);
+        resizing.node.style.width = newWidth + 'px';
+      } else if (resizing.type === 'total') {
+        const newWidth = Math.max(100, resizing.startWidth + deltaX);
+        const newHeight = Math.max(40, resizing.startHeight + deltaY);
+        resizing.container.style.width = newWidth + 'px';
+        resizing.container.style.height = newHeight + 'px';
+      } else if (resizing.type === 'move') {
+        // Absolute movement logic
+        const currentTop = tableContext.fullRect.top;
+        const currentLeft = tableContext.fullRect.left;
+        resizing.container.style.position = 'relative';
+        resizing.container.style.top = deltaY + 'px';
+        resizing.container.style.left = deltaX + 'px';
+      }
+      return;
+    }
+
+    // --- HOVER-BASED TOOLS (Reliable) ---
+    const target = e.target;
+    // Enhanced detection for Quill 2.0
+    const cell = target.closest('td, th');
+    const container = target.closest('.ql-table-container, table');
+
+    if (container) {
+      const actualContainer = container.classList.contains('ql-table-container') ? container : container.closest('.ql-table-container');
+      if (!actualContainer) return;
+
+      const scrollContainer = scrollRef.current;
+      const containerRect = actualContainer.getBoundingClientRect();
+      const scrollRect = scrollContainer.getBoundingClientRect();
+
+      setTableContext({
+        visible: true,
+        x: containerRect.right - scrollRect.left + scrollContainer.scrollLeft - 35,
+        y: containerRect.top - scrollRect.top + scrollContainer.scrollTop - 20,
+        node: cell || actualContainer.querySelector('td'),
+        container: actualContainer,
+        fullRect: {
+          left: containerRect.left - scrollRect.left + scrollContainer.scrollLeft,
+          top: containerRect.top - scrollRect.top + scrollContainer.scrollTop,
+          width: containerRect.width,
+          height: containerRect.height,
+          right: containerRect.right - scrollRect.left + scrollContainer.scrollLeft,
+          bottom: containerRect.bottom - scrollRect.top + scrollContainer.scrollTop
+        }
+      });
+    } else {
+      if (!showTableMenu && !resizing) {
+        setTableContext(prev => ({ ...prev, visible: false }));
+      }
+    }
+  };
+
+
+  const handleEditorMouseUp = () => {
+    if (resizing) {
+      const quill = editorRef.current.getEditor();
+      if (resizing.type === 'col') {
+        const finalWidth = parseInt(resizing.node.style.width);
+        const blot = Quill.find(resizing.node);
+        if (blot) {
+          quill.setSelection(quill.getIndex(blot), 1);
+          quill.format('cell-width', finalWidth + 'px');
+        }
+      } else if (resizing.type === 'total') {
+        // Persistent sizing could be added here
+      }
+      setResizing(null);
+    }
+  };
+
+
+  const handleEditorMouseDown = (e) => {
+    // Check if clicking near right border of a cell
+    if (e.target.tagName === 'TD' || e.target.tagName === 'TH') {
+      const rect = e.target.getBoundingClientRect();
+      const isNearRight = (rect.right - e.clientX) < 10;
+      if (isNearRight) {
+        setResizing({
+          type: 'col',
+          node: e.target,
+          startX: e.clientX,
+          startWidth: rect.width
+        });
+        e.preventDefault();
+      }
+    }
+  };
+
+  const startTotalResize = (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setResizing({
+      type: 'total',
+      container: tableContext.container,
+      startX: e.clientX,
+      startY: e.clientY,
+      startWidth: tableContext.fullRect.width,
+      startHeight: tableContext.fullRect.height
+    });
+  };
+
+  const startTableMove = (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setResizing({
+      type: 'move',
+      container: tableContext.container,
+      startX: e.clientX,
+      startY: e.clientY
+    });
+  };
+
+
+
+  // Native Table operations for Quill 2.0
+  const tableOp = (type) => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const table = quill.getModule('table');
+    if (!table) return;
+
+    switch(type) {
+      case 'insert-row-above': table.insertRowAbove(); break;
+      case 'insert-row-below': table.insertRowBelow(); break;
+      case 'insert-col-left': table.insertColumnLeft(); break;
+      case 'insert-col-right': table.insertColumnRight(); break;
+      case 'delete-row': table.deleteRow(); break;
+      case 'delete-col': table.deleteColumn(); break;
+      case 'delete-table': table.deleteTable(); break;
+      case 'set-bg': 
+        quill.format('cell-background', arguments[1]); 
+        break;
+      case 'set-border-color':
+        quill.format('cell-border-color', arguments[1]);
+        break;
+      case 'set-border-width':
+        quill.format('cell-border-width', arguments[1]);
+        break;
+      case 'resize-col':
+        const currentWidth = parseInt(tableContext.node?.style.width || '100');
+        const newWidth = arguments[1] === 'grow' ? currentWidth + 20 : Math.max(40, currentWidth - 20);
+        quill.format('cell-width', newWidth + 'px');
+        break;
+      case 'distribute-headers':
+        const currentText = tableContext.node?.innerText || '';
+        // Split by spaces, tabs, or newlines
+        const parts = currentText.split(/[\s\t\n]+/).filter(p => p.trim() !== "");
+        if (parts.length > 1) {
+          // Clear current cell
+          quill.deleteText(quill.getIndex(Quill.find(tableContext.node)), currentText.length);
+          // Insert parts into subsequent cells
+          let i = 0;
+          let node = tableContext.node;
+          while (i < parts.length && node) {
+            const nodeBlot = Quill.find(node);
+            if (nodeBlot) {
+              const idx = quill.getIndex(nodeBlot);
+              quill.insertText(idx, parts[i], 'user');
+            }
+            // Move to next cell in row
+            node = node.nextElementSibling;
+            i++;
+          }
+        }
+        break;
+    }
+
+    // Refresh UI
+    setTimeout(() => {
+      const range = quill.getSelection();
+      if (range) quill.setSelection(range.index, range.length);
+    }, 100);
+  };
+
+
   const scrollRef = useRef(null);
 
   // --- UNIFIED HISTORY (METADATA) ---
@@ -140,26 +477,7 @@ const PROFESSIONAL_COLORS = [
   }, [activeNote, metadataHist, metadataRedoHist, drawingActive]);
 
 
-  // Smart Document Direction Auto-Detection
-  const [docDir, setDocDir] = useState(isAr ? 'rtl' : 'ltr');
-  
-  useEffect(() => {
-    if (!localContent) {
-      setDocDir(isAr ? 'rtl' : 'ltr');
-      return;
-    }
-    const rawText = localContent.replace(/<[^>]*>?/gm, '');
-    const arTokens = (rawText.match(/[\u0600-\u06FF]/g) || []).length;
-    const enTokens = (rawText.match(/[a-zA-Z]/g) || []).length;
-    
-    if (arTokens > enTokens) {
-      setDocDir('rtl');
-    } else if (enTokens > arTokens) {
-      setDocDir('ltr');
-    } else {
-      setDocDir(isAr ? 'rtl' : 'ltr');
-    }
-  }, [localContent, isAr]);
+  // Smart Document Direction NO LONGER NEEDED due to CSS plaintext fix 
 
   if (!activeNote) {
     return (
@@ -247,6 +565,77 @@ const PROFESSIONAL_COLORS = [
             📝 Word
           </button>
 
+          <div style={{ position: "relative" }}>
+            <button 
+              onClick={() => setShowGridPicker(!showGridPicker)} 
+              style={{ 
+                background: "linear-gradient(135deg, #3b82f6, #2563eb)",
+                border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: 5,
+                boxShadow: "0 2px 10px rgba(59,130,246,0.3)",
+                transition: "all 0.2s"
+              }}
+              onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
+              onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+            >
+              📊 {isAr ? "جدول احترافي" : "Professional Table"}
+            </button>
+
+            {showGridPicker && (
+              <div style={{
+                position: "absolute", top: "100%", left: 0, marginTop: 8, zIndex: 1100,
+                background: "#1e293b", border: "1px solid #334155", borderRadius: 12, padding: 12,
+                boxShadow: "0 20px 40px rgba(0,0,0,0.6)", width: 220
+              }}>
+                <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 8, textAlign: "center", fontWeight: 600 }}>
+                  {hoverGrid.r > 0 ? `${hoverGrid.r} x ${hoverGrid.c}` : (isAr ? "اختر الأبعاد" : "Select Dimensions")}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(10, 1fr)", gap: 3 }}>
+                  {[...Array(8)].map((_, r) => (
+                    [...Array(10)].map((_, c) => {
+                      const row = r + 1;
+                      const col = c + 1;
+                      const active = row <= hoverGrid.r && col <= hoverGrid.c;
+                      return (
+                        <div 
+                          key={`${row}-${col}`}
+                          onMouseEnter={() => setHoverGrid({ r: row, c: col })}
+                          onClick={() => {
+                            try {
+                              const quill = editorRef.current.getEditor();
+                              const tableModule = quill.getModule('table');
+                              if (tableModule) {
+                                tableModule.insertTable(row, col);
+                              } else {
+                                // Fallback for 2.0
+                                quill.insertText(quill.getSelection()?.index || 0, '\n');
+                                quill.getModule('table').insertTable(row, col);
+                              }
+                              setShowGridPicker(false);
+                              setHoverGrid({ r: 0, c: 0 });
+                            } catch (err) {
+                              console.error("Insert Table Error:", err);
+                              setShowGridPicker(false);
+                            }
+                          }}
+                          style={{
+                            width: 16, height: 16, border: "1px solid #334155", borderRadius: 2,
+                            background: active ? "#3b82f6" : "rgba(255,255,255,0.05)",
+                            cursor: "pointer"
+                          }}
+                        />
+                      );
+                    })
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+
+
+
+
           <button 
             onClick={() => setDrawingActive(!drawingActive)} 
             style={{ 
@@ -290,16 +679,184 @@ const PROFESSIONAL_COLORS = [
       )}
 
       {/* --- EDITOR AREA --- */}
-      <div className={`notes-editor-wrap ${docDir === 'rtl' ? 'is-rtl' : ''}`} dir={docDir} style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%" }}>
+      <div 
+        className="notes-editor-wrap" 
+        onMouseMove={handleEditorMouseMove}
+        onMouseUp={handleEditorMouseUp}
+        onMouseDown={handleEditorMouseDown}
+        style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%" }}
+      >
         {/* Single scrollable container for both editor and images */}
         <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", position: "relative" }}>
+          
+          {/* FLOATING IMAGES LAYER */}
+          {(activeNote.images || []).map(img => (
+            <ResizableImage 
+              key={img.id}
+              img={img}
+              onUpdate={(updates) => {
+                patchNote(activeNote.id, {
+                  images: activeNote.images.map(i => i.id === img.id ? { ...i, ...updates } : i)
+                });
+              }}
+              onDelete={() => {
+                patchNote(activeNote.id, {
+                  images: activeNote.images.filter(i => i.id !== img.id)
+                });
+              }}
+              accent={accent}
+              bg={bg}
+            />
+          ))}
+
+          {/* WHOLE TABLE RESIZE CORNER (Kept for utility but visually subtle) */}
+          {tableContext.visible && (
+            <div 
+              className="royal-table-resizer"
+              onMouseDown={startTotalResize}
+              style={{
+                left: tableContext.fullRect.right - 6,
+                top: tableContext.fullRect.bottom - 6,
+                visibility: resizing ? 'visible' : 'hidden'
+              }}
+            />
+          )}
+
+          {/* TABLE DRAG HANDLE (GLOBAL MOVER) */}
+          {tableContext.container && (
+            <div 
+              title={isAr ? "اسحب لتحريك الجدول" : "Drag to move table"}
+              onMouseDown={startTableMove}
+              style={{
+                position: "absolute", 
+                left: tableContext.fullRect.left - 42,
+                top: tableContext.fullRect.top,
+                width: 32, height: 32, borderRadius: 8, background: "#334155",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                color: "#fbbf24", cursor: "grab", zIndex: 1001,
+                border: "1px solid #fbbf24",
+                boxShadow: "0 0 10px rgba(251,191,36,0.3)",
+                pointerEvents: "auto"
+              }}
+            >
+              ⠿
+            </div>
+          )}
+
+          {/* INJECTED TOOLBAR TO ENSURE VISIBILITY & FUNCTIONALITY */}
+          <div id="notes-toolbar" style={{ 
+            display: "flex", flexWrap: "wrap", gap: 4, padding: "8px", 
+            background: "rgba(0,0,0,0.4)", borderRadius: 12, marginBottom: 12,
+            border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(10px)"
+          }}>
+            <select className="ql-font" defaultValue="arial">
+              <option value="arial">Arial</option>
+              <option value="cairo">Cairo</option>
+              <option value="tajawal">Tajawal</option>
+              <option value="almarai">Almarai</option>
+            </select>
+            <select className="ql-size" defaultValue="16px">
+              <option value="12px">12px</option>
+              <option value="14px">14px</option>
+              <option value="16px">16px</option>
+              <option value="18px">18px</option>
+              <option value="24px">24px</option>
+            </select>
+            <span className="ql-formats">
+              <button className="ql-bold" />
+              <button className="ql-italic" />
+              <button className="ql-underline" />
+              <button className="ql-strike" />
+            </span>
+            <span className="ql-formats">
+              <select className="ql-color" />
+              <select className="ql-background" />
+            </span>
+            <span className="ql-formats">
+              <button className="ql-list" value="ordered" />
+              <button className="ql-list" value="bullet" />
+              <button className="ql-indent" value="-1" />
+              <button className="ql-indent" value="+1" />
+            </span>
+            <span className="ql-formats">
+              <button className="ql-direction" value="rtl" />
+              <button className="ql-align" value="" />
+              <button className="ql-align" value="center" />
+              <button className="ql-align" value="right" />
+            </span>
+            <span className="ql-formats">
+              <button className="ql-link" />
+              <button className="ql-image" />
+              <button className="ql-video" />
+            </span>
+            <span className="ql-formats">
+              <button className="ql-clean" />
+            </span>
+
+            {/* PROFESSIONAL TABLE QUICK TOOLS (Top Toolbar Integration) */}
+            {tableContext.visible && (
+              <div 
+                className="table-quick-tools"
+                style={{ 
+                  display: "flex", alignItems: "center", gap: 8, padding: "0 12px", 
+                  background: "rgba(59,130,246,0.1)", borderRadius: 10, border: "1px solid rgba(59,130,246,0.2)",
+                  animation: "slideInRight 0.3s ease-out"
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: "#3b82f6", marginRight: 4 }}>TABLE:</div>
+                <button onClick={() => tableOp('insert-row-below')} title={isAr ? "إضافة صف" : "Add Row"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16 }}>➕↕️</button>
+                <button onClick={() => tableOp('insert-col-right')} title={isAr ? "إضافة عمود" : "Add Col"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16 }}>➕↔️</button>
+                
+                <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
+                
+                {/* Background Palette */}
+                <div style={{ display: "flex", gap: 3 }}>
+                  {WORD_PALETTE.slice(0, 5).map(p => (
+                    <button 
+                      key={p.color} 
+                      onClick={() => tableOp('set-bg', p.color)} 
+                      style={{ width: 18, height: 18, borderRadius: 4, background: p.color === 'transparent' ? '#334155' : p.color, border: "none", cursor: "pointer" }} 
+                    />
+                  ))}
+                </div>
+
+                <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
+
+                {/* THE SMART HEADER FIXER */}
+                <button 
+                  onClick={() => tableOp('distribute-headers')}
+                  title={isAr ? "توزيع النص على الأعمدة" : "Distribute Text to Columns"}
+                  style={{ 
+                    background: "rgba(251,191,36,0.2)", border: "1px solid #fbbf24", color: "#fbbf24", 
+                    borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer"
+                  }}
+                >
+                  {isAr ? "توزيع العناوين" : "Split Headers"}
+                </button>
+
+                <button onClick={() => tableOp('delete-table')} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16 }}>🗑️</button>
+              </div>
+            )}
+          </div>
+
           <ReactQuill 
-            ref={editorRef} 
             theme="snow" 
-            value={localContent} 
-            onChange={handleEditorChange} 
-            modules={modules} 
-            style={{ minHeight: "100%", display: "flex", flexDirection: "column", color: bg.text }} 
+            ref={editorRef}
+            key={activeNote.id}
+            value={localContent || ""} 
+            onChange={handleEditorChange}
+            placeholder={isAr ? "ابدأ الكتابة هنا..." : "Start writing here..."}
+            id="notes-quill-editor"
+            formats={editorFormats}
+            modules={editorModules}
+            style={{ 
+              minHeight: "600px",
+              background: "transparent", 
+              color: bg.text,
+              fontSize: 16,
+              pointerEvents: "auto",
+              cursor: "text"
+            }}
           />
           
           {activeNote?.images?.map(img => (
