@@ -13,9 +13,10 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import { IconPicker } from "./components/IconPicker";
 import { useAppContext } from "./hooks/useAppContext";
 import { useHabitNotifications } from "./hooks/useHabitNotifications";
-import { AppFolderTree, AppTaskCtxMenu, AppCourseCtxMenu, AppSessionCtxMenu, AppSelectionPanel, AppCourseCard } from "./components/AppUIParts";
+import { AppFolderTree, AppTaskCtxMenu, AppCourseCtxMenu, AppSessionCtxMenu, AppSubtaskCtxMenu, AppSelectionPanel, AppCourseCard } from "./components/AppUIParts";
 import { FloatingActionButton } from "./components/FloatingActionButton";
 import { TitleBar } from "./components/common/TitleBar";
+import { LucideIcon } from "./components/icons/Icons";
 
 export default function App() {
   const ctx = useAppContext();
@@ -119,6 +120,7 @@ export default function App() {
       <AppTaskCtxMenu ctx={ctx} />
       <AppCourseCtxMenu ctx={ctx} />
       <AppSessionCtxMenu ctx={ctx} />
+      <AppSubtaskCtxMenu ctx={ctx} />
 
       <BottomNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} accent={accent} PRIMARY_TABS={PRIMARY_TABS} tab={tab}
@@ -145,26 +147,32 @@ export default function App() {
             {ctx.gentleTaskNotice.text || ctx.gentleTaskNotice}
           </span>
           {ctx.undoStack.length > 0 && (
-            <button
-              onClick={() => { ctx.undo(); ctx.setGentleTaskNotice(""); }}
-              style={{
-                padding: "5px 12px", borderRadius: 8,
-                border: `1px solid ${accent}`,
-                background: accent + "22", color: accent,
-                cursor: "pointer", fontSize: 12,
-                fontWeight: 700, flexShrink: 0
-              }}
-            >↩ {isRTL ? "تراجع" : "Undo"}</button>
+               <button
+                onClick={() => { ctx.undo(); ctx.setGentleTaskNotice(""); }}
+                style={{
+                  padding: "5px 12px", borderRadius: 8,
+                  border: `1px solid ${accent}`,
+                  background: accent + "22", color: accent,
+                  cursor: "pointer", fontSize: 12,
+                  fontWeight: 700, flexShrink: 0,
+                  display: "flex", alignItems: "center", gap: 6
+                }}
+              >
+                <LucideIcon name="rotate-ccw" size={12} color={accent} />
+                <span>{isRTL ? "تراجع" : "Undo"}</span>
+              </button>
           )}
-          <button
+           <button
             onClick={() => ctx.setGentleTaskNotice("")}
             style={{
               width: 24, height: 24, borderRadius: 6,
               border: `1px solid ${cs.border}`,
               background: "transparent", color: cs.muted,
-              cursor: "pointer", fontSize: 13
+              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center"
             }}
-          >×</button>
+          >
+            <LucideIcon name="x" size={12} color={cs.muted} />
+          </button>
         </div>
       )}
 
@@ -193,7 +201,7 @@ export default function App() {
 
       {iconTarget && (
         <IconPicker
-          current={iconTarget.type === "task" ? (tasks.find(t => t.id === iconTarget.id)?.iconKey || "📋") : (iconTarget.type === "folder_editing" ? editingFolderIcon : "")}
+          current={iconTarget.type === "task" ? (tasks.find(t => t.id === iconTarget.id)?.iconKey || "clipboard-list") : (iconTarget.type === "folder_editing" ? editingFolderIcon : "")}
           onSelect={(ic) => {
             if (iconTarget.type === "task") updateTask(iconTarget.id, { iconKey: ic });
             else if (iconTarget.type === "folder_editing") setEditingFolderIcon(ic);

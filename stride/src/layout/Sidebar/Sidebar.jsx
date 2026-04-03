@@ -2,7 +2,8 @@ import React from "react";
 import {
   TrashIcon,
   EditIcon,
-} from "../../components/ui/icons";
+  LucideIcon
+} from "../../components/icons/Icons";
 
 export function Sidebar({
   // UI/Data
@@ -123,14 +124,18 @@ export function Sidebar({
       {/* Lists Section */}
       <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 12px" }}>
         <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "القوائم" : "Lists"}</div>
-        <button className="sidebar-section-btn" onClick={() => { setSidebarAddingFolder("__root__"); setSidebarNewFolderName(""); }} style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+        <button className="sidebar-section-btn" onClick={() => { setSidebarAddingFolder("__root__"); setSidebarNewFolderName(""); }} style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+          <LucideIcon name="plus" size={16} />
+        </button>
       </div>
       
       {sidebarAddingFolder === "__root__" && (
         <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
           <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={isAr ? "اسم القائمة" : "List name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
           <button onClick={() => { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "0 12px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", fontWeight: 600 }}>Add</button>
-          <button onClick={() => { setSidebarAddingFolder(null); setSidebarNewFolderName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 7, padding: "0 12px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }}>×</button>
+          <button onClick={() => { setSidebarAddingFolder(null); setSidebarNewFolderName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 7, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <LucideIcon name="x" size={14} />
+          </button>
         </div>
       )}
       
@@ -149,7 +154,9 @@ export function Sidebar({
                     onContextMenu={e => { e.preventDefault(); if (f.id !== ROOT_MY_LIFE_ID) { beginFolderRename(f); } }}
                   >
                     {subChildren.length > 0 ? (
-                      <button onClick={e => { e.stopPropagation(); setSidebarFolderCollapsed(p => ({ ...p, [f.id]: !p[f.id] })); }} style={{ width: 20, height: 20, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>{open ? "▾" : "▸"}</button>
+                      <button onClick={e => { e.stopPropagation(); setSidebarFolderCollapsed(p => ({ ...p, [f.id]: !p[f.id] })); }} style={{ width: 20, height: 20, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>
+                        <LucideIcon name={open ? "chevron-down" : "chevron-right"} size={14} />
+                      </button>
                     ) : (
                       <span style={{ width: 16, flexShrink: 0 }} />
                     )}
@@ -181,11 +188,17 @@ export function Sidebar({
                       <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 400 }}>{f.name}</button>
                     )}
                     {openByFolder(f.id) > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 500 }}>{openByFolder(f.id)}</span>}
-                    <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); setSidebarAddingFolder(f.id); setSidebarNewFolderName(""); }} style={{ width: 20, height: 20, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "فولدر فرعي" : "Add subfolder"}>+</button>
+                    <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); setSidebarAddingFolder(f.id); setSidebarNewFolderName(""); }} style={{ width: 20, height: 20, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "فولدر فرعي" : "Add subfolder"}>
+                      <LucideIcon name="plus" size={12} />
+                    </button>
                     {!isEditing && (
                       <>
-                        <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); beginFolderRename(f); }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "تعديل" : "Edit"}>✎</button>
-                        <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); if (confirm(isAr ? "حذف هذا الفولدر وكل محتوياته؟" : "Delete this folder and all contents?")) { deleteFolder(f.id); } }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "حذف" : "Delete"}>×</button>
+                        <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); beginFolderRename(f); }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "تعديل" : "Edit"}>
+                          <LucideIcon name="pencil" size={12} />
+                        </button>
+                        <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); if (confirm(isAr ? "حذف هذا الفولدر وكل محتوياته؟" : "Delete this folder and all contents?")) { deleteFolder(f.id); } }} style={{ width: 22, height: 22, borderRadius: 5, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "حذف" : "Delete"}>
+                          <LucideIcon name="trash-2" size={12} />
+                        </button>
                       </>
                     )}
                   </div>
@@ -208,7 +221,9 @@ export function Sidebar({
       {/* Filters Section */}
       <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px", marginTop: 8 }}>
         <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "الفلاتر" : "Filters"}</div>
-        <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+        <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+          <LucideIcon name="plus" size={14} />
+        </button>
       </div>
       {addingFilter && (
         <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 8, padding: "8px", background: cs.surface, borderRadius: 10, marginInline: 4 }}>
@@ -222,7 +237,7 @@ export function Sidebar({
             <option value="no_date">{isAr ? "بدون تاريخ" : "No Date"}</option>
           </select>
           <div style={{ display: "flex", gap: 4 }}>
-            <button onClick={() => { const v = newFilterName.trim(); if (v) { setCustomFilters(p => [...(p||[]), { id: `filter_${Date.now()}`, name: v, preset: newFilterPreset, icon: "🔍" }]); setAddingFilter(false); setNewFilterName(""); } }} style={{ flex: 1, border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer", fontWeight: 600 }}>{isAr ? "إضافة" : "Add"}</button>
+            <button onClick={() => { const v = newFilterName.trim(); if (v) { setCustomFilters(p => [...(p||[]), { id: `filter_${Date.now()}`, name: v, preset: newFilterPreset, icon: "search" }]); setAddingFilter(false); setNewFilterName(""); } }} style={{ flex: 1, border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer", fontWeight: 600 }}>{isAr ? "إضافة" : "Add"}</button>
             <button onClick={() => { setAddingFilter(false); setNewFilterName(""); }} style={{ flex: 1, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, borderRadius: 7, padding: "7px 0", fontSize: 13, cursor: "pointer" }}>{isAr ? "إلغاء" : "Cancel"}</button>
           </div>
         </div>
@@ -231,10 +246,12 @@ export function Sidebar({
         {(customFilters || []).map(cf => {
           const active = taskBoardPreset?.key === cf.preset && taskBoardPreset?.filterId === cf.id;
           const isEditing = editingFilterId === cf.id;
-          const presetIcons = { daily_focus: "🎯", today: "📅", next7: "📆", completed: "✅", high_priority: "🔴", no_date: "📭" };
+          const presetIcons = { daily_focus: "target", today: "calendar", next7: "calendar-days", completed: "check-circle", high_priority: "alert-circle", no_date: "inbox" };
           return (
             <div key={cf.id} className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", borderRadius: 8, border: "none", background: active ? accent + "18" : "transparent" }}>
-              <span style={{ fontSize: 13, flexShrink: 0 }}>{presetIcons[cf.preset] || "🔍"}</span>
+              <div style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <LucideIcon name={cf.icon || presetIcons[cf.preset] || "search"} size={14} color={active ? accent : cs.muted} />
+              </div>
               {isEditing ? (
                 <input autoFocus value={editingFilterName} onChange={e => setEditingFilterName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => (p||[]).map(x => x.id === cf.id ? { ...x, name: v } : x)); setEditingFilterId(null); } } if (e.key === "Escape") setEditingFilterId(null); }} onBlur={() => { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => (p||[]).map(x => x.id === cf.id ? { ...x, name: v } : x)); } setEditingFilterId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
               ) : (
@@ -242,8 +259,12 @@ export function Sidebar({
                   {cf.name}
                 </button>
               )}
-              <button className="sidebar-section-btn" onClick={() => { setEditingFilterId(cf.id); setEditingFilterName(cf.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
-              <button className="sidebar-section-btn" onClick={() => setCustomFilters(p => (p||[]).filter(x => x.id !== cf.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+              <button className="sidebar-section-btn" onClick={() => { setEditingFilterId(cf.id); setEditingFilterName(cf.name); }} style={{ width: 22, height: 22, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>
+                <LucideIcon name="pencil" size={10} />
+              </button>
+              <button className="sidebar-section-btn" onClick={() => setCustomFilters(p => (p||[]).filter(x => x.id !== cf.id))} style={{ width: 22, height: 22, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>
+                <LucideIcon name="x" size={10} />
+              </button>
             </div>
           );
         })}
@@ -252,13 +273,17 @@ export function Sidebar({
       {/* Tags Section */}
       <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
         <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "الوسوم" : "Tags"}</div>
-        <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>+</button>
+        <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+          <LucideIcon name="plus" size={14} />
+        </button>
       </div>
       {addingTag && (
         <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
           <input autoFocus value={newTagName} onChange={e => setNewTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = newTagName.trim(); if (v) { setCustomTags(p => [...(p||[]), { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } } if (e.key === "Escape") { setAddingTag(false); setNewTagName(""); } }} placeholder={isAr ? "اسم الوسم" : "Tag name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, padding: "6px 8px", color: cs.text, fontSize: 13, outline: "none" }} />
           <button onClick={() => { const v = newTagName.trim(); if (v) { setCustomTags(p => [...(p||[]), { id: `tag_${Date.now()}`, name: v, color: tickTagColors[((customTags || []).length) % tickTagColors.length] }]); setAddingTag(false); setNewTagName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 6, padding: "0 10px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>Add</button>
-          <button onClick={() => { setAddingTag(false); setNewTagName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 6, padding: "0 10px", fontSize: 12, cursor: "pointer" }}>×</button>
+          <button onClick={() => { setAddingTag(false); setNewTagName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 6, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <LucideIcon name="x" size={14} />
+          </button>
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
@@ -285,8 +310,12 @@ export function Sidebar({
                 )}
                 {tag.isCustom && (
                   <>
-                    <button className="sidebar-section-btn" onClick={() => { setEditingTagId(tag.id); setEditingTagName(tag.name); }} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>✎</button>
-                    <button className="sidebar-section-btn" onClick={() => setCustomTags(p => (p||[]).filter(x => x.id !== tag.id))} style={{ width: 16, height: 16, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>×</button>
+                    <button className="sidebar-section-btn" onClick={() => { setEditingTagId(tag.id); setEditingTagName(tag.name); }} style={{ width: 22, height: 22, borderRadius: 4, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>
+                      <LucideIcon name="pencil" size={10} />
+                    </button>
+                    <button className="sidebar-section-btn" onClick={() => setCustomTags(p => (p||[]).filter(x => x.id !== tag.id))} style={{ width: 22, height: 22, borderRadius: 4, border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}>
+                      <LucideIcon name="x" size={10} />
+                    </button>
                   </>
                 )}
               </div>
@@ -297,8 +326,8 @@ export function Sidebar({
 
       {/* Completed / Won't Do / Trash */}
       <div style={{ marginTop: "auto", paddingTop: 12, borderTop: `1px solid ${cs.border}33` }}>
-        <button onClick={() => applyTaskPreset("completed")} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 8, border: "none", background: taskBoardPreset?.key === "completed" ? accent + "18" : "transparent", color: taskBoardPreset?.key === "completed" ? accent : cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, textAlign: "left", width: "100%" }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+         <button onClick={() => applyTaskPreset("completed")} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 8, border: "none", background: taskBoardPreset?.key === "completed" ? accent + "18" : "transparent", color: taskBoardPreset?.key === "completed" ? accent : cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, textAlign: "left", width: "100%" }}>
+          <LucideIcon name="check-circle" size={16} color={taskBoardPreset?.key === "completed" ? accent : cs.muted} />
           {isAr ? "مكتمل" : "Completed"}
         </button>
       </div>
@@ -313,11 +342,15 @@ export function Sidebar({
           <div onClick={e => e.stopPropagation()} style={{ width: "min(380px,92vw)", height: "100%", background: cs.card, borderLeft: isRTL ? "none" : `1px solid ${cs.border}`, borderRight: isRTL ? `1px solid ${cs.border}` : "none", padding: 14, overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
               <div style={{ fontSize: 16, fontWeight: 700 }}>{t.folders}</div>
-              <button onClick={() => setFolderSidebarOpen(false)} style={{ width: 32, height: 32, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15 }}>×</button>
+             <button onClick={() => setFolderSidebarOpen(false)} style={{ width: 32, height: 32, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <LucideIcon name="x" size={16} />
+              </button>
             </div>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <input value={newRootFolderName} onChange={e => setNewRootFolderName(e.target.value)} placeholder={t.addFolder} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: "9px 11px", color: cs.text, outline: "none", fontSize: isMobile ? "var(--mob-font-lg)" : 14 }} />
-              <button onClick={() => { const v = (newRootFolderName || "").trim(); if (!v) return; addFolder(v, activeFolderId === "all" ? ROOT_MY_LIFE_ID : activeFolderId); setNewRootFolderName(""); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "0 14px", fontWeight: 700, cursor: "pointer", fontSize: 16 }}>+</button>
+               <button onClick={() => { const v = (newRootFolderName || "").trim(); if (!v) return; addFolder(v, activeFolderId === "all" ? ROOT_MY_LIFE_ID : activeFolderId); setNewRootFolderName(""); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", width: 42, height: 42, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <LucideIcon name="plus" size={20} />
+              </button>
             </div>
             <div>{renderFolderTree()}</div>
 
@@ -373,8 +406,10 @@ export function Sidebar({
                     )}
                     {editingFolderId === f.id ? (
                       <>
-                        <button onClick={commitFolderRename} style={{ border: "none", background: accent, color: "#fff", borderRadius: 5, padding: "2px 7px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 600 }}>OK</button>
-                        <button onClick={cancelFolderRename} style={{ ...appIconBtnBase, width: 18, height: 18, fontSize: 10 }}>×</button>
+                         <button onClick={commitFolderRename} style={{ border: "none", background: accent, color: "#fff", borderRadius: 5, padding: "2px 7px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", fontWeight: 600 }}>OK</button>
+                        <button onClick={cancelFolderRename} style={{ ...appIconBtnBase, width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <LucideIcon name="x" size={12} />
+                        </button>
                       </>
                     ) : (
                       <button onClick={() => beginFolderRename(f)} style={{ ...appIconBtnBase, width: 24, height: 24 }} title="Edit"><EditIcon size={12} color={cs.muted} /></button>

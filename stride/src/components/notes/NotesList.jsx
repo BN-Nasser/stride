@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState, useMemo } from 'react';
 import { GlassPanel } from "./Shared.jsx";
+import { LucideIcon } from "../icons/Icons.jsx";
 
 export default function NotesList({
   isSidebarCollapsed, setIsSidebarCollapsed,
@@ -11,7 +12,9 @@ export default function NotesList({
   return (
     <GlassPanel style={{ width: 280, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        {isSidebarCollapsed && <button onClick={() => setIsSidebarCollapsed(false)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", fontSize: 18 }}>→</button>}
+        {isSidebarCollapsed && <button onClick={() => setIsSidebarCollapsed(false)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <LucideIcon name="chevron-right" size={18} />
+        </button>}
         <div style={{ position: "relative", flex: 1 }}>
           <input 
             value={search} 
@@ -19,13 +22,15 @@ export default function NotesList({
             placeholder={isAr ? "بحث..." : "Search..."} 
             style={{ width: "100%", background: "rgba(0,0,0,0.2)", border: `1px solid ${bg.border}55`, borderRadius: 10, padding: "8px 10px 8px 32px", fontSize: 13, color: bg.text }} 
           />
-          <span style={{ position: "absolute", left: 10, top: 8, opacity: 0.5 }}>🔍</span>
+          <div style={{ position: "absolute", left: 10, top: 10, opacity: 0.5 }}>
+            <LucideIcon name="search" size={14} />
+          </div>
         </div>
         <button 
           onClick={createNote} 
-          style={{ width: 34, height: 34, background: accent, border: "none", borderRadius: 10, color: "#fff", fontWeight: 800, cursor: "pointer", boxShadow: `0 4px 12px ${accent}44`, flexShrink: 0 }}
+          style={{ width: 34, height: 34, background: accent, border: "none", borderRadius: 10, color: "#fff", cursor: "pointer", boxShadow: `0 4px 12px ${accent}44`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
         >
-          +
+          <LucideIcon name="plus" size={18} color="#fff" />
         </button>
       </div>
 
@@ -58,17 +63,17 @@ export default function NotesList({
               onMouseLeave={e => !isSelected && (e.currentTarget.style.background = "transparent")}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: 16 }}>{n.icon || "📄"}</span>
+                <LucideIcon name={n.icon || "file-text"} size={16} />
                 <div style={{ flex: 1, fontWeight: 700, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: isSelected ? accent : bg.text }}>{n.title}</div>
                 <button 
                   className="delete-note-btn"
                   onClick={(e) => deleteNote(n.id, e)} 
                   style={{ 
                     background: "transparent", border: "none", color: "#ef4444", cursor: "pointer", 
-                    fontSize: 18, padding: "0 4px", display: "flex", alignItems: "center", justifyContent: "center"
+                    display: "flex", alignItems: "center", justifyContent: "center"
                   }}
                 >
-                  ×
+                  <LucideIcon name="x" size={14} color="#ef4444" />
                 </button>
               </div>
               <div style={{ fontSize: 11, color: bg.muted, lineHeight: 1.4, height: 30, overflow: "hidden" }}>{snippet || "..."}</div>

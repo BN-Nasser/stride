@@ -15,7 +15,7 @@ export const COVER_TEMPLATES = [
   "linear-gradient(135deg, #fa709a 0%, #fee140 100%)",
 ];
 
-export const EMOJI_LIST = ["📄", "📝", "💡", "🎯", "🚀", "🎓", "📚", "🔥", "✨", "🌺", "🎨", "💻", "🧠", "⚡", "🌈", "🏆", "🌟", "💼", "🗓️", "📌", "📁", "📂", "📊", "📈"];
+export const NOTE_ICON_LIST = ["file-text", "pencil", "lightbulb", "target", "rocket", "graduation-cap", "book", "flame", "sparkles", "flower", "palette", "laptop", "brain", "zap", "rainbow", "trophy", "star", "briefcase", "calendar", "pin", "folder", "folder-open", "bar-chart", "trending-up"];
 
 export const NOTE_COLORS = [
   "#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e",

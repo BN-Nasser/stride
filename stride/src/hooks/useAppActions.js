@@ -101,6 +101,10 @@ export function useAppActions(S) {
       setTab("stats");
       return;
     }
+    if (key === "calendar") {
+      setTab("calendar");
+      return;
+    }
     setTab("tasks");
     if (key === "folder") setActiveFolderId(value || ROOT_MY_LIFE_ID);
     else if (key === "all" || key === "next7" || key === "tag" || key === "completed" || key === "daily_focus" || key === "high_priority" || key === "no_date") setActiveFolderId("all");

@@ -3,6 +3,7 @@ import { FolderTree } from "./FolderTree";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { CourseContextMenu } from "./CourseContextMenu";
 import { SessionContextMenu } from "./SessionContextMenu";
+import { SubtaskContextMenu } from "./SubtaskContextMenu";
 import { SelectionPanel } from "./SelectionPanel";
 import { CourseCard } from "./CourseCard";
 
@@ -66,7 +67,22 @@ export const AppSessionCtxMenu = ({ ctx }) => {
       setCourseDefs={ctx.setCourseDefs} progress={ctx.progress} subProg={ctx.subProg} cs={ctx.cs}
       accent={ctx.accent} isMobile={ctx.isMobile} lang={ctx.settings.lang} sessionCtxMode={ctx.sessionCtxMode}
       setSessionCtxMode={ctx.setSessionCtxMode} startSessionRename={ctx.startSessionRename}
-      removeSessionFromCourse={ctx.removeSessionFromCourse} doSess={ctx.doSess}
+      removeSessionFromCourse={ctx.removeSessionFromCourse} doSess={ctx.doSess} addSubtaskToSession={ctx.addSubtaskToSession}
+      markSessionDone={ctx.markSessionDone}
+    />
+  );
+};
+
+export const AppSubtaskCtxMenu = ({ ctx }) => {
+  return (
+    <SubtaskContextMenu
+      subtaskCtxMenu={ctx.subtaskCtxMenu} setSubtaskCtxMenu={ctx.setSubtaskCtxMenu} 
+      subtaskCtxCal={ctx.subtaskCtxCal} setSubtaskCtxCal={ctx.setSubtaskCtxCal}
+      subtaskCtxCalMonth={ctx.subtaskCtxCalMonth} setSubtaskCtxCalMonth={ctx.setSubtaskCtxCalMonth}
+      subtaskCtxConfirm={ctx.subtaskCtxConfirm} setTaskCtxConfirm={ctx.setSubtaskCtxConfirm}
+      courseDefs={ctx.courseDefs} setCourseDefs={ctx.setCourseDefs} cs={ctx.cs} accent={ctx.accent} isMobile={ctx.isMobile}
+      lang={ctx.settings.lang} addSubtaskToSession={ctx.addSubtaskToSession}
+      removeSubtaskFromSession={ctx.removeSubtaskFromSession} patchSubtaskInSession={ctx.patchSubtaskInSession}
     />
   );
 };
@@ -95,9 +111,9 @@ export const AppSelectionPanel = ({ ctx }) => {
       startSubtaskRename={ctx.startSubtaskRename} viewingCourseSubKey={ctx.viewingCourseSubKey} setViewingCourseSubKey={ctx.setViewingCourseSubKey}
       viewingCourseSubNote={ctx.viewingCourseSubNote} setViewingCourseSubNote={ctx.setViewingCourseSubNote}
       editingPanelTitle={ctx.editingPanelTitle} setEditingPanelTitle={ctx.setEditingPanelTitle} panelTitleDraft={ctx.panelTitleDraft}
-      setPanelTitleDraft={ctx.setPanelTitleDraft} renameSubtaskInSession={ctx.renameSubtaskInSession} doSub={ctx.doSub}
+      setPanelTitleDraft={ctx.setPanelTitleDraft} patchSubtaskInSession={ctx.patchSubtaskInSession} doSub={ctx.doSub}
       addSubtaskToSession={ctx.addSubtaskToSession} toggleSubtaskInCourse={ctx.toggleSubtaskInCourse} markSessionDone={ctx.markSessionDone}
-      toggleSidebarSubtask={ctx.toggleSidebarSubtask}
+      toggleSidebarSubtask={ctx.toggleSidebarSubtask} removeSubtaskFromSession={ctx.removeSubtaskFromSession}
       tasks={ctx.tasks} quickPanelDate={ctx.quickPanelDate} quickPanelDateLabel={ctx.quickPanelDateLabel}
       quickUpcomingTasks={ctx.quickUpcomingTasks} quickRecentTasks={ctx.quickRecentTasks}
     />
@@ -112,14 +128,18 @@ export const AppCourseCard = ({ ctx, course }) => {
       getCourseIcon={ctx.getCourseIcon} editingCourseId={ctx.editingCourseId} editingCourseName={ctx.editingCourseName}
       setEditingCourseName={ctx.setEditingCourseName} commitCourseRename={ctx.commitCourseRename} cancelCourseRename={ctx.cancelCourseRename}
       startCourseRename={ctx.startCourseRename} deleteCourse={ctx.deleteCourse} setCourseDefs={ctx.setCourseDefs}
-      isDoneS={ctx.isDoneS} isDoneSub={ctx.isDoneSub} doSub={ctx.doSub} flattenSubtasks={ctx.flattenSubtasks}
+      isDoneS={ctx.isDoneS} isDoneSub={ctx.isDoneSub} doSub={ctx.doSub}
       editingSessionRef={ctx.editingSessionRef} editingSessionName={ctx.editingSessionName} setEditingSessionName={ctx.setEditingSessionName}
       commitSessionRename={ctx.commitSessionRename} cancelSessionRename={ctx.cancelSessionRename}
       editingSubtaskRef={ctx.editingSubtaskRef} editingSubtaskName={ctx.editingSubtaskName} setEditingSubtaskName={ctx.setEditingSubtaskName}
       commitSubtaskRename={ctx.commitSubtaskRename} cancelSubtaskRename={ctx.cancelSubtaskRename} startSubtaskRename={ctx.startSubtaskRename}
-      openCourseCtxMenu={ctx.openCourseCtxMenu} openSessionCtxMenu={ctx.openSessionCtxMenu}
+      openCourseCtxMenu={ctx.openCourseCtxMenu} openSessionCtxMenu={ctx.openSessionCtxMenu} openSubtaskCtxMenu={ctx.openSubtaskCtxMenu}
       setSidebarSelection={ctx.setSidebarSelection} setSidebarCourseExpSession={ctx.setSidebarCourseExpSession}
       dragCourseId={ctx.dragCourseId} setDragCourseId={ctx.setDragCourseId} reorderCourses={ctx.reorderCourses}
+      addSubtaskToSession={ctx.addSubtaskToSession} removeSubtaskFromSession={ctx.removeSubtaskFromSession}
+      patchSubtaskInSession={ctx.patchSubtaskInSession}
+      markSessionDone={ctx.markSessionDone}
+      toggleSubCollapse={ctx.toggleSubCollapse} toggleSessionCollapse={ctx.toggleSessionCollapse}
     />
   );
 };

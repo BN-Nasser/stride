@@ -35,10 +35,10 @@ const GRAPH_SETTINGS_DEFAULT = {
 const CORE_FOLDER_PAGES_DEFAULT = {};
 
 const PAGE_TYPES = [
-  { id: 'tasks', icon: '📋', nameEn: 'Tasks', nameAr: 'مهام', descEn: 'Regular list.', descAr: 'قائمة مهام.', color: '#94a3b8' },
-  { id: 'notebook', icon: '📓', nameEn: 'Notebook', nameAr: 'ملاحظات', descEn: 'Rich notes.', descAr: 'ملاحظات نصية.', color: '#38bdf8' },
-  { id: 'goal', icon: '🎯', nameEn: 'Goal', nameAr: 'My Goal', descAr: 'هدفي.', descEn: 'Track progress.', color: '#f97316' },
-  { id: 'review', icon: '📖', nameEn: 'Review', nameAr: 'مراجعة', descEn: 'Flashcards.', descAr: 'بطاقات تعليمية.', color: '#8b5cf6' },
+  { id: 'tasks', icon: 'clipboard-list', nameEn: 'Tasks', nameAr: 'مهام', descEn: 'Regular list.', descAr: 'قائمة مهام.', color: '#94a3b8' },
+  { id: 'notebook', icon: 'book', nameEn: 'Notebook', nameAr: 'ملاحظات', descEn: 'Rich notes.', descAr: 'ملاحظات نصية.', color: '#38bdf8' },
+  { id: 'goal', icon: 'target', nameEn: 'Goal', nameAr: 'My Goal', descAr: 'هدفي.', descEn: 'Track progress.', color: '#f97316' },
+  { id: 'review', icon: 'book-open', nameEn: 'Review', nameAr: 'مراجعة', descEn: 'Flashcards.', descAr: 'بطاقات تعليمية.', color: '#8b5cf6' },
 ];
 
 export function useAppContext() {

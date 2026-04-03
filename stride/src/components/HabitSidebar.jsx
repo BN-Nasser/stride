@@ -1,4 +1,5 @@
 import React from "react";
+import { LucideIcon } from "./icons/Icons";
 
 export function HabitSidebar({ habit, cs, accent, isMobile, lang, setSidebarSelection, setHabitDefs, getHabitIcon }) {
   const isAr = lang === "ar";
@@ -7,7 +8,7 @@ export function HabitSidebar({ habit, cs, accent, isMobile, lang, setSidebarSele
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 20px)", position: "relative" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
-        <span style={{ fontSize: 20 }}>{getHabitIcon(habit.iconKey)}</span>
+        <span style={{ fontSize: 20, display: "flex", alignItems: "center" }}><LucideIcon name={getHabitIcon(habit.iconKey)} size={20} color={habit.color || accent} /></span>
         <div style={{ flex: 1 }} />
         <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}>✕</button>
       </div>

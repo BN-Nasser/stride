@@ -45,7 +45,7 @@ export const RailNav = ({
         )}
       </button>
       {desktopRailTabs.map(item => {
-        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && taskBoardPreset?.key === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "settings" && tab === "settings");
+        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "settings" && tab === "settings");
         const action = () => {
           setSidebarSelection({ type: null, id: null });
           if (item.action === "tasks") setTab("tasks");

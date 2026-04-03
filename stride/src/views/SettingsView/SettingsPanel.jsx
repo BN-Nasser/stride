@@ -3,7 +3,7 @@ import { SettingsGlyph } from "../../components/icons/Icons";
 import { BackgroundCropModal } from "../../components/BackgroundCropModal";
 import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
-import { TabIcon } from "../../components/icons/Icons";
+import { TabIcon, LucideIcon } from "../../components/icons/Icons";
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS PANEL
@@ -1064,7 +1064,7 @@ export function SettingsPanel({
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Library" group="features" icon="features">
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-            <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add emoji icon" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
+            <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add icon name or emoji" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
             <button onClick={() => {
               const v = (newIcon || "").trim();
               if (!v) return;
@@ -1074,7 +1074,20 @@ export function SettingsPanel({
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {(iconLibrary || []).map((ic, idx) => (
-              <button key={`${ic}_${idx}`} onClick={() => setIconLibrary(p => p.filter((_, i) => i !== idx))} title="Remove icon" style={{ fontSize: 18, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "4px 7px", cursor: "pointer" }}>{ic}</button>
+              <button
+                key={`${ic}_${idx}`}
+                onClick={() => setIconLibrary(p => p.filter((_, i) => i !== idx))}
+                title="Remove icon"
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44,
+                  background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12,
+                  cursor: "pointer", transition: "all 0.2s"
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = "#ef4444"; e.currentTarget.style.background = "#ef444411"; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.background = bg.surface; }}
+              >
+                <LucideIcon name={ic} size={20} />
+              </button>
             ))}
           </div>
         </Section>
@@ -1086,7 +1099,7 @@ export function SettingsPanel({
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
             {(habits || []).map(h => (
               <div key={h.id} onClick={() => setIconTarget(h.iconKey)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", background: bg.surface, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", border: `1px solid ${bg.border}`, minWidth: 52 }}>
-                <span style={{ fontSize: 22 }}>{(settings.iconMode || "specific") === "generic" ? (icons.habit_generic || "✅") : (icons[h.iconKey] || icons.habit_generic || "✅")}</span>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22 }}><LucideIcon name={(settings.iconMode || "specific") === "generic" ? (icons.habit_generic || "check-circle") : (icons[h.iconKey] || icons.habit_generic || "check-circle")} size={22} /></div>
                 <span style={{ fontSize: 9, color: bg.muted, textAlign: "center" }}>{(settings.lang === "ar" ? (h.nameAr || h.nameEn || h.name) : (h.nameEn || h.nameAr || h.name) || "").slice(0, 8)}</span>
               </div>
             ))}
@@ -1095,7 +1108,7 @@ export function SettingsPanel({
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
             {(courses || []).map(c => (
               <div key={c.id} onClick={() => setIconTarget(c.iconKey)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", background: bg.surface, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", border: `1px solid ${bg.border}`, minWidth: 52 }}>
-                <span style={{ fontSize: 22 }}>{(settings.iconMode || "specific") === "generic" ? (icons.course_generic || "📘") : (icons[c.iconKey] || icons.course_generic || "📘")}</span>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22 }}><LucideIcon name={(settings.iconMode || "specific") === "generic" ? (icons.course_generic || "book") : (icons[c.iconKey] || icons.course_generic || "book")} size={22} /></div>
                 <span style={{ fontSize: 9, color: bg.muted, textAlign: "center" }}>{c.name.slice(0, 6)}</span>
               </div>
             ))}

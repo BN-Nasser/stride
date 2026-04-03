@@ -1,4 +1,5 @@
 import React from "react";
+import { LucideIcon } from "./icons/Icons";
 
 export function QuickPanel({ cs, accent, isMobile, lang, tasks, quickPanelDate, quickPanelDateLabel, quickUpcomingTasks, quickRecentTasks, setSidebarSelection, t }) {
   const priorityColorMap = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
@@ -30,7 +31,7 @@ export function QuickPanel({ cs, accent, isMobile, lang, tasks, quickPanelDate, 
           const pColor = priorityColorMap[task.priority] || cs.muted;
           return (
             <button key={`quick_task_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: isMobile ? "14px 16px" : "9px 10px", cursor: "pointer", textAlign: "left", color: cs.text, opacity: task.done ? 0.7 : 1 }}>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{task.done ? "✓ " : ""}{task.title}</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 4 }}>{task.done && <LucideIcon name="check" size={12} strokeWidth={4} />}{task.title}</div>
               <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{task.dueDate || "-"}{task.dueTime ? ` • ${task.dueTime}` : ""} <span style={{ color: pColor }}>• {t[task.priority] || task.priority}</span></div>
             </button>
           );

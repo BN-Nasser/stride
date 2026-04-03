@@ -1,5 +1,4 @@
-import React from "react";
-import { TrashIcon } from "../icons/Icons";
+import { TrashIcon, LucideIcon } from "../icons/Icons";
 
 export default function TaskAddBar({
   bg, bgBorder22, accent, t, isRTL, isMobile,
@@ -24,7 +23,7 @@ export default function TaskAddBar({
       {/* Add Task Bar */}
       <div style={{ background: bg.card, border: `1px solid ${bg.border}22`, borderRadius: 12, padding: "10px 12px", marginBottom: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ color: bg.muted, fontSize: 15, flexShrink: 0 }}>+</span>
+          <LucideIcon name="plus" size={18} color={bg.muted} />
           <input
             value={title}
             onChange={e => setTitle(e.target.value)}
@@ -38,8 +37,8 @@ export default function TaskAddBar({
           {uiMode === "pro" && <select value={priority} onChange={e => setPriority(e.target.value)} style={{ ...fieldStyle, padding: "5px 8px", fontSize: 13, maxWidth: 100, background: "transparent", border: "none", color: bg.muted }}>
             <option value="low">{t.low}</option><option value="medium">{t.medium}</option><option value="high">{t.high}</option>
           </select>}
-          <button onClick={() => setAdvancedOpen(v => !v)} title={advancedOpen ? t.hideOptions : t.moreOptions} style={{ ...iconBtnBase, width: 32, height: 32, fontSize: 14, color: advancedOpen ? accent : bg.muted }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
+          <button onClick={() => setAdvancedOpen(v => !v)} title={advancedOpen ? t.hideOptions : t.moreOptions} style={{ ...iconBtnBase, width: 32, height: 32, color: advancedOpen ? accent : bg.muted }}>
+            <LucideIcon name="more-horizontal" size={16} />
           </button>
         </div>
         {advancedOpen && (
@@ -92,14 +91,15 @@ export default function TaskAddBar({
           border: "none",
           background: `linear-gradient(135deg,${accent},${accent}cc)`,
           color: "#fff",
-          fontSize: 28,
-          lineHeight: 1,
           cursor: "pointer",
           boxShadow: `0 10px 24px ${accent}66, 0 0 0 1px ${accent}88 inset`,
           zIndex: 160,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center"
         }}
       >
-        +
+        <LucideIcon name="plus" size={28} color="#fff" strokeWidth={3} />
       </button>
 
       {/* Quick Add Modal */}
@@ -108,7 +108,9 @@ export default function TaskAddBar({
           <div onClick={e => e.stopPropagation()} style={{ width: "min(900px,100%)", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 16, padding: 12, boxShadow: "0 20px 40px #0007" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 10 }}>
               <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{t.addTask}</div>
-              <button onClick={() => setQuickAddOpen(false)} style={{ width: 28, height: 28, borderRadius: 7, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer", flexShrink: 0 }}>×</button>
+              <button onClick={() => setQuickAddOpen(false)} style={{ width: 28, height: 28, borderRadius: 7, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <LucideIcon name="x" size={14} />
+              </button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginBottom: 8 }}>
               <input autoFocus value={quickTitle} onChange={e => setQuickTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && quickAddTask()} placeholder={t.taskTitle} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px", color: bg.text, outline: "none" }} />
@@ -117,15 +119,18 @@ export default function TaskAddBar({
             <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <button
                 onClick={() => { setQuickDateMenuOpen(v => !v); setQuickMetaMenuOpen(false); }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, background: bg.surface, border: `1px solid ${quickDateMenuOpen ? accent : bg.border}`, borderRadius: 9, padding: "7px 10px", color: quickDateMenuOpen ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${quickDateMenuOpen ? accent : bg.border}`, borderRadius: 9, padding: "7px 12px", color: quickDateMenuOpen ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
               >
-                <span>🗓</span><span>{quickDateLabel}</span><span style={{ fontSize: 10, color: bg.muted }}>▾</span>
+                <LucideIcon name="calendar" size={14} color={quickDateMenuOpen ? accent : bg.muted} />
+                <span>{quickDateLabel}</span>
+                <LucideIcon name="chevron-down" size={10} color={bg.muted} className={quickDateMenuOpen ? "rotate-180" : ""} style={{ transition: "transform 0.2s" }} />
               </button>
               <button
                 onClick={() => { setQuickMetaMenuOpen(v => !v); setQuickDateMenuOpen(false); }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, background: bg.surface, border: `1px solid ${quickMetaMenuOpen ? accent : bg.border}`, borderRadius: 9, padding: "7px 10px", color: quickMetaMenuOpen ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${quickMetaMenuOpen ? accent : bg.border}`, borderRadius: 9, padding: "7px 12px", color: quickMetaMenuOpen ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
               >
-                <span>⋯</span><span>{isRTL ? "خيارات" : "Options"}</span>
+                <LucideIcon name="settings-2" size={14} color={quickMetaMenuOpen ? accent : bg.muted} />
+                <span>{isRTL ? "خيارات" : "Options"}</span>
               </button>
               <span style={{ fontSize: 11, color: bg.muted }}>
                 {(folders || []).find(f => f.id === quickFolderId)?.name || "Inbox"} · {t[quickPriority] || quickPriority} · {t[quickTaskType] || quickTaskType}

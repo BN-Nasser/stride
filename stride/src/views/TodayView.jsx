@@ -1,6 +1,6 @@
 import React from "react";
 import { countSubDeep, findNextUndoneDeep, flatSubsDeep } from "../utils/subtasks";
-import { MoreIcon } from "../components/icons/Icons";
+import { MoreIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
 
 export function TodayView({
@@ -113,6 +113,9 @@ export function TodayView({
                   style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 12px", background: dragTodayTaskId === task.id ? accent + "22" : cs.surface, border: `1px solid ${dragTodayTaskId === task.id ? accent : cs.border}`, borderRadius: 10, opacity: task.done ? 0.65 : 1, cursor: dragTodayTaskId === task.id ? "grabbing" : "pointer" }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{ cursor: "grab", color: cs.muted, opacity: 0.5, display: "flex", alignItems: "center" }} title={isAr ? "سحب" : "Drag"}>
+                      <LucideIcon name="grip-vertical" size={14} />
+                    </div>
                     <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${task.done ? "#10b981" : accent}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: task.done ? "0 0 8px #10b98144" : "none" }}>{task.done ? "✓" : ""}</button>
                     <div onClick={() => setExpandedTodayTaskId(x => x === task.id ? null : task.id)} style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 16, fontWeight: 600, textDecoration: task.done ? "line-through" : "none" }}>{task.title}</div>
@@ -156,7 +159,7 @@ export function TodayView({
 
                       {/* Add Subtask Quick Input */}
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
-                        <div style={{ width: 18, height: 18, borderRadius: "50%", border: `1px dashed ${accent}88`, color: accent, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>+</div>
+                        <div style={{ width: 18, height: 18, borderRadius: "50%", border: `1px dashed ${accent}88`, color: accent, display: "flex", alignItems: "center", justifyContent: "center" }}><LucideIcon name="plus" size={12} /></div>
                         <input 
                           placeholder={isAr ? "أضف مهمة فرعية..." : "Add subtask..."}
                           onKeyDown={e => {
@@ -183,7 +186,7 @@ export function TodayView({
                     const folder = (folders || []).find(f => f.id === task.folderId);
                     return (
                       <div key={`done_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, opacity: 0.7, cursor: "pointer" }}>
-                        <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: "2px solid #10b981", background: "#10b981", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: "0 0 8px #10b98144" }}>✓</button>
+                        <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: "50%", border: "2px solid #10b981", background: "#10b981", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: "0 0 8px #10b98144" }}><LucideIcon name="check" size={14} strokeWidth={4} /></button>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 16, fontWeight: 600, textDecoration: "line-through" }}>{task.title}</div>
                           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{folder?.name || "My Life"} • {t[task.taskType] || task.taskType} • {task.priority}</div>
@@ -201,8 +204,8 @@ export function TodayView({
 
       <div style={{ background: cs.card, borderRadius: 14, padding: "13px", marginBottom: 4, border: `1px solid ${cs.border}` }}>
         <button onClick={() => setTodayOpen(p => ({ ...p, habits: !p.habits }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", marginBottom: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 17, display: "flex", alignItems: "center", gap: 7 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg> {t.todayHabits}</div>
-          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, color: habDone === visibleTodayHabits.length ? "#10b981" : cs.muted }}>{habDone}/{visibleTodayHabits.length} {todayOpen.habits ? "▴" : "▾"}</div>
+          <div style={{ fontWeight: 700, fontSize: 17, display: "flex", alignItems: "center", gap: 7 }}><LucideIcon name="check-circle" size={20} /> {t.todayHabits}</div>
+          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, color: habDone === visibleTodayHabits.length ? "#10b981" : cs.muted, display: "flex", alignItems: "center", gap: 4 }}>{habDone}/{visibleTodayHabits.length} <LucideIcon name={todayOpen.habits ? "chevron-up" : "chevron-down"} size={14} /></div>
         </button>
         {todayOpen.habits && <>
           <div style={{ height: 5, background: cs.border, borderRadius: 99, overflow: "hidden", marginBottom: 10 }}>
@@ -211,7 +214,7 @@ export function TodayView({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 8 }}>
             {visibleTodayHabits.map(h => (
               <div key={h.id} onClick={() => { setSidebarSelection({ type: "habit", id: h.id }); toggleHab(h.id, todayFocusDate); }} style={{ display: "flex", alignItems: "center", gap: 8, background: focusDayHabits[h.id] ? h.color + "20" : cs.bg, border: "none", borderRadius: 11, padding: "11px 12px", cursor: "pointer", transition: "all 0.2s", boxShadow: "none" }}>
-                <span style={{ fontSize: 20 }}>{focusDayHabits[h.id] ? "✅" : getHabitIcon(h.iconKey)}</span>
+                <span style={{ fontSize: 20, display: "flex", alignItems: "center" }}>{focusDayHabits[h.id] ? <LucideIcon name="check-circle" size={20} color="#10b981" /> : <LucideIcon name={getHabitIcon(h.iconKey)} size={20} color={h.color || accent} />}</span>
                 <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 600, color: focusDayHabits[h.id] ? h.color : cs.muted }}>{h.name}</span>
               </div>
             ))}
@@ -219,7 +222,7 @@ export function TodayView({
         </>}
       </div>
 
-      <button onClick={() => setTodayOpen(p => ({ ...p, study: !p.study }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: 17, marginBottom: 2, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 7 }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg> {isAr ? "مهام بخطوات" : "Task Steps"}</span> <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, color: cs.muted }}>{todayOpen.study ? "▴" : "▾"}</span></button>
+      <button onClick={() => setTodayOpen(p => ({ ...p, study: !p.study }))} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700, fontSize: 17, marginBottom: 2, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 7 }}><LucideIcon name="check-square" size={20} /> {isAr ? "مهام بخطوات" : "Task Steps"}</span> <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, color: cs.muted, display: "flex", alignItems: "center" }}><LucideIcon name={todayOpen.study ? "chevron-up" : "chevron-down"} size={14} /></span></button>
       {todayOpen.study && (
         <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
           {!todaySubtaskTasks.length && (
@@ -235,41 +238,52 @@ export function TodayView({
             const pct = Math.round(doneCount / Math.max(totalCount, 1) * 100);
             return (
               <div key={`step_task_${task.id}`} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "13px", boxShadow: `0 0 12px ${accent}12` }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 8 }}>
-                  <span style={{ fontSize: 20 }}>{icons.tab_tasks}</span>
+                <div 
+                  onClick={() => setExpandedTodayTaskId(x => x === task.id ? null : task.id)}
+                  style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 8, cursor: "pointer" }}
+                >
+                  <div style={{ cursor: "grab", color: cs.muted, opacity: 0.5, display: "flex", alignItems: "center" }} title={isAr ? "سحب" : "Drag"}>
+                    <LucideIcon name="grip-vertical" size={14} />
+                  </div>
+                  <span style={{ fontSize: 20, display: "flex", alignItems: "center" }}><LucideIcon name={icons.tab_tasks} size={20} /></span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{task.title}</div>
                     <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{folder?.name || "Inbox"} • {task.dueDate || "-"}</div>
                   </div>
-                  <div style={{ fontSize: 17, fontWeight: 800, color: accent }}>{pct}%</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{ fontSize: 17, fontWeight: 800, color: accent }}>{pct}%</div>
+                    <LucideIcon name={expandedTodayTaskId === task.id ? "chevron-up" : "chevron-down"} size={14} color={cs.muted} />
+                  </div>
                 </div>
                 <div style={{ height: 5, background: cs.border, borderRadius: 99, overflow: "hidden", marginBottom: 9 }}>
                   <div style={{ height: "100%", width: `${pct}%`, background: accent, borderRadius: 99, transition: "width 0.4s" }} />
                 </div>
-                <div style={{ background: cs.surface, borderRadius: 10, padding: "10px", marginBottom: 7, border: `1px solid ${cs.border}` }}>
-                  <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 5 }}>{isAr ? "المهام الفرعية" : "Subtasks"} {doneCount}/{totalCount}</div>
-                  {flatSubs.map((sub, xi) => {
-                    const isDone = !!sub.done;
-                    const isCur = sub.id === nextUndone?.id;
-                    return (
-                      <div key={`today_sub_${task.id}_${sub.id || xi}`} id={`sub_${sub.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 7, marginBottom: 2, marginLeft: sub._depth * 14, background: isCur ? accent + "12" : "transparent", border: isCur ? `1px solid ${accent}33` : "1px solid transparent", transition: "background 0.3s" }}>
-                        <button 
-                          onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, sub.id); }}
-                          style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0, fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", border: `2px solid ${isDone ? "#10b981" : cs.border}`, background: isDone ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", transition: "all 0.2s" }}
-                        >
-                          {isDone ? "✓" : ""}
-                        </button>
-                        <span 
-                          onClick={(e) => { e.stopPropagation(); setSidebarSelection({ type: "task", id: task.id, subId: sub.id }); setOpenSubtaskId(sub.id); }}
-                          style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : (isCur ? cs.text : cs.muted), textDecoration: isDone ? "line-through" : "none", cursor: "pointer" }}
-                        >
-                          {sub.title}
-                        </span>
-                        {isCur && <span style={{ marginLeft: "auto", fontSize: 10, background: accent, color: "#fff", padding: "2px 7px", borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>{t.now}</span>}
-                      </div>
-                    );
-                  })}
-                </div>
+                {expandedTodayTaskId === task.id && (
+                  <div style={{ background: cs.surface, borderRadius: 10, padding: "10px", marginBottom: 7, border: `1px solid ${cs.border}` }}>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 5 }}>{isAr ? "المهام الفرعية" : "Subtasks"} {doneCount}/{totalCount}</div>
+                    {flatSubs.map((sub, xi) => {
+                      const isDone = !!sub.done;
+                      const isCur = sub.id === nextUndone?.id;
+                      return (
+                        <div key={`today_sub_${task.id}_${sub.id || xi}`} id={`sub_${sub.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 7, marginBottom: 2, marginLeft: sub._depth * 14, background: isCur ? accent + "12" : "transparent", border: isCur ? `1px solid ${accent}33` : "1px solid transparent", transition: "background 0.3s" }}>
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, sub.id); }}
+                            style={{ width: 20, height: 20, borderRadius: "50%", flexShrink: 0, fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", border: `2px solid ${isDone ? "#10b981" : cs.border}`, background: isDone ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", transition: "all 0.2s" }}
+                          >
+                            {isDone && <LucideIcon name="check" size={14} strokeWidth={4} color="#fff" />}
+                          </button>
+                          <span 
+                            onClick={(e) => { e.stopPropagation(); setSidebarSelection({ type: "task", id: task.id, subId: sub.id }); setOpenSubtaskId(sub.id); }}
+                            style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : (isCur ? cs.text : cs.muted), textDecoration: isDone ? "line-through" : "none", cursor: "pointer" }}
+                          >
+                            {sub.title}
+                          </span>
+                          {isCur && <span style={{ marginLeft: "auto", fontSize: 10, background: accent, color: "#fff", padding: "2px 7px", borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>{t.now}</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <div style={{ display: "flex", gap: 7 }}>
                   <button onClick={() => completeNextSubtaskForTask(task.id)} disabled={!nextUndone} style={{ flex: 1, padding: "10px", background: accent, border: "none", borderRadius: 10, color: "#fff", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: !nextUndone ? "not-allowed" : "pointer", opacity: !nextUndone ? 0.6 : 1 }}>{t.subTaskDone}</button>
                   <button onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ padding: "10px 14px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, color: cs.muted, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer" }}>{isAr ? "فتح" : "Open"}</button>

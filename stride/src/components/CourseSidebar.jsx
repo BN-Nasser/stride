@@ -1,6 +1,6 @@
 import React from "react";
 import { flattenSubtasks } from "../utils/subtasks";
-import { EditIcon, TrashIcon } from "./icons/Icons";
+import { EditIcon, TrashIcon, LucideIcon } from "./icons/Icons";
 
 export function CourseSidebar({
   itemCtx, cs, accent, isMobile, lang, icons, setSidebarSelection, setIconTarget, getCourseIcon,
@@ -10,15 +10,15 @@ export function CourseSidebar({
   openSessionCtxMenu, editingSessionRef, editingSessionName, setEditingSessionName, commitSessionRename, cancelSessionRename,
   editingSubtaskRef, editingSubtaskName, setEditingSubtaskName, commitSubtaskRename, cancelSubtaskRename, startSubtaskRename,
   viewingCourseSubKey, setViewingCourseSubKey, viewingCourseSubNote, setViewingCourseSubNote,
-  editingPanelTitle, setEditingPanelTitle, panelTitleDraft, setPanelTitleDraft, renameSubtaskInSession, doSub, addSubtaskToSession, toggleSubtaskInCourse, markSessionDone
+  editingPanelTitle, setEditingPanelTitle, panelTitleDraft, setPanelTitleDraft, patchSubtaskInSession, doSub, addSubtaskToSession, toggleSubtaskInCourse, markSessionDone
 }) {
-  const { item: c, type, isCourse } = itemCtx;
+  const { item: c, type, isCourse, leafIndex, sessionIndex } = itemCtx;
   const isAr = lang === "ar";
   
   let tU = 0, dU = 0;
   (c.sessions || []).forEach((s, idx) => {
     const isSessDone = isCourse ? isDoneS(c.id, idx) : s.done;
-    const subFlat = flattenSubtasks(s.subs);
+    const subFlat = flattenSubtasks(s.subtasks || s.subs);
     if (subFlat.length > 0) { tU += subFlat.length; dU += subFlat.filter(x => x.done).length; } else { tU += 1; if (isSessDone) dU += 1; }
   });
   const pct = tU ? Math.round((dU / tU) * 100) : 0;
@@ -29,21 +29,28 @@ export function CourseSidebar({
     else setFolderPageItems(p => { const next = { ...(p || {}) }; Object.keys(next).forEach(k => { next[k] = next[k].map(it => it.id === c.id ? { ...it, ...patch } : it); }); return next; });
   };
 
-  if (viewingCourseSubKey) {
-    const [vSi, vXi] = viewingCourseSubKey.split("_").map(Number);
+  const activeSubIndex = viewingCourseSubKey ? viewingCourseSubKey.split("_").map(Number)[1] : (leafIndex ?? null);
+  const activeSessIndex = viewingCourseSubKey ? viewingCourseSubKey.split("_").map(Number)[0] : (sessionIndex ?? null);
+
+  if (activeSubIndex !== null && activeSessIndex !== null) {
+    const vSi = activeSessIndex;
+    const vXi = activeSubIndex;
     const sess = (c.sessions || [])[vSi];
-    const subLeaves = sess ? flattenSubtasks(sess.subs) : [];
+    const subLeaves = sess ? flattenSubtasks(sess.subtasks || sess.subs) : [];
     const subTitle = subLeaves[vXi] ? subLeaves[vXi].title : "";
     return (
       <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 20px)", position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
-          <button onClick={() => setViewingCourseSubKey(null)} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer" }}>←</button>
+          <button onClick={() => { setViewingCourseSubKey(null); setSidebarSelection({ type: "course", courseId: c.id }); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer" }}>←</button>
           <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, color: cs.muted }}>{c.name || c.text} · {sess ? sess.name : ""}</div>
           <button onClick={() => { setViewingCourseSubKey(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}>✕</button>
         </div>
         <div style={{ borderInlineStart: `3px solid ${c.color || accent}`, paddingInlineStart: 12, marginBottom: 8, flexShrink: 0 }}>
           {editingPanelTitle ? (
-            <input autoFocus value={panelTitleDraft} onChange={e => setPanelTitleDraft(e.target.value)} onBlur={() => { if (isCourse) renameSubtaskInSession(c.id, vSi, vXi, panelTitleDraft); else { const nextS = [...c.sessions]; const sL = flattenSubtasks(nextS[vSi].subs); if (sL[vXi]) sL[vXi].title = panelTitleDraft; updateRef({ sessions: nextS }); } setEditingPanelTitle(false); }} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditingPanelTitle(false); }} style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 8, padding: 10, color: cs.text, fontSize: 18, fontWeight: 700, outline: "none" }} />
+            <input autoFocus value={panelTitleDraft} onChange={e => setPanelTitleDraft(e.target.value)} onBlur={() => { if (isCourse) {
+              const sL = flattenSubtasks(c.sessions[vSi].subtasks || c.sessions[vSi].subs);
+              if (sL[vXi]) patchSubtaskInSession(c.id, vSi, sL[vXi].id, { title: panelTitleDraft });
+            } else { const nextS = [...c.sessions]; const sL = flattenSubtasks(nextS[vSi].subtasks || nextS[vSi].subs); if (sL[vXi]) sL[vXi].title = panelTitleDraft; updateRef({ sessions: nextS }); } setEditingPanelTitle(false); }} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditingPanelTitle(false); }} style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 8, padding: 10, color: cs.text, fontSize: 18, fontWeight: 700, outline: "none" }} />
           ) : (
             <div onClick={() => { setEditingPanelTitle(true); setPanelTitleDraft(subTitle); }} style={{ fontSize: 18, fontWeight: 700, color: cs.text, lineHeight: 1.4, cursor: "pointer", padding: "4px 0" }}>{subTitle || "Subtask"}</div>
           )}
@@ -60,18 +67,18 @@ export function CourseSidebar({
     <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 20px)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <div style={{ fontSize: 13, color: cs.muted }}>{isAr ? "التفاصيل" : "Details"}</div>
-        <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 28, height: 28, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted }}>×</button>
+        <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 28, height: 28, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, display: "flex", alignItems: "center", justifyContent: "center" }}><LucideIcon name="x" size={16} /></button>
       </div>
       <div style={{ marginBottom: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <span onClick={() => setIconTarget({ type, id: c.id })} style={{ fontSize: 26, cursor: "pointer" }}>{type === "course" ? getCourseIcon(c.iconKey) : (icons[c.iconKey] || "📄")}</span>
+          <span onClick={() => setIconTarget({ type, id: c.id })} style={{ fontSize: 26, cursor: "pointer", display: "flex", alignItems: "center" }}>{type === "course" ? <LucideIcon name={getCourseIcon(c.iconKey)} size={26} color={c.color} /> : <LucideIcon name={icons[c.iconKey] || "file-text"} size={26} />}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>{c.name || c.text}</div>
             <div style={{ fontSize: 14, color: cs.muted }}>{dU}/{tU} {isAr ? "مهام" : "tasks"} · {pct}%</div>
           </div>
           <div style={{ display: "flex", gap: 3 }}>
-            {isCourse && <button onClick={() => undo(c.id)} style={{ ...appIconBtnBase }}>↩</button>}
-            <button onClick={() => updateRef({ locked: !c.locked })} style={{ ...appIconBtnBase }}>{c.locked ? "🔓" : "🔒"}</button>
+            {isCourse && <button onClick={() => undo(c.id)} style={{ ...appIconBtnBase }} title="Undo"><LucideIcon name="rotate-ccw" size={14} /></button>}
+            <button onClick={() => updateRef({ locked: !c.locked })} style={{ ...appIconBtnBase }}><LucideIcon name={c.locked ? "unlock" : "lock"} size={16} /></button>
             <button onClick={() => { if (isCourse) startCourseRename(c.id, c.name); else { setEditingPageId(c.id); setEditingPageName(c.text); } }} style={{ ...appIconBtnBase }}><EditIcon size={12} /></button>
             <button onClick={() => { if (isCourse) deleteCourse(c.id); else deleteFolderPageItem(c.id); setSidebarSelection({ type: null, id: null }); }} style={{ ...appIconBtnBase, color: "#ef4444" }}><TrashIcon size={12} /></button>
           </div>
@@ -81,7 +88,7 @@ export function CourseSidebar({
       <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
         {(c.sessions || []).map((sess, si) => {
           const sessDone = isCourse ? isDoneS(c.id, si) : sess.done;
-          const subLeaves = flattenSubtasks(sess.subs);
+          const subLeaves = flattenSubtasks(sess.subtasks || sess.subs);
           const sessPct = subLeaves.length ? Math.round(subLeaves.filter(x => x.done).length / subLeaves.length * 100) : (sessDone ? 100 : 0);
           const isExpanded = sidebarCourseExpSession === si;
           return (

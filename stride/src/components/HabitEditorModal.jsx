@@ -1,12 +1,16 @@
 import React, { useState } from "react";
+import { LucideIcon } from "./icons/Icons";
 
 const ICON_GROUPS = {
-  "Goals": ["🎯","🏆","⭐","🥇","💎","🔥","⚡","✨","🚀","💪","🧠","📈"],
-  "Health": ["🏋","🧘","🚴","🏃","🤸","🥗","💊","🛌","🧬","❤","🫀","🩺"],
-  "Study": ["📚","📖","✏","🎓","🔬","💡","🧮","📐","🔭","🖊","📝","🗂"],
-  "Spirit": ["🕌","⛪","🕍","🙏","☮","🕊","📿","🌙","☀","🌟","🪔","🕯"],
-  "Create": ["🎨","🎸","🎵","🎬","📷","✍","🖌","🎭","🎪","🎤","🎹","🎻"],
-  "Life": ["🏠","☕","🌿","🌊","🏔","✈","🌍","🎮","📱","💻","🚗","🌺"],
+  "Popular": ["star", "heart", "flame", "zap", "target", "trophy", "medal", "award", "check-circle", "sparkles", "crown", "thumbs-up", "smile", "rocket"],
+  "Fitness": ["dumbbell", "bike", "footprints", "timer", "mountain", "waves", "swords", "activity", "biceps-flexed", "heart-pulse", "climbing", "shuttlecock", "dumbbell"],
+  "Health": ["pill", "utensils", "apple", "thermometer", "droplets", "brain", "bed", "stethoscope", "cross", "salad", "glass-water", "wind", "moon", "sun"],
+  "Mindset": ["brain-circuit", "sparkles", "audio-lines", "lotus", "wind", "leaf", "shield-check", "smile-plus", "eye", "compass", "book-open", "lightbulb"],
+  "Finance": ["wallet", "piggy-bank", "coins", "credit-card", "trending-up", "banknote", "landmark", "dollar-sign", "shopping-cart", "receipt"],
+  "Work": ["briefcase", "laptop", "monitor", "keyboard", "mouse", "phone", "mail", "calendar", "clipboard-list", "file-text", "presentation", "users"],
+  "Home": ["home", "refrigerator", "washing-machine", "trash-2", "utensils", "coffee", "tv", "plug", "lamp", "hammer", "wrench", "armchair"],
+  "Social": ["users", "users-round", "message-circle", "message-square", "phone-call", "cake", "gift", "party-popper", "handshake", "user-plus"],
+  "Nature": ["sun", "moon", "stars", "leaf", "flower", "mountain", "waves", "wind", "cloud", "tree-pine", "palm-tree", "bird", "fish", "dog"],
 };
 
 export function HabitEditorModal({
@@ -55,8 +59,9 @@ export function HabitEditorModal({
           alignItems: "center", padding: "18px 20px 14px",
           borderBottom: `1px solid ${cs.border}22`
         }}>
-          <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>
-            ✏️ Edit Habit
+          <div style={{ fontSize: 17, fontWeight: 800, color: cs.text, display: "flex", alignItems: "center", gap: 8 }}>
+            <LucideIcon name="pencil" size={18} color={accent} />
+            <span>Edit Habit</span>
           </div>
           <button onClick={closeHabitEditor} style={{
             width: 32, height: 32, borderRadius: 8,
@@ -74,19 +79,20 @@ export function HabitEditorModal({
           }}>
             {[
               { label: "Streak", value: `${streak} days`,
-                icon: "🔥", color: streak > 0 ? "#f59e0b" : cs.muted },
+                icon: <LucideIcon name="flame" size={12} color={streak > 0 ? "#f59e0b" : cs.muted} />, color: streak > 0 ? "#f59e0b" : cs.muted },
               { label: "This week", value: `${weekDone}/7`,
-                icon: "📅", color: accent }
+                icon: <LucideIcon name="calendar" size={12} color={accent} />, color: accent }
             ].map((stat, i) => (
-              <div key={i} style={{
+               <div key={i} style={{
                 background: cs.surface,
                 border: `1px solid ${cs.border}22`,
                 borderRadius: 12, padding: "12px 14px"
               }}>
                 <div style={{
-                  fontSize: 11, color: cs.muted, marginBottom: 4
+                  fontSize: 11, color: cs.muted, marginBottom: 4, display: "flex", alignItems: "center", gap: 5
                 }}>
-                  {stat.icon} {stat.label}
+                  {stat.icon}
+                  <span>{stat.label}</span>
                 </div>
                 <div style={{
                   fontSize: 20, fontWeight: 800, color: stat.color
@@ -145,13 +151,13 @@ export function HabitEditorModal({
               display: "grid",
               gridTemplateColumns: "repeat(8, 1fr)", gap: 6
             }}>
-              {ICON_GROUPS[activeIconGroup].map(emoji => {
-                const isSelected = draft.iconKey === emoji;
+              {ICON_GROUPS[activeIconGroup].map(iconName => {
+                const isSelected = draft.iconKey === iconName;
                 return (
-                  <button key={emoji} onClick={() => set({ iconKey: emoji })}
+                  <button key={iconName} onClick={() => set({ iconKey: iconName })}
                     style={{
                       width: "100%", aspectRatio: "1",
-                      borderRadius: 10, fontSize: 22,
+                      borderRadius: 10,
                       border: `2px solid ${isSelected ? accent : "transparent"}`,
                       background: isSelected ? accent+"18" : cs.surface,
                       cursor: "pointer",
@@ -160,7 +166,9 @@ export function HabitEditorModal({
                       transition: "all 0.15s",
                       boxShadow: isSelected ? `0 0 10px ${accent}44` : "none"
                     }}
-                  >{emoji}</button>
+                  >
+                    <LucideIcon name={iconName} size={20} color={isSelected ? accent : cs.text} />
+                  </button>
                 );
               })}
             </div>
@@ -309,9 +317,11 @@ export function HabitEditorModal({
                   <div style={{
                     gridColumn: "1 / -1", fontSize: 12, color: accent,
                     background: accent+"12", border: `1px solid ${accent}33`,
-                    borderRadius: 8, padding: "8px 12px", fontWeight: 600
+                    borderRadius: 8, padding: "8px 12px", fontWeight: 600,
+                    display: "flex", alignItems: "center", gap: 6
                   }}>
-                    📅 Ends: {endDate}
+                    <LucideIcon name="calendar-days" size={14} />
+                    <span>Ends: {endDate}</span>
                   </div>
                 )}
               </div>
@@ -330,9 +340,12 @@ export function HabitEditorModal({
             }}>
               <div>
                 <div style={{
-                  fontSize: 13, fontWeight: 700, color: cs.text
-                }}>🔔 Reminders</div>
-                <div style={{ fontSize: 11, color: cs.muted }}>
+                  fontSize: 13, fontWeight: 700, color: cs.text, display: "flex", alignItems: "center", gap: 6
+                }}>
+                  <LucideIcon name="bell" size={14} color={accent} />
+                  <span>Reminders</span>
+                </div>
+                <div style={{ fontSize: 11, color: cs.muted, marginTop: 2 }}>
                   Get notified even when app is closed
                 </div>
               </div>
@@ -418,12 +431,12 @@ export function HabitEditorModal({
                       color: cs.text, fontSize: 13
                     }}
                   >
-                    <option value="default">🔔 Default</option>
-                    <option value="tick">🎵 Tick</option>
-                    <option value="soft">🎶 Soft Bell</option>
-                    <option value="focus">🎯 Focus</option>
-                    <option value="urgent">⚡ Urgent</option>
-                    <option value="silent">🔕 Silent</option>
+                    <option value="default">Default</option>
+                    <option value="tick">Tick</option>
+                    <option value="soft">Soft Bell</option>
+                    <option value="focus">Focus</option>
+                    <option value="urgent">Urgent</option>
+                    <option value="silent">Silent</option>
                   </select>
                 </div>
 

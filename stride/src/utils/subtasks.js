@@ -2,11 +2,13 @@ export function normalizeSubtasks(items = []) {
   if (!Array.isArray(items)) return [];
   return items.map((item) => {
     if (typeof item === "string") {
-      return { title: item, children: [] };
+      return { id: `sub_${Math.random().toString(36).slice(2, 9)}`, title: item, done: false, subtasks: [] };
     }
+    const id = item?.id || `sub_${Math.random().toString(36).slice(2, 9)}`;
     const title = typeof item?.title === "string" ? item.title : "Untitled";
-    const children = normalizeSubtasks(item?.children || []);
-    return { title, children };
+    const done = !!item?.done;
+    const subtasks = normalizeSubtasks(item?.subtasks || item?.children || item?.subs || []);
+    return { id, title, done, subtasks };
   });
 }
 
@@ -15,11 +17,11 @@ export function flattenSubtasks(items = [], depth = 0, out = []) {
   if (!Array.isArray(items)) return out;
   const normalized = normalizeSubtasks(items);
   normalized.forEach((node) => {
-    if (!node.children || !node.children.length) {
-      out.push({ title: node.title, depth });
+    if (!node.subtasks || !node.subtasks.length) {
+      out.push({ ...node, depth });
       return;
     }
-    flattenSubtasks(node.children, depth + 1, out);
+    flattenSubtasks(node.subtasks, depth + 1, out);
   });
   return out;
 }
@@ -133,5 +135,31 @@ export function findSubDeep(subs, subId) {
     }
   }
   return null;
+}
+
+/**
+ * Calculates percentage completion for a node based on its subtasks.
+ * If no subtasks, returns 100 if done, 0 if not.
+ */
+export function calculateProgressDeep(subs) {
+  if (!subs || subs.length === 0) return { done: 0, total: 0, pct: 0 };
+  
+  let doneCount = 0;
+  let totalCount = 0;
+
+  const visit = (list) => {
+    list.forEach(item => {
+      if (!item.subtasks || item.subtasks.length === 0) {
+        totalCount++;
+        if (item.done) doneCount++;
+      } else {
+        visit(item.subtasks);
+      }
+    });
+  };
+
+  visit(subs);
+  const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+  return { done: doneCount, total: totalCount, pct };
 }
 

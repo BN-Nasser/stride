@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState, useMemo } from 'react';
 import { GlassPanel, FolderIcon } from "./Shared.jsx";
 import { FOLDER_COLORS } from "./constants.js";
+import { LucideIcon } from "../icons/Icons.jsx";
 
 export default function Sidebar({
   folders, notesList, ROOT_NOTES_FOLDER_ID, isAr, accent, bg,
@@ -42,16 +43,18 @@ export default function Sidebar({
           </div>
           <button onClick={() => { moveFolderTo(f.id, ROOT_NOTES_FOLDER_ID); }} style={{
             width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
-            textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 6
+            textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8
           }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-            🏛️ {isAr ? "كل الملاحظات" : "All Notes (Root)"}
+            <LucideIcon name="library" size={14} color={accent} />
+            {isAr ? "كل الملاحظات" : "All Notes (Root)"}
           </button>
           {targets.filter(tf => tf.id !== ROOT_NOTES_FOLDER_ID).map(tf => (
             <button key={tf.id} onClick={() => moveFolderTo(f.id, tf.id)} style={{
               width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
-              textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 6
+              textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8
             }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-              {tf.icon || "📁"} {tf.name}
+              <LucideIcon name="folder" size={14} color={tf.color || accent} />
+              {tf.name}
             </button>
           ))}
           <div style={{ borderTop: `1px solid ${bg.border}44`, marginTop: 4, paddingTop: 4 }}>
@@ -98,28 +101,32 @@ export default function Sidebar({
         <div style={{ borderTop: `1px solid ${bg.border}33`, margin: "8px 0" }} />
         <button onClick={() => { setRenamingFolderId(f.id); setRenamingFolderName(f.name); setContextMenuFolderId(null); }} style={{
           width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
-          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8
         }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-          ✏️ {isAr ? "إعادة تسمية" : "Rename"}
+          <LucideIcon name="pencil" size={13} />
+          {isAr ? "إعادة تسمية" : "Rename"}
         </button>
         <button onClick={() => { setCreatingSubfolderId(f.id); setCreatingSubfolderName(""); setContextMenuFolderId(null); setExpandedFolders(prev => new Set([...prev, f.id])); }} style={{
           width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
-          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8
         }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-          ➕ {isAr ? "مجلد فرعي" : "Add Subfolder"}
+          <LucideIcon name="plus-circle" size={13} />
+          {isAr ? "مجلد فرعي" : "Add Subfolder"}
         </button>
         <button onClick={() => setMovingFolderId(f.id)} style={{
           width: "100%", background: "transparent", border: "none", color: bg.text, padding: "8px 10px",
-          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8
         }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-          📁 {isAr ? "نقل إلى..." : "Move to..."}
+          <LucideIcon name="folder-input" size={13} />
+          {isAr ? "نقل إلى..." : "Move to..."}
         </button>
         <div style={{ borderTop: `1px solid ${bg.border}33`, margin: "4px 0" }} />
         <button onClick={() => deleteFolderAction(f.id)} style={{
           width: "100%", background: "transparent", border: "none", color: "#ef4444", padding: "8px 10px",
-          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13
+          textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8
         }} onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.1)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
-          🗑️ {isAr ? "حذف" : "Delete"}
+          <LucideIcon name="trash-2" size={13} color="#ef4444" />
+          {isAr ? "حذف" : "Delete"}
         </button>
       </div>
     );
@@ -161,9 +168,9 @@ export default function Sidebar({
           {hasChildren ? (
             <button onClick={(e) => toggleFolderExpand(f.id, e)} style={{
               background: "transparent", border: "none", cursor: "pointer", padding: 0, width: 16, height: 16,
-              color: bg.muted, fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+              color: bg.muted, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
             }}>
-              {isExpanded ? "▾" : "▸"}
+              <LucideIcon name={isExpanded ? "chevron-down" : "chevron-right"} size={12} />
             </button>
           ) : (
             <span style={{ width: 16, flexShrink: 0 }} />
@@ -212,7 +219,7 @@ export default function Sidebar({
               }}
               onMouseEnter={e => e.currentTarget.style.opacity = 1}
             >
-              ⋯
+               <LucideIcon name="more-horizontal" size={14} />
             </button>
           )}
           {renderFolderContextMenu(f)}
@@ -221,7 +228,7 @@ export default function Sidebar({
         {isCreatingSub && isExpanded && (
           <div style={{ marginLeft: (depth + 1) * 14 + 22, padding: "4px 0" }}>
             <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-              <span style={{ fontSize: 12 }}>📁</span>
+              <LucideIcon name="folder" size={12} />
               <input
                 autoFocus
                 value={creatingSubfolderName}
@@ -243,7 +250,7 @@ export default function Sidebar({
         {isCreatingSub && !isExpanded && (
           <div style={{ marginLeft: (depth + 1) * 14 + 22, padding: "4px 0" }}>
             <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-              <span style={{ fontSize: 12 }}>📁</span>
+              <LucideIcon name="folder" size={14} color={accent} />
               <input
                 autoFocus
                 value={creatingSubfolderName}
@@ -270,7 +277,9 @@ export default function Sidebar({
     <GlassPanel style={{ width: 240, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: accent, letterSpacing: 1.5 }}>STRIDE NOTES</div>
-        <button onClick={() => setIsSidebarCollapsed(true)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer" }}>←</button>
+        <button onClick={() => setIsSidebarCollapsed(true)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <LucideIcon name="chevron-left" size={18} />
+        </button>
       </div>
 
       <button
@@ -283,7 +292,7 @@ export default function Sidebar({
           marginBottom: 8, transition: "all 0.2s"
         }}
       >
-        <span style={{ fontSize: 14 }}>+</span> {isAr ? "مجلد جديد" : "New Folder"}
+        <LucideIcon name="plus" size={14} /> {isAr ? "مجلد جديد" : "New Folder"}
       </button>
 
       {showNewFolderInput && (
@@ -299,7 +308,9 @@ export default function Sidebar({
             placeholder={isAr ? "اسم المجلد..." : "Folder name..."}
             style={{ flex: 1, background: "rgba(0,0,0,0.2)", border: `1px solid ${accent}55`, borderRadius: 8, padding: "6px 10px", fontSize: 12, color: bg.text, outline: "none" }}
           />
-          <button onClick={() => createFolder(null, newFolderName)} style={{ width: 30, background: accent, border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", fontWeight: 700, fontSize: 14 }}>✓</button>
+          <button onClick={() => createFolder(null, newFolderName)} style={{ width: 30, background: accent, border: "none", borderRadius: 8, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <LucideIcon name="check" size={16} color="#fff" />
+          </button>
         </div>
       )}
 

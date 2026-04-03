@@ -1,7 +1,8 @@
-import React, { useMemo, useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import ReactQuill, { Quill } from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 import { GlassPanel, FolderIcon } from "./Shared.jsx";
+import { LucideIcon } from "../icons/Icons.jsx";
 import { ResizableImage } from "../ResizableImage.jsx";
 import DrawingCanvas from "./DrawingCanvas.jsx";
 import { formatTime } from "./utils.js";
@@ -482,8 +483,8 @@ const PROFESSIONAL_COLORS = [
   if (!activeNote) {
     return (
       <GlassPanel style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.3 }}>
-          <span style={{ fontSize: 80 }}>📄</span>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.15 }}>
+          <LucideIcon name="file-text" size={80} />
           <div style={{ fontSize: 20, fontWeight: 700, marginTop: 16 }}>{isAr ? "اختر ملاحظة للبدء" : "Select a note to begin"}</div>
         </div>
       </GlassPanel>
@@ -517,20 +518,29 @@ const PROFESSIONAL_COLORS = [
               style={{ 
                 background: isRecording ? "linear-gradient(135deg, #ef4444, #dc2626)" : "linear-gradient(135deg, #f59e0b, #f97316)", 
                 border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, 
-                fontSize: 12, cursor: "pointer", display: "flex", gap: 5, alignItems: "center",
+                fontSize: 12, cursor: "pointer", display: "flex", gap: 7, alignItems: "center",
                 boxShadow: isRecording ? "0 2px 10px rgba(239,68,68,0.4)" : "0 2px 10px rgba(245,158,11,0.3)",
                 animation: isRecording ? "pulse-recording 1.5s infinite" : "none", transition: "all 0.2s"
               }}
             >
-              <span>{isRecording ? "⏹️" : "🎙️"}</span>
+              <LucideIcon name={isRecording ? "square" : "mic"} size={14} color="#fff" />
               {isRecording ? formatTime(recordingTime) : (isAr ? "تسجيل" : "Record")}
             </button>
             {showRecordingMenu && !isRecording && (
               <div style={{ position: "absolute", top: "110%", right: 0, background: bg.card, padding: 8, borderRadius: 12, border: `1px solid ${bg.border}`, boxShadow: "0 10px 40px rgba(0,0,0,0.5)", zIndex: 1000, width: 200 }}>
                 <div style={{ fontSize: 11, color: bg.muted, padding: "4px 10px", fontWeight: 700, marginBottom: 4 }}>{isAr ? "اختر مصدر الصوت" : "Choose audio source"}</div>
-                <button onClick={() => startRecording("mic")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>🎙️ {isAr ? "الميكروفون" : "Microphone"}</button>
-                <button onClick={() => startRecording("system")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>🔊 {isAr ? "صوت النظام" : "System Audio"}</button>
-                <button onClick={() => startRecording("both")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>📻 {isAr ? "كلاهما" : "Both (Mic + System)"}</button>
+                <button onClick={() => startRecording("mic")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  <LucideIcon name="mic" size={14} />
+                  {isAr ? "الميكروفون" : "Microphone"}
+                </button>
+                <button onClick={() => startRecording("system")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  <LucideIcon name="speaker" size={14} />
+                  {isAr ? "صوت النظام" : "System Audio"}
+                </button>
+                <button onClick={() => startRecording("both")} style={{ width: "100%", background: "transparent", border: "none", color: bg.text, padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8, fontSize: 13, display: "flex", alignItems: "center", gap: 8 }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  <LucideIcon name="radio" size={14} />
+                  {isAr ? "كلاهما" : "Both (Mic + System)"}
+                </button>
               </div>
             )}
           </div>
@@ -548,7 +558,7 @@ const PROFESSIONAL_COLORS = [
             onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
             onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
           >
-            📄 PDF
+            <LucideIcon name="file-text" size={14} color="#fff" /> PDF
           </button>
 
           <button 
@@ -562,7 +572,7 @@ const PROFESSIONAL_COLORS = [
             onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
             onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
           >
-            📝 Word
+            <LucideIcon name="file-text" size={14} color="#fff" /> Word
           </button>
 
           <div style={{ position: "relative" }}>
@@ -571,14 +581,15 @@ const PROFESSIONAL_COLORS = [
               style={{ 
                 background: "linear-gradient(135deg, #3b82f6, #2563eb)",
                 border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: 5,
+                display: "flex", alignItems: "center", gap: 7,
                 boxShadow: "0 2px 10px rgba(59,130,246,0.3)",
                 transition: "all 0.2s"
               }}
               onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
               onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
             >
-              📊 {isAr ? "جدول احترافي" : "Professional Table"}
+              <LucideIcon name="table" size={14} color="#fff" />
+              {isAr ? "جدول احترافي" : "Professional Table"}
             </button>
 
             {showGridPicker && (
@@ -641,22 +652,25 @@ const PROFESSIONAL_COLORS = [
             style={{ 
               background: drawingActive ? "linear-gradient(135deg, #8b5cf6, #7c3aed)" : "linear-gradient(135deg, #6366f1, #4f46e5)",
               border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
-              display: "flex", alignItems: "center", gap: 5,
+              display: "flex", alignItems: "center", gap: 7,
               boxShadow: drawingActive ? "0 2px 10px rgba(139,92,246,0.5)" : "0 2px 10px rgba(99,102,241,0.3)",
               transition: "all 0.2s", outline: drawingActive ? '2px solid #a78bfa' : 'none'
             }}
             onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
             onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
           >
-            ✏️ {drawingActive ? (isAr ? "إيقاف الرسم" : "Stop Draw") : (isAr ? "رسم" : "Draw")}
+            <LucideIcon name="pencil" size={14} color="#fff" />
+            {drawingActive ? (isAr ? "إيقاف الرسم" : "Stop Draw") : (isAr ? "رسم" : "Draw")}
           </button>
 
           {(activeNote.attachments || []).length > 0 && (
             <span style={{ 
               fontSize: 11, color: "#f59e0b", background: "rgba(245,158,11,0.12)", 
-              borderRadius: 20, padding: "4px 10px", fontWeight: 700, marginLeft: "auto"
+              borderRadius: 20, padding: "5px 12px", fontWeight: 700, marginLeft: "auto",
+              display: "flex", alignItems: "center", gap: 6
             }}>
-              🎙️ {activeNote.attachments.length} {isAr ? "تسجيل" : activeNote.attachments.length === 1 ? "recording" : "recordings"}
+              <LucideIcon name="mic" size={12} color="#f59e0b" />
+              {activeNote.attachments.length} {isAr ? "تسجيل" : activeNote.attachments.length === 1 ? "recording" : "recordings"}
             </span>
           )}
         </div>
@@ -672,8 +686,9 @@ const PROFESSIONAL_COLORS = [
           <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", animation: "pulse-dot 1s infinite" }} />
           <span style={{ fontSize: 13, color: "#ef4444", fontWeight: 600 }}>{isAr ? "جاري التسجيل..." : "Recording..."}</span>
           <span style={{ fontSize: 18, fontWeight: 800, color: bg.text, fontFamily: "monospace" }}>{formatTime(recordingTime)}</span>
-          <button onClick={stopRecording} style={{ marginLeft: "auto", background: "#ef4444", border: "none", borderRadius: 8, padding: "6px 16px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
-            ⏹️ {isAr ? "إيقاف" : "Stop"}
+          <button onClick={stopRecording} style={{ marginLeft: "auto", background: "#ef4444", border: "none", borderRadius: 8, padding: "6px 16px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+            <LucideIcon name="square" size={14} color="#fff" />
+            {isAr ? "إيقاف" : "Stop"}
           </button>
         </div>
       )}
@@ -739,7 +754,7 @@ const PROFESSIONAL_COLORS = [
                 pointerEvents: "auto"
               }}
             >
-              ⠿
+              <LucideIcon name="grip-vertical" size={18} color="#fbbf24" />
             </div>
           )}
 
@@ -804,8 +819,8 @@ const PROFESSIONAL_COLORS = [
                 }}
               >
                 <div style={{ fontSize: 11, fontWeight: 800, color: "#3b82f6", marginRight: 4 }}>TABLE:</div>
-                <button onClick={() => tableOp('insert-row-below')} title={isAr ? "إضافة صف" : "Add Row"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16 }}>➕↕️</button>
-                <button onClick={() => tableOp('insert-col-right')} title={isAr ? "إضافة عمود" : "Add Col"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16 }}>➕↔️</button>
+                <button onClick={() => tableOp('insert-row-below')} title={isAr ? "إضافة صف" : "Add Row"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#e2e8f0", display: "flex", alignItems: "center", gap: 4, fontWeight: 700 }}><LucideIcon name="plus" size={14} />{isAr ? "صف" : "Row"}</button>
+                <button onClick={() => tableOp('insert-col-right')} title={isAr ? "إضافة عمود" : "Add Col"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#e2e8f0", display: "flex", alignItems: "center", gap: 4, fontWeight: 700 }}><LucideIcon name="plus" size={14} />{isAr ? "عمود" : "Col"}</button>
                 
                 <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
                 
@@ -834,7 +849,9 @@ const PROFESSIONAL_COLORS = [
                   {isAr ? "توزيع العناوين" : "Split Headers"}
                 </button>
 
-                <button onClick={() => tableOp('delete-table')} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16 }}>🗑️</button>
+                <button onClick={() => tableOp('delete-table')} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <LucideIcon name="trash-2" size={14} color="#ef4444" />
+                </button>
               </div>
             )}
           </div>
@@ -909,7 +926,7 @@ const PROFESSIONAL_COLORS = [
           background: "rgba(0,0,0,0.08)"
         }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: accent, letterSpacing: 1, marginBottom: 8 }}>
-            📎 {isAr ? "التسجيلات" : "RECORDINGS"}
+            <LucideIcon name="paperclip" size={14} /> {isAr ? "التسجيلات" : "RECORDINGS"}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {(activeNote.attachments || []).map(att => (
@@ -922,15 +939,13 @@ const PROFESSIONAL_COLORS = [
               onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.08)"}
               onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
               >
-                <div style={{ 
-                  width: 32, height: 32, borderRadius: 8, 
-                  background: "linear-gradient(135deg, #f59e0b, #f97316)",
-                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0
-                }}>🎙️</div>
+                <div style={{ width: 34, height: 34, borderRadius: 8, background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <LucideIcon name="mic" size={18} color={accent} />
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{att.name}</div>
                   <div style={{ fontSize: 11, color: bg.muted, display: "flex", gap: 8 }}>
-                    <span>⏱️ {att.duration || "—"}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><LucideIcon name="clock" size={11} /> {att.duration || "—"}</span>
                     <span>{att.createdAt ? new Date(att.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
                   </div>
                 </div>
@@ -942,14 +957,11 @@ const PROFESSIONAL_COLORS = [
                 <button 
                   onClick={() => deleteAttachment(att.id)} 
                   style={{ 
-                    background: "transparent", border: "none", color: "#ef4444", 
-                    cursor: "pointer", fontSize: 16, padding: 4, borderRadius: 6, flexShrink: 0,
-                    opacity: 0.5, transition: "opacity 0.2s"
+                    background: "transparent", border: "none", color: "#f87171", 
+                    cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 4
                   }}
-                  onMouseEnter={e => e.currentTarget.style.opacity = 1}
-                  onMouseLeave={e => e.currentTarget.style.opacity = 0.5}
                 >
-                  🗑️
+                  <LucideIcon name="trash-2" size={14} color="#f87171" />
                 </button>
               </div>
             ))}

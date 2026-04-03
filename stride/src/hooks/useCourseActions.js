@@ -1,4 +1,5 @@
-import { flattenSubtasks } from "../utils/subtasks";
+import { flattenSubtasks, toggleSubDeep, removeSubDeep, addSubDeep, patchSubDeep, calculateProgressDeep } from "../utils/subtasks";
+import { makeSubId } from "../utils/helpers";
 
 export function useCourseActions(S) {
   const {
@@ -10,6 +11,7 @@ export function useCourseActions(S) {
     editingCourseId, setEditingCourseId, editingCourseName, setEditingCourseName,
     setCourseCtxMenu, setCourseCtxMode, setCourseCtxInput, setCourseCtxCal,
     setCourseCtxCalMonth, setCourseCtxCalMode, setSessionCtxMenu, setSessionCtxMode,
+    subtaskCtxMenu, setSubtaskCtxMenu,
     TODAY, setGentleTaskNotice, settings,
   } = S;
 
@@ -43,53 +45,43 @@ export function useCourseActions(S) {
         cd.id === cid ? { ...cd, done: true, completedOn: todayStr, completedAt: Date.now() } : cd
       ));
       const msg = settings?.lang === 'ar' 
-        ? `🎉 أتممت كورس "${c.name}" بالكامل!` 
-        : `🎉 Course "${c.name}" completed!`;
+        ? `أتممت كورس "${c.name}" بالكامل!` 
+        : `Course "${c.name}" completed!`;
       if (setGentleTaskNotice) setGentleTaskNotice(msg);
     }
   };
 
-  const doSub = (cid, si) => {
+  const doSub = (cid, si, subId) => {
     const c = COURSES.find(x => x.id === cid);
     if (!c) return;
-    const key = `${cid}_${si}`;
-    const totalLeaves = flattenSubtasks(c.sessions[si].subs).length;
-    const cur = subProg[key] || 0;
-    if (cur < totalLeaves) {
-      const nxt = cur + 1;
-      setSubProg(p => ({ ...p, [key]: nxt }));
-      if (nxt >= totalLeaves) {
-        const sd = progress[cid] || 0;
-        if (sd === si) {
-          const nextProg = si + 1;
-          setProgress(p => ({ ...p, [cid]: nextProg }));
-          checkCourseCompletion(cid, nextProg);
-        }
+    setCourseDefs(prev => (prev || []).map(course => {
+      if (course.id !== cid) return course;
+      const sessions = [...(course.sessions || [])];
+      const sess = sessions[si];
+      if (!sess) return course;
+      
+      const newSubs = toggleSubDeep(sess.subtasks || sess.subs || [], subId);
+      sessions[si] = { ...sess, subtasks: newSubs };
+      
+      // Auto-mark session done if all children done? 
+      // For now, let's keep progress tracking based on leaf completion
+      const res = calculateProgressDeep(newSubs);
+      const isCurrentlyDone = (progress[cid] || 0) > si;
+      if (res.total > 0 && res.done === res.total && !isCurrentlyDone) {
+        setTimeout(() => markSessionDone(cid, si), 50);
+      } else if (res.total > 0 && res.done < res.total && isCurrentlyDone) {
+        setTimeout(() => markSessionDone(cid, si), 50);
       }
-    }
+
+      return { ...course, sessions };
+    }));
   };
 
-  const doSess = cid => {
-    const c = COURSES.find(x => x.id === cid);
-    if (!c) return;
-    const cur = progress[cid] || 0;
-    if (cur < c.sessions.length) {
-      const totalLeaves = flattenSubtasks(c.sessions[cur].subs).length;
-      setSubProg(p => ({ ...p, [`${cid}_${cur}`]: totalLeaves }));
-      const nextProg = cur + 1;
-      setProgress(p => ({ ...p, [cid]: nextProg }));
-      checkCourseCompletion(cid, nextProg);
-    }
-  };
-  
   const markSessionDone = (cid, si) => {
-    const c = COURSES.find(x => x.id === cid);
-    if (!c) return;
-    const totalLeaves = flattenSubtasks(c.sessions[si].subs).length;
-    setSubProg(p => ({ ...p, [`${cid}_${si}`]: totalLeaves }));
-    // If this is the next session to be finished, advance progress
     const cur = progress[cid] || 0;
-    if (si >= cur) {
+    if (si < cur) {
+      setProgress(p => ({ ...p, [cid]: si }));
+    } else if (si === cur) {
       const nextProg = si + 1;
       setProgress(p => ({ ...p, [cid]: nextProg }));
       checkCourseCompletion(cid, nextProg);
@@ -119,10 +111,28 @@ export function useCourseActions(S) {
 
     if (sessionIdx > 0) {
       const prevIdx = sessionIdx - 1;
-      const prevLeaves = flattenSubtasks(c.sessions[prevIdx].subs).length;
+      const prevLeaves = flattenSubtasks(c.sessions[prevIdx].subtasks || c.sessions[prevIdx].subs).length;
       setProgress(p => ({ ...p, [cid]: prevIdx }));
       setSubProg(p => ({ ...p, [`${cid}_${prevIdx}`]: Math.max(prevLeaves - 1, 0) }));
     }
+  };
+
+  const toggleSubCollapse = (cid, si, subId) => {
+    setCourseDefs(prev => (prev || []).map(c => {
+      if (c.id !== cid) return c;
+      const sessions = [...(c.sessions || [])];
+      sessions[si] = { ...sessions[si], subtasks: toggleCollapseDeep(sessions[si].subtasks || sessions[si].subs || [], subId) };
+      return { ...c, sessions };
+    }));
+  };
+
+  const toggleSessionCollapse = (cid, si) => {
+    setCourseDefs(prev => (prev || []).map(c => {
+      if (c.id !== cid) return c;
+      const sessions = [...(c.sessions || [])];
+      sessions[si] = { ...sessions[si], collapsed: !sessions[si].collapsed };
+      return { ...c, sessions };
+    }));
   };
 
   const addCourse = (name, folderId = ROOT_CONTENT_FOLDER_ID, pageId = null) => {
@@ -137,7 +147,7 @@ export function useCourseActions(S) {
       folderId,
       pageId,
       locked: false,
-      sessions: [{ name: "Session 1", subs: ["Subtask 1"] }],
+      sessions: [{ name: "Session 1", subtasks: [] }],
     };
     setCourseDefs(p => [...p, course]);
   };
@@ -186,7 +196,7 @@ export function useCourseActions(S) {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, si) => {
         if (si !== sessionIndex) return s;
-        return { ...s, subs: renameLeaf(s.subs || [], leafIndex, clean) };
+        return { ...s, subtasks: patchSubDeep(s.subtasks || s.subs || [], leafIndex, { title: clean }) };
       });
       return { ...c, sessions };
     }));
@@ -275,58 +285,37 @@ export function useCourseActions(S) {
     }));
   };
 
-  const addSubtaskToSession = (cid, sessionIndex, title) => {
+  const addSubtaskToSession = (cid, sessionIndex, title, parentId = null) => {
     const clean = (title || "").trim();
     if (!clean) return;
+    const newSub = { id: makeSubId(), title: clean, done: false, subtasks: [] };
     setCourseDefs(prev => (prev || []).map(c => {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, si) => {
         if (si !== sessionIndex) return s;
-        return { ...s, subs: [...(s.subs || []), clean] };
+        return { ...s, subtasks: addSubDeep(s.subtasks || s.subs || [], parentId, newSub) };
       });
       return { ...c, sessions };
     }));
   };
 
-  const removeSubtaskFromSession = (cid, sessionIndex, leafIndex) => {
-    const removeLeaf = (items, targetLeafIndex) => {
-      let leafCounter = -1;
-      const filterNodes = (arr) => {
-        const out = [];
-        for (const item of arr) {
-          const node = typeof item === "string"
-            ? { title: item, children: [] }
-            : { title: typeof item?.title === "string" ? item.title : "Untitled", children: Array.isArray(item?.children) ? item.children : [] };
-          if (node.children.length) {
-            const nextChildren = filterNodes(node.children);
-            if (nextChildren.length) out.push({ title: node.title, children: nextChildren });
-          } else {
-            leafCounter += 1;
-            if (leafCounter !== targetLeafIndex) out.push(item);
-          }
-        }
-        return out;
-      };
-      return filterNodes(items || []);
-    };
+  const removeSubtaskFromSession = (cid, sessionIndex, subId) => {
     setCourseDefs(prev => (prev || []).map(c => {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, si) => {
         if (si !== sessionIndex) return s;
-        return { ...s, subs: removeLeaf(s.subs || [], leafIndex) };
+        return { ...s, subtasks: removeSubDeep(s.subtasks || s.subs || [], subId) };
       });
       return { ...c, sessions };
     }));
   };
 
-  const renameSubtaskInSession = (cid, sessionIndex, leafIndex, newTitle) => {
-    if (!newTitle || !newTitle.trim()) return;
+  const patchSubtaskInSession = (cid, sessionIndex, subId, patch) => {
     setCourseDefs(prev => (prev || []).map(c => {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, si) => {
         if (si !== sessionIndex) return s;
-        const subs = (s.subs || []).map((sub, i) => i === leafIndex ? newTitle.trim() : sub);
-        return { ...s, subs };
+        return { ...s, subtasks: patchSubDeep(s.subtasks || s.subs || [], subId, patch) };
       });
       return { ...c, sessions };
     }));
@@ -389,17 +378,22 @@ export function useCourseActions(S) {
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     setSessionCtxMenu({ cid, si, x: rect.left, y: rect.bottom + 4 });
-    setSessionCtxMode(null);
+  };
+
+  const openSubtaskCtxMenu = (e, cid, si, subId) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setSubtaskCtxMenu({ cid, si, subId, x: rect.left, y: rect.bottom + 4 });
   };
 
   return {
-    getCur, getSub, isDoneS, isDoneSub, doSub, doSess, markSessionDone, undo,
+    getCur, getSub, isDoneS, isDoneSub, doSub, markSessionDone, undo,
     addCourse, addInlineCourse, renameCourse, renameCourseSession, renameCourseLeafSubtask,
     startSessionRename, commitSessionRename, cancelSessionRename,
     startSubtaskRename, commitSubtaskRename, cancelSubtaskRename,
     startCourseRename, commitCourseRename, cancelCourseRename,
     reorderCourses, deleteCourse, addSessionToCourse, addSubtaskToSession, removeSubtaskFromSession,
-    renameSubtaskInSession, removeSessionFromCourse, reorderSessionsInCourse, reorderSubsInSession,
-    openCourseCtxMenu, openSessionCtxMenu
+    patchSubtaskInSession, removeSessionFromCourse, reorderSessionsInCourse, reorderSubsInSession,
+    openCourseCtxMenu, openSessionCtxMenu, openSubtaskCtxMenu, toggleSubCollapse, toggleSessionCollapse
   };
 }

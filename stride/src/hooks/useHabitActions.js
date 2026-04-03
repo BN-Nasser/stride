@@ -71,7 +71,7 @@ export function useHabitActions(S) {
       name: settings.lang === "ar" ? (habit.nameAr || habit.nameEn || habit.name) : (habit.nameEn || habit.nameAr || habit.name),
       targetDays: Number(habit.targetDays) || 7,
       color: habit.color || "#10b981",
-      iconKey: icons[habit.iconKey] || icons.habit_generic || "✅",
+      iconKey: icons[habit.iconKey] || icons.habit_generic || "check-circle",
       duration: habit.duration || "forever",
       durationDays: habit.durationDays || null,
       startDate: habit.startDate || null,

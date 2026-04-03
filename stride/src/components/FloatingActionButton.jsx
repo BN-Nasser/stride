@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { LucideIcon } from "./icons/Icons";
 
 export function FloatingActionButton({
   cs, accent, isRTL, settings,
@@ -121,8 +122,8 @@ export function FloatingActionButton({
                   width: 36, height: 36, borderRadius: 12,
                   background: "#8b5cf622", display: "flex",
                   alignItems: "center", justifyContent: "center",
-                  fontSize: 18,
-                }}>📚</div>
+                  fontSize: 18, color: "#8b5cf6",
+                }}><LucideIcon name="book" size={18} /></div>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>{isAr ? "إضافة كورس" : "Add Course"}</div>
                   <div style={{ fontSize: 11, color: cs.muted, fontWeight: 500 }}>{isAr ? "كورس جديد بسكشنات ومهام" : "New course with sections"}</div>
@@ -133,7 +134,7 @@ export function FloatingActionButton({
             // Task input
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 20 }}>📋</span>
+                <span style={{ fontSize: 20, display: "flex", alignItems: "center" }}><LucideIcon name="clipboard-list" size={20} /></span>
                 <span style={{ fontSize: 14, fontWeight: 700, color: cs.text }}>{isAr ? "مهمة جديدة" : "New Task"}</span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -172,7 +173,7 @@ export function FloatingActionButton({
             // Course input
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 20 }}>📚</span>
+                <span style={{ fontSize: 20, display: "flex", alignItems: "center" }}><LucideIcon name="book" size={20} /></span>
                 <span style={{ fontSize: 14, fontWeight: 700, color: cs.text }}>{isAr ? "كورس جديد" : "New Course"}</span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>

@@ -1,5 +1,5 @@
 import React from "react";
-import { EditIcon, TrashIcon } from "../icons/Icons";
+import { EditIcon, TrashIcon, LucideIcon } from "../icons/Icons";
 
 export const FolderSidebarPanel = ({
   folderSidebarOpen,
@@ -73,7 +73,7 @@ export const FolderSidebarPanel = ({
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 5 }}>
                     <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }} style={{ width: "100%", background: cs.card, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none" }} />
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      <button onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "folder_editing" }); }} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 16 }}>{editingFolderIcon || "📁"}</button>
+                      <button onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "folder_editing" }); }} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 6, width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 16 }}><LucideIcon name={editingFolderIcon || "folder"} size={16} color={cs.muted} /></button>
                       <div style={{ display: "flex", gap: 4 }}>
                         {(ACCENTS || []).map(a => (
                           <button key={a.id} onClick={(e) => { e.stopPropagation(); setEditingFolderColor(a.color); }} style={{ width: 16, height: 16, borderRadius: "50%", background: a.color, border: editingFolderColor === a.color ? `2px solid ${cs.text}` : "none", cursor: "pointer", boxShadow: editingFolderColor === a.color ? `0 0 0 1px ${a.color}` : "none" }} />

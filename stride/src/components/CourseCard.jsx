@@ -1,5 +1,180 @@
-import React from "react";
-import { TrashIcon } from "./icons/Icons";
+import React, { useState } from "react";
+import { TrashIcon, LucideIcon } from "./icons/Icons";
+import { toDateKey } from "../utils/helpers";
+import { calculateProgressDeep } from "../utils/subtasks";
+
+function SubtaskTreeItem({
+  sub, depth, cid, si, cs, accent, isMobile,
+  isDoneS, doSub, addSubtaskToSession, removeSubtaskFromSession, patchSubtaskInSession,
+  courseColor, isCurS, setSidebarSelection, toggleSubCollapse, openSubtaskCtxMenu
+}) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState(sub.title);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const hasChildren = sub.subtasks && sub.subtasks.length > 0;
+  const isCollapsed = !!sub.collapsed;
+  const progress = hasChildren ? calculateProgressDeep(sub.subtasks) : null;
+  
+  const handleAdd = () => {
+    if (newName.trim()) {
+      addSubtaskToSession(cid, si, newName.trim(), sub.id);
+      setNewName("");
+      setIsAdding(false);
+    }
+  };
+
+  const handleRename = () => {
+    if (editName.trim()) {
+      patchSubtaskInSession(cid, si, sub.id, { title: editName.trim() });
+      setIsEditing(false);
+    }
+  };
+
+  const openSidebar = (e) => {
+    e.stopPropagation();
+    setSidebarSelection({ type: "course", courseId: cid, sessionIndex: si, subId: sub.id, leafIndex: null });
+  };
+
+  return (
+    <div 
+      onMouseEnter={() => setIsHovered(true)} 
+      onMouseLeave={() => setIsHovered(false)}
+      style={{ position: "relative" }}
+    >
+      <div style={{ 
+        display: "flex", alignItems: "center", gap: 6, padding: "4px 8px", 
+        paddingLeft: 40 + depth * 18, borderRadius: 8, 
+        background: isHovered ? cs.surface : "transparent",
+        transition: "all 0.2s ease"
+      }}>
+        {/* Tree Line Connector */}
+        {depth > 0 && (
+          <div style={{ 
+            position: "absolute", left: 40 + (depth * 18) - 10, top: -8, bottom: 8, 
+            width: 1, background: cs.border, opacity: 0.5 
+          }} />
+        )}
+
+        {/* Collapse Arrow */}
+        <div style={{ width: 14, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          {hasChildren && (
+            <button 
+              onClick={(e) => { e.stopPropagation(); toggleSubCollapse(cid, si, sub.id); }}
+              style={{ background: "transparent", border: "none", color: cs.muted, cursor: "pointer", fontSize: 10, padding: 0, display: "flex", alignItems: "center", transform: isCollapsed ? (isRTL ? "rotate(90deg)" : "rotate(-90deg)") : "none", transition: "transform 0.2s" }}
+            >
+              <LucideIcon name="chevron-down" size={12} strokeWidth={3} />
+            </button>
+          )}
+        </div>
+        
+        <button 
+          onClick={(e) => { e.stopPropagation(); doSub(cid, si, sub.id); }}
+          style={{ 
+            width: 18, height: 18, borderRadius: "50%", flexShrink: 0,
+            border: `2px solid ${sub.done ? courseColor : cs.border}`,
+            background: sub.done ? courseColor : "transparent",
+            color: "#fff", cursor: "pointer", fontSize: 9,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            transition: "all 0.2s"
+          }}
+        >
+            {sub.done && <LucideIcon name="check" size={12} strokeWidth={4} color="#fff" />}
+        </button>
+
+        {isEditing ? (
+          <input 
+            autoFocus
+            value={editName}
+            onChange={e => setEditName(e.target.value)}
+            onBlur={handleRename}
+            onKeyDown={e => { if (e.key === "Enter") handleRename(); if (e.key === "Escape") setIsEditing(false); }}
+            style={{ flex: 1, background: cs.bg, border: `1px solid ${accent}`, borderRadius: 4, padding: "2px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13, outline: "none" }}
+          />
+        ) : (
+          <div 
+            onClick={openSidebar}
+            style={{ 
+              flex: 1, fontSize: isMobile ? "var(--mob-font-lg)" : 14, 
+              color: sub.done ? cs.muted : cs.text, 
+              textDecoration: sub.done ? "line-through" : "none",
+              cursor: "pointer",
+              padding: "2px 0",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap"
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, overflow: "hidden" }}>
+              {sub.priority && sub.priority !== "none" && (
+                <LucideIcon name="flag" size={12} fill={sub.priority === "high" ? "#ef4444" : sub.priority === "medium" ? "#f59e0b" : "#3b82f6"} color="none" />
+              )}
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub.title}</span>
+              {progress && progress.total > 0 && <span style={{ fontSize: 10, color: accent, fontWeight: 700, flexShrink: 0 }}>{progress.pct}%</span>}
+              {sub.dueDate && (
+                <span style={{ 
+                  fontSize: 9, padding: "1px 5px", borderRadius: 4, 
+                  background: sub.dueDate === toDateKey() ? accent + "22" : cs.surface, 
+                  color: sub.dueDate === toDateKey() ? accent : cs.muted,
+                  border: `1px solid ${sub.dueDate === toDateKey() ? accent + "44" : cs.border}`,
+                  flexShrink: 0, fontWeight: 600
+                }}>
+                  {sub.dueDate.split("-").slice(1).join("/")}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {isHovered && !isEditing && (
+          <div style={{ display: "flex", gap: 2 }}>
+            <button 
+              onClick={(e) => { e.stopPropagation(); setIsAdding(!isAdding); }}
+              style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", display: "flex", alignItems: "center", padding: "0 4px" }}
+              title="Add Subtask"
+            ><LucideIcon name="plus" size={16} /></button>
+            <button 
+              onClick={(e) => openSubtaskCtxMenu(e, cid, si, sub.id)}
+              style={{ background: "transparent", border: "none", color: cs.muted, cursor: "pointer", fontSize: 14, padding: "0 4px", display: "flex", alignItems: "center" }}
+            >
+            <LucideIcon name="more-vertical" size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {isAdding && (
+        <div style={{ paddingLeft: 40 + (depth + 1) * 18 + 14, marginTop: 4, display: "flex", gap: 6, paddingRight: 12 }}>
+          <input 
+            autoFocus
+            value={newName}
+            onChange={e => setNewName(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") handleAdd(); if (e.key === "Escape") setIsAdding(false); }}
+            placeholder="..."
+            style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}`, borderRadius: 6, padding: "4px 8px", color: cs.text, fontSize: 12, outline: "none" }}
+          />
+          <button onClick={handleAdd} style={{ background: accent, border: "none", borderRadius: 6, color: "#fff", padding: "4px 10px", cursor: "pointer", fontSize: 12 }}>Add</button>
+        </div>
+      )}
+
+      {hasChildren && !isCollapsed && (
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {sub.subtasks.map(child => (
+            <SubtaskTreeItem 
+              key={child.id} sub={child} depth={depth + 1} cid={cid} si={si} cs={cs} accent={accent} isMobile={isMobile}
+              isDoneS={isDoneS} doSub={doSub} addSubtaskToSession={addSubtaskToSession} 
+              removeSubtaskFromSession={removeSubtaskFromSession} patchSubtaskInSession={patchSubtaskInSession}
+              courseColor={courseColor} isCurS={isCurS} setSidebarSelection={setSidebarSelection}
+              toggleSubCollapse={toggleSubCollapse} openSubtaskCtxMenu={openSubtaskCtxMenu}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function CourseCard({
   course, progress, subProg, expC, setExpC, expS, setExpS,
@@ -7,22 +182,36 @@ export function CourseCard({
   getCourseIcon, editingCourseId, editingCourseName,
   setEditingCourseName, commitCourseRename, cancelCourseRename,
   startCourseRename, deleteCourse, setCourseDefs,
-  isDoneS, isDoneSub, doSub, flattenSubtasks,
+  isDoneS, isDoneSub, doSub,
   editingSessionRef, editingSessionName, setEditingSessionName,
   commitSessionRename, cancelSessionRename,
-  editingSubtaskRef, editingSubtaskName, setEditingSubtaskName,
-  commitSubtaskRename, cancelSubtaskRename, startSubtaskRename,
-  openCourseCtxMenu, openSessionCtxMenu,
+  openCourseCtxMenu, openSessionCtxMenu, openSubtaskCtxMenu,
   setSidebarSelection, setSidebarCourseExpSession,
-  dragCourseId, setDragCourseId, reorderCourses
+  dragCourseId, setDragCourseId, reorderCourses,
+  addSubtaskToSession, removeSubtaskFromSession, patchSubtaskInSession,
+  markSessionDone,
+  toggleSubCollapse, toggleSessionCollapse
 }) {
-  const done = progress[course.id] || 0, pct = Math.round(done / course.sessions.length * 100);
+  const sessions = course.sessions || [];
+  const doneS = progress[course.id] || 0;
+  
+  // Professional Progress Calculation
+  let totalPct = 0;
+  sessions.forEach((s, idx) => {
+    if (idx < doneS) totalPct += 100;
+    else if (idx === doneS) {
+      const res = calculateProgressDeep(s.subtasks || s.subs || []);
+      totalPct += res.pct;
+    }
+  });
+  const pct = sessions.length > 0 ? Math.round(totalPct / sessions.length) : 0;
+
   const isExp = expC === course.id;
+
   return (
     <div 
       key={course.id} 
       onPointerDown={(e) => {
-        // Prevent drag if clicking inside buttons or inputs
         if(e.target.tagName.toLowerCase() === 'button' || e.target.tagName.toLowerCase() === 'input') return;
         setDragCourseId?.(course.id);
       }}
@@ -32,10 +221,10 @@ export function CourseCard({
       style={{ background: course.locked ? cs.surface : cs.card, border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, borderRadius: 14, marginBottom: 9, overflow: "hidden", opacity: course.locked ? 0.55 : (dragCourseId === course.id ? 0.7 : 1) }}
     >
       <div onClick={() => { setSidebarSelection({ type: "course", courseId: course.id }); setSidebarCourseExpSession(null); }} style={{ padding: isMobile ? "var(--mob-p)" : "14px 16px", display: "flex", alignItems: "center", gap: 11, cursor: "pointer" }}>
-        {course.sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }} title={isExp ? (settings.lang === "ar" ? "إخفاء" : "Collapse") : (settings.lang === "ar" ? "عرض" : "Expand")}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">{isExp ? <polyline points="6 15 12 9 18 15" /> : <polyline points="9 6 15 12 9 18" />}</svg>
+        {sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }}>
+          <LucideIcon name={isExp ? "chevron-up" : "chevron-right"} size={16} strokeWidth={2.5} />
         </button>}
-        <span style={{ fontSize: 22 }}>{getCourseIcon(course.iconKey)}</span>
+        <span style={{ fontSize: 22, display: "flex", alignItems: "center" }}><LucideIcon name={getCourseIcon(course.iconKey)} size={22} color={course.color} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           {editingCourseId === course.id ? (
             <input
@@ -46,7 +235,7 @@ export function CourseCard({
               style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "6px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none", marginBottom: 5 }}
             />
           ) : (
-            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 5 }}>{course.name}{course.locked && ` 🔒`}</div>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 5, display: "flex", alignItems: "center", gap: 6 }}>{course.name}{course.locked && <LucideIcon name="lock" size={14} color={cs.muted} />}</div>
           )}
           <div style={{ height: 4, background: cs.border, borderRadius: 99, overflow: "hidden" }}>
             <div style={{ height: "100%", width: `${pct}%`, background: course.locked ? cs.muted : course.color, borderRadius: 99, transition: "width 0.5s", boxShadow: pct > 0 ? `0 0 6px ${course.color}55` : "none" }} />
@@ -54,34 +243,40 @@ export function CourseCard({
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: 17, fontWeight: 700, color: course.locked ? cs.muted : course.color }}>{pct}%</div>
-          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{done}/{course.sessions.length}</div>
+          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{doneS}/{sessions.length}</div>
         </div>
-        {course.sessions.length > 0 && <button onClick={e => openCourseCtxMenu(e, course.id)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "4px 8px", fontSize: 18, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }} title="More">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-        </button>}
-        {!course.sessions.length && <>
-          <button onClick={e => { e.stopPropagation(); setCourseDefs(p => (p || []).map(c => c.id === course.id ? { ...c, locked: !c.locked } : c)); }} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "4px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }} title={course.locked ? "Unlock" : "Lock"}>{course.locked ? "🔓" : "🔒"}</button>                  {editingCourseId === course.id ? (
-            <>
-              <button onClick={e => { e.stopPropagation(); commitCourseRename(); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "4px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }} title="Save">Save</button>
-              <button onClick={e => { e.stopPropagation(); cancelCourseRename(); }} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "4px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }} title="Cancel">Cancel</button>
-            </>
-          ) : (
-            <button onClick={e => { e.stopPropagation(); startCourseRename(course.id, course.name); }} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, padding: "4px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer" }} title="Edit">✏️</button>
-          )}
-          <button onClick={e => { e.stopPropagation(); deleteCourse(course.id); }} style={{ background: "#7f1d1d22", border: "1px solid #7f1d1d", borderRadius: 8, color: "#ef4444", padding: "4px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }} title="Delete"><TrashIcon size={12} color="#ef4444" /></button>
-        </>}
+        <button onClick={e => openCourseCtxMenu(e, course.id)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <LucideIcon name="more-vertical" size={18} />
+        </button>
       </div>
+
       {isExp && !course.locked && (
         <div style={{ borderTop: `1px solid ${cs.border}` }}>
-          {course.sessions.map((sess, si) => {
-            const sD = isDoneS(course.id, si), isCurS = (progress[course.id] || 0) === si;
-            const sk = `${course.id}_${si}`, sd = subProg[sk] || 0, isExpS = expS === `${course.id}_${si}`;
-            const leaves = flattenSubtasks(sess.subs);
+          {sessions.map((sess, si) => {
+            const isDone = (progress[course.id] || 0) > si, isCurS = (progress[course.id] || 0) === si;
+            const isExpS = !sess.collapsed;
             const isEditingSession = editingSessionRef?.cid === course.id && editingSessionRef?.sessionIndex === si;
+            const subTasks = sess.subtasks || sess.subs || [];
+            const sessProgress = calculateProgressDeep(subTasks);
+
             return (
               <div key={si} style={{ borderBottom: `1px solid ${cs.bg}` }}>
-                <div onClick={() => setExpS(isExpS ? null : `${course.id}_${si}`)} style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 15px", cursor: "pointer", background: isCurS ? `${course.color}09` : "transparent" }}>
-                  <div style={{ width: 21, height: 21, borderRadius: "50%", flexShrink: 0, fontSize: 9, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", background: sD ? course.color : isCurS ? `${course.color}33` : cs.border, color: sD ? "#fff" : isCurS ? course.color : cs.muted }}>{sD ? "✓" : si + 1}</div>
+                <div onClick={() => toggleSessionCollapse(course.id, si)} style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 15px", cursor: "pointer", background: isCurS ? `${course.color}09` : "transparent" }}>
+                  <div style={{ width: 14, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <LucideIcon name="chevron-right" size={14} strokeWidth={3} style={{ transform: !isExpS ? "none" : "rotate(90deg)", transition: "transform 0.2s" }} />
+                  </div>
+                  <div 
+                    onClick={(e) => { e.stopPropagation(); markSessionDone(course.id, si); }}
+                    style={{ 
+                      width: 21, height: 21, borderRadius: "50%", flexShrink: 0, fontSize: 9, fontWeight: 700, 
+                      display: "flex", alignItems: "center", justifyContent: "center", 
+                      background: isDone ? course.color : isCurS ? `${course.color}33` : cs.border, 
+                      color: isDone ? "#fff" : isCurS ? course.color : cs.muted,
+                      cursor: "pointer", transition: "transform 0.1s active"
+                    }}
+                  >
+                    {isDone ? <LucideIcon name="check" size={14} strokeWidth={4} /> : si + 1}
+                  </div>
                   <div style={{ flex: 1 }}>
                     {isEditingSession ? (
                       <input
@@ -92,54 +287,34 @@ export function CourseCard({
                         style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}`, borderRadius: 7, padding: "4px 7px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }}
                       />
                     ) : (
-                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: sD ? cs.muted : isCurS ? cs.text : cs.muted, textDecoration: sD ? "line-through" : "none" }}>{sess.name}</div>
+                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : isCurS ? cs.text : cs.muted, textDecoration: isDone ? "line-through" : "none", direction: "ltr", textAlign: "left" }}>{sess.name}</div>
                     )}
-                    {!sD && sd > 0 && <div style={{ height: 2, background: cs.border, borderRadius: 99, marginTop: 3, overflow: "hidden", width: "50%" }}><div style={{ height: "100%", width: `${Math.round(sd / Math.max(leaves.length, 1) * 100)}%`, background: course.color, borderRadius: 99 }} /></div>}
+                    {!isDone && sessProgress.total > 0 && (
+                      <div style={{ height: 2, background: cs.border, borderRadius: 99, marginTop: 4, overflow: "hidden", width: "40%" }}>
+                        <div style={{ height: "100%", width: `${sessProgress.pct}%`, background: course.color, borderRadius: 99 }} />
+                      </div>
+                    )}
                   </div>
-                  {isEditingSession ? (
-                    <>
-                      <button onClick={e => { e.stopPropagation(); commitSessionRename(); }} style={{ background: accent, border: "none", borderRadius: 7, color: "#fff", padding: "4px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>Save</button>
-                      <button onClick={e => { e.stopPropagation(); cancelSessionRename(); }} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 7, color: cs.muted, padding: "4px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>Cancel</button>
-                    </>
-                  ) : (
-                    <button onClick={e => openSessionCtxMenu(e, course.id, si)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 7, color: cs.muted, padding: "4px 6px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-                    </button>
-                  )}
                   {isCurS && <span style={{ fontSize: 10, background: course.color, color: "#fff", padding: "3px 8px", borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>{t.current}</span>}
-                  <span style={{ color: cs.muted, fontSize: 11 }}>{isExpS ? "▲" : "▼"}</span>
+                  <button onClick={e => openSessionCtxMenu(e, course.id, si)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 7, color: cs.muted, width: 28, height: 28, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><LucideIcon name="more-horizontal" size={14} /></button>
                 </div>
+
                 {isExpS && (
-                  <div style={{ padding: "5px 15px 10px 46px" }}>
-                    {leaves.map((sub, xi) => {
-                      const d2 = isDoneSub(course.id, si, xi), isCurSub = !sD && isCurS && xi === (subProg[sk] || 0);
-                      const isEditingSub = editingSubtaskRef?.cid === course.id && editingSubtaskRef?.sessionIndex === si && editingSubtaskRef?.leafIndex === xi;
-                      return (
-                        <div key={xi} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", paddingLeft: 10 + sub.depth * 14, borderRadius: 7, marginBottom: 2, background: isCurSub ? `${course.color}11` : "transparent", border: isCurSub ? `1px solid ${course.color}33` : "1px solid transparent" }}>
-                          <div style={{ width: 16, height: 16, borderRadius: "50%", flexShrink: 0, background: d2 ? course.color : isCurSub ? `${course.color}44` : cs.border, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9 }}>{d2 ? "✓" : ""}</div>
-                          {isEditingSub ? (
-                            <input
-                              value={editingSubtaskName}
-                              onChange={e => setEditingSubtaskName(e.target.value)}
-                              onClick={e => e.stopPropagation()}
-                              onKeyDown={e => { if (e.key === "Enter") commitSubtaskRename(); if (e.key === "Escape") cancelSubtaskRename(); }}
-                              style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 11, outline: "none" }}
-                            />
-                          ) : (
-                            <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: d2 ? cs.muted : isCurSub ? cs.text : cs.muted, textDecoration: d2 ? "line-through" : "none" }}>{sub.title}</span>
-                          )}
-                          {isEditingSub ? (
-                            <>
-                              <button onClick={e => { e.stopPropagation(); commitSubtaskRename(); }} style={{ fontSize: 11, background: accent, border: "none", color: "#fff", padding: "3px 8px", borderRadius: 99, cursor: "pointer", fontWeight: 700, flexShrink: 0 }}>Save</button>
-                              <button onClick={e => { e.stopPropagation(); cancelSubtaskRename(); }} style={{ fontSize: 11, background: "transparent", border: `1px solid ${cs.border}`, color: cs.muted, padding: "3px 8px", borderRadius: 99, cursor: "pointer", fontWeight: 700, flexShrink: 0 }}>Cancel</button>
-                            </>
-                          ) : (
-                            <button onClick={e => { e.stopPropagation(); startSubtaskRename(course.id, si, xi, sub.title); }} style={{ fontSize: 11, background: "transparent", border: `1px solid ${cs.border}`, color: cs.muted, padding: "3px 8px", borderRadius: 99, cursor: "pointer", fontWeight: 700, flexShrink: 0 }}>✏️</button>
-                          )}
-                          {isCurSub && <button onClick={e => { e.stopPropagation(); doSub(course.id, si); }} style={{ marginLeft: "auto", fontSize: 11, background: course.color, border: "none", color: "#fff", padding: "3px 9px", borderRadius: 99, cursor: "pointer", fontWeight: 700, flexShrink: 0 }}>✓</button>}
+                  <div style={{ padding: "4px 0 12px", borderTop: `1px solid ${cs.border}55` }}>
+                    {subTasks.length === 0 && (
+                        <div style={{ padding: "8px 15px 8px 46px", fontSize: 12, color: cs.muted, fontStyle: "italic" }}>
+                           No tasks. <span onClick={(e) => { e.stopPropagation(); addSubtaskToSession(course.id, si, "New Task"); }} style={{ color: accent, cursor: "pointer", textDecoration: "underline" }}>Add Task</span>
                         </div>
-                      );
-                    })}
+                    )}
+                    {subTasks.map((sub, xi) => (
+                      <SubtaskTreeItem 
+                        key={sub.id || xi} sub={sub} depth={0} cid={course.id} si={si} cs={cs} accent={accent} isMobile={isMobile}
+                        isDoneS={isDone} doSub={doSub} addSubtaskToSession={addSubtaskToSession} 
+                        removeSubtaskFromSession={removeSubtaskFromSession} patchSubtaskInSession={patchSubtaskInSession}
+                        courseColor={course.color} isCurS={isCurS} setSidebarSelection={setSidebarSelection}
+                        toggleSubCollapse={toggleSubCollapse} openSubtaskCtxMenu={openSubtaskCtxMenu}
+                      />
+                    ))}
                   </div>
                 )}
               </div>

@@ -4,12 +4,13 @@ import { marked } from "marked";
 import "react-quill-new/dist/quill.snow.css";
 
 // Imports from new module structure
-import { ROOT_NOTES_FOLDER_ID, EMOJI_LIST, NOTE_COLORS } from "./notes/constants.js";
+import { ROOT_NOTES_FOLDER_ID, NOTE_ICON_LIST, NOTE_COLORS } from "./notes/constants.js";
 import { setupQuill } from "./notes/quillSetup.js";
 import { GlassPanel } from "./notes/Shared.jsx";
 import Sidebar from "./notes/Sidebar.jsx";
 import NotesList from "./notes/NotesList.jsx";
 import EditorArea from "./notes/EditorArea.jsx";
+import { LucideIcon } from "./icons/Icons.jsx";
 
 // Initialize Quill globally
 setupQuill();
@@ -88,10 +89,9 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         folderId: n.folderId || ROOT_NOTES_FOLDER_ID,
         created: n.created || TODAY,
         updatedAt: Date.now(),
-        tags: Array.isArray(n.tags) ? n.tags : [],
         attachments: Array.isArray(n.attachments) ? n.attachments : [],
         cover: n.cover || null,
-        icon: n.icon || "📄",
+        icon: n.icon || "file-text",
         images: n.images || []
       })),
     };
@@ -209,7 +209,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     const folderId = activeFolderId || ROOT_NOTES_FOLDER_ID;
     updateStore(s => ({
       ...s,
-      notes: [{ id, title: isAr ? "ملاحظة جديدة" : "New Note", html: "", folderId, created: TODAY, updatedAt: Date.now(), tags: [], attachments: [], icon: "📄" }, ...s.notes]
+      notes: [{ id, title: isAr ? "ملاحظة جديدة" : "New Note", html: "", folderId, created: TODAY, updatedAt: Date.now(), attachments: [], icon: "file-text" }, ...s.notes]
     }));
     setActive(id);
   };
@@ -464,14 +464,14 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     wrapper.innerHTML = `
       <div dir="${dir}" style="font-family: ${fontFamily}; padding: 40px; color: #1a1a2e; max-width: 800px; margin: 0 auto; direction: ${dir}; text-align: ${isRtl ? 'right' : 'left'}; unicode-bidi: embed;">
         <div style="border-bottom: 3px solid #6366f1; padding-bottom: 16px; margin-bottom: 24px;">
-          <h1 style="margin: 0; font-size: 28px; color: #1a1a2e; text-align: ${isRtl ? 'right' : 'left'};">${activeNote.icon || "📄"} ${activeNote.title}</h1>
+          <h1 style="margin: 0; font-size: 28px; color: #1a1a2e; text-align: ${isRtl ? 'right' : 'left'};">${activeNote.title}</h1>
           <p style="margin: 8px 0 0; font-size: 12px; color: #64748b;">Created: ${activeNote.created} | Exported: ${new Date().toLocaleDateString()}</p>
         </div>
         <div style="font-size: 15px; line-height: 1.8; color: #334155; direction: ${dir}; text-align: ${isRtl ? 'right' : 'left'};">${contentWithImages || "<p>No content</p>"}</div>
         ${(activeNote.attachments || []).length > 0 ? `
           <div style="border-top: 2px solid #e2e8f0; margin-top: 32px; padding-top: 16px;">
-            <h3 style="color: #6366f1; font-size: 14px;">📎 ${isRtl ? 'المرفقات' : 'Attachments'} (${activeNote.attachments.length})</h3>
-            ${activeNote.attachments.map(a => `<p style="font-size: 13px; color: #64748b;">🎙️ ${a.name} — ${a.duration || ""}</p>`).join("")}
+            <h3 style="color: #6366f1; font-size: 14px;">${isRtl ? 'المرفقات' : 'Attachments'} (${activeNote.attachments.length})</h3>
+            ${activeNote.attachments.map(a => `<p style="font-size: 13px; color: #64748b;">${a.name} — ${a.duration || ""}</p>`).join("")}
           </div>
         ` : ""}
         <div style="margin-top: 40px; padding-top: 12px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 10px; color: #94a3b8;">Exported from Stride Notes</div>
@@ -519,15 +519,15 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         .ql-direction-rtl { direction: rtl; text-align: right; }
       </style></head>
       <body dir="${dir}">
-        <h1>${activeNote.icon || "📄"} ${activeNote.title}</h1>
+        <h1>${activeNote.title}</h1>
         <p style="color: #64748b; font-size: 12px;">Created: ${activeNote.created} | Exported: ${new Date().toLocaleDateString()}</p>
         <hr/>
         <div dir="${dir}" style="direction: ${dir}; text-align: ${isRtl ? 'right' : 'left'};">
           ${contentWithImages || "<p></p>"}
         </div>
         ${(activeNote.attachments || []).length > 0 ? `
-          <hr/><h3>📎 ${isRtl ? 'المرفقات' : 'Attachments'}</h3>
-          ${activeNote.attachments.map(a => `<p>🎙️ ${a.name} — ${a.duration || ""}</p>`).join("")}
+          <hr/><h3>${isRtl ? 'المرفقات' : 'Attachments'}</h3>
+          ${activeNote.attachments.map(a => `<p>${a.name} — ${a.duration || ""}</p>`).join("")}
         ` : ""}
         <hr/><p style="text-align:center; font-size:10px; color:#94a3b8;">Exported from Stride Notes</p>
       </body></html>
@@ -608,7 +608,20 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
             <div style={{ marginBottom: 16 }}>
               <label style={{ fontSize: 12, color: bg.muted, display: "block", marginBottom: 6 }}>{isAr ? "الأيقونة" : "Icon"}</label>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {EMOJI_LIST.slice(18, 25).map(e => <button key={e} onClick={() => setEditingFolderIcon(e)} style={{ fontSize: 22, background: editingFolderIcon === e ? `${accent}44` : "transparent", border: "none", cursor: "pointer", padding: 5, borderRadius: 8 }}>{e}</button>)}
+                {NOTE_ICON_LIST.slice(18, 24).map(e => (
+                  <button 
+                    key={e} 
+                    onClick={() => setEditingFolderIcon(e)} 
+                    style={{ 
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: 22, background: editingFolderIcon === e ? `${accent}44` : "transparent", 
+                      border: "none", cursor: "pointer", padding: 8, borderRadius: 8,
+                      outline: editingFolderIcon === e ? `1px solid ${accent}` : "none"
+                    }}
+                  >
+                    <LucideIcon name={e} size={20} color={editingFolderIcon === e ? accent : bg.text} />
+                  </button>
+                ))}
               </div>
             </div>
             <div style={{ marginBottom: 20 }}>
@@ -637,7 +650,10 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       {showNamingModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(8px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000 }}>
           <GlassPanel style={{ width: 340, padding: 24, background: bg.card }}>
-            <h3 style={{ marginTop: 0 }}>🎙️ {isAr ? "تسمية التسجيل" : "Name Recording"}</h3>
+            <h3 style={{ marginTop: 0, display: "flex", alignItems: "center", gap: 8 }}>
+              <LucideIcon name="mic" size={20} color={accent} />
+              {isAr ? "تسمية التسجيل" : "Name Recording"}
+            </h3>
             <input autoFocus value={namingModalInput} onChange={e => setNamingModalInput(e.target.value)} style={{ width: "100%", background: "rgba(0,0,0,0.2)", border: `1px solid ${bg.border}`, borderRadius: 10, padding: 12, color: bg.text, fontSize: 15, marginBottom: 20, outline: `1px solid ${accent}` }} />
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={confirmStartRecording} style={{ flex: 1, background: accent, border: "none", borderRadius: 10, padding: 12, color: "#fff", fontWeight: 700, cursor: "pointer" }}>{isAr ? "بدء" : "Start"}</button>

@@ -14,7 +14,7 @@ export function useTaskActions(S) {
     const allSubs = flatSubsDeep(newSubtasks);
     const allDone = allSubs.length > 0 && allSubs.every(s => s.done);
     if (allDone && !task.done) {
-      setGentleTaskNotice(settings.lang === "ar" ? `🎉 أتممت "${task.title}" بالكامل!` : `🎉 "${task.title}" completed!`);
+      setGentleTaskNotice(settings.lang === "ar" ? `أتممت "${task.title}" بالكامل!` : `"${task.title}" completed!`);
       return { ...task, subtasks: newSubtasks, done: true, completedOn: TODAY, completedAt: Date.now() };
     }
     return { ...task, subtasks: newSubtasks };

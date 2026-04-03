@@ -49,8 +49,8 @@ export function useAppState({
     notifySound: "tick",
     pomodoroSound: "focus",
   });
-  const [icons, setIcons, iL] = useStorage("mlpv4_icons", DEFAULT_ICONS);
-  const [iconLibrary, setIconLibrary, ilL] = useStorage("mlpv4_icon_library", ICON_POOL);
+  const [icons, setIcons, iL] = useStorage("mlpv5_icons", DEFAULT_ICONS);
+  const [iconLibrary, setIconLibrary, ilL] = useStorage("mlpv6_icon_library", []);
   const [courseDefs, setCourseDefs, cdL] = useStorage("mlpv5_course_defs", COURSES_BASE);
   const [habitDefs, setHabitDefs, hdL] = useStorage("mlpv5_habit_defs", HABITS_BASE);
   const [folders, setFolders, fdL] = useStorage("mlpv4_folders", [
@@ -228,6 +228,10 @@ export function useAppState({
   const [courseCtxCalMode, setCourseCtxCalMode] = useState(null);
   const [sessionCtxMenu, setSessionCtxMenu] = useState(null);
   const [sessionCtxMode, setSessionCtxMode] = useState(null);
+  const [subtaskCtxMenu, setSubtaskCtxMenu] = useState(null);
+  const [subtaskCtxCal, setSubtaskCtxCal] = useState(false);
+  const [subtaskCtxCalMonth, setSubtaskCtxCalMonth] = useState(() => new Date());
+  const [subtaskCtxConfirm, setSubtaskCtxConfirm] = useState(null);
   const [sidebarSelection, setSidebarSelection] = useState({ type: null, id: null });
   const [openSubtaskId, setOpenSubtaskId] = useState(null);
   const [sidebarCourseExpSession, setSidebarCourseExpSession] = useState(null);
@@ -432,10 +436,10 @@ export function useAppState({
   });
   const iconMode = settings.iconMode || "specific";
   const resolveIcon = (key, genericFallback) => {
-    if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "📘" : "✅");
+    if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
     if (icons[key]) return icons[key];
     if (typeof key === "string" && key.trim() !== "" && !key.match(/^[a-zA-Z0-9_]+$/)) return key;
-    return icons[genericFallback] || (genericFallback === "course_generic" ? "📘" : "✅");
+    return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
   };
   const getCourseIcon = (key) => resolveIcon(key, "course_generic");
   const getHabitIcon = (key) => resolveIcon(key, "habit_generic");
@@ -535,7 +539,7 @@ export function useAppState({
     const sessions = item.sessions || [];
     const sessionIndex = Math.max(0, Math.min(rawIdx, Math.max(sessions.length - 1, 0)));
     const session = sessions[sessionIndex] || null;
-    const leavesFlat = session ? flattenSubtasks(session.subs) : [];
+    const leavesFlat = session ? flattenSubtasks(session.subtasks || session.subs) : [];
 
     let doneCount = 0;
     if (isCourse) {
@@ -544,7 +548,11 @@ export function useAppState({
       doneCount = leavesFlat.filter(l => l.done).length;
     }
 
-    const leafIndex = Number.isInteger(sidebarSelection.leafIndex) ? sidebarSelection.leafIndex : null;
+    let leafIndex = Number.isInteger(sidebarSelection.leafIndex) ? sidebarSelection.leafIndex : null;
+    if (leafIndex === null && sidebarSelection.subId && leavesFlat.length > 0) {
+      leafIndex = leavesFlat.findIndex(l => l.id === sidebarSelection.subId);
+      if (leafIndex === -1) leafIndex = null;
+    }
     const activeLeaf = leafIndex != null ? leavesFlat[leafIndex] : null;
 
     return { item, course: item, type: sidebarSelection.type, isCourse, sessionIndex, session, leaves: leavesFlat, doneCount, activeLeaf, leafIndex };
@@ -937,7 +945,7 @@ export function useAppState({
     setters: cloudSetters,
   });
 
-  const syncIcon = isDemoMode ? "💾" : cloudSync.status === "saving" ? "🔄" : cloudSync.status === "pulling" ? "☁️" : cloudSync.status === "error" ? "⚠️" : cloudSync.status === "synced" ? "✅" : "☁️";
+  const syncIcon = isDemoMode ? "save" : cloudSync.status === "saving" ? "refresh-cw" : cloudSync.status === "pulling" ? "cloud" : cloudSync.status === "error" ? "alert-triangle" : cloudSync.status === "synced" ? "check" : "cloud";
 
   useEffect(() => {
     if (!taskCtxMenu) return;
@@ -1022,6 +1030,8 @@ export function useAppState({
     courseCtxInput, setCourseCtxInput, courseCtxCal, setCourseCtxCal,
     courseCtxCalMonth, setCourseCtxCalMonth, courseCtxCalMode, setCourseCtxCalMode,
     sessionCtxMenu, setSessionCtxMenu, sessionCtxMode, setSessionCtxMode,
+    subtaskCtxMenu, setSubtaskCtxMenu, 
+    subtaskCtxCal, setSubtaskCtxCal, subtaskCtxCalMonth, setSubtaskCtxCalMonth, subtaskCtxConfirm, setSubtaskCtxConfirm,
     sidebarSelection, setSidebarSelection, openSubtaskId, setOpenSubtaskId,
     sidebarCourseExpSession, setSidebarCourseExpSession,
     sidebarCourseNewSubInput, setSidebarCourseNewSubInput,

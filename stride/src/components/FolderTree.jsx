@@ -1,4 +1,5 @@
 import React from "react";
+import { LucideIcon } from "./icons/Icons";
 
 export function FolderTree({
   parentId, depth, folderChildren, folderCollapsed, setFolderCollapsed,
@@ -24,7 +25,7 @@ export function FolderTree({
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 5 }}>
               <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }} style={{ width: "100%", background: cs.card, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "folder_editing" }); }} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 6, width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 14 }}>{editingFolderIcon || "📁"}</button>
+                <button onClick={(e) => { e.stopPropagation(); setIconTarget({ type: "folder_editing" }); }} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 6, width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 14 }}><LucideIcon name={editingFolderIcon || "folder"} size={14} color={cs.muted} /></button>
                 <div style={{ display: "flex", gap: 3 }}>
                   {(ACCENTS || []).map(a => (
                     <button key={a.id} onClick={(e) => { e.stopPropagation(); setEditingFolderColor(a.color); }} style={{ width: 14, height: 14, borderRadius: "50%", background: a.color, border: editingFolderColor === a.color ? `2px solid ${cs.text}` : "none", cursor: "pointer", boxShadow: editingFolderColor === a.color ? `0 0 0 1px ${a.color}` : "none" }} />

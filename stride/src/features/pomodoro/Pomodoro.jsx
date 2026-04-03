@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { LucideIcon } from "../../components/common/LucideIcon";
 import { SOUND_ASSET_MAP } from "../../config/backgrounds";
 // ═══════════════════════════════════════════════════════════════
 // POMODORO
@@ -149,7 +150,12 @@ export function Pomodoro({ ctx, t, accent, bg, soundProfile = "focus", channel =
                     <div onClick={handleTimerClick} title={isRTL ? "اضغط لتعديل الوقت" : "Click to edit time"} style={{ fontSize: 56, fontWeight: 500, lineHeight: 1, fontVariantNumeric: "tabular-nums", letterSpacing: 1.2, cursor: isRunning ? "default" : "pointer", userSelect: "none" }}>{formatClock(remainingSecs)}</div>
                   )}
                   <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted, marginTop: 8 }}>{sessionMode === "work" ? (isRTL ? "تركيز" : "Focus") : (isRTL ? "استراحة" : "Break")}</div>
-                  {selectedItem && <div style={{ fontSize: 11, color: accent, marginTop: 4, maxWidth: 200, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selectedItem.icon} {selectedItem.label}</div>}
+                  {selectedItem && (
+                    <div style={{ fontSize: 11, color: accent, marginTop: 4, maxWidth: 200, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <LucideIcon name={selectedItem.icon} size={12} color={accent} /> 
+                      <span>{selectedItem.label}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -205,7 +211,9 @@ export function Pomodoro({ ctx, t, accent, bg, soundProfile = "focus", channel =
             <div style={{ borderTop: `1px solid ${bg.border}`, paddingTop: 10 }}>
               <div onClick={() => setShowPicker(v => !v)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer", marginBottom: showPicker ? 8 : 0 }}>
                 <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text }}>{isRTL ? "اختر تاسك أو عادة" : "Pick Task or Habit"}</span>
-                <span style={{ fontSize: 10, color: bg.muted, transform: showPicker ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>▼</span>
+                <div style={{ color: bg.muted, transform: showPicker ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s", display: "flex", alignItems: "center" }}>
+                  <LucideIcon name="chevron-down" size={14} />
+                </div>
               </div>
               {showPicker && (
                 <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12, padding: 10, maxHeight: 220, display: "flex", flexDirection: "column", gap: 6 }}>
@@ -216,20 +224,19 @@ export function Pomodoro({ ctx, t, accent, bg, soundProfile = "focus", channel =
                   <input placeholder={isRTL ? "بحث..." : "Search..."} value={pickerSearch} onChange={e => setPickerSearch(e.target.value)} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, outline: "none" }} />
                   <div style={{ overflowY: "auto", maxHeight: 140, display: "flex", flexDirection: "column", gap: 3 }}>
                     {pickerTab === "task" && filteredTasks.map(task => {
-                      const isActive = selectedItem?.type === "task" && selectedItem?.id === task.id;
                       return (
-                        <div key={task.id} onClick={() => setSelectedItem(isActive ? null : { type: "task", id: task.id, label: task.title, icon: "📋" })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", borderRadius: 8, cursor: "pointer", background: isActive ? accent + "18" : "transparent", border: isActive ? `1px solid ${accent}` : `1px solid transparent` }}>
-                          <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>📋</span>
+                        <div key={task.id} onClick={() => setSelectedItem(isActive ? null : { type: "task", id: task.id, label: task.title, icon: "clipboard-list" })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", borderRadius: 8, cursor: "pointer", background: isActive ? accent + "18" : "transparent", border: isActive ? `1px solid ${accent}` : `1px solid transparent` }}>
+                          <LucideIcon name="clipboard-list" size={14} color={isActive ? accent : bg.muted} />
                           <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.title}</span>
                         </div>
                       );
                     })}
                     {pickerTab === "habit" && filteredHabits.map(hab => {
-                      const icon = getHabitIcon ? getHabitIcon(hab.id) : icons[hab.id] || "✅";
+                      const icon = getHabitIcon ? getHabitIcon(hab.id) : icons[hab.id] || "check-circle-2";
                       const isActive = selectedItem?.type === "habit" && selectedItem?.id === hab.id;
                       return (
                         <div key={hab.id} onClick={() => setSelectedItem(isActive ? null : { type: "habit", id: hab.id, label: hab.name, icon })} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", borderRadius: 8, cursor: "pointer", background: isActive ? accent + "18" : "transparent", border: isActive ? `1px solid ${accent}` : `1px solid transparent` }}>
-                          <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{icon}</span>
+                          <LucideIcon name={icon} size={14} color={isActive ? accent : bg.muted} />
                           <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{hab.name}</span>
                         </div>
                       );

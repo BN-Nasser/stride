@@ -1,6 +1,6 @@
 import React from "react";
 import { flatSubsDeep } from "../../utils/subtasks";
-import { TrashIcon } from "../icons/Icons";
+import { TrashIcon, LucideIcon } from "../icons/Icons";
 
 export default function TaskListView({
   filtered, folders, bg, accent, isRTL, t, isMobile,
@@ -19,8 +19,9 @@ export default function TaskListView({
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {filteredCourses.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: bg.muted, letterSpacing: 1, textTransform: 'uppercase', paddingLeft: 4 }}>
-            {isRTL ? '📚 الكورسات العامة' : '📚 Global Courses'}
+          <div style={{ fontSize: 13, fontWeight: 700, color: bg.muted, letterSpacing: 1, textTransform: 'uppercase', paddingLeft: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <LucideIcon name="library" size={14} color={bg.muted} />
+            <span>{isRTL ? 'الكورسات العامة' : 'Global Courses'}</span>
           </div>
           {filteredCourses.map(renderCourseCard)}
           <div style={{ height: 1, background: bg.border + '22', margin: '8px 0' }} />
@@ -29,7 +30,9 @@ export default function TaskListView({
 
       {!filtered.length && !filteredCourses.length && (
         <div style={{ background: bg.card, border: `1px dashed ${bg.border}`, borderRadius: 14, padding: "24px 16px", textAlign: "center", color: bg.muted }}>
-          <div style={emptyArtStyle}>🧘</div>
+          <div style={{ ...emptyArtStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <LucideIcon name="leaf" size={48} color={bg.muted} strokeWidth={1} />
+          </div>
           <div style={{ fontSize: 14, fontWeight: 700, color: bg.text, marginBottom: 4 }}>{t.noTasks}</div>
           <div style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "يوم هادئ. أضف مهمة جديدة وابدأ بخطوة صغيرة." : "Calm day. Add one small task and keep momentum."}</div>
         </div>
@@ -56,11 +59,16 @@ export default function TaskListView({
               onPointerEnter={() => { if (listDragTaskId && listDragTaskId !== task.id) reorderListTasks(listDragTaskId, task.id); }}
               style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", cursor: listDragTaskId === task.id ? "grabbing" : "pointer", background: listDragTaskId === task.id ? accent + "18" : "transparent" }}
             >
-              <button onClick={() => toggleTask(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 12, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{done ? "✓" : ""}</button>
+              <button onClick={() => toggleTask(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                {done && <LucideIcon name="check" size={14} color="#fff" strokeWidth={3} />}
+              </button>
               <div style={{ flex: 1, minWidth: 0 }} onClick={() => onSelectTask && onSelectTask(task.id)}>
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                   <div style={{ fontWeight: 700, fontSize: 15, textDecoration: nonOpen ? "line-through" : "none", color: bg.text }}>{task.title}</div>
-                  {task.pinned && <span style={{ fontSize: 11, color: accent, background: accent + "18", padding: "1px 7px", borderRadius: 99 }}>📌</span>}
+                  {task.pinned && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: accent, background: accent + "18", padding: "2px 8px", borderRadius: 99 }}>
+                    <LucideIcon name="pin" size={10} color={accent} />
+                    <span>{isRTL ? "مثبت" : "Pinned"}</span>
+                  </span>}
                   {status === "wontdo" && <span style={{ fontSize: 11, color: "#f59e0b", background: "#f59e0b18", padding: "1px 7px", borderRadius: 99 }}>Won't Do</span>}
                   {status === "trash" && <span style={{ fontSize: 11, color: "#ef4444", background: "#ef444418", padding: "1px 7px", borderRadius: 99 }}>Trash</span>}
                 </div>
@@ -69,9 +77,24 @@ export default function TaskListView({
                   {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${task.dueTime}` : ""}</span>}
                   <span style={{ color: priorityColor[task.priority], fontWeight: 600 }}>{t[task.priority]}</span>
                   {task.taskType && <span>{t[task.taskType] || task.taskType}</span>}
-                  {task.repeat && task.repeat !== "none" && <span>🔁 {t[task.repeat] || task.repeat}</span>}
-                  {task.estimateMin > 0 && <span>⏱ {task.estimateMin}m</span>}
-                  {task.location && <span>📍 {task.location}</span>}
+                  {task.repeat && task.repeat !== "none" && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                      <LucideIcon name="repeat" size={10} />
+                      {t[task.repeat] || task.repeat}
+                    </span>
+                  )}
+                  {task.estimateMin > 0 && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                      <LucideIcon name="timer" size={10} />
+                      {task.estimateMin}m
+                    </span>
+                  )}
+                  {task.location && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                      <LucideIcon name="map-pin" size={10} />
+                      {task.location}
+                    </span>
+                  )}
                 </div>
                 {!!(task.tags || []).length && <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_${i}`} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: bg.surface, border: `1px solid ${bg.border}`, color: bg.muted }}>#{tg}</span>)}</div>}
               </div>
@@ -91,9 +114,15 @@ export default function TaskListView({
                 </button>
               </div>
               <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
-                <button onClick={() => setEditingId(x => x === task.id ? null : task.id)} title={t.editTask} style={{ ...iconBtnBase, width: 28, height: 28, fontSize: 13 }}>✎</button>
-                <button onClick={() => pinTask(task.id)} title={t.pinned} style={{ ...iconBtnBase, width: 28, height: 28, fontSize: 13, color: task.pinned ? accent : bg.muted }}>📌</button>
-                <button onClick={() => deleteTask(task.id)} title="Delete" style={{ ...iconBtnBase, width: 28, height: 28, border: "1px solid #7f1d1d", background: "#7f1d1d22", color: "#ef4444" }}><TrashIcon size={13} color="#ef4444" /></button>
+                <button onClick={() => setEditingId(x => x === task.id ? null : task.id)} title={t.editTask} style={{ ...iconBtnBase, width: 28, height: 28 }}>
+                  <LucideIcon name="pencil" size={13} />
+                </button>
+                <button onClick={() => pinTask(task.id)} title={t.pinned} style={{ ...iconBtnBase, width: 28, height: 28, color: task.pinned ? accent : bg.muted }}>
+                  <LucideIcon name="pin" size={13} color={task.pinned ? accent : bg.muted} />
+                </button>
+                <button onClick={() => deleteTask(task.id)} title="Delete" style={{ ...iconBtnBase, width: 28, height: 28, border: "1px solid #7f1d1d", background: "#7f1d1d22", color: "#ef4444" }}>
+                  <LucideIcon name="trash-2" size={13} color="#ef4444" />
+                </button>
               </div>
             </div>
             {/* Subtask progress bar */}
@@ -108,7 +137,9 @@ export default function TaskListView({
                       {/* Depth connector line */}
                       {st._depth > 0 && <div style={{ position: "absolute", left: st._depth * 18 - 10, top: 0, bottom: 0, width: 2, background: bg.border + "44", borderRadius: 1 }} />}
                       {/* Animated checkbox */}
-                      <div onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, st.id); }} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${st.done ? "#10b981" : accent + "88"}`, background: st.done ? "#10b981" : "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0, fontWeight: 700, cursor: "pointer", transition: "all .2s", boxShadow: st.done ? "0 0 8px #10b98144" : "none" }}>{st.done ? "✓" : ""}</div>
+                      <div onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, st.id); }} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${st.done ? "#10b981" : accent + "88"}`, background: st.done ? "#10b981" : "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: "pointer", transition: "all .2s", boxShadow: st.done ? "0 0 8px #10b98144" : "none" }}>
+                        {st.done && <LucideIcon name="check" size={12} color="#fff" strokeWidth={3} />}
+                      </div>
                       {/* Editable title */}
                       {isEditing ? (
                         <input autoFocus value={editingSubTitle} onChange={e => setEditingSubTitle(e.target.value)} onBlur={() => { renameSubtaskInTask(task.id, st.id, editingSubTitle); setEditingSubId(null); }} onKeyDown={e => { if (e.key === "Enter") { renameSubtaskInTask(task.id, st.id, editingSubTitle); setEditingSubId(null); } if (e.key === "Escape") setEditingSubId(null); }} style={{ flex: 1, background: bg.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 8px", color: bg.text, fontSize: 14, outline: "none", fontWeight: 500 }} />
@@ -119,7 +150,9 @@ export default function TaskListView({
                       {!isEditing && (
                         <div className="sub-actions" style={{ display: "flex", gap: 2, opacity: 0.4, transition: "opacity .15s" }} onMouseEnter={e => e.currentTarget.style.opacity = "1"} onMouseLeave={e => e.currentTarget.style.opacity = "0.4"}>
                           {/* Edit button */}
-                          <button onClick={(e) => { e.stopPropagation(); setEditingSubId(st.id); setEditingSubTitle(st.title); }} title={isRTL ? "تعديل" : "Edit"} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, fontSize: 12, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = accent} onMouseLeave={e => e.currentTarget.style.color = bg.muted}>✎</button>
+                          <button onClick={(e) => { e.stopPropagation(); setEditingSubId(st.id); setEditingSubTitle(st.title); }} title={isRTL ? "تعديل" : "Edit"} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = accent} onMouseLeave={e => e.currentTarget.style.color = bg.muted}>
+                            <LucideIcon name="pencil" size={12} />
+                          </button>
                           {/* Open in sidebar */}
                           <button onClick={(e) => { e.stopPropagation(); onSelectTask && onSelectTask(task.id, st.id); }} title={isRTL ? "ملاحظات" : "Notes"} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, transition: "color .15s" }} onMouseEnter={e => e.currentTarget.style.color = accent} onMouseLeave={e => e.currentTarget.style.color = bg.muted}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /></svg>
@@ -131,7 +164,11 @@ export default function TaskListView({
                         </div>
                       )}
                       {/* Done badge */}
-                      {st.done && !isEditing && <span style={{ fontSize: 10, color: "#10b981", background: "#10b98115", padding: "2px 8px", borderRadius: 99, fontWeight: 600, letterSpacing: 0.3 }}>{isRTL ? "✓" : "✓"}</span>}
+                      {st.done && !isEditing && (
+                        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: "50%", background: "#10b98115", color: "#10b981" }}>
+                          <LucideIcon name="check" size={10} strokeWidth={3} />
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -156,11 +193,32 @@ export default function TaskListView({
                 <input placeholder={t.addSubtask} onKeyDown={e => { if (e.key !== "Enter") return; addSubtaskToTask(task.id, e.currentTarget.value); e.currentTarget.value = ""; }} style={{ gridColumn: "1 / -1", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <textarea defaultValue={task.note || ""} onBlur={e => updateTask(task.id, { note: e.target.value })} rows={2} placeholder={t.taskNotes} style={{ gridColumn: "1 / -1", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <div style={{ gridColumn: "1 / -1", display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {status !== "wontdo" && <button onClick={() => setTaskStatus(task.id, "wontdo")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>✕ Won't Do</button>}
-                  {status !== "trash" && <button onClick={() => setTaskStatus(task.id, "trash")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>🗑 Trash</button>}
-                  {status !== "open" && <button onClick={() => setTaskStatus(task.id, "open")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>↺ Restore</button>}
-                  <button onClick={() => duplicateTask(task)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>⧉ Duplicate</button>
-                  <button onClick={() => renameTask(task.id, task.title)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12 }}>⌨ Rename</button>
+                  {status !== "wontdo" && (
+                    <button onClick={() => setTaskStatus(task.id, "wontdo")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5 }}>
+                      <LucideIcon name="ban" size={12} />
+                      <span>{isRTL ? "لن أفعل" : "Won't Do"}</span>
+                    </button>
+                  )}
+                  {status !== "trash" && (
+                    <button onClick={() => setTaskStatus(task.id, "trash")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5 }}>
+                      <LucideIcon name="trash-2" size={12} />
+                      <span>{isRTL ? "حذف" : "Trash"}</span>
+                    </button>
+                  )}
+                  {status !== "open" && (
+                    <button onClick={() => setTaskStatus(task.id, "open")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5 }}>
+                      <LucideIcon name="rotate-ccw" size={12} />
+                      <span>{isRTL ? "استعادة" : "Restore"}</span>
+                    </button>
+                  )}
+                  <button onClick={() => duplicateTask(task)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5 }}>
+                    <LucideIcon name="copy" size={12} />
+                    <span>{isRTL ? "تكرار" : "Duplicate"}</span>
+                  </button>
+                  <button onClick={() => renameTask(task.id, task.title)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5 }}>
+                    <LucideIcon name="type" size={12} />
+                    <span>{isRTL ? "إعادة تسمية" : "Rename"}</span>
+                  </button>
                 </div>
               </div>
             )}

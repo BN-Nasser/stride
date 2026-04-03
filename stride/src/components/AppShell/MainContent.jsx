@@ -14,6 +14,7 @@ import { HabitEditorModal } from "../HabitEditorModal";
 import { IconPicker } from "../IconPicker";
 import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
 import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
+import { CalendarView } from "../../views/CalendarView";
 
 export const MainContent = (P) => {
   const {
@@ -351,6 +352,13 @@ export const MainContent = (P) => {
           {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} />}
 
           {tab === "pomodoro" && <Pomodoro ctx={P} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} />}
+
+          {tab === "calendar" && (
+            <CalendarView
+              cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t}
+              tasks={tasks} habits={habits} setTab={setTab} setSidebarSelection={setSidebarSelection} icons={icons}
+            />
+          )}
 
           {tab === "stats" && (
             <StatsView

@@ -1,5 +1,5 @@
 import React from "react";
-import { MoreIcon, EditIcon, TrashIcon } from "../components/icons/Icons";
+import { MoreIcon, EditIcon, TrashIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
 import { toDateKey } from "../utils/helpers";
 
@@ -38,7 +38,9 @@ export function HabitsView({
           placeholder={settings.lang === "ar" ? "أضف عادة جديدة..." : "Add a new habit..."}
           style={{ flex: 1, background: "transparent", border: "none", color: cs.text, outline: "none", fontSize: isMobile ? "var(--mob-font-lg)" : 15, padding: "5px 0" }}
         />
-        <button onClick={addInlineHabit} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "8px 16px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>+</button>
+        <button onClick={addInlineHabit} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", width: 36, height: 36, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <LucideIcon name="plus" size={18} />
+        </button>
       </div>
 
       {(visibleHabitsForFolder || []).map(habit => {
@@ -75,7 +77,7 @@ export function HabitsView({
                 flexShrink: 0, transition: "all 0.2s",
                 transform: isDoneToday ? "scale(1.05)" : "scale(1)"
               }}>
-                {getHabitIcon(habit.iconKey)}
+                <LucideIcon name={getHabitIcon(habit.iconKey)} size={26} color={isDoneToday ? "#fff" : habit.color} />
               </div>
 
               <div style={{ flex: 1, minWidth: 0 }}
@@ -88,12 +90,16 @@ export function HabitsView({
                   {habit.name}
                 </div>
                 {isDoneToday && (
-                  <span style={{
-                    fontSize: 11, fontWeight: 600,
+                  <div style={{
+                    display: "flex", alignItems: "center", gap: 4,
+                    fontSize: 11, fontWeight: 700,
                     color: habit.color, background: habit.color + "18",
-                    padding: "2px 8px", borderRadius: 99,
-                    display: "inline-block", marginTop: 3
-                  }}>✓ Done today</span>
+                    padding: "2px 10px", borderRadius: 99,
+                    marginTop: 4, width: "fit-content"
+                  }}>
+                    <LucideIcon name="check-circle" size={10} strokeWidth={3} />
+                    <span>Done today</span>
+                  </div>
                 )}
               </div>
 
@@ -105,9 +111,11 @@ export function HabitsView({
                 width: 32, height: 32, borderRadius: 8,
                 border: `1px solid ${cs.border}`,
                 background: "transparent", color: cs.muted,
-                cursor: "pointer", fontSize: 16,
+                cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center"
-              }}>⋯</button>
+              }}>
+                <LucideIcon name="more-horizontal" size={16} />
+              </button>
             </div>
 
             {/* Divider */}
@@ -121,14 +129,15 @@ export function HabitsView({
               {/* Streak */}
               <div style={{
                 display: "flex", alignItems: "center",
-                gap: 4, minWidth: 65
+                gap: 5, minWidth: 70
               }}>
-                <span style={{ fontSize: 15 }}>🔥</span>
+                <LucideIcon name="flame" size={14} color={streak > 0 ? "#f59e0b" : cs.muted} fill={streak > 0 ? "#f59e0b22" : "none"} />
                 <span style={{
                   fontSize: 14, fontWeight: 800,
-                  color: streak > 0 ? "#f59e0b" : cs.muted
+                  color: streak > 0 ? "#f59e0b" : cs.muted,
+                  fontVariantNumeric: "tabular-nums"
                 }}>{streak}</span>
-                <span style={{ fontSize: 10, color: cs.muted }}>days</span>
+                <span style={{ fontSize: 10, color: cs.muted, fontWeight: 600 }}>d</span>
               </div>
 
               {/* أيام الأسبوع */}
@@ -160,7 +169,7 @@ export function HabitsView({
                         transition: "all 0.15s",
                         boxShadow: done ? `0 2px 8px ${habit.color}55` : "none"
                       }}>
-                        {done && <span style={{ color: "#fff", fontSize: 11, fontWeight: 700 }}>✓</span>}
+                        {done && <LucideIcon name="check" size={14} strokeWidth={3} color="#fff" />}
                       </div>
                     </div>
                   );
@@ -199,7 +208,7 @@ export function HabitsView({
                 {[
                   { icon: <EditIcon size={16} color={cs.muted} />, label: settings.lang === "ar" ? "تعديل العادة" : "Edit habit",
                     action: () => { openHabitEditor(habit); setHabitMenuId(null); } },
-                  { icon: "📊", label: settings.lang === "ar" ? "عرض التفاصيل" : "View details",
+                  { icon: <LucideIcon name="bar-chart-3" size={16} color={cs.muted} />, label: settings.lang === "ar" ? "عرض التفاصيل" : "View details",
                     action: () => { setSidebarSelection({ type: "habit", id: habit.id }); setHabitMenuId(null); } },
                   { icon: <TrashIcon size={16} color="#ef4444" />, label: settings.lang === "ar" ? "حذف" : "Delete", danger: true,
                     action: () => { deleteHabit(habit.id); setHabitMenuId(null); } }
