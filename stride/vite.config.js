@@ -66,13 +66,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes("node_modules/firebase")) return "firebase";
-          if (id.includes("node_modules/d3")) return "d3";
-          if (id.includes("node_modules/react") || id.includes("node_modules/react-dom")) return "react";
-          if (id.includes("node_modules")) return "vendor";
-          return undefined;
-        },
+        // Default chunking for stability
       },
     },
   },

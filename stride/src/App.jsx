@@ -54,7 +54,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [ctx.gentleTaskNotice, ctx.setGentleTaskNotice]);
 
-  console.log("APP_IS_HANGING: " + JSON.stringify({ authLoading, loaded, ls: typeof window !== "undefined" ? !!window.localStorage : false }));
+  // console.log("APP_IS_HANGING: " + JSON.stringify({ authLoading, loaded, ls: typeof window !== "undefined" ? !!window.localStorage : false }));
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
   const mainContentProps = {

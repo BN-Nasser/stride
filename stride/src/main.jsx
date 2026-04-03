@@ -70,13 +70,12 @@ const loadApp = async () => {
     const module = await import("./App");
     const App = module.default;
     root.render(
-      <React.StrictMode>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </React.StrictMode>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     );
   } catch (err) {
+    console.error("Fatal startup error:", err);
     renderFatal(err?.message || "Failed to load App module");
   }
 };
