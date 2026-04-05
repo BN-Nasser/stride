@@ -1,5 +1,7 @@
 import React from "react";
 import { findSubDeep } from "../utils/subtasks";
+import { NoteEditorToolbar } from "./NoteEditorToolbar";
+import { RenderedNote } from "./RenderedNote";
 
 export function TaskSidebar({
   task, folders, cs, accent, isMobile, lang,
@@ -22,15 +24,6 @@ export function TaskSidebar({
       setTimeout(() => { el.style.background = ""; }, 1500);
     }
   }, [openSubtaskId, accent]);
-  
-  const toolbarBtns = [
-    { title: "Undo", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></svg> },
-    { title: "Heading", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>H</span> },
-    { title: "Bold", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>B</span> },
-    { title: "Color", icon: <span style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: "#c8e920", background: "#c8e92033", borderRadius: 4, padding: "0 4px" }}>A</span> },
-    { title: "Checkbox", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 12l2 2 4-4" /></svg> },
-    { title: "Bullet List", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><circle cx="3" cy="6" r="1" fill="currentColor" /><circle cx="3" cy="12" r="1" fill="currentColor" /><circle cx="3" cy="18" r="1" fill="currentColor" /></svg> },
-  ];
 
   if (openSub) {
     return (
@@ -44,8 +37,17 @@ export function TaskSidebar({
           <button onClick={() => patchSidebarSubtask(openSub.id, { done: !openSub.done })} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${openSub.done ? "#10b981" : pColor + "88"}`, background: openSub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 10 }}>{openSub.done ? "✓" : ""}</button>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 700, color: openSub.done ? cs.muted : cs.text, textDecoration: openSub.done ? "line-through" : "none" }}>{openSub.title}</div><div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginTop: 3 }}>{isAr ? "مهمة فرعية" : "Subtask"}</div></div>
         </div>
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <textarea value={openSub.note || ""} onChange={e => patchSidebarSubtask(openSub.id, { note: e.target.value })} placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."} style={{ flex: 1, width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 15, lineHeight: 1.7, resize: "none" }} />
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
+          <div style={{ marginBottom: 10 }}>
+            <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`subtask-note-${openSub.id}`} />
+          </div>
+          <RenderedNote
+            value={openSub.note || ""}
+            onChange={val => patchSidebarSubtask(openSub.id, { note: val })}
+            placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
+            cs={cs} accent={accent} isMobile={isMobile}
+            textareaId={`subtask-note-${openSub.id}`}
+          />
         </div>
       </div>
     );
@@ -94,8 +96,18 @@ export function TaskSidebar({
           </div>
         )}
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}>
-        <textarea value={task.note || ""} onChange={e => patchSidebarTask({ note: e.target.value })} placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."} style={{ width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: 15, resize: "none", minHeight: 60, marginBottom: 12 }} />
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto", position: "relative" }}>
+        <div style={{ position: "sticky", top: 0, zIndex: 10, marginBottom: 8 }}>
+          <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`task-note-${task.id}`} />
+        </div>
+        <RenderedNote
+          value={task.note || ""}
+          onChange={val => patchSidebarTask({ note: val })}
+          placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
+          cs={cs} accent={accent} isMobile={isMobile}
+          textareaId={`task-note-${task.id}`}
+          style={{ minHeight: 120, marginBottom: 12 }}
+        />
         
         {/* Subtasks list in Sidebar */}
         {(task.subtasks || []).length > 0 && (

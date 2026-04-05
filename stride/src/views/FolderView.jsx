@@ -245,8 +245,8 @@ export function FolderView({
     if (c.pageId) return c.pageId === activePage?.id;
     return isCoursesPage;
   });
-  const activeFolderCourses = folderCourses.filter(c => !c.done);
-  const completedFolderCourses = folderCourses.filter(c => c.done);
+  const activeFolderCourses = folderCourses.filter(c => !c.done).sort((a,b) => (a.locked === b.locked ? 0 : a.locked ? 1 : -1));
+  const completedFolderCourses = folderCourses.filter(c => c.done).sort((a,b) => (a.locked === b.locked ? 0 : a.locked ? 1 : -1));
   const folderHabits = (habitDefs || []).filter(h => h.folderId === activeFolderId || (activeFolderId === ROOT_MY_LIFE_ID && (h.folderId === "folder_content" || h.folderId === ROOT_MY_LIFE_ID)));
 
 

@@ -1,5 +1,6 @@
-import { flattenSubtasks, toggleSubDeep, removeSubDeep, addSubDeep, patchSubDeep, calculateProgressDeep } from "../utils/subtasks";
+import { flattenSubtasks, toggleSubDeep, removeSubDeep, addSubDeep, patchSubDeep, calculateProgressDeep, toggleCollapseDeep } from "../utils/subtasks";
 import { makeSubId } from "../utils/helpers";
+import { ICON_POOL } from "../config/appData";
 
 export function useCourseActions(S) {
   const {
@@ -13,6 +14,7 @@ export function useCourseActions(S) {
     setCourseCtxCalMonth, setCourseCtxCalMode, setSessionCtxMenu, setSessionCtxMode,
     subtaskCtxMenu, setSubtaskCtxMenu,
     TODAY, setGentleTaskNotice, settings,
+    tasks, setTasks, folders, folderPages,
   } = S;
 
   const getCur = cid => {
@@ -137,12 +139,14 @@ export function useCourseActions(S) {
 
   const addCourse = (name, folderId = ROOT_CONTENT_FOLDER_ID, pageId = null) => {
     const id = `course_${Date.now()}`;
+    const allIcons = Object.values(ICON_POOL).flat();
+    const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || id;
     const course = {
       id,
       name,
       nameEn: name,
       nameAr: name,
-      iconKey: id,
+      iconKey: randomIcon,
       color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
       folderId,
       pageId,
@@ -351,14 +355,19 @@ export function useCourseActions(S) {
     });
   };
 
-  const reorderSubsInSession = (cid, si, from, to) => {
-    if (from === to) return;
+  const reorderSubsInSession = (cid, si, fromId, toId) => {
+    if (fromId === toId) return;
     setCourseDefs(prev => (prev || []).map(c => {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, i) => {
         if (i !== si) return s;
-        const subs = [...(s.subs || [])]; const [m] = subs.splice(from, 1); subs.splice(to, 0, m);
-        return { ...s, subs };
+        const subs = [...(s.subtasks || s.subs || [])];
+        const fi = subs.findIndex(x => x.id === fromId);
+        const ti = subs.findIndex(x => x.id === toId);
+        if (fi < 0 || ti < 0) return { ...s, subtasks: subs };
+        const [m] = subs.splice(fi, 1); 
+        subs.splice(ti, 0, m);
+        return { ...s, subtasks: subs };
       });
       return { ...c, sessions };
     }));
@@ -386,6 +395,263 @@ export function useCourseActions(S) {
     setSubtaskCtxMenu({ cid, si, subId, x: rect.left, y: rect.bottom + 4 });
   };
 
+  // ══════ MOVE / COPY / CONVERT ══════
+
+  const moveCourseToFolder = (courseId, targetFolderId, targetPageId) => {
+    setCourseDefs(prev => (prev || []).map(c =>
+      c.id === courseId ? { ...c, folderId: targetFolderId, pageId: targetPageId || null } : c
+    ));
+  };
+
+  const duplicateCourseToFolder = (courseId, targetFolderId, targetPageId) => {
+    const src = (courseDefs || []).find(c => c.id === courseId);
+    if (!src) return;
+    const newId = `course_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+    const allIcons = Object.values(ICON_POOL).flat();
+    const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || newId;
+    const copy = {
+      ...src,
+      id: newId,
+      iconKey: randomIcon,
+      name: src.name,
+      nameEn: src.nameEn,
+      nameAr: src.nameAr,
+      folderId: targetFolderId,
+      pageId: targetPageId || null,
+      locked: false,
+      done: false,
+      completedOn: null,
+      completedAt: null,
+      sessions: JSON.parse(JSON.stringify(src.sessions || [])).map(s => ({
+        ...s,
+        subtasks: deepCloneWithNewIds(s.subtasks || s.subs || [])
+      })),
+    };
+    setCourseDefs(prev => [...(prev || []), copy]);
+    setProgress(p => ({ ...p, [newId]: 0 }));
+  };
+
+  const moveSessionToCourse = (sourceCourseId, sessionIndex, targetCourseId) => {
+    let movedSession = null;
+    setCourseDefs(prev => {
+      const next = (prev || []).map(c => {
+        if (c.id === sourceCourseId) {
+          const sessions = [...(c.sessions || [])];
+          [movedSession] = sessions.splice(sessionIndex, 1);
+          return { ...c, sessions };
+        }
+        return c;
+      });
+      if (!movedSession) return prev;
+      return next.map(c => {
+        if (c.id === targetCourseId) {
+          return { ...c, sessions: [...(c.sessions || []), movedSession] };
+        }
+        return c;
+      });
+    });
+    setSubProg(p => { const n = { ...p }; delete n[`${sourceCourseId}_${sessionIndex}`]; return n; });
+  };
+
+  const moveSessionToNewCourse = (sourceCourseId, sessionIndex, targetFolderId, targetPageId, newCourseName) => {
+    let movedSession = null;
+    const newId = `course_${Date.now()}`;
+    const allIcons = Object.values(ICON_POOL).flat();
+    const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || newId;
+
+    setCourseDefs(prev => {
+      const next = (prev || []).map(c => {
+        if (c.id === sourceCourseId) {
+          const sessions = [...(c.sessions || [])];
+          [movedSession] = sessions.splice(sessionIndex, 1);
+          return { ...c, sessions };
+        }
+        return c;
+      });
+      if (!movedSession) return prev;
+      const newCourse = {
+        id: newId,
+        name: newCourseName, nameEn: newCourseName, nameAr: newCourseName,
+        iconKey: randomIcon, color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
+        folderId: targetFolderId, pageId: targetPageId, locked: false,
+        sessions: [movedSession]
+      };
+      return [...next, newCourse];
+    });
+    setSubProg(p => { const n = { ...p }; delete n[`${sourceCourseId}_${sessionIndex}`]; return n; });
+  };
+
+  const copySessionToCourse = (sourceCourseId, sessionIndex, targetCourseId) => {
+    const src = (courseDefs || []).find(c => c.id === sourceCourseId);
+    if (!src || !src.sessions[sessionIndex]) return;
+    const sess = src.sessions[sessionIndex];
+    const copy = {
+      ...sess,
+      name: sess.name,
+      subtasks: deepCloneWithNewIds(sess.subtasks || sess.subs || []),
+    };
+    setCourseDefs(prev => (prev || []).map(c =>
+      c.id === targetCourseId ? { ...c, sessions: [...(c.sessions || []), copy] } : c
+    ));
+  };
+
+  const moveTaskToSession = (sourceCid, sourceSi, taskSubId, targetCid, targetSi, newSectionName) => {
+    let movedTask = null;
+    setCourseDefs(prev => {
+      let next = (prev || []).map(c => {
+        if (c.id === sourceCid) {
+          const sessions = (c.sessions || []).map((s, si) => {
+            if (si !== sourceSi) return s;
+            const subs = (s.subtasks || s.subs || []);
+            movedTask = subs.find(t => t.id === taskSubId);
+            return { ...s, subtasks: subs.filter(t => t.id !== taskSubId) };
+          });
+          return { ...c, sessions };
+        }
+        return c;
+      });
+      if (!movedTask) return prev;
+      return next.map(c => {
+        if (c.id === targetCid) {
+          let sessions = [...(c.sessions || [])];
+          if (newSectionName) {
+            sessions = [...sessions, { name: newSectionName, subtasks: [movedTask] }];
+          } else if (sessions[targetSi]) {
+            sessions = sessions.map((s, si) =>
+              si === targetSi ? { ...s, subtasks: [...(s.subtasks || s.subs || []), movedTask] } : s
+            );
+          }
+          return { ...c, sessions };
+        }
+        return c;
+      });
+    });
+  };
+
+  const moveTaskToNewCourse = (sourceCid, sourceSi, taskSubId, targetFolderId, targetPageId, newCourseName) => {
+    let movedTask = null;
+    const newId = `course_${Date.now()}`;
+    const allIcons = Object.values(ICON_POOL).flat();
+    const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || newId;
+
+    setCourseDefs(prev => {
+      let next = (prev || []).map(c => {
+        if (c.id === sourceCid) {
+          const sessions = (c.sessions || []).map((s, si) => {
+            if (si !== sourceSi) return s;
+            const subs = (s.subtasks || s.subs || []);
+            movedTask = subs.find(t => t.id === taskSubId);
+            return { ...s, subtasks: subs.filter(t => t.id !== taskSubId) };
+          });
+          return { ...c, sessions };
+        }
+        return c;
+      });
+      if (!movedTask) return prev;
+      
+      const newCourse = {
+        id: newId,
+        name: newCourseName, nameEn: newCourseName, nameAr: newCourseName,
+        iconKey: randomIcon, color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
+        folderId: targetFolderId, pageId: targetPageId, locked: false,
+        sessions: [{ name: "Session 1", subtasks: [movedTask] }]
+      };
+      
+      return [...next, newCourse];
+    });
+  };
+
+  const copyTaskToSession = (sourceCid, sourceSi, taskSubId, targetCid, targetSi, newSectionName) => {
+    const src = (courseDefs || []).find(c => c.id === sourceCid);
+    if (!src) return;
+    const sess = src.sessions?.[sourceSi];
+    if (!sess) return;
+    const orig = (sess.subtasks || sess.subs || []).find(t => t.id === taskSubId);
+    if (!orig) return;
+    const copy = deepCloneSingleTask(orig);
+    setCourseDefs(prev => (prev || []).map(c => {
+      if (c.id !== targetCid) return c;
+      let sessions = [...(c.sessions || [])];
+      if (newSectionName) {
+        sessions = [...sessions, { name: newSectionName, subtasks: [copy] }];
+      } else if (sessions[targetSi]) {
+        sessions = sessions.map((s, si) =>
+          si === targetSi ? { ...s, subtasks: [...(s.subtasks || s.subs || []), copy] } : s
+        );
+      }
+      return { ...c, sessions };
+    }));
+  };
+
+  const convertCourseTaskToStandalone = (courseCid, sessionIndex, taskSubId) => {
+    const src = (courseDefs || []).find(c => c.id === courseCid);
+    if (!src) return;
+    const sess = src.sessions?.[sessionIndex];
+    if (!sess) return;
+    const sub = (sess.subtasks || sess.subs || []).find(t => t.id === taskSubId);
+    if (!sub) return;
+    const newTask = {
+      id: `task_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+      title: sub.title || 'Untitled',
+      folderId: src.folderId || ROOT_MY_LIFE_ID,
+      priority: sub.priority || 'medium',
+      taskType: 'personal',
+      startDate: TODAY,
+      dueDate: sub.dueDate || TODAY,
+      dueTime: '',
+      repeat: 'none',
+      reminder: 'none',
+      reminderList: [],
+      constantReminder: false,
+      reminderChannel: 'notification',
+      reminderSound: 'tick',
+      estimateMin: 25,
+      tags: [],
+      subtasks: deepCloneWithNewIds(sub.subtasks || []),
+      note: sub.note || '',
+      location: '',
+      pinned: false,
+      status: 'open',
+      done: false,
+      createdAt: Date.now()
+    };
+    if (setTasks) setTasks(p => [newTask, ...(p || [])]);
+    removeSubtaskFromSession(courseCid, sessionIndex, taskSubId);
+    const msg = settings?.lang === 'ar'
+      ? `تم تحويل "${sub.title}" إلى مهمة مستقلة`
+      : `"${sub.title}" converted to standalone task`;
+    if (setGentleTaskNotice) setGentleTaskNotice(msg);
+  };
+
+  const exportCourseAsStandaloneTasks = (courseId) => {
+    const src = (courseDefs || []).find(c => c.id === courseId);
+    if (!src || !setTasks) return;
+    const newTasks = [];
+    (src.sessions || []).forEach(sess => {
+      (sess.subtasks || sess.subs || []).forEach(sub => {
+        newTasks.push({
+          id: `task_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+          title: sub.title || 'Untitled',
+          folderId: src.folderId || ROOT_MY_LIFE_ID,
+          priority: sub.priority || 'medium',
+          taskType: 'personal',
+          startDate: TODAY, dueDate: sub.dueDate || TODAY, dueTime: '',
+          repeat: 'none', reminder: 'none', reminderList: [], constantReminder: false,
+          reminderChannel: 'notification', reminderSound: 'tick', estimateMin: 25,
+          tags: [`from:${src.name}`, sess.name],
+          subtasks: deepCloneWithNewIds(sub.subtasks || []),
+          note: sub.note || '', location: '', pinned: false, status: 'open', done: false,
+          createdAt: Date.now()
+        });
+      });
+    });
+    setTasks(p => [...newTasks, ...(p || [])]);
+    const msg = settings?.lang === 'ar'
+      ? `تم تصدير ${newTasks.length} مهمة من "${src.name}"`
+      : `Exported ${newTasks.length} tasks from "${src.name}"`;
+    if (setGentleTaskNotice) setGentleTaskNotice(msg);
+  };
+
   return {
     getCur, getSub, isDoneS, isDoneSub, doSub, markSessionDone, undo,
     addCourse, addInlineCourse, renameCourse, renameCourseSession, renameCourseLeafSubtask,
@@ -394,6 +660,31 @@ export function useCourseActions(S) {
     startCourseRename, commitCourseRename, cancelCourseRename,
     reorderCourses, deleteCourse, addSessionToCourse, addSubtaskToSession, removeSubtaskFromSession,
     patchSubtaskInSession, removeSessionFromCourse, reorderSessionsInCourse, reorderSubsInSession,
-    openCourseCtxMenu, openSessionCtxMenu, openSubtaskCtxMenu, toggleSubCollapse, toggleSessionCollapse
+    openCourseCtxMenu, openSessionCtxMenu, openSubtaskCtxMenu, toggleSubCollapse, toggleSessionCollapse,
+    // Move / Copy / Convert
+    moveCourseToFolder, duplicateCourseToFolder,
+    moveSessionToCourse, copySessionToCourse,
+    moveSessionToNewCourse, moveTaskToNewCourse,
+    moveTaskToSession, copyTaskToSession,
+    convertCourseTaskToStandalone, exportCourseAsStandaloneTasks,
+  };
+}
+
+// ═══ Helpers ═══
+function deepCloneWithNewIds(subtasks) {
+  return (subtasks || []).map(s => ({
+    ...s,
+    id: makeSubId(),
+    subtasks: deepCloneWithNewIds(s.subtasks || []),
+  }));
+}
+
+function deepCloneSingleTask(task) {
+  return {
+    ...task,
+    id: makeSubId(),
+    title: task.title + (task.title ? '' : ''),
+    done: false,
+    subtasks: deepCloneWithNewIds(task.subtasks || []),
   };
 }

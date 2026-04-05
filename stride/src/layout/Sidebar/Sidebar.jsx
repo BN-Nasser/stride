@@ -289,9 +289,10 @@ export function Sidebar({
       <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
         {(() => {
           const customTagNames = new Set((customTags || []).map(t => t.name));
-          const autoOnly = topTaskTags.filter(t => !customTagNames.has(t.name));
+          const safeTopTags = (topTaskTags || []);
+          const autoOnly = safeTopTags.filter(t => !customTagNames.has(t.name));
           const allDisplayTags = [...(customTags || []).map(ct => {
-            const autoMatch = topTaskTags.find(at => at.name === ct.name);
+            const autoMatch = safeTopTags.find(at => at.name === ct.name);
             return { ...ct, count: autoMatch ? autoMatch.count : 0, isCustom: true };
           }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))];
           
@@ -425,7 +426,7 @@ export function Sidebar({
 
       {/* Main Sidebar - Desktop */}
       {((!isMobile) || mobileDrawerOpen) && (
-        <aside style={{ background: cs.bg, borderInlineEnd: `1px solid ${cs.border}22`, borderRadius: 0, padding: "12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
+        <aside style={{ flexShrink: 0, background: cs.bg, borderInlineEnd: `1px solid ${cs.border}22`, borderRadius: 0, padding: "12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
           {sidebarContent}
         </aside>
       )}

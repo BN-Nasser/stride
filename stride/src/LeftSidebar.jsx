@@ -14,9 +14,10 @@ export function LeftSidebar({
 }) {
   const tickTagColors = ["#8b5cf6", "#94a3b8", "#ec4899", "#fca5a5", "#22c55e", "#3b82f6", "#f59e0b"];
 
+  const safeAllOpen = allOpenTasks || [];
   const SMART_FILTERS = [
     { id: "all", icon: "clipboard-list", label: t?.all || "All",
-      count: allOpenTasks.length }, 
+      count: safeAllOpen.length }, 
     { id: "today", icon: "calendar-days", label: t?.today || "Today",
       count: todayOpenCount },
     { id: "next7", icon: "calendar-range", label: "Next 7 Days",
@@ -26,15 +27,15 @@ export function LeftSidebar({
     { id: "daily_focus", icon: "zap", label: "Daily Focus",
       count: dailyFocusCount },
     { id: "high_priority", icon: "alert-octagon", label: "High Priority",
-      count: allOpenTasks.filter(tsk => tsk.priority === "high").length },
+      count: safeAllOpen.filter(tsk => tsk.priority === "high").length },
     { id: "overdue", icon: "clock-alert", label: "Overdue",
       count: overdueOpenCount },
     { id: "pinned", icon: "pin", label: "Pinned",
-      count: allOpenTasks.filter(tsk => tsk.pinned).length },
+      count: safeAllOpen.filter(tsk => tsk.pinned).length },
     { id: "repeating", icon: "repeat-2", label: "Repeating",
-      count: allOpenTasks.filter(tsk => tsk.repeat && tsk.repeat !== "none").length },
+      count: safeAllOpen.filter(tsk => tsk.repeat && tsk.repeat !== "none").length },
     { id: "no_date", icon: "calendar-off", label: "No Date",
-      count: allOpenTasks.filter(tsk => !tsk.dueDate).length }
+      count: safeAllOpen.filter(tsk => !tsk.dueDate).length }
   ];
 
   const FilterItem = ({ filter, isActive, onClick }) => (
@@ -273,9 +274,10 @@ export function LeftSidebar({
   };
 
   const customTagNames = new Set((customTags || []).map(t => t.name));
-  const autoOnly = topTaskTags.filter(t => !customTagNames.has(t.name));
+  const safeTopTags = topTaskTags || [];
+  const autoOnly = safeTopTags.filter(t => !customTagNames.has(t.name));
   const allDisplayTags = [...(customTags || []).map(ct => {
-    const autoMatch = topTaskTags.find(at => at.name === ct.name);
+    const autoMatch = safeTopTags.find(at => at.name === ct.name);
     return { ...ct, count: autoMatch ? autoMatch.count : 0, isCustom: true };
   }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))];
 

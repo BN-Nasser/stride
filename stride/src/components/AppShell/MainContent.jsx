@@ -1,4 +1,5 @@
 import React from "react";
+import { ResizableRightSidebar } from "./ResizableRightSidebar";
 import { Sidebar } from "../../layout/Sidebar/Sidebar";
 import { TodayView } from "../../views/TodayView";
 import { CoursesView } from "../../views/CoursesView";
@@ -66,11 +67,18 @@ export const MainContent = (P) => {
     dailyFocusCount, overdueOpenCount
   } = P;
 
+  const showMainSidebar = tab === "today" || tab === "tasks" || tab === "folder";
+  const hasLeftSidebar = (!isMobile && showMainSidebar);
+  const hasRightSidebar = (!isMobile && showMainSidebar);
+  
+  const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
+  const rightCol = hasRightSidebar ? ` 10px ${rightSidebarW}px` : '';
+
   return (
-    <div style={{ maxWidth: tab === "notes" ? "none" : "100%", margin: tab === "notes" ? 0 : "0 auto", padding: isMobile ? "6px" : 0, [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, position: "relative", zIndex: 1, paddingBottom: 58, width: "100%" }} className="tc">
-      <div style={{ display: isMobile ? "block" : "grid", gridTemplateColumns: isMobile ? "1fr" : (tab === "notes" ? `minmax(0,1fr)` : `${leftSidebarW}px 10px minmax(0,1fr) 10px ${rightSidebarW}px`), gap: 0, alignItems: "start", userSelect: isResizing ? "none" : undefined }}>
+    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, maxWidth: tab === "notes" ? "none" : "100%", margin: tab === "notes" ? 0 : "0 auto", padding: isMobile ? "6px" : 0, [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, position: "relative", zIndex: 1, width: "100%" }} className="tc">
+      <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
         {isMobile && mobileDrawerOpen && <div className="mobile-overlay" onClick={() => setMobileDrawerOpen(false)} />}
-        {tab !== "notes" && ((!isMobile && sideNavPosition === "left") || (isMobile && mobileDrawerOpen)) && (
+        {((!isMobile && sideNavPosition === "left" && showMainSidebar) || (isMobile && mobileDrawerOpen)) && (
           <Sidebar
             isMobile={isMobile}
             mobileDrawerOpen={mobileDrawerOpen}
@@ -148,19 +156,21 @@ export const MainContent = (P) => {
           />
         )}
 
-        {tab !== "notes" && !isMobile && sideNavPosition === "right" && (
-          <aside style={{ background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", paddingTop: 8 }}>
-            {renderQuickOrSelectionPanel()}
-          </aside>
+        {!isMobile && sideNavPosition === "right" && showMainSidebar && (
+          <ResizableRightSidebar defaultWidth={320} minWidth={180} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
+            <aside style={{ background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
+              {renderQuickOrSelectionPanel()}
+            </aside>
+          </ResizableRightSidebar>
         )}
 
-        {tab !== "notes" && !isMobile && (
-          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "sticky", top: 0, height: "100vh", zIndex: 5 }}>
+        {hasLeftSidebar && (
+          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 10, flexShrink: 0, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "relative", height: "100%", zIndex: 5 }}>
             <div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} />
           </div>
         )}
 
-        <div style={{ padding: "0 4px", marginTop: 0 }}>
+        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "auto", overflowX: "hidden", minWidth: 0, paddingBottom: 58 }}>
           {tab === "today" && (
             <TodayView
               gentleTaskNotice={gentleTaskNotice}
@@ -251,20 +261,40 @@ export const MainContent = (P) => {
             <TaskBoard tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); if (subId) setOpenSubtaskId(subId); }} externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} defaultNotifyChannel={settings.notifyChannel || "notification"} defaultNotifySound={settings.notifySound || "tick"} courses={courseDefs || []} renderCourseCard={renderCourseCard} settings={settings} />
           )}
 
-          {tab === "more" && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
-              {[
-                { id: "notes", title: t.notes, desc: settings.lang === "ar" ? "ملاحظات وأفكار" : "Notes and ideas", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="notes" size={20} icons={icons} /> : icons.tab_notes },
-                { id: "stats", title: t.stats, desc: settings.lang === "ar" ? "تحليلات الأداء" : "Performance analytics", icon: (settings.iconStyle || "modern") === "modern" ? <TabIcon id="stats" size={20} icons={icons} /> : icons.tab_stats },
-              ].map(item => (
-                <button key={item.id} onClick={() => { setTab(item.id); setSidebarSelection({ type: null, id: null }); }} style={{ textAlign: "left", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px 12px", cursor: "pointer", color: cs.text, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ color: accent, display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 10, background: accent + "18", border: `1px solid ${accent}44` }}>{item.icon}</div>
-                  <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{item.title}</div>
-                  <div style={{ fontSize: 11, color: cs.muted }}>{item.desc}</div>
-                </button>
-              ))}
-            </div>
-          )}
+          {tab === "more" && (() => {
+            const activeNavIds = bottomNavVisible; // Bottom bar is the global primary navigation on all platforms
+            const hubItems = (NAV_CATALOG || []).filter(item => item.id !== "more" && !activeNavIds.includes(item.id));
+            const getHubDesc = (id) => {
+              const isAr = settings.lang === "ar";
+              const map = {
+                notes: isAr ? "ملاحظات وأفكار" : "Notes and ideas",
+                stats: isAr ? "تحليلات الأداء" : "Performance analytics",
+                today: isAr ? "نظرة سريعة لليوم" : "Quick daily overview",
+                tasks: isAr ? "إدارة المهام" : "Task management",
+                habits: isAr ? "تتبع العادات" : "Habit tracking",
+                settings: isAr ? "إعدادات التطبيق" : "App preferences",
+              };
+              return map[id] || "";
+            };
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+                {hubItems.map(item => (
+                  <button key={item.id} onClick={() => { setTab(item.id); setSidebarSelection({ type: null, id: null }); }} style={{ textAlign: "left", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px 12px", cursor: "pointer", color: cs.text, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div style={{ color: accent, display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 10, background: accent + "18", border: `1px solid ${accent}44` }}>
+                      {(settings.iconStyle || "modern") === "modern" ? <TabIcon id={item.id} size={20} icons={icons} /> : (icons[item.ik] || "link")}
+                    </div>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{item.label}</div>
+                    <div style={{ fontSize: 11, color: cs.muted }}>{getHubDesc(item.id)}</div>
+                  </button>
+                ))}
+                {hubItems.length === 0 && (
+                  <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 40, color: cs.muted }}>
+                    {settings.lang === "ar" ? "كل الأيقونات معروضة في الشريط الحالي" : "All items are pinned to the navigation bar"}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {tab === "habits" && (
             <HabitsView
@@ -369,19 +399,15 @@ export const MainContent = (P) => {
           {tab === "settings" && <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />}
         </div>
 
-        {!isMobile && tab !== "notes" && (
-          <div onMouseDown={onResizeRightStart} className="resize-handle" style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "sticky", top: 0, height: "100vh", zIndex: 5 }}>
-            <div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} />
-          </div>
+        {!isMobile && sideNavPosition === "left" && showMainSidebar && (
+          <ResizableRightSidebar defaultWidth={320} minWidth={180} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
+            <aside style={{ background: cs.card, borderInlineStart: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
+              {renderQuickOrSelectionPanel()}
+            </aside>
+          </ResizableRightSidebar>
         )}
 
-        {!isMobile && sideNavPosition === "left" && tab !== "notes" && (
-          <aside style={{ background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", paddingTop: 8 }}>
-            {renderQuickOrSelectionPanel()}
-          </aside>
-        )}
-
-        {((!isMobile && sideNavPosition === "right" && tab !== "notes") || (isMobile && mobileDrawerOpen && sideNavPosition === "right")) && (
+        {((!isMobile && sideNavPosition === "right" && showMainSidebar) || (isMobile && mobileDrawerOpen && sideNavPosition === "right")) && (
           <Sidebar
             isMobile={isMobile}
             mobileDrawerOpen={mobileDrawerOpen}

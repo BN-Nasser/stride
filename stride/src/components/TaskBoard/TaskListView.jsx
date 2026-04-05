@@ -10,12 +10,13 @@ export default function TaskListView({
   startListPress, endListPress, reorderListTasks,
   toggleTask, onSelectTask, pinTask, deleteTask,
   editingId, setEditingId, updateTask, setTaskStatus, duplicateTask, renameTask,
+  renamingTaskId, renamingTaskTitle, setRenamingTaskTitle, confirmRenameTask, cancelRenameTask,
   editingSubId, setEditingSubId, editingSubTitle, setEditingSubTitle,
   toggleSubtask, deleteSubtaskFromTask, addSubtaskToTask, renameSubtaskInTask,
   getTaskStatus, isTaskDone,
   filteredCourses = [], renderCourseCard
 }) {
-  return (
+  const listContent = (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {filteredCourses.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
@@ -226,5 +227,30 @@ export default function TaskListView({
         );
       })}
     </div>
+  );
+
+  return (
+    <>
+      {listContent}
+      {/* Inline rename modal – replaces window.prompt() */}
+      {renamingTaskId && (
+        <div onClick={cancelRenameTask} style={{ position: "fixed", inset: 0, zIndex: 9990, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(4px)" }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 16, padding: "24px 22px", width: "min(380px, 90vw)", boxShadow: "0 20px 60px rgba(0,0,0,0.4)", animation: "scaleIn 0.15s ease-out" }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: bg.text, marginBottom: 14 }}>{isRTL ? "تغيير اسم المهمة" : "Rename Task"}</div>
+            <input
+              autoFocus
+              value={renamingTaskTitle}
+              onChange={e => setRenamingTaskTitle(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") confirmRenameTask(); if (e.key === "Escape") cancelRenameTask(); }}
+              style={{ width: "100%", background: bg.surface, border: `1px solid ${accent}55`, borderRadius: 10, padding: "11px 14px", color: bg.text, fontSize: 15, outline: "none", boxSizing: "border-box" }}
+            />
+            <div style={{ display: "flex", gap: 8, marginTop: 14, justifyContent: "flex-end" }}>
+              <button onClick={cancelRenameTask} style={{ padding: "8px 18px", borderRadius: 10, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 13, fontWeight: 600 }}>{isRTL ? "إلغاء" : "Cancel"}</button>
+              <button onClick={confirmRenameTask} style={{ padding: "8px 22px", borderRadius: 10, border: "none", background: accent, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>{isRTL ? "حفظ" : "Save"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import React from "react";
 import { reorderByIds } from "../utils/helpers";
 
 export function useAppActions(S) {
@@ -15,7 +16,7 @@ export function useAppActions(S) {
     setIsResizing(true);
     const startX = e.clientX;
     const startW = leftSidebarW;
-    const onMove = (ev) => { const dx = ev.clientX - startX; setLeftSidebarW(Math.max(160, Math.min(500, startW + (sideNavPosition === "right" ? -dx : dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    const onMove = (ev) => { const dx = ev.clientX - startX; setLeftSidebarW(Math.max(160, Math.min(1200, startW + (sideNavPosition === "right" ? -dx : dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
     document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
   };
   const onResizeRightStart = (e) => {
@@ -142,7 +143,8 @@ export function useAppActions(S) {
   };
   const onDayStripTouchEnd = () => onDayStripMouseUp();
 
-  const allTagEntries = allOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean));
+  const safeOpenTasks = allOpenTasks || [];
+  const allTagEntries = safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean));
   const tagCountMap = allTagEntries.reduce((acc, tag) => {
     acc[tag] = (acc[tag] || 0) + 1;
     return acc;

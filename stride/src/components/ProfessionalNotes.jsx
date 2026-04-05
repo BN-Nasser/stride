@@ -745,6 +745,18 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         }
         .ai-spinner { display: inline-block; animation: ai-spin 1s linear infinite; }
         audio::-webkit-media-controls-panel { background: rgba(255,255,255,0.08); border-radius: 8px; }
+
+        /* ========== LIST SYSTEM CSS - MINIMAL BASE ========== */
+        .ql-editor ol, .ql-editor ul {
+          margin: 8px 0;
+          padding: 0 0 0 40px;
+        }
+        .ql-editor li {
+          margin: 4px 0;
+          line-height: 1.7;
+        }
+        
+        /* Let EditorArea.jsx handle the numbered list styling */
       `}
       </style>
     </div>

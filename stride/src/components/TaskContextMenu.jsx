@@ -37,8 +37,13 @@ export function TaskContextMenu({
 
   const isAr = lang === "ar";
   const menuW = taskCtxCal ? 500 : 240;
+  const isBottomHalf = taskCtxMenu.y > window.innerHeight / 2;
   const left = Math.min(taskCtxMenu.x, window.innerWidth - menuW - 12);
-  const top = Math.min(taskCtxMenu.y, window.innerHeight - 520);
+  const posStyle = {
+    position: "fixed", left,
+    ...(isBottomHalf ? { bottom: window.innerHeight - taskCtxMenu.y } : { top: taskCtxMenu.y }),
+    display: "flex", zIndex: 200, maxHeight: "90vh"
+  };
   const itemStyle = { width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 14px", border: "none", background: "transparent", color: cs.text, cursor: "pointer", borderRadius: 8, textAlign: "left", fontSize: isMobile ? "var(--mob-font-lg)" : 14, transition: "background 0.12s" };
   const dangerStyle = { ...itemStyle, color: "#ef4444" };
   const subMenuStyle = { position: "absolute", left: "100%", top: 0, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: 4, minWidth: 180, boxShadow: "0 8px 24px #0006", zIndex: 210 };
@@ -85,8 +90,8 @@ export function TaskContextMenu({
   const dayNames = isAr ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["S", "M", "T", "W", "T", "F", "S"];
 
   return (
-    <div onClick={e => e.stopPropagation()} style={{ position: "fixed", left, top, display: "flex", zIndex: 200 }}>
-      <div style={{ width: 240, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: taskCtxCal ? "14px 0 0 14px" : "14px", padding: "6px 0", boxShadow: taskCtxCal ? "none" : "0 12px 40px #000a", maxHeight: "80vh", overflowY: "auto" }}>
+    <div onClick={e => e.stopPropagation()} style={posStyle}>
+      <div style={{ width: 240, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: taskCtxCal ? "14px 0 0 14px" : "14px", padding: "6px 0", boxShadow: taskCtxCal ? "none" : "0 12px 40px #000a", overflowY: "auto" }}>
         {sectionLabel(isAr ? "التاريخ" : "Date")}
         <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "4px 10px 6px" }}>
           <button onClick={() => { moveTaskToDate(task.id, toDateKey()); setTaskCtxMenu(null); }} style={{ flex: 1, padding: "7px 0", borderRadius: 8, border: `1px solid ${cs.border}`, background: task.dueDate === toDateKey() ? accent + "22" : "transparent", color: task.dueDate === toDateKey() ? accent : cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }} title={isAr ? "اليوم" : "Today"}>

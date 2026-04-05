@@ -71,6 +71,8 @@ export function SettingsPanel({
   const [resetConfirm, setResetConfirm] = useState(false);
   const [newIcon, setNewIcon] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
+  const [editingFolderId, setEditingFolderId] = useState(null);
+  const [editingFolderName, setEditingFolderName] = useState("");
   const [showSetupHint, setShowSetupHint] = useState(false);
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [settingsTab, setSettingsTab] = useState("appearance");
@@ -97,6 +99,29 @@ export function SettingsPanel({
     if (exists && ids.length <= 1) return;
     const next = exists ? ids.filter(x => x !== id) : [...ids, id];
     setSettings(p => ({ ...p, [key]: next }));
+  };
+
+  const [dragNavKey, setDragNavKey] = useState(null);
+  const [dragNavId, setDragNavId] = useState(null);
+
+  useEffect(() => {
+    const onUp = () => { setDragNavKey(null); setDragNavId(null); };
+    window.addEventListener("pointerup", onUp);
+    return () => window.removeEventListener("pointerup", onUp);
+  }, []);
+
+  const handleNavPointerEnter = (key, hoveredId) => {
+    if (dragNavKey === key && dragNavId && dragNavId !== hoveredId) {
+      setSettings(p => {
+        const arr = [...(p[key] || [])];
+        const fi = arr.indexOf(dragNavId);
+        const ti = arr.indexOf(hoveredId);
+        if (fi < 0 || ti < 0) return p;
+        const [m] = arr.splice(fi, 1);
+        arr.splice(ti, 0, m);
+        return { ...p, [key]: arr };
+      });
+    }
   };
 
   const orderedBottom = (bottomNavOrder || []).map(id => navCatalog.find(x => x.id === id)).filter(Boolean);
@@ -555,13 +580,13 @@ export function SettingsPanel({
 
         {/* Language */}
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.language} group="appearance" icon="language">
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", background: bg.surface, borderRadius: 12, padding: 4, border: `1px solid ${bg.border}` }}>
             {[{ id: "en", label: "English 🇬🇧" }, { id: "ar", label: "العربية 🇪🇬" }].map(l => (
               <button key={l.id} onClick={() => setSettings(p => ({ ...p, lang: l.id }))} style={{
-                flex: 1, padding: "10px", borderRadius: 10, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer",
-                background: settings.lang === l.id ? accent + "22" : "transparent",
-                border: `1px solid ${settings.lang === l.id ? accent : bg.border}`,
-                color: settings.lang === l.id ? accent : bg.muted, transition: "all 0.2s",
+                flex: 1, padding: "8px 20px", borderRadius: 8, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer",
+                background: settings.lang === l.id ? accent : "transparent",
+                border: "none",
+                color: settings.lang === l.id ? "#fff" : bg.muted, transition: "all 0.2s",
               }}>{l.label}</button>
             ))}
           </div>
@@ -578,15 +603,28 @@ export function SettingsPanel({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط السفلي" : "Bottom bar"}</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
                 {orderedBottom.map(item => {
                   const enabled = (bottomNavVisible || []).includes(item.id);
+                  const isDragging = dragNavKey === "bottomNavOrder" && dragNavId === item.id;
                   return (
-                    <div key={`b_${item.id}`} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto auto", alignItems: "center", gap: 6, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 7px" }}>
-                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0 }}>{enabled ? "✓" : ""}</button>
+                    <div key={`b_${item.id}`} 
+                      onPointerDown={(e) => {
+                        if(e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+                        setDragNavKey("bottomNavOrder"); setDragNavId(item.id);
+                      }}
+                      onPointerEnter={() => handleNavPointerEnter("bottomNavOrder", item.id)}
+                      style={{ 
+                        display: "grid", gridTemplateColumns: "auto 1fr auto", alignItems: "center", gap: 6, 
+                        background: bg.card, border: `1px solid ${isDragging ? accent : bg.border}`, borderRadius: 8, padding: "6px 7px",
+                        opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
+                        zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
+                      }}>
+                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
                       <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
-                      <button onClick={() => setSettings(p => ({ ...p, bottomNavOrder: moveNavItem(bottomNavOrder || [], item.id, "up") }))} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer" }}>↑</button>
-                      <button onClick={() => setSettings(p => ({ ...p, bottomNavOrder: moveNavItem(bottomNavOrder || [], item.id, "down") }))} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer" }}>↓</button>
+                      <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
+                        <LucideIcon name="grip-vertical" size={14} />
+                      </div>
                     </div>
                   );
                 })}
@@ -595,15 +633,28 @@ export function SettingsPanel({
 
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط الجانبي" : "Side bar"}</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
                 {orderedSide.map(item => {
                   const enabled = (sideNavVisible || []).includes(item.id);
+                  const isDragging = dragNavKey === "sideNavOrder" && dragNavId === item.id;
                   return (
-                    <div key={`s_${item.id}`} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto auto", alignItems: "center", gap: 6, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 7px" }}>
-                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0 }}>{enabled ? "✓" : ""}</button>
+                    <div key={`s_${item.id}`} 
+                      onPointerDown={(e) => {
+                        if(e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+                        setDragNavKey("sideNavOrder"); setDragNavId(item.id);
+                      }}
+                      onPointerEnter={() => handleNavPointerEnter("sideNavOrder", item.id)}
+                      style={{ 
+                        display: "grid", gridTemplateColumns: "auto 1fr auto", alignItems: "center", gap: 6, 
+                        background: bg.card, border: `1px solid ${isDragging ? accent : bg.border}`, borderRadius: 8, padding: "6px 7px",
+                        opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
+                        zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
+                      }}>
+                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
                       <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
-                      <button onClick={() => setSettings(p => ({ ...p, sideNavOrder: moveNavItem(sideNavOrder || [], item.id, "up") }))} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer" }}>↑</button>
-                      <button onClick={() => setSettings(p => ({ ...p, sideNavOrder: moveNavItem(sideNavOrder || [], item.id, "down") }))} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer" }}>↓</button>
+                      <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
+                        <LucideIcon name="grip-vertical" size={14} />
+                      </div>
                     </div>
                   );
                 })}
@@ -613,21 +664,34 @@ export function SettingsPanel({
 
           <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
             <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط الرفيع" : "Thin sidebar"}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
               {orderedRail.map(item => {
                 const enabled = (railVisible || []).includes(item.id);
+                const isDragging = dragNavKey === "railOrder" && dragNavId === item.id;
                 return (
-                  <div key={`r_${item.id}`} style={{ display: "grid", gridTemplateColumns: "auto auto 1fr auto auto", alignItems: "center", gap: 6, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 7px" }}>
-                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0 }}>{enabled ? "✓" : ""}</button>
+                  <div key={`r_${item.id}`} 
+                    onPointerDown={(e) => {
+                      if(e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+                      setDragNavKey("railOrder"); setDragNavId(item.id);
+                    }}
+                    onPointerEnter={() => handleNavPointerEnter("railOrder", item.id)}
+                    style={{ 
+                      display: "grid", gridTemplateColumns: "auto auto 1fr auto", alignItems: "center", gap: 6, 
+                      background: bg.card, border: `1px solid ${isDragging ? accent : bg.border}`, borderRadius: 8, padding: "6px 7px",
+                      opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
+                      zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
+                    }}>
+                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
                     <span style={{ width: 20, height: 20, borderRadius: 6, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}><SettingsGlyph icon={item.icon || "more"} size={11} color={bg.muted} /></span>
                     <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
-                    <button onClick={() => setSettings(p => ({ ...p, railOrder: moveNavItem(railOrder || [], item.id, "up") }))} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer" }}>↑</button>
-                    <button onClick={() => setSettings(p => ({ ...p, railOrder: moveNavItem(railOrder || [], item.id, "down") }))} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer" }}>↓</button>
+                    <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
+                      <LucideIcon name="grip-vertical" size={14} />
+                    </div>
                   </div>
                 );
               })}
             </div>
-            <div style={{ fontSize: 10, color: bg.muted, marginTop: 8 }}>{settings.lang === "ar" ? "يمكن أيضًا إعادة ترتيب الأيقونات بالضغط المستمر والسحب مباشرةً على الشريط الرفيع." : "You can also long-press and drag icons directly on the thin sidebar."}</div>
+            <div style={{ fontSize: 10, color: bg.muted, marginTop: 8 }}>{settings.lang === "ar" ? "يمكن إعادة ترتيب الأيقونات بالسحب والإفلات." : "You can reorder components using drag and drop handles."}</div>
           </div>
         </Section>
 
@@ -1021,10 +1085,14 @@ export function SettingsPanel({
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {(folders || []).map(f => (
-              <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px" }}>
+              <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${editingFolderId === f.id ? accent + "55" : bg.border}`, borderRadius: 9, padding: "7px 9px" }}>
                 <span style={{ width: 10, height: 10, borderRadius: "50%", background: f.color, display: "inline-block", flexShrink: 0 }} />
-                <span style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text }}>{f.name}</span>
-                <button onClick={() => { const v = window.prompt("Rename folder", f.name); if (v && v.trim()) onRenameFolder(f.id, v.trim()); }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>Edit</button>
+                {editingFolderId === f.id ? (
+                  <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } if (e.key === "Escape") { setEditingFolderId(null); setEditingFolderName(""); } }} onBlur={() => { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); }} style={{ flex: 1, background: bg.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
+                ) : (
+                  <span style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text }}>{f.name}</span>
+                )}
+                <button onClick={() => { if (editingFolderId === f.id) { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } else { setEditingFolderId(f.id); setEditingFolderName(f.name); } }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>{editingFolderId === f.id ? "✓" : "Edit"}</button>
                 <button onClick={() => onDeleteFolder(f.id)} style={{ background: "#7f1d1d22", border: "1px solid #7f1d1d", color: "#ef4444", borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>Delete</button>
               </div>
             ))}

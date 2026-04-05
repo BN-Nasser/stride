@@ -3,7 +3,23 @@ import "react-quill-new/dist/quill.snow.css";
 window.Quill = Quill; // Useful for module integration
 
 import ImageDropAndPaste from "quill-image-drop-and-paste";
-import { sanitizeHTML } from "./utils.js";
+import {
+  NOTES_FONT_WHITELIST,
+  LEGACY_FONT_KEYS,
+  buildNotesSizeWhitelist,
+} from "./notesToolbarFonts.js";
+
+function formatFileSize(bytes) {
+  if (!bytes || bytes < 0) return "0 B";
+  const u = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let n = bytes;
+  while (n >= 1024 && i < u.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
+}
 
 
 
@@ -63,26 +79,107 @@ export function setupQuill() {
       Quill.register(RoyalTableCell, true);
     }
 
+    // --- list-style على <li>: يجب تسجيله كـ Block Attributor في Parchment.
+    // بدون ذلك، applyDelta/setContents يستدعي formatAt('list-style') فيفشل query() فيُهمل السمة —
+    // فيبقى فقط counter الافتراضي (أرقام إنجليزية) بعد تحميل HTML أو Delta.
+    const Parchment = Quill.import("parchment");
+    if (Parchment?.Attributor && !Quill.imports["formats/list-style"]) {
+      const ListStyleAttributor = new Parchment.Attributor(
+        "list-style",
+        "data-list-style",
+        { scope: Parchment.Scope.BLOCK }
+      );
+      Quill.register(ListStyleAttributor, true);
+    }
+
+    const Embed = Quill.import("blots/embed");
+    if (Embed && !Quill.imports["formats/note-attachment"]) {
+      class NoteAttachmentBlot extends Embed {
+        static create(value) {
+          const node = super.create();
+          const v = value && typeof value === "object" ? value : {};
+          const dispName = String(v.name || "File");
+          const size = Number(v.size) || 0;
+          const src = String(v.src || "");
+          const mime = String(v.mime || "");
+          node.setAttribute("data-name", dispName);
+          node.setAttribute("data-size", String(size));
+          node.setAttribute("data-src", src);
+          node.setAttribute("data-mime", mime);
+          node.setAttribute("aria-label", dispName);
+          const inner = document.createElement("span");
+          inner.className = "note-attach-chip-inner";
+          inner.setAttribute("contenteditable", "false");
+          const icon = document.createElement("span");
+          icon.className = "note-attach-chip-icon";
+          icon.setAttribute("aria-hidden", "true");
+          icon.textContent = "📎";
+          const meta = document.createElement("span");
+          meta.className = "note-attach-chip-meta";
+          const nameEl = document.createElement("span");
+          nameEl.className = "note-attach-chip-name";
+          nameEl.textContent = dispName;
+          const sizeEl = document.createElement("span");
+          sizeEl.className = "note-attach-chip-size";
+          sizeEl.textContent = formatFileSize(size);
+          meta.appendChild(nameEl);
+          meta.appendChild(sizeEl);
+          const a = document.createElement("a");
+          a.className = "note-attach-chip-dl";
+          a.href = src || "#";
+          a.download = dispName;
+          a.setAttribute("contenteditable", "false");
+          a.textContent = "Download";
+          inner.appendChild(icon);
+          inner.appendChild(meta);
+          inner.appendChild(a);
+          node.appendChild(inner);
+          return node;
+        }
+        static value(domNode) {
+          return {
+            name: domNode.getAttribute("data-name") || "",
+            size: parseInt(domNode.getAttribute("data-size"), 10) || 0,
+            src: domNode.getAttribute("data-src") || "",
+            mime: domNode.getAttribute("data-mime") || "",
+          };
+        }
+      }
+      NoteAttachmentBlot.blotName = "note-attachment";
+      NoteAttachmentBlot.tagName = "span";
+      NoteAttachmentBlot.className = "ql-note-attachment";
+      Quill.register(NoteAttachmentBlot, true);
+    }
+
   } catch (e) {
     console.warn("Quill module registration check failed", e);
   }
 
-  // --- Custom Fonts & Sizes (Moved outside catch and ensured they run) ---
+  // --- Custom Fonts & Sizes ---
   const FontAttributor = Quill.import('attributors/style/font');
   if (FontAttributor) {
     FontAttributor.whitelist = [
-      'arial', 'cairo', 'tajawal', 'almarai', 'courier', 'garamond', 'georgia', 'tahoma', 'times', 'trebuchet', 'verdana'
+      ...NOTES_FONT_WHITELIST,
+      ...Object.keys(LEGACY_FONT_KEYS),
     ];
     Quill.register(FontAttributor, true);
   }
 
   const SizeAttributor = Quill.import('attributors/style/size');
   if (SizeAttributor) {
-    SizeAttributor.whitelist = [
-      '10px', '12px', '14px', '16px', '18px', '20px', '24px', '30px', '36px', '48px', '64px'
-    ];
+    // 8–50px للواجهة؛ 64px للملاحظات القديمة
+    SizeAttributor.whitelist = [...buildNotesSizeWhitelist(), "64px"];
     Quill.register(SizeAttributor, true);
   }
+
+  // Quill default whitelist is ['rtl'] only — LTR is not persisted, so lines inherit rtl from Arabic UI.
+  const DirectionStyle = Quill.import('attributors/style/direction');
+  if (DirectionStyle && Array.isArray(DirectionStyle.whitelist)) {
+    DirectionStyle.whitelist = ['rtl', 'ltr'];
+  }
+  if (DirectionStyle) Quill.register(DirectionStyle, true);
+  const AlignAttribute = Quill.import('attributors/style/align');
+  Quill.register(AlignAttribute, true);
 }
 
 

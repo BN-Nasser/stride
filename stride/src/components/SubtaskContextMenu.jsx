@@ -9,7 +9,8 @@ export function SubtaskContextMenu({
   subtaskCtxConfirm, setTaskCtxConfirm,
   courseDefs, setCourseDefs,
   cs, accent, isMobile, lang,
-  addSubtaskToSession, removeSubtaskFromSession, patchSubtaskInSession
+  addSubtaskToSession, removeSubtaskFromSession, patchSubtaskInSession,
+  onMoveTask, onConvertToStandalone
 }) {
   if (!subtaskCtxMenu) return null;
 
@@ -70,21 +71,21 @@ export function SubtaskContextMenu({
   };
 
   const menuW = subtaskCtxCal ? 460 : 220;
+  const isBottomHalf = y > window.innerHeight / 2;
   const finalX = Math.min(x, window.innerWidth - menuW - 20);
-  const finalY = Math.min(y, window.innerHeight - 450);
 
   return (
     <>
       <div onClick={close} style={{ position: "fixed", inset: 0, zIndex: 9998 }} />
       <div style={{
-        position: "fixed", left: finalX, top: finalY, zIndex: 9999,
-        display: "flex", pointerEvents: "auto"
+        position: "fixed", left: finalX, ...(isBottomHalf ? { bottom: window.innerHeight - y } : { top: y }), zIndex: 9999,
+        display: "flex", pointerEvents: "auto", maxHeight: "90vh"
       }}>
         <div style={{
           width: 220, background: cs.card, border: `1px solid ${cs.border}`, 
           borderRadius: subtaskCtxCal ? "12px 0 0 12px" : 12,
           boxShadow: subtaskCtxCal ? "none" : "0 10px 25px -5px rgba(0,0,0,0.4)", 
-          padding: 6, animation: "scaleIn 0.15s ease-out", display: "flex", flexDirection: "column"
+          padding: 6, animation: "scaleIn 0.15s ease-out", display: "flex", flexDirection: "column", overflowY: "auto"
         }}>
           {sectionLabel(isAr ? "التاريخ" : "Date")}
           <div style={{ display: "flex", gap: 4, padding: "4px 8px" }}>
@@ -110,12 +111,30 @@ export function SubtaskContextMenu({
           </button>
           
           <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { 
-             const newTitle = prompt(isAr ? "أدخل الاسم الجديد:" : "Enter new name:", subtask?.title || "");
-             if (newTitle) patchSubtaskInSession(cid, si, subId, { title: newTitle });
-             close(); 
+             if (!subtaskCtxMenu._renaming) { setSubtaskCtxMenu(prev => ({ ...prev, _renaming: true, _renameVal: subtask?.title || "" })); } 
           }} style={itemStyle}>
              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
              <span>{isAr ? "تعديل الاسم" : "Rename"}</span>
+          </button>
+          {subtaskCtxMenu._renaming && (
+            <div style={{ padding: "6px 12px", display: "flex", gap: 6 }}>
+              <input autoFocus value={subtaskCtxMenu._renameVal || ""} onChange={e => setSubtaskCtxMenu(prev => ({ ...prev, _renameVal: e.target.value }))} onKeyDown={e => { if (e.key === "Enter") { const v = (subtaskCtxMenu._renameVal || "").trim(); if (v) patchSubtaskInSession(cid, si, subId, { title: v }); close(); } if (e.key === "Escape") close(); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 7, padding: "6px 8px", color: cs.text, fontSize: 13, outline: "none" }} />
+              <button onClick={() => { const v = (subtaskCtxMenu._renameVal || "").trim(); if (v) patchSubtaskInSession(cid, si, subId, { title: v }); close(); }} style={{ padding: "6px 12px", borderRadius: 7, border: "none", background: accent, color: "#fff", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isAr ? "حفظ" : "OK"}</button>
+            </div>
+          )}
+
+          {divider()}
+          <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { if (onMoveTask) onMoveTask(cid, si, subId, "move"); close(); }} style={itemStyle}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6"/><path d="m15 14-3-3-3 3"/></svg>
+            <span>{isAr ? "نقل لسكشن آخر..." : "Move to Section..."}</span>
+          </button>
+          <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { if (onMoveTask) onMoveTask(cid, si, subId, "copy"); close(); }} style={itemStyle}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>{isAr ? "نسخ لسكشن آخر..." : "Copy to Section..."}</span>
+          </button>
+          <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { if (onConvertToStandalone) onConvertToStandalone(cid, si, subId); close(); }} style={itemStyle}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>{isAr ? "تحويل لمهمة مستقلة" : "Convert to Task"}</span>
           </button>
 
           {divider()}

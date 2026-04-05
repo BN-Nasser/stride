@@ -62,6 +62,8 @@ window.addEventListener("unhandledrejection", (event) => {
 
 window.addEventListener("error", (event) => {
   if (!event?.message) return;
+  // Ignore non-fatal Quill internal errors (null selection during init)
+  if (event.message.includes("Cannot read properties of null (reading 'index')")) return;
   renderFatal(event.message);
 });
 

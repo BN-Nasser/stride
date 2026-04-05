@@ -13,7 +13,7 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import { IconPicker } from "./components/IconPicker";
 import { useAppContext } from "./hooks/useAppContext";
 import { useHabitNotifications } from "./hooks/useHabitNotifications";
-import { AppFolderTree, AppTaskCtxMenu, AppCourseCtxMenu, AppSessionCtxMenu, AppSubtaskCtxMenu, AppSelectionPanel, AppCourseCard } from "./components/AppUIParts";
+import { AppFolderTree, AppTaskCtxMenu, AppSelectionPanel, AppCourseCard, AppMovePickerOrchestrator } from "./components/AppUIParts";
 import { FloatingActionButton } from "./components/FloatingActionButton";
 import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
@@ -45,7 +45,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [ctx.undoStack.length, ctx.undo]);
+  }, [ctx.undoStack?.length, ctx.undo]);
 
   // Notice auto-hide
   React.useEffect(() => {
@@ -67,10 +67,10 @@ export default function App() {
 
 
   return (
-    <div dir={isRTL ? "rtl" : "ltr"} style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
+    <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
       <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} appIconBtnBase={appIconBtnBase} />
       
-      <div style={{ flex: 1, position: "relative", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: 70 }}>
+      <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
 
       <RailNav
@@ -118,9 +118,7 @@ export default function App() {
       />
 
       <AppTaskCtxMenu ctx={ctx} />
-      <AppCourseCtxMenu ctx={ctx} />
-      <AppSessionCtxMenu ctx={ctx} />
-      <AppSubtaskCtxMenu ctx={ctx} />
+      <AppMovePickerOrchestrator ctx={ctx} />
 
       <BottomNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} accent={accent} PRIMARY_TABS={PRIMARY_TABS} tab={tab}
@@ -146,7 +144,7 @@ export default function App() {
           <span style={{ fontSize: 13, color: cs.text }}>
             {ctx.gentleTaskNotice.text || ctx.gentleTaskNotice}
           </span>
-          {ctx.undoStack.length > 0 && (
+          {ctx.undoStack?.length > 0 && (
                <button
                 onClick={() => { ctx.undo(); ctx.setGentleTaskNotice(""); }}
                 style={{

@@ -53,6 +53,8 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
   const [sortBy, setSortBy] = useState("created_desc");
   const [viewMode, setViewMode] = useState("list");
   const [editingId, setEditingId] = useState(null);
+  const [renamingTaskId, setRenamingTaskId] = useState(null);
+  const [renamingTaskTitle, setRenamingTaskTitle] = useState("");
   const [listExpandedIds, setListExpandedIds] = useState(new Set());
   const [listDragTaskId, setListDragTaskId] = useState(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -125,7 +127,9 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
   const renameSubtaskInTask = (tid, sid, nt) => { if (!nt || !nt.trim()) return; setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: patchSubDeep(x.subtasks, sid, { title: nt.trim() }) })); };
   const [editingSubId, setEditingSubId] = useState(null), [editingSubTitle, setEditingSubTitle] = useState("");
   const updateTask = (id, patch) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, ...patch } : x));
-  const renameTask = (id, ot) => { const v = window.prompt(t.taskTitle, ot); if (v?.trim()) setTasks(p => (p || []).map(x => x.id === id ? { ...x, title: v.trim() } : x)); };
+  const renameTask = (id, ot) => { setRenamingTaskId(id); setRenamingTaskTitle(ot || ""); };
+  const confirmRenameTask = () => { const v = renamingTaskTitle?.trim(); if (v && renamingTaskId) setTasks(p => (p || []).map(x => x.id === renamingTaskId ? { ...x, title: v } : x)); setRenamingTaskId(null); setRenamingTaskTitle(""); };
+  const cancelRenameTask = () => { setRenamingTaskId(null); setRenamingTaskTitle(""); };
   const moveTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const d = new Date(`${(task.dueDate || TODAY)}T00:00:00`); if (Number.isNaN(d.getTime())) return task; d.setDate(d.getDate() + delta); const s = new Date(`${task.startDate || task.dueDate || TODAY}T00:00:00`); if (!Number.isNaN(s.getTime())) s.setDate(s.getDate() + delta); return { ...task, startDate: toDateKey(s), dueDate: toDateKey(d) }; }));
   const resizeTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const s = task.startDate || task.dueDate || TODAY, e = new Date(`${task.dueDate || s}T00:00:00`), sTs = new Date(`${s}T00:00:00`).getTime(); if (Number.isNaN(sTs) || Number.isNaN(e.getTime())) return task; e.setDate(e.getDate() + delta); if (e.getTime() < sTs) e.setTime(sTs); return { ...task, dueDate: toDateKey(e) }; }));
   const moveTaskToDate = (id, dk) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const od = task.dueDate || TODAY, os = task.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return task; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); return { ...task, dueDate: dk, startDate: toDateKey(nsd) }; }));
@@ -200,6 +204,7 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
           startListPress={startListPress} endListPress={endListPress} reorderListTasks={reorderListTasks}
           toggleTask={toggleTask} onSelectTask={onSelectTask} pinTask={pinTask} deleteTask={deleteTask}
           editingId={editingId} setEditingId={setEditingId} updateTask={updateTask} setTaskStatus={setTaskStatus} duplicateTask={duplicateTask} renameTask={renameTask}
+          renamingTaskId={renamingTaskId} renamingTaskTitle={renamingTaskTitle} setRenamingTaskTitle={setRenamingTaskTitle} confirmRenameTask={confirmRenameTask} cancelRenameTask={cancelRenameTask}
           editingSubId={editingSubId} setEditingSubId={setEditingSubId} editingSubTitle={editingSubTitle} setEditingSubTitle={setEditingSubTitle}
           toggleSubtask={toggleSubtask} deleteSubtaskFromTask={deleteSubtaskFromTask} addSubtaskToTask={addSubtaskToTask} renameSubtaskInTask={renameSubtaskInTask}
           getTaskStatus={getTaskStatus} isTaskDone={isTaskDone}

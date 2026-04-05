@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { FolderTree } from "./FolderTree";
 import { TaskContextMenu } from "./TaskContextMenu";
 import { CourseContextMenu } from "./CourseContextMenu";
@@ -6,6 +6,7 @@ import { SessionContextMenu } from "./SessionContextMenu";
 import { SubtaskContextMenu } from "./SubtaskContextMenu";
 import { SelectionPanel } from "./SelectionPanel";
 import { CourseCard } from "./CourseCard";
+import { MovePickerModal } from "./MovePickerModal";
 
 export const AppFolderTree = ({ ctx, parentId = null, depth = 0 }) => {
   return (
@@ -44,7 +45,7 @@ export const AppTaskCtxMenu = ({ ctx }) => {
   );
 };
 
-export const AppCourseCtxMenu = ({ ctx }) => {
+export const AppCourseCtxMenu = ({ ctx, onMoveCourse, onExportCourseAsTasks }) => {
   return (
     <CourseContextMenu
       courseCtxMenu={ctx.courseCtxMenu} setCourseCtxMenu={ctx.setCourseCtxMenu} courseDefs={ctx.courseDefs}
@@ -56,11 +57,12 @@ export const AppCourseCtxMenu = ({ ctx }) => {
       courseCtxCalMonth={ctx.courseCtxCalMonth} setCourseCtxCalMonth={ctx.setCourseCtxCalMonth}
       setSidebarSelection={ctx.setSidebarSelection} setSidebarCourseExpSession={ctx.setSidebarCourseExpSession}
       startCourseRename={ctx.startCourseRename} deleteCourse={ctx.deleteCourse}
+      onMoveCourse={onMoveCourse} onExportCourseAsTasks={onExportCourseAsTasks}
     />
   );
 };
 
-export const AppSessionCtxMenu = ({ ctx }) => {
+export const AppSessionCtxMenu = ({ ctx, onMoveSession }) => {
   return (
     <SessionContextMenu
       sessionCtxMenu={ctx.sessionCtxMenu} setSessionCtxMenu={ctx.setSessionCtxMenu} courseDefs={ctx.courseDefs}
@@ -68,12 +70,12 @@ export const AppSessionCtxMenu = ({ ctx }) => {
       accent={ctx.accent} isMobile={ctx.isMobile} lang={ctx.settings.lang} sessionCtxMode={ctx.sessionCtxMode}
       setSessionCtxMode={ctx.setSessionCtxMode} startSessionRename={ctx.startSessionRename}
       removeSessionFromCourse={ctx.removeSessionFromCourse} doSess={ctx.doSess} addSubtaskToSession={ctx.addSubtaskToSession}
-      markSessionDone={ctx.markSessionDone}
+      markSessionDone={ctx.markSessionDone} onMoveSession={onMoveSession}
     />
   );
 };
 
-export const AppSubtaskCtxMenu = ({ ctx }) => {
+export const AppSubtaskCtxMenu = ({ ctx, onMoveTask, onConvertToStandalone }) => {
   return (
     <SubtaskContextMenu
       subtaskCtxMenu={ctx.subtaskCtxMenu} setSubtaskCtxMenu={ctx.setSubtaskCtxMenu} 
@@ -83,6 +85,7 @@ export const AppSubtaskCtxMenu = ({ ctx }) => {
       courseDefs={ctx.courseDefs} setCourseDefs={ctx.setCourseDefs} cs={ctx.cs} accent={ctx.accent} isMobile={ctx.isMobile}
       lang={ctx.settings.lang} addSubtaskToSession={ctx.addSubtaskToSession}
       removeSubtaskFromSession={ctx.removeSubtaskFromSession} patchSubtaskInSession={ctx.patchSubtaskInSession}
+      onMoveTask={onMoveTask} onConvertToStandalone={onConvertToStandalone}
     />
   );
 };
@@ -136,10 +139,91 @@ export const AppCourseCard = ({ ctx, course }) => {
       openCourseCtxMenu={ctx.openCourseCtxMenu} openSessionCtxMenu={ctx.openSessionCtxMenu} openSubtaskCtxMenu={ctx.openSubtaskCtxMenu}
       setSidebarSelection={ctx.setSidebarSelection} setSidebarCourseExpSession={ctx.setSidebarCourseExpSession}
       dragCourseId={ctx.dragCourseId} setDragCourseId={ctx.setDragCourseId} reorderCourses={ctx.reorderCourses}
+      dragSessionKey={ctx.dragSessionKey} setDragSessionKey={ctx.setDragSessionKey} reorderSessionsInCourse={ctx.reorderSessionsInCourse}
+      dragSubTaskKey={ctx.dragSubTaskKey} setDragSubTaskKey={ctx.setDragSubTaskKey} reorderSubsInSession={ctx.reorderSubsInSession}
       addSubtaskToSession={ctx.addSubtaskToSession} removeSubtaskFromSession={ctx.removeSubtaskFromSession}
       patchSubtaskInSession={ctx.patchSubtaskInSession}
       markSessionDone={ctx.markSessionDone}
       toggleSubCollapse={ctx.toggleSubCollapse} toggleSessionCollapse={ctx.toggleSessionCollapse}
+      setViewingCourseSubKey={ctx.setViewingCourseSubKey}
     />
+  );
+};
+
+/**
+ * AppMovePickerOrchestrator — manages the MovePickerModal state and delegates to the right action.
+ * Place once in the top-level layout alongside context menus.
+ */
+export const AppMovePickerOrchestrator = ({ ctx }) => {
+  const [pickerState, setPickerState] = useState(null);
+
+  const onMoveCourse = useCallback((courseId, mode) => {
+    setPickerState({ open: true, mode, targetType: "folder", sourceData: { courseId } });
+  }, []);
+
+  const onExportCourseAsTasks = useCallback((courseId) => {
+    if (ctx.exportCourseAsStandaloneTasks) ctx.exportCourseAsStandaloneTasks(courseId);
+  }, [ctx.exportCourseAsStandaloneTasks]);
+
+  const onMoveSession = useCallback((courseId, sessionIndex, mode) => {
+    setPickerState({ open: true, mode, targetType: "course", sourceData: { courseId, sessionIndex }, excludeCourseId: courseId });
+  }, []);
+
+  const onMoveTask = useCallback((courseCid, si, subId, mode) => {
+    setPickerState({ open: true, mode, targetType: "section", sourceData: { courseCid, si, subId }, excludeSessionKey: `${courseCid}_${si}` });
+  }, []);
+
+  const onConvertToStandalone = useCallback((courseCid, si, subId) => {
+    if (ctx.convertCourseTaskToStandalone) ctx.convertCourseTaskToStandalone(courseCid, si, subId);
+  }, [ctx.convertCourseTaskToStandalone]);
+
+  const handleSelect = useCallback((selection) => {
+    if (!pickerState) return;
+    const { mode, targetType, sourceData } = pickerState;
+
+    if (targetType === "folder") {
+      if (mode === "move") ctx.moveCourseToFolder?.(sourceData.courseId, selection.folderId, selection.pageId);
+      else ctx.duplicateCourseToFolder?.(sourceData.courseId, selection.folderId, selection.pageId);
+    } else if (targetType === "course") {
+      if (selection.newCourseName) {
+        if (mode === "move") ctx.moveSessionToNewCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.folderId, selection.pageId, selection.newCourseName);
+        // Note: For simplicity, copySessionToNewCourse is not implemented currently, fallback to doing nothing or implement it later.
+      } else {
+        if (mode === "move") ctx.moveSessionToCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.courseId);
+        else ctx.copySessionToCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.courseId);
+      }
+    } else if (targetType === "section") {
+      if (selection.newCourseName) {
+        if (mode === "move") ctx.moveTaskToNewCourse?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.folderId, selection.pageId, selection.newCourseName);
+        // Note: copyTaskToNewCourse is not implemented
+      } else {
+        if (mode === "move") ctx.moveTaskToSession?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.courseId, selection.sessionIndex, selection.newSectionName);
+        else ctx.copyTaskToSession?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.courseId, selection.sessionIndex, selection.newSectionName);
+      }
+    }
+    setPickerState(null);
+  }, [pickerState, ctx]);
+
+  const closePicker = useCallback(() => setPickerState(null), []);
+
+  return (
+    <>
+      <AppCourseCtxMenu ctx={ctx} onMoveCourse={onMoveCourse} onExportCourseAsTasks={onExportCourseAsTasks} />
+      <AppSessionCtxMenu ctx={ctx} onMoveSession={onMoveSession} />
+      <AppSubtaskCtxMenu ctx={ctx} onMoveTask={onMoveTask} onConvertToStandalone={onConvertToStandalone} />
+      <MovePickerModal
+        open={!!pickerState?.open}
+        onClose={closePicker}
+        mode={pickerState?.mode || "move"}
+        targetType={pickerState?.targetType || "section"}
+        folders={ctx.folders || []}
+        folderPages={ctx.folderPages || []}
+        courseDefs={ctx.courseDefs || []}
+        cs={ctx.cs} accent={ctx.accent} isMobile={ctx.isMobile} lang={ctx.settings?.lang}
+        onSelect={handleSelect}
+        excludeCourseId={pickerState?.excludeCourseId}
+        excludeSessionKey={pickerState?.excludeSessionKey}
+      />
+    </>
   );
 };

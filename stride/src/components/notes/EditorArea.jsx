@@ -1,17 +1,73 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import ReactQuill, { Quill } from "react-quill-new";
+import Delta from "quill-delta";
 import "react-quill-new/dist/quill.snow.css";
+import "../../notesQuillLists.css";
 import { GlassPanel, FolderIcon } from "./Shared.jsx";
 import { LucideIcon } from "../icons/Icons.jsx";
 import { ResizableImage } from "../ResizableImage.jsx";
 import DrawingCanvas from "./DrawingCanvas.jsx";
 import { formatTime } from "./utils.js";
+import ListDropdown from './ListDropdown';
+import {
+  NOTES_FONT_OPTIONS,
+  NOTES_SIZE_PRESETS,
+  NOTES_SIZE_MIN,
+  NOTES_SIZE_MAX,
+  fontLabelForStored,
+  resolveFontValue,
+} from "./notesToolbarFonts.js";
 
 // --- CORE TABLE REGISTRATION (v21 Final) ---
 // Modules are now registered in main.jsx via setupQuill()
 
-const FontAttributor = Quill.import('attributors/style/font');
-const SizeAttributor = Quill.import('attributors/style/size');
+/** First strong letter in line → rtl/ltr; otherwise fallback (e.g. UI locale for empty lines). */
+function inferLineDirectionFromText(text, fallbackRtl) {
+  const t = String(text || "").replace(/\uFEFF/g, "");
+  const m = t.match(/[\u0600-\u06FFa-zA-Z]/);
+  if (m) return /[\u0600-\u06FF]/.test(m[0]) ? "rtl" : "ltr";
+  return fallbackRtl ? "rtl" : "ltr";
+}
+
+/** حجم النقطة/الترقيم/مربع التودو يتبع أكبر خط داخل سطر القائمة (Quill يضع الحجم على span داخل السطر وليس على li). */
+function syncStrideListMarkerFontSizes(quill) {
+  const root = quill?.root;
+  if (!root) return;
+  const editorDefaultFs = getComputedStyle(root).fontSize || "16px";
+  root.querySelectorAll("li[data-list]").forEach((li) => {
+    let maxPx = 0;
+    for (const child of li.children) {
+      if (child.classList?.contains("ql-ui")) continue;
+      const walk = (el) => {
+        if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
+        const n = parseFloat(getComputedStyle(el).fontSize);
+        if (!Number.isNaN(n) && n > maxPx) maxPx = n;
+        for (const c of el.children) walk(c);
+      };
+      walk(child);
+    }
+    const fs = maxPx > 0 ? `${Math.round(maxPx * 1000) / 1000}px` : editorDefaultFs;
+    li.style.setProperty("--stride-list-marker-fs", fs);
+  });
+}
+
+/** Todo + bullet: علامة على بداية السطر المنطقية (inset-inline-start) حسب أول حرف عربي/لاتيني. */
+function syncListMarkerSideByText(quill, lineIndex, isAr) {
+  const [line] = quill.getLine(lineIndex);
+  if (!line?.domNode) return;
+  const fmt = quill.getFormat(lineIndex, 1);
+  const L = fmt.list;
+  if (L !== "checked" && L !== "unchecked" && L !== "bullet") return;
+  const text = line.domNode.innerText || "";
+  const targetDir = inferLineDirectionFromText(text, isAr);
+  const targetAlign = targetDir === "rtl" ? "right" : "left";
+  const curAlign = fmt.align && fmt.align !== "" ? fmt.align : "left";
+  if (fmt.direction === targetDir && curAlign === targetAlign) return;
+  quill.formatLine(lineIndex, 1, {
+    direction: targetDir,
+    align: targetAlign === "left" ? false : targetAlign,
+  }, "silent");
+}
 
 export default function EditorArea({
   activeNote, localContent, isRecording, recordingTime, showRecordingMenu, 
@@ -53,7 +109,35 @@ const PROFESSIONAL_COLORS = [
 
   const editorModules = useMemo(() => ({
     toolbar: "#notes-toolbar",
-    clipboard: { matchVisual: false },
+    clipboard: {
+      matchVisual: false,
+      // Quill convert() لا يقرأ data-list-style من <li> — بدونه كل القوائم المرقّمة تُعرض كأرقام غربية فقط بعد التحميل.
+      matchers: [
+        [
+          "li",
+          (node, delta) => {
+            const style = node.getAttribute?.("data-list-style");
+            if (!style || !delta?.ops?.length) return delta;
+            const ops = delta.ops.map((op) => {
+              if (
+                typeof op.insert === "string" &&
+                op.insert === "\n" &&
+                op.attributes &&
+                op.attributes.list != null &&
+                op.attributes["list-style"] == null
+              ) {
+                return {
+                  ...op,
+                  attributes: { ...op.attributes, "list-style": style },
+                };
+              }
+              return op;
+            });
+            return new Delta(ops);
+          },
+        ],
+      ],
+    },
     table: true,
     keyboard: {
       bindings: {
@@ -65,7 +149,71 @@ const PROFESSIONAL_COLORS = [
             this.quill.setSelection(range.index + 1, 'silent');
             return false;
           }
-        }
+        },
+        'notes-todo-enter': {
+          key: 'Enter',
+          collapsed: true,
+          format: { list: 'unchecked' },
+          handler: function(range) {
+            const [line, offset] = this.quill.getLine(range.index);
+            const formats = { ...line.formats(), list: 'unchecked' };
+            const delta = new Delta().retain(range.index).insert('\n', formats)
+              .retain(line.length() - offset - 1).retain(1, { list: 'unchecked' });
+            this.quill.updateContents(delta, 'user');
+            this.quill.setSelection(range.index + 1, 'silent');
+            this.quill.scrollSelectionIntoView();
+            return false;
+          }
+        },
+        'notes-todo-enter-checked': {
+          key: 'Enter',
+          collapsed: true,
+          format: { list: 'checked' },
+          handler: function(range) {
+            const [line, offset] = this.quill.getLine(range.index);
+            const formats = { ...line.formats(), list: 'unchecked' };
+            const delta = new Delta().retain(range.index).insert('\n', formats)
+              .retain(line.length() - offset - 1).retain(1, { list: 'unchecked' });
+            this.quill.updateContents(delta, 'user');
+            this.quill.setSelection(range.index + 1, 'silent');
+            this.quill.scrollSelectionIntoView();
+            return false;
+          }
+        },
+        'notes-todo-backspace-empty': {
+          key: 'Backspace',
+          collapsed: true,
+          offset: 0,
+          empty: true,
+          format: { list: 'unchecked' },
+          handler: function(range) {
+            const [line] = this.quill.getLine(range.index);
+            const idx = this.quill.getIndex(line);
+            this.quill.formatLine(range.index, 1, { list: false, 'list-style': false }, 'user');
+            if (idx > 0) {
+              this.quill.deleteText(idx - 1, 1, 'user');
+              this.quill.setSelection(Math.max(0, idx - 1), 'silent');
+            }
+            return false;
+          }
+        },
+        'notes-todo-backspace-empty-checked': {
+          key: 'Backspace',
+          collapsed: true,
+          offset: 0,
+          empty: true,
+          format: { list: 'checked' },
+          handler: function(range) {
+            const [line] = this.quill.getLine(range.index);
+            const idx = this.quill.getIndex(line);
+            this.quill.formatLine(range.index, 1, { list: false, 'list-style': false }, 'user');
+            if (idx > 0) {
+              this.quill.deleteText(idx - 1, 1, 'user');
+              this.quill.setSelection(Math.max(0, idx - 1), 'silent');
+            }
+            return false;
+          }
+        },
       }
     },
     imageDropAndPaste: {
@@ -78,8 +226,9 @@ const PROFESSIONAL_COLORS = [
 
   const editorFormats = [
     'header', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'blockquote',
-    'list', 'bullet', 'indent', 'link', 'image', 'video', 'color', 'background', 'align', 'direction', 'code-block',
-    'table', 'table-container', 'table-row', 'table-cell', 'cell-background', 'cell-width', 'cell-border-color', 'cell-border-width'
+    'list', 'bullet', 'indent', 'link', 'image', 'color', 'background', 'align', 'direction', 'code-block',
+    'table', 'table-container', 'table-row', 'table-cell', 'cell-background', 'cell-width', 'cell-border-color', 'cell-border-width',
+    'list-style', 'note-attachment'
   ];
 
   const [drawingActive, setDrawingActive] = useState(false);
@@ -102,6 +251,342 @@ const PROFESSIONAL_COLORS = [
     { name: 'Pink', color: '#be185d' }
   ];
 
+
+  // --- LIST SYSTEM STATE ---
+  const [bulletMenuOpen, setBulletMenuOpen] = useState(false);
+  const [numberMenuOpen, setNumberMenuOpen] = useState(false);
+  const [activeBulletStyle, setActiveBulletStyle] = useState('circle');
+  const [activeNumberStyle, setActiveNumberStyle] = useState('english-numbers');
+  const [alignMenuOpen, setAlignMenuOpen] = useState(false);
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
+  const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
+  const defaultToolbarFont = NOTES_FONT_OPTIONS.find((o) => o.label === "Inter")?.value ?? NOTES_FONT_OPTIONS[0]?.value ?? "";
+  const [toolbarFontLabel, setToolbarFontLabel] = useState(() => (isAr ? "الخط" : "Inter"));
+  const [toolbarFontValue, setToolbarFontValue] = useState(defaultToolbarFont);
+  const [toolbarSizeLabel, setToolbarSizeLabel] = useState("16px");
+  const [sizeCustomDraft, setSizeCustomDraft] = useState("16");
+  const listPreviewBaselineRef = useRef(null);
+  const attachInputRef = useRef(null);
+
+  const captureListPreviewBaseline = useCallback(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    const fmt = quill.getFormat(range);
+    listPreviewBaselineRef.current = {
+      listStyle: fmt['list-style'],
+      direction: fmt.direction,
+      align: fmt.align,
+    };
+  }, []);
+
+  const endListPreview = useCallback(() => {
+    const b = listPreviewBaselineRef.current;
+    if (!b || !editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    const payload = {};
+    if (b.listStyle) payload['list-style'] = b.listStyle;
+    else payload['list-style'] = false;
+    payload.direction = b.direction || 'ltr';
+    payload.align = b.align || false;
+    quill.formatLine(range.index, Math.max(1, range.length), payload, 'silent');
+  }, []);
+
+  // --- SMART BIDI & LIST HELPERS ---
+  const applyListStyle = useCallback((mode, styleItem) => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+
+    const len = Math.max(1, range.length);
+    const [line] = quill.getLine(range.index);
+    const lineText = line?.domNode ? (line.domNode.innerText || "") : "";
+    const dir =
+      mode === "bullet"
+        ? inferLineDirectionFromText(lineText, isAr)
+        : styleItem.rtl
+          ? "rtl"
+          : "ltr";
+    quill.formatLine(range.index, len, {
+      list: mode,
+      'list-style': styleItem.id,
+      direction: dir,
+      align: dir === "rtl" ? "right" : false,
+    }, 'user');
+
+    listPreviewBaselineRef.current = null;
+    if (mode === 'bullet') {
+      setActiveBulletStyle(styleItem.id);
+      setBulletMenuOpen(false);
+    } else {
+      setActiveNumberStyle(styleItem.id);
+      setNumberMenuOpen(false);
+    }
+  }, [activeNote?.id, isAr]);
+
+  const previewListStyle = useCallback((mode, styleItem) => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    if (!styleItem) {
+      endListPreview();
+      return;
+    }
+    const [line] = quill.getLine(range.index);
+    const lineText = line?.domNode ? (line.domNode.innerText || "") : "";
+    const dir =
+      mode === "bullet"
+        ? inferLineDirectionFromText(lineText, isAr)
+        : styleItem.rtl
+          ? "rtl"
+          : "ltr";
+    quill.formatLine(range.index, Math.max(1, range.length), 'list-style', styleItem.id, 'silent');
+    quill.formatLine(range.index, Math.max(1, range.length), 'direction', dir, 'silent');
+    quill.formatLine(range.index, Math.max(1, range.length), 'align', dir === "rtl" ? "right" : false, 'silent');
+  }, [endListPreview, isAr]);
+
+  const insertTodoList = useCallback(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    const [line] = quill.getLine(range.index);
+    const lineText = line?.domNode ? (line.domNode.innerText || "") : "";
+    const dir = inferLineDirectionFromText(lineText, isAr);
+    quill.formatLine(range.index, Math.max(1, range.length), {
+      list: "unchecked",
+      direction: dir,
+      align: dir === "rtl" ? "right" : false,
+      "list-style": false,
+    }, "user");
+  }, [isAr]);
+
+  const applyAlign = useCallback((val) => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    quill.format('align', val === 'left' ? '' : val, 'user');
+    setAlignMenuOpen(false);
+  }, []);
+
+  const applyToolbarFont = useCallback((value) => {
+    if (!editorRef.current || !value) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    quill.format("font", value, "user");
+    setToolbarFontValue(value);
+    const lbl = NOTES_FONT_OPTIONS.find((o) => o.value === value)?.label;
+    if (lbl) setToolbarFontLabel(lbl);
+    setFontMenuOpen(false);
+  }, []);
+
+  const applyToolbarSize = useCallback((px) => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    let n = Math.round(Number(px));
+    if (Number.isNaN(n)) return;
+    n = Math.min(NOTES_SIZE_MAX, Math.max(NOTES_SIZE_MIN, n));
+    const v = `${n}px`;
+    quill.format("size", v, "user");
+    setToolbarSizeLabel(v);
+    setSizeCustomDraft(String(n));
+    setSizeMenuOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!sizeMenuOpen) return;
+    const m = /^(\d+)px$/.exec(toolbarSizeLabel);
+    if (!m) return;
+    const n = parseInt(m[1], 10);
+    if (n > NOTES_SIZE_MAX) setSizeCustomDraft(String(NOTES_SIZE_MAX));
+  }, [sizeMenuOpen, toolbarSizeLabel]);
+
+  const clearFormatting = useCallback(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const range = quill.getSelection(true);
+    if (!range) return;
+    quill.removeFormat(range.index, range.length, 'user');
+  }, []);
+
+  const insertAttachmentsFromFiles = useCallback((fileList) => {
+    if (!editorRef.current || !fileList?.length) return;
+    const quill = editorRef.current.getEditor();
+    let range = quill.getSelection(true);
+    if (!range) {
+      const len = quill.getLength();
+      range = { index: Math.max(0, len - 1), length: 0 };
+      quill.setSelection(range.index, 'silent');
+    }
+    const files = Array.from(fileList);
+    (async () => {
+      let idx = range.index;
+      for (const file of files) {
+        const src = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = reject;
+          r.readAsDataURL(file);
+        });
+        const q = editorRef.current?.getEditor();
+        if (!q) break;
+        q.insertEmbed(idx, 'note-attachment', {
+          name: file.name,
+          size: file.size,
+          src,
+          mime: file.type || '',
+        }, 'user');
+        idx += 1;
+        q.setSelection(idx, 'silent');
+      }
+    })().catch(() => {});
+  }, []);
+
+  // --- SMART BIDI AUTO-DETECTION ---
+  useEffect(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+
+    const handleTextChange = (delta, oldDelta, source) => {
+      if (source !== 'user') return;
+      // Selection is often not updated until after this callback; defer so getLine uses the right caret.
+      queueMicrotask(() => {
+        const range = quill.getSelection();
+        if (!range) return;
+
+        const [line] = quill.getLine(range.index);
+        if (!line || !line.domNode) return;
+
+        const text = line.domNode.innerText || "";
+        const currentFormats = quill.getFormat(range.index, 1);
+        const listFmt = currentFormats.list;
+
+        // Todo + bullet: نفس منطق inset-inline-start (يمين عربي / يسار إنجليزي).
+        if (listFmt === 'checked' || listFmt === 'unchecked' || listFmt === 'bullet') {
+          syncListMarkerSideByText(quill, range.index, isAr);
+          return;
+        }
+
+        if (text.length === 0) return;
+
+        const firstStrong = text.match(/[\u0600-\u06FFa-zA-Z]/);
+        if (firstStrong) {
+          const isArabicChar = /[\u0600-\u06FF]/.test(firstStrong[0]);
+          if (currentFormats['list-style']) return;
+
+          const targetDir = isArabicChar ? 'rtl' : 'ltr';
+          const targetAlign = isArabicChar ? 'right' : 'left';
+
+          if (currentFormats.direction !== targetDir) {
+            quill.formatLine(range.index, 1, {
+              direction: targetDir,
+              align: targetAlign === 'left' ? false : targetAlign,
+            }, 'silent');
+
+            if (currentFormats.list) {
+              const currentStyle = currentFormats['list-style'];
+              const isSpecialized = currentStyle && currentStyle !== 'english-numbers' && currentStyle !== 'arabic-indic-numbers' && currentStyle !== 'circle';
+
+              if (!isSpecialized) {
+                const defaultStyle = isArabicChar ?
+                  (currentFormats.list === 'ordered' ? 'arabic-indic-numbers' : 'circle') :
+                  (currentFormats.list === 'ordered' ? 'english-numbers' : 'circle');
+
+                if (currentStyle !== defaultStyle) {
+                  quill.formatLine(range.index, 1, 'list-style', defaultStyle, 'silent');
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+
+    quill.on('text-change', handleTextChange);
+    return () => quill.off('text-change', handleTextChange);
+  }, [activeNote?.id, isAr]);
+
+  useEffect(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const onAnyTextChange = () => {
+      queueMicrotask(() => syncStrideListMarkerFontSizes(quill));
+    };
+    quill.on("text-change", onAnyTextChange);
+    queueMicrotask(() => syncStrideListMarkerFontSizes(quill));
+    return () => quill.off("text-change", onAnyTextChange);
+  }, [activeNote?.id]);
+
+  useEffect(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const onSel = (range) => {
+      if (!range) return;
+      const fmt = quill.getFormat(range);
+      if (fmt.list === 'bullet' && fmt['list-style']) setActiveBulletStyle(fmt['list-style']);
+      if (fmt.list === 'ordered' && fmt['list-style']) setActiveNumberStyle(fmt['list-style']);
+      queueMicrotask(() => {
+        if (fmt.list === 'checked' || fmt.list === 'unchecked' || fmt.list === 'bullet') {
+          syncListMarkerSideByText(quill, range.index, isAr);
+        }
+        syncStrideListMarkerFontSizes(quill);
+      });
+      if (fmt.font != null && fmt.font !== "") {
+        const resolved = resolveFontValue(fmt.font);
+        setToolbarFontValue(resolved);
+        const lbl = fontLabelForStored(fmt.font);
+        if (lbl) setToolbarFontLabel(lbl);
+      }
+      if (fmt.size && typeof fmt.size === "string") {
+        setToolbarSizeLabel(fmt.size);
+        const m = /^(\d+)px$/.exec(fmt.size);
+        if (m) setSizeCustomDraft(m[1]);
+      }
+    };
+    quill.on('selection-change', onSel);
+    return () => quill.off('selection-change', onSel);
+  }, [activeNote?.id, isAr]);
+
+  // إغلاق قوائم الأنماط/المحاذاة/الخط/الحجم عند النقر خارجها (مع استثناء زر الفتح حتى يعمل التبديل)
+  useEffect(() => {
+    if (!numberMenuOpen && !bulletMenuOpen && !alignMenuOpen && !fontMenuOpen && !sizeMenuOpen) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setNumberMenuOpen(false);
+        setBulletMenuOpen(false);
+        setAlignMenuOpen(false);
+        setFontMenuOpen(false);
+        setSizeMenuOpen(false);
+      }
+    };
+    const onDocDown = (e) => {
+      const t = e.target;
+      if (t.closest?.(".list-dropdown-menu")) return;
+      if (t.closest?.(".notes-align-menu")) return;
+      if (t.closest?.(".notes-toolbar-flyout")) return;
+      if (t.closest?.("[data-notes-popover-trigger]")) return;
+      setNumberMenuOpen(false);
+      setBulletMenuOpen(false);
+      setAlignMenuOpen(false);
+      setFontMenuOpen(false);
+      setSizeMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDocDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDocDown, true);
+    };
+  }, [numberMenuOpen, bulletMenuOpen, alignMenuOpen, fontMenuOpen, sizeMenuOpen]);
 
   // Table Context UI State (Quill 2.0 Native)
   const [tableContext, setTableContext] = useState({ visible: false, x: 0, y: 0, node: null, container: null, fullRect: null });
@@ -699,7 +1184,7 @@ const PROFESSIONAL_COLORS = [
         onMouseMove={handleEditorMouseMove}
         onMouseUp={handleEditorMouseUp}
         onMouseDown={handleEditorMouseDown}
-        style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%" }}
+        style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", padding: "0 16px 16px", height: "100%", ["--note-accent"]: accent }}
       >
         {/* Single scrollable container for both editor and images */}
         <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", position: "relative" }}>
@@ -758,54 +1243,311 @@ const PROFESSIONAL_COLORS = [
             </div>
           )}
 
-          {/* INJECTED TOOLBAR TO ENSURE VISIBILITY & FUNCTIONALITY */}
-          <div id="notes-toolbar" style={{ 
-            display: "flex", flexWrap: "wrap", gap: 4, padding: "8px", 
-            background: "rgba(0,0,0,0.4)", borderRadius: 12, marginBottom: 12,
-            border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(10px)"
-          }}>
-            <select className="ql-font" defaultValue="arial">
-              <option value="arial">Arial</option>
-              <option value="cairo">Cairo</option>
-              <option value="tajawal">Tajawal</option>
-              <option value="almarai">Almarai</option>
-            </select>
-            <select className="ql-size" defaultValue="16px">
-              <option value="12px">12px</option>
-              <option value="14px">14px</option>
-              <option value="16px">16px</option>
-              <option value="18px">18px</option>
-              <option value="24px">24px</option>
-            </select>
-            <span className="ql-formats">
-              <button className="ql-bold" />
-              <button className="ql-italic" />
-              <button className="ql-underline" />
-              <button className="ql-strike" />
+          {/* Quill toolbar — grouped, glass style (see App.css #notes-toolbar.notes-rich-toolbar) */}
+          <div id="notes-toolbar" className="ql-toolbar ql-snow notes-rich-toolbar" style={{ ["--note-accent"]: accent }}>
+            <div className="notes-tb-group" style={{ gap: 6 }}>
+              <div style={{ position: "relative", display: "inline-block" }}>
+                <button
+                  type="button"
+                  data-notes-popover-trigger="font"
+                  className="notes-toolbar-flyout-trigger"
+                  title={isAr ? "عائلة الخط" : "Font family"}
+                  onClick={() => {
+                    setFontMenuOpen((v) => !v);
+                    setSizeMenuOpen(false);
+                    setNumberMenuOpen(false);
+                    setBulletMenuOpen(false);
+                    setAlignMenuOpen(false);
+                  }}
+                >
+                  <span className="notes-flyout-trigger-label">{toolbarFontLabel}</span>
+                  <span style={{ fontSize: 7, opacity: 0.65, flexShrink: 0 }}>▼</span>
+                </button>
+                {fontMenuOpen && (
+                  <div
+                    className="notes-toolbar-flyout notes-font-menu"
+                    role="listbox"
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      marginTop: 6,
+                      zIndex: 9999,
+                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    {NOTES_FONT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        className={`notes-toolbar-flyout-item${toolbarFontValue === opt.value ? " is-active" : ""}`}
+                        style={{ fontFamily: opt.value }}
+                        onClick={() => applyToolbarFont(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div style={{ position: "relative", display: "inline-block" }}>
+                <button
+                  type="button"
+                  data-notes-popover-trigger="size"
+                  className="notes-toolbar-flyout-trigger"
+                  title={isAr ? "حجم الخط (8–50)" : "Font size (8–50)"}
+                  onClick={() => {
+                    setSizeMenuOpen((v) => !v);
+                    setFontMenuOpen(false);
+                    setNumberMenuOpen(false);
+                    setBulletMenuOpen(false);
+                    setAlignMenuOpen(false);
+                  }}
+                >
+                  <span className="notes-flyout-trigger-label">{toolbarSizeLabel}</span>
+                  <span style={{ fontSize: 7, opacity: 0.65, flexShrink: 0 }}>▼</span>
+                </button>
+                {sizeMenuOpen && (
+                  <div
+                    className="notes-toolbar-flyout notes-size-menu"
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      marginTop: 6,
+                      zIndex: 9999,
+                      minWidth: 220,
+                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    <div className="notes-toolbar-size-grid">
+                      {NOTES_SIZE_PRESETS.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`notes-toolbar-size-chip${toolbarSizeLabel === `${p}px` ? " is-active" : ""}`}
+                          onClick={() => applyToolbarSize(p)}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="notes-toolbar-size-custom-row">
+                      <label htmlFor="notes-size-custom-input">{isAr ? "مخصص" : "Custom"}</label>
+                      <input
+                        id="notes-size-custom-input"
+                        className="notes-toolbar-size-input"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder={`${NOTES_SIZE_MIN}–${NOTES_SIZE_MAX}`}
+                        value={sizeCustomDraft}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
+                          setSizeCustomDraft(raw);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            applyToolbarSize(sizeCustomDraft);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="notes-toolbar-size-apply"
+                        onClick={() => applyToolbarSize(sizeCustomDraft)}
+                      >
+                        {isAr ? "تطبيق" : "Apply"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group">
+              <button type="button" className="ql-bold" title={isAr ? "عريض" : "Bold"} />
+              <button type="button" className="ql-italic" title={isAr ? "مائل" : "Italic"} />
+              <button type="button" className="ql-underline" title={isAr ? "تسطير" : "Underline"} />
+              <button type="button" className="ql-strike" title={isAr ? "يتوسطه خط" : "Strikethrough"} />
             </span>
-            <span className="ql-formats">
-              <select className="ql-color" />
-              <select className="ql-background" />
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group">
+              <select className="ql-color notes-toolbar-native-select" title={isAr ? "لون النص" : "Text color"} />
+              <select className="ql-background notes-toolbar-native-select" title={isAr ? "تمييز" : "Highlight"} />
             </span>
-            <span className="ql-formats">
-              <button className="ql-list" value="ordered" />
-              <button className="ql-list" value="bullet" />
-              <button className="ql-indent" value="-1" />
-              <button className="ql-indent" value="+1" />
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group">
+              <button type="button" className="ql-indent" value="-1" title={isAr ? "طي المستوى" : "Outdent"} />
+              <button type="button" className="ql-indent" value="+1" title={isAr ? "إزاحة للداخل" : "Indent"} />
             </span>
-            <span className="ql-formats">
-              <button className="ql-direction" value="rtl" />
-              <button className="ql-align" value="" />
-              <button className="ql-align" value="center" />
-              <button className="ql-align" value="right" />
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group">
+              <div style={{ position: "relative", display: "inline-block" }}>
+                <button
+                  type="button"
+                  data-notes-popover-trigger="number"
+                  onClick={() => {
+                    if (!numberMenuOpen) captureListPreviewBaseline();
+                    setNumberMenuOpen(v => !v);
+                    setBulletMenuOpen(false);
+                    setAlignMenuOpen(false);
+                    setFontMenuOpen(false);
+                    setSizeMenuOpen(false);
+                  }}
+                  className={`custom-list-toggle ${numberMenuOpen ? "active" : ""}`}
+                  title={isAr ? "قائمة مرقمة" : "Numbered list"}
+                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                >
+                  <LucideIcon name="list-ordered" size={16} />
+                  <span style={{ fontSize: 7, opacity: 0.65 }}>▼</span>
+                </button>
+                {numberMenuOpen && (
+                  <ListDropdown
+                    mode="number"
+                    activeStyle={activeNumberStyle}
+                    onSelect={(style) => applyListStyle("ordered", style)}
+                    onHover={(style) => previewListStyle("ordered", style)}
+                    onHoverEnd={endListPreview}
+                    onClose={() => setNumberMenuOpen(false)}
+                  />
+                )}
+              </div>
+              <div style={{ position: "relative", display: "inline-block" }}>
+                <button
+                  type="button"
+                  data-notes-popover-trigger="bullet"
+                  onClick={() => {
+                    if (!bulletMenuOpen) captureListPreviewBaseline();
+                    setBulletMenuOpen(v => !v);
+                    setNumberMenuOpen(false);
+                    setAlignMenuOpen(false);
+                    setFontMenuOpen(false);
+                    setSizeMenuOpen(false);
+                  }}
+                  className={`custom-list-toggle ${bulletMenuOpen ? "active" : ""}`}
+                  title={isAr ? "قائمة نقطية" : "Bullet list"}
+                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                >
+                  <LucideIcon name="list" size={16} />
+                  <span style={{ fontSize: 7, opacity: 0.65 }}>▼</span>
+                </button>
+                {bulletMenuOpen && (
+                  <ListDropdown
+                    mode="bullet"
+                    activeStyle={activeBulletStyle}
+                    onSelect={(style) => applyListStyle("bullet", style)}
+                    onHover={(style) => previewListStyle("bullet", style)}
+                    onHoverEnd={endListPreview}
+                    onClose={() => setBulletMenuOpen(false)}
+                  />
+                )}
+              </div>
+              <button
+                type="button"
+                className="custom-list-toggle"
+                onClick={() => {
+                  insertTodoList();
+                  setNumberMenuOpen(false);
+                  setBulletMenuOpen(false);
+                  setFontMenuOpen(false);
+                  setSizeMenuOpen(false);
+                }}
+                title={isAr ? "قائمة مهام" : "Todo list"}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+              >
+                <LucideIcon name="check-square" size={17} />
+              </button>
             </span>
-            <span className="ql-formats">
-              <button className="ql-link" />
-              <button className="ql-image" />
-              <button className="ql-video" />
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group" style={{ position: "relative" }}>
+              <button
+                type="button"
+                data-notes-popover-trigger="align"
+                className="notes-align-trigger custom-list-toggle"
+                title={isAr ? "محاذاة" : "Align"}
+                onClick={() => {
+                  setNumberMenuOpen(false);
+                  setBulletMenuOpen(false);
+                  setFontMenuOpen(false);
+                  setSizeMenuOpen(false);
+                  setAlignMenuOpen(v => !v);
+                }}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8 }}
+              >
+                <LucideIcon name="align-left" size={16} />
+                <span style={{ fontSize: 7, opacity: 0.65, marginLeft: 2 }}>▼</span>
+              </button>
+              {alignMenuOpen && (
+                <div
+                  className="notes-align-menu"
+                  role="menu"
+                  style={{
+                    position: "absolute",
+                    top: "100%",
+                    left: 0,
+                    marginTop: 6,
+                    zIndex: 9999,
+                  }}
+                  onMouseDown={e => e.preventDefault()}
+                >
+                  {[
+                    { v: "left", label: isAr ? "يسار" : "Align left", icon: "align-left" },
+                    { v: "center", label: isAr ? "وسط" : "Align center", icon: "align-center" },
+                    { v: "right", label: isAr ? "يمين" : "Align right", icon: "align-right" },
+                    { v: "justify", label: isAr ? "ضبط" : "Justify", icon: "align-justify" },
+                  ].map(row => (
+                    <button
+                      key={row.v}
+                      type="button"
+                      role="menuitem"
+                      className="notes-align-menu-item"
+                      onClick={() => applyAlign(row.v)}
+                    >
+                      <LucideIcon name={row.icon} size={14} />
+                      <span className="notes-align-menu-label">{row.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </span>
-            <span className="ql-formats">
-              <button className="ql-clean" />
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group">
+              <button type="button" className="ql-link" title={isAr ? "رابط" : "Link"} />
+              <button type="button" className="ql-image" title={isAr ? "صورة" : "Image"} />
+              <input
+                ref={attachInputRef}
+                type="file"
+                multiple
+                style={{ display: "none" }}
+                accept="application/pdf,image/*,.pdf,.doc,.docx,.txt,.zip,.ppt,.pptx,.xls,.xlsx,audio/*,video/*,*/*"
+                onChange={(e) => {
+                  insertAttachmentsFromFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => attachInputRef.current?.click()}
+                title={isAr ? "إرفاق ملف" : "Attach file"}
+                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "#94a3b8", transition: "background 0.2s ease, color 0.2s ease" }}
+              >
+                <LucideIcon name="paperclip" size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowGridPicker(true); setAlignMenuOpen(false); }}
+                title={isAr ? "جدول" : "Table"}
+                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "#94a3b8", transition: "background 0.2s ease, color 0.2s ease" }}
+              >
+                <LucideIcon name="table" size={16} />
+              </button>
+            </span>
+            <div className="notes-tb-sep" aria-hidden="true" />
+            <span className="ql-formats notes-tb-group">
+              <button type="button" className="ql-clean" title={isAr ? "مسح التنسيق" : "Clear format"} />
             </span>
 
             {/* PROFESSIONAL TABLE QUICK TOOLS (Top Toolbar Integration) */}
@@ -861,6 +1603,7 @@ const PROFESSIONAL_COLORS = [
             ref={editorRef}
             key={activeNote.id}
             value={localContent || ""} 
+            useSemanticHTML={false}
             onChange={handleEditorChange}
             placeholder={isAr ? "ابدأ الكتابة هنا..." : "Start writing here..."}
             id="notes-quill-editor"

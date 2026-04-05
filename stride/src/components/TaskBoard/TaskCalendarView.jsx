@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { TODAY } from "../../config/appData";
+import { toDateKey } from "../../utils/helpers";
+import { parseTimeToMinutes } from "../../utils/taskBoardHelpers";
 
 export default function TaskCalendarView({
   bg, accent, isRTL, t, isMobile, iconBtnBase, priorityColor,
@@ -8,19 +10,120 @@ export default function TaskCalendarView({
   calendarSpanDays, setCalendarSpanDays,
   showTimeGrid, slotMinutes, setCalendarSlotMinutes,
   overlapDensityMode, setOverlapDensityMode,
-  calendarVisibleOpen, calendarVisibleDone,
-  weekLabels, calendarCells, byDate,
-  selectedCalendarDate, setSelectedCalendarDate, selectedDateTasks,
-  timelineDates, dynamicCalendarColumnMin,
+  weekLabels, calendarMonth, setCalendarMonth,
+  selectedCalendarDate, setSelectedCalendarDate,
   calendarDragTaskId, setCalendarDragTaskId,
   calendarResizeTaskId,
   prevMonth, nextMonth, goToday,
   toggleTask, onSelectTask,
   isTaskOpen, isTaskDone, getTaskStatus, statusFilter,
-  layoutTimedTasks, minuteSlots, gridHeight, minutesToTime, snapMinutes,
+  minuteSlots, gridHeight, minutesToTime, snapMinutes,
   moveTaskToDate, moveTaskToDateTime, moveTaskDays, resizeTaskDays,
   startResizeTimedTask, nowMarkerTs,
 }) {
+  const byDate = useMemo(() => {
+    return (filtered || []).reduce((acc, task) => {
+      const d = task.dueDate || t.noDate;
+      if (!acc[d]) acc[d] = [];
+      acc[d].push(task);
+      return acc;
+    }, {});
+  }, [filtered, t]);
+
+  const calendarCells = useMemo(() => {
+    if (!calendarMonth) return [];
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startOffset = firstDay.getDay(); 
+    const cells = [];
+    for (let i = 0; i < startOffset; i++) cells.push(null);
+    for (let d = 1; d <= lastDay.getDate(); d++) {
+      cells.push(toDateKey(new Date(year, month, d)));
+    }
+    while (cells.length % 7 !== 0) cells.push(null);
+    return cells;
+  }, [calendarMonth]);
+
+  const timelineDates = useMemo(() => {
+    const dates = [];
+    const base = new Date(`${selectedCalendarDate || TODAY}T12:00:00`); // Use 12:00 to avoid timezone issues
+    if (Number.isNaN(base.getTime())) return dates;
+    let daysCount = 1;
+    if (calendarMode === "week") {
+      const dayRaw = base.getDay();
+      const diffToStart = isRTL ? (dayRaw === 6 ? 0 : dayRaw + 1) : dayRaw; // Adjust depending on start of week
+      base.setDate(base.getDate() - diffToStart);
+      daysCount = 7;
+    } else if (calendarMode === "multi-day") {
+      daysCount = calendarSpanDays || 3;
+    } else if (calendarMode === "multi-week") {
+      const dayRaw = base.getDay();
+      const diffToStart = isRTL ? (dayRaw === 6 ? 0 : dayRaw + 1) : dayRaw;
+      base.setDate(base.getDate() - diffToStart);
+      daysCount = (calendarSpanDays || 2) * 7;
+    }
+    const dayNames = isRTL ? ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    for (let i = 0; i < daysCount; i++) {
+      const d = new Date(base);
+      d.setDate(d.getDate() + i);
+      dates.push({
+        iso: toDateKey(d),
+        label: `${dayNames[d.getDay()]} ${d.getDate()}`,
+        isWeekend: d.getDay() === 0 || d.getDay() === 6
+      });
+    }
+    return dates;
+  }, [selectedCalendarDate, calendarMode, calendarSpanDays, isRTL]);
+
+  const selectedDateTasks = useMemo(() => byDate[selectedCalendarDate] || [], [byDate, selectedCalendarDate]);
+
+  const calendarVisibleOpen = useMemo(() => {
+    if (calendarMode === "month") return (filtered || []).filter(task => isTaskOpen(task) && task.dueDate && task.dueDate.startsWith(toDateKey(calendarMonth).slice(0, 7))).length;
+    const isoSet = new Set(timelineDates.map(d => d.iso));
+    return (filtered || []).filter(task => isTaskOpen(task) && isoSet.has(task.dueDate)).length;
+  }, [filtered, calendarMode, calendarMonth, timelineDates, isTaskOpen]);
+
+  const calendarVisibleDone = useMemo(() => {
+    if (calendarMode === "month") return (filtered || []).filter(task => isTaskDone(task) && task.dueDate && task.dueDate.startsWith(toDateKey(calendarMonth).slice(0, 7))).length;
+    const isoSet = new Set(timelineDates.map(d => d.iso));
+    return (filtered || []).filter(task => isTaskDone(task) && isoSet.has(task.dueDate)).length;
+  }, [filtered, calendarMode, calendarMonth, timelineDates, isTaskDone]);
+
+  const dynamicCalendarColumnMin = calendarMode === "multi-week" ? 140 : 200;
+
+  const layoutTimedTasks = (dayTasks) => {
+    const timed = dayTasks.filter(t => t.dueTime).map(t => {
+      const startMin = parseTimeToMinutes(t.dueTime);
+      const endMin = startMin + (t.estimateMin || 30);
+      return { ...t, _startMin: startMin, _endMin: endMin, _col: 0, _cols: 1 };
+    }).sort((a, b) => a._startMin - b._startMin);
+    
+    // Very simple layout logic for overlaps
+    const columns = [];
+    for (const task of timed) {
+      let placed = false;
+      for (let i = 0; i < columns.length; i++) {
+        const lastInCol = columns[i][columns[i].length - 1];
+        if (lastInCol._endMin <= task._startMin) {
+          columns[i].push(task);
+          task._col = i;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        task._col = columns.length;
+        columns.push([task]);
+      }
+    }
+    for (const task of timed) {
+      task._cols = columns.length;
+    }
+    return timed;
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12, padding: 10 }}>

@@ -169,6 +169,8 @@ export function useAppState({
   const [expandedTodayTaskId, setExpandedTodayTaskId] = useState(null);
   const [dragTodayTaskId, setDragTodayTaskId] = useState(null);
   const [dragCourseId, setDragCourseId] = useState(null);
+  const [dragSessionKey, setDragSessionKey] = useState(null);
+  const [dragSubTaskKey, setDragSubTaskKey] = useState(null);
   const [folderSidebarOpen, setFolderSidebarOpen] = useState(false);
   const [activeFolderId, setActiveFolderId] = useState(ROOT_MY_LIFE_ID);
   const [folderCollapsed, setFolderCollapsed] = useState({});
@@ -326,6 +328,9 @@ export function useAppState({
       clearTimeout(railPressTimerRef.current);
       railPressTimerRef.current = null;
       setRailDragId(null);
+      setDragCourseId(null);
+      setDragSessionKey(null);
+      setDragSubTaskKey(null);
     };
     const onPointerMove = (e) => { if (railDragId) setRailGhostPos({ x: e.clientX, y: e.clientY }); };
     window.addEventListener("pointerup", onPointerUp);
@@ -410,7 +415,7 @@ export function useAppState({
       folderId: h.folderId || ROOT_MY_LIFE_ID,
       name: settings.lang === "ar" ? h.nameAr : h.nameEn,
     }));
-  const COURSES = courseDefs.map(c => ({
+  const COURSES = (courseDefs || []).map(c => ({
     ...c,
     folderId: (c.folderId === null || c.folderId === "global") ? c.folderId : (c.folderId || ROOT_MY_LIFE_ID),
     name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),
@@ -438,7 +443,13 @@ export function useAppState({
   const resolveIcon = (key, genericFallback) => {
     if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
     if (icons[key]) return icons[key];
-    if (typeof key === "string" && key.trim() !== "" && !key.match(/^[a-zA-Z0-9_]+$/)) return key;
+    if (typeof key === "string" && key.trim() !== "") {
+      // If the string is literally an ID format, fall back. Otherwise it's the actual icon name.
+      if (key.startsWith("course_") || key.startsWith("habit_")) {
+        return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
+      }
+      return key;
+    }
     return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
   };
   const getCourseIcon = (key) => resolveIcon(key, "course_generic");
@@ -879,7 +890,7 @@ export function useAppState({
 
   const allActiveCourses = COURSES.filter(c => !c.locked);
   const todayCourses = allActiveCourses.filter(c => !activeFolderScope || activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID));
-  const totS = allActiveCourses.reduce((a, c) => a + c.sessions.length, 0);
+  const totS = allActiveCourses.reduce((a, c) => a + (c.sessions || []).length, 0);
   const donS = allActiveCourses.reduce((a, c) => a + (progress[c.id] || 0), 0);
   const ovPct = totS ? Math.round(donS / totS * 100) : 0;
   const recDays = Math.max(0, Math.floor((new Date(TODAY) - new Date(recStart || TODAY)) / (864e5)));
@@ -1043,6 +1054,7 @@ export function useAppState({
     expC, setExpC, expS, setExpS, dndSessRef, dndSubRef, dndCourseRef, dndOver, setDndOver,
     settingsPreferredTab, setSettingsPreferredTab, iconTarget, setIconTarget,
     gentleTaskNotice, setGentleTaskNotice, railDragId, setRailDragId, dragCourseId, setDragCourseId,
+    dragSessionKey, setDragSessionKey, dragSubTaskKey, setDragSubTaskKey,
     undoStack, pushUndo, undo,
     bgParallaxOffset, setBgParallaxOffset, railGhostPos, setRailGhostPos,
     habitSwipeStartRef, railPressTimerRef, suppressRailClickRef, longPressTimerRef,

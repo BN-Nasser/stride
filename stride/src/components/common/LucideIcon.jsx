@@ -27,14 +27,14 @@ const EMOJI_TO_LUCIDE = {
   "🎒": "backpack", "🎓": "graduation-cap", "💰": "dollar-sign",
   "💳": "credit-card", "💸": "banknote", "🏧": "banknote",
   "☕": "coffee", "🍵": "cup-soda", "🍷": "wine", "🍺": "beer",
-  "🍽️": "utensils", "🍴": "utensils", "🛒": "shopping-cart",
+  "🍽️": "utensils", "🍴": "utensils",
   "🎁": "gift", "🎈": "party-popper", "🎊": "party-popper",
 
   // Miscellaneous
   "🌟": "star", "🧡": "heart", "❤️": "heart", "💙": "heart", "💚": "heart",
   "💜": "heart", "🖤": "heart", "🤍": "heart", "💔": "heart-off",
   "💬": "message-circle", "💭": "message-square", "📢": "megaphone",
-  "📣": "megaphone", "🔔": "bell", "🔕": "bell-off"
+  "📣": "megaphone", "🔕": "bell-off"
 };
 
 /**
@@ -53,43 +53,43 @@ export const LucideIcon = ({
   color = 'currentColor', 
   strokeWidth = 2, 
   style = {},
-  className = "" 
+  className = "",
+  ...props
 }) => {
   const iconName = name || icon;
 
   const IconComponent = useMemo(() => {
-    if (!iconName) return null;
+    try {
+      if (typeof iconName === "object" && React.isValidElement(iconName)) return null;
+      
+      // Check if the icon is an emoji in our map
+      const mappedIconName = EMOJI_TO_LUCIDE[iconName] || iconName;
 
-    // Check if the icon is an emoji in our map
-    const mappedIconName = EMOJI_TO_LUCIDE[iconName] || iconName;
+      if (typeof mappedIconName !== 'string') return null;
 
-    // Convert kebab-case or snake_case to PascalCase for Lucide matching
-    const pascalName = mappedIconName
-      .split(/[-_ ]+/)
-      .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-      .join('');
+      // Convert kebab-case or snake_case to PascalCase for Lucide matching
+      const pascalName = mappedIconName
+        .split(/[-_ ]+/)
+        .filter(Boolean)
+        .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join('');
 
-    return Icons[pascalName] || Icons[mappedIconName] || null;
+      return Icons[pascalName] || Icons[mappedIconName] || null;
+    } catch (e) {
+      console.error("LucideIcon Error:", e);
+      return null;
+    }
   }, [iconName]);
 
   if (!IconComponent) {
-    // Fallback: if it's an emoji or unknown string, just render it as text
-    return (
-      <span 
-        className={className}
-        style={{ 
-          fontSize: size, 
-          color: color,
-          display: 'inline-flex', 
-          alignItems: 'center', 
-          justifyContent: 'center',
-          lineHeight: 1,
-          ...style 
-        }}
-      >
-        {iconName}
-      </span>
-    );
+    if (typeof iconName === 'string' && iconName.length > 0 && !iconName.match(/^[a-zA-Z0-9_-]+$/)) {
+      return (
+        <span className={`flex items-center justify-center ${className}`} style={{ width: size, height: size, fontSize: size * 0.8, ...style }}>
+          {iconName}
+        </span>
+      );
+    }
+    return <Icons.HelpCircle size={size} color={color} style={{ opacity: 0.5, ...style }} className={className} />;
   }
 
   return (

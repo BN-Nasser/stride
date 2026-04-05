@@ -44,7 +44,7 @@ export const RailNav = ({
           <span style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: `linear-gradient(135deg,${accent},${accent}aa)`, color: "#fff", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800 }}>{(profileName || "M").slice(0, 1).toLowerCase()}</span>
         )}
       </button>
-      {desktopRailTabs.map(item => {
+      {(desktopRailTabs || []).map(item => {
         const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "settings" && tab === "settings");
         const action = () => {
           setSidebarSelection({ type: null, id: null });
