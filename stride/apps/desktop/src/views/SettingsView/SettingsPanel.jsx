@@ -1,0 +1,1338 @@
+import React, { useState, useEffect } from "react";
+import { SettingsGlyph } from "../../components/icons/Icons";
+import { BackgroundCropModal } from "../../components/BackgroundCropModal";
+import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
+import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
+import { TabIcon, LucideIcon } from "../../components/icons/Icons";
+import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseKeys.js";
+
+// ═══════════════════════════════════════════════════════════════
+// SETTINGS PANEL
+// ═══════════════════════════════════════════════════════════════
+
+export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
+  if (settingsTab !== group) return null;
+  return (
+    <div className="section-card" style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px", marginBottom: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}66`, background: accent + "1a", color: accent }}>
+          <SettingsGlyph icon={icon} size={13} color={accent} />
+        </span>
+        <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1 }}>{title}</div>
+      </div>
+      {children}
+    </div>
+  );
+};
+
+export function SettingsPanel({
+  isMobile = typeof window !== "undefined" && window.innerWidth < 900,
+  settings,
+  setSettings,
+  icons,
+  setIcons,
+  iconLibrary,
+  setIconLibrary,
+  courses,
+  habits,
+  folders,
+  onAddFolder,
+  onRenameFolder,
+  onDeleteFolder,
+  graphSettings,
+  setGraphSettings,
+  t,
+  bg,
+  accent,
+  user,
+  configured,
+  authError,
+  onSignIn,
+  onLogout,
+  cloudSync,
+  isDemoMode,
+  navCatalog,
+  bottomNavOrder,
+  bottomNavVisible,
+  sideNavOrder,
+  sideNavVisible,
+  sideNavPosition,
+  railCatalog,
+  railOrder,
+  railVisible,
+  notificationLog,
+  onClearNotificationLog,
+  onOpenNotificationCenter,
+  preferredTab,
+  iconTarget,
+  setIconTarget,
+  GRAPH_SETTINGS_DEFAULT,
+}) {
+  const compactSettingsLayout = typeof window !== "undefined" && window.innerWidth < 980;
+  const [resetConfirm, setResetConfirm] = useState(false);
+  const [newIcon, setNewIcon] = useState("");
+  const [newFolderName, setNewFolderName] = useState("");
+  const [editingFolderId, setEditingFolderId] = useState(null);
+  const [editingFolderName, setEditingFolderName] = useState("");
+  const [showSetupHint, setShowSetupHint] = useState(false);
+  const [copiedEnv, setCopiedEnv] = useState(false);
+  const [fbLocal, setFbLocal] = useState(() => readLocalFirebaseEnv());
+  const [showFirebaseKeyForm, setShowFirebaseKeyForm] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("appearance");
+  const [bgQuery, setBgQuery] = useState("");
+  const [cropSource, setCropSource] = useState("");
+  const [bgDragId, setBgDragId] = useState(null);
+  const graphPrefs = { ...GRAPH_SETTINGS_DEFAULT, ...graphSettings };
+  const customBackgrounds = Array.isArray(settings.customBackgrounds) ? settings.customBackgrounds.filter(Boolean) : [];
+  const customBackgroundMap = new Map(customBackgrounds.map(item => [item.id, item]));
+  const backgroundLookup = new Map([...BG_STYLES, ...SCENIC_BACKGROUND_STYLES, ...customBackgrounds].map(s => [s.id, s]));
+
+  const moveNavItem = (list, id, dir) => {
+    const idx = list.indexOf(id);
+    if (idx < 0) return list;
+    const nextIdx = dir === "up" ? Math.max(0, idx - 1) : Math.min(list.length - 1, idx + 1);
+    if (nextIdx === idx) return list;
+    const next = [...list];
+    [next[idx], next[nextIdx]] = [next[nextIdx], next[idx]];
+    return next;
+  };
+
+  const toggleNavItem = (key, ids, id) => {
+    const exists = ids.includes(id);
+    if (exists && ids.length <= 1) return;
+    const next = exists ? ids.filter(x => x !== id) : [...ids, id];
+    setSettings(p => ({ ...p, [key]: next }));
+  };
+
+  const [dragNavKey, setDragNavKey] = useState(null);
+  const [dragNavId, setDragNavId] = useState(null);
+
+  useEffect(() => {
+    const onUp = () => { setDragNavKey(null); setDragNavId(null); };
+    window.addEventListener("pointerup", onUp);
+    return () => window.removeEventListener("pointerup", onUp);
+  }, []);
+
+  const handleNavPointerEnter = (key, hoveredId) => {
+    if (dragNavKey === key && dragNavId && dragNavId !== hoveredId) {
+      setSettings(p => {
+        const arr = [...(p[key] || [])];
+        const fi = arr.indexOf(dragNavId);
+        const ti = arr.indexOf(hoveredId);
+        if (fi < 0 || ti < 0) return p;
+        const [m] = arr.splice(fi, 1);
+        arr.splice(ti, 0, m);
+        return { ...p, [key]: arr };
+      });
+    }
+  };
+
+  const orderedBottom = (bottomNavOrder || []).map(id => navCatalog.find(x => x.id === id)).filter(Boolean);
+  const orderedSide = (sideNavOrder || []).map(id => navCatalog.find(x => x.id === id)).filter(Boolean);
+  const orderedRail = (railOrder || []).map(id => (railCatalog || []).find(x => x.id === id)).filter(Boolean);
+
+  useEffect(() => {
+    if (preferredTab && preferredTab !== settingsTab) setSettingsTab(preferredTab);
+  }, [preferredTab]);
+
+  const handleCopyEnvTemplate = async () => {
+    const text = [
+      "VITE_FIREBASE_API_KEY=your_api_key",
+      "VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com",
+      "VITE_FIREBASE_PROJECT_ID=your_project_id",
+      "VITE_FIREBASE_APP_ID=your_app_id",
+    ].join("\n");
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopiedEnv(true);
+      setTimeout(() => setCopiedEnv(false), 1400);
+    } catch { }
+  };
+
+  const handleProfileFileChange = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      const src = String(ev.target?.result || "");
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const sw = img.width;
+        const sh = img.height;
+        const side = Math.min(sw, sh);
+        const sx = Math.floor((sw - side) / 2);
+        const sy = Math.floor((sh - side) / 2);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const data = canvas.toDataURL("image/jpeg", 0.9);
+        setSettings(p => ({ ...p, profileAvatarUrl: data }));
+      };
+      img.src = src;
+    };
+    rd.readAsDataURL(f);
+  };
+
+  const handleBackgroundUpload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !String(file.type || "").startsWith("image/")) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      const src = String(ev.target?.result || "");
+      if (src) setCropSource(src);
+    };
+    rd.readAsDataURL(file);
+  };
+
+  const handleSoundUpload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !String(file.type || "").startsWith("audio/")) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      const src = String(ev.target?.result || "");
+      if (src) {
+        const nextId = `custom_sound_${Date.now()}`;
+        setSettings(prev => {
+          const existing = Array.isArray(prev.customSounds) ? prev.customSounds : [];
+          const idx = existing.length + 1;
+          const nextLabel = settings.lang === "ar" ? `صوت ${idx}` : `Sound ${idx}`;
+          const nextItem = { id: nextId, label: file.name.slice(0, 16) || nextLabel, labelAr: settings.lang === "ar" ? `صوت ${idx}` : nextLabel, src };
+          return { ...prev, customSounds: [...existing, nextItem].slice(-20) };
+        });
+      }
+    };
+    rd.readAsDataURL(file);
+  };
+
+  const removeCustomSound = (id) => {
+    setSettings(prev => {
+      const existing = Array.isArray(prev.customSounds) ? prev.customSounds : [];
+      return { ...prev, customSounds: existing.filter(s => s.id !== id) };
+    });
+  };
+
+  const playPreview = (src) => {
+    if (!src) return;
+    const a = new Audio(src);
+    a.play().catch(()=>{});
+  };
+
+  const saveCroppedBackground = (dataUrl) => {
+    const nextId = `custom_bg_${Date.now()}`;
+    setSettings(prev => {
+      const existing = Array.isArray(prev.customBackgrounds) ? prev.customBackgrounds : [];
+      const idx = existing.length + 1;
+      const nextLabel = settings.lang === "ar" ? `خلفية ${idx}` : `Custom ${idx}`;
+      const nextItem = {
+        id: nextId,
+        label: nextLabel,
+        labelAr: settings.lang === "ar" ? `خلفية ${idx}` : nextLabel,
+        image: dataUrl,
+        isCustom: true,
+      };
+      return {
+        ...prev,
+        customBackgrounds: [...existing, nextItem].slice(-16),
+        bgStyle: nextId,
+      };
+    });
+    setCropSource("");
+  };
+
+  const removeCustomBackground = (id) => {
+    setSettings(prev => {
+      const current = Array.isArray(prev.customBackgrounds) ? prev.customBackgrounds : [];
+      const next = current.filter(item => item?.id !== id);
+      const nextStyle = prev.bgStyle === id ? (next[0]?.id || "circuit") : prev.bgStyle;
+      return { ...prev, customBackgrounds: next, bgStyle: nextStyle };
+    });
+  };
+
+  const moveCustomBackground = (fromId, toId) => {
+    if (!fromId || !toId || fromId === toId) return;
+    setSettings(prev => {
+      const current = Array.isArray(prev.customBackgrounds) ? prev.customBackgrounds : [];
+      return { ...prev, customBackgrounds: reorderByIds(current, fromId, toId) };
+    });
+  };
+
+
+  const settingsTabs = [
+    { id: "account", icon: "account", label: settings.lang === "ar" ? "الحساب" : "Account", desc: settings.lang === "ar" ? "الهوية والمزامنة" : "Identity and sync" },
+    { id: "features", icon: "features", label: settings.lang === "ar" ? "الميزات" : "Features", desc: settings.lang === "ar" ? "القوائم والمهام" : "Lists and task capacity" },
+    { id: "smartlist", icon: "smartlist", label: settings.lang === "ar" ? "القوائم الذكية" : "Smart List", desc: settings.lang === "ar" ? "فلاتر وعرض ذكي" : "Filters and smart views" },
+    { id: "notifications", icon: "notifications", label: settings.lang === "ar" ? "الإشعارات" : "Notifications", desc: settings.lang === "ar" ? "تذكيرات متعددة" : "Reminder behavior" },
+    { id: "datetime", icon: "datetime", label: settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time", desc: settings.lang === "ar" ? "منطقة زمنية وبدء الأسبوع" : "Timezone and calendar rules" },
+    { id: "appearance", icon: "appearance", label: settings.lang === "ar" ? "المظهر" : "Appearance", desc: settings.lang === "ar" ? "السمة والخلفيات" : "Theme and backgrounds" },
+    { id: "more", icon: "more", label: settings.lang === "ar" ? "المزيد" : "More", desc: settings.lang === "ar" ? "إعدادات متقدمة" : "Advanced and danger zone" },
+    { id: "integrations", icon: "integrations", label: settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import", desc: settings.lang === "ar" ? "Calendar و APIs" : "Calendar providers" },
+    { id: "collaborate", icon: "collaborate", label: settings.lang === "ar" ? "التعاون" : "Collaborate", desc: settings.lang === "ar" ? "مشاركة القوائم" : "Sharing members" },
+    { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts", desc: settings.lang === "ar" ? "أوامر سريعة" : "Keyboard commands" },
+    { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About", desc: settings.lang === "ar" ? "النُسخة والحالة" : "Version and status" },
+  ];
+  const premiumFeatureList = [
+    "Subscribe Calendar",
+    "Calendar",
+    "Mini Calendar",
+    "More Lists & Tasks",
+    "Filters",
+    "Reminder for Check Items",
+    "Multiple Reminders (up to 5)",
+    "Upload more and larger attachments",
+    "More Sharing Members",
+    "List & Task Activities",
+    "Advanced Search",
+  ];
+  const calendarProviders = [
+    { id: "google_calendar", icon: "calendar", name: "Google Calendar" },
+    { id: "outlook_calendar", icon: "calendar", name: "Outlook Calendar" },
+    { id: "exchange_calendar", icon: "integrations", name: "Exchange Calendar" },
+    { id: "icloud_calendar", icon: "cloud", name: "iCloud Calendar" },
+    { id: "caldav", icon: "integrations", name: "CalDAV" },
+    { id: "holidays", icon: "calendar", name: "Holidays" },
+    { id: "url_calendar", icon: "link", name: "URL" },
+  ];
+  const integrateProviders = [
+    { id: "integrate_google", icon: "calendar", name: "Google Calendar" },
+    { id: "integrate_notion", icon: "features", name: "Notion" },
+    { id: "integrate_zapier", icon: "premium", name: "Zapier" },
+    { id: "integrate_ifttt", icon: "integrations", name: "IFTTT" },
+  ];
+  const connectedServices = settings.connectedServices || {};
+  const activeBgStyle = backgroundLookup.get(settings.bgStyle) || BG_STYLES[0];
+  const normalizedBgQuery = bgQuery.trim().toLowerCase();
+  const groupedBackgrounds = [
+    ...(customBackgrounds.length ? [{ id: "custom", title: "My Uploads", titleAr: "خلفياتي", ids: customBackgrounds.map(item => item.id) }] : []),
+    ...BACKGROUND_GROUPS,
+  ];
+  const filteredBackgroundGroups = groupedBackgrounds.map(group => {
+    const entries = group.ids
+      .map(id => backgroundLookup.get(id))
+      .filter(Boolean)
+      .filter(item => {
+        if (!normalizedBgQuery) return true;
+        const hay = `${item.id} ${item.label || ""} ${item.labelAr || ""}`.toLowerCase();
+        return hay.includes(normalizedBgQuery);
+      });
+    return { ...group, entries };
+  }).filter(group => group.entries.length > 0);
+
+  return (
+    <div style={{ paddingBottom: 20, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : "minmax(170px,230px) 1fr", gap: 12, alignItems: "start" }}>
+      {/* SettingsPanel content continues below, IconPicker moved to global level */}
+      {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
+
+      <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 10 }}>
+        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8, fontWeight: 700 }}>{settings.lang === "ar" ? "لوحة التحكم" : "Settings Hub"}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "8px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10 }}>
+          <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
+            {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{settings.profileDisplayName || user?.displayName || "Stride User"}</div>
+            <div style={{ fontSize: 9, color: bg.muted }}>{settings.lang === "ar" ? "تخصيص سريع" : "Quick profile"}</div>
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {settingsTabs.map(tab => {
+            const active = settingsTab === tab.id;
+            return (
+              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "8px 10px", borderRadius: 10, border: `1px solid ${active ? accent : bg.border}`, background: active ? accent + "22" : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "1d" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
+                    <SettingsGlyph icon={tab.icon} size={12} color={active ? accent : bg.muted} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{tab.label}</div>
+                    <div style={{ fontSize: 9, color: active ? accent : bg.muted, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tab.desc}</div>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+
+        {settingsTab === "appearance" && (
+          <div style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "10px 12px", marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "لوحة المظهر" : "Appearance Studio"}</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "اختر نمطك البصري" : "Tune your visual identity"}</div>
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "السمة" : "Theme"}: {THEMES[settings.theme]?.name || settings.theme}</span>
+              <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "التمييز" : "Accent"}: {ACCENTS.find(a => a.id === settings.accent)?.name || settings.accent}</span>
+              <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${accent}`, background: accent + "22", color: accent }}>{settings.lang === "ar" ? "الخلفية" : "Background"}: {(settings.lang === "ar" ? activeBgStyle?.labelAr : activeBgStyle?.label) || activeBgStyle?.id || settings.bgStyle}</span>
+            </div>
+          </div>
+        )}
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Smart List" group="smartlist" icon="smartlist">
+          <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
+              {["Today", "Next 7 days", "Due soon", "High priority", "Pinned", "Repeating"].map(key => (
+                <label key={`smart_${key}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>
+                  <span>{key}</span>
+                  <input type="checkbox" checked={Boolean((settings.smartListConfig || {})[key])} onChange={e => setSettings(p => ({ ...p, smartListConfig: { ...(p.smartListConfig || {}), [key]: e.target.checked } }))} />
+                </label>
+              ))}
+            </div>
+            <div style={{ fontSize: 11, color: bg.muted }}>Enable filters to manage tasks based on your need and create fast smart views.</div>
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Notifications" group="notifications" icon="notifications">
+          <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button onClick={onOpenNotificationCenter} style={{ background: accent + "1f", border: `1px solid ${accent}`, borderRadius: 9, color: accent, padding: "9px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "فتح مركز الإشعارات" : "Open notifications center"}</button>
+              <button onClick={onClearNotificationLog} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.muted, padding: "9px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "مسح السجل" : "Clear log"}</button>
+              <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted, padding: "7px 2px" }}>{settings.lang === "ar" ? `إجمالي السجل: ${(notificationLog || []).length}` : `Log entries: ${(notificationLog || []).length}`}</span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
+              {[
+                { id: "notifyCheckItems", label: "Reminder for check items" },
+                { id: "multiReminder", label: "Multiple reminders (up to 5)" },
+                { id: "pushDesktop", label: "Desktop push reminders" },
+                { id: "mobileStyle", label: "Mobile-style compact alerts" },
+              ].map(item => (
+                <label key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer" }}>
+                  <span>{item.label}</span>
+                  <input type="checkbox" checked={Boolean(settings[item.id])} onChange={e => setSettings(p => ({ ...p, [item.id]: e.target.checked }))} />
+                </label>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
+              <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
+                {settings.lang === "ar" ? "قناة الإشعار الافتراضية" : "Default notification channel"}
+                <select value={settings.notifyChannel || "notification"} onChange={e => setSettings(p => ({ ...p, notifyChannel: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
+                  <option value="notification">In-app notification</option>
+                  <option value="voice">Voice alert</option>
+                  <option value="silent">Silent badge</option>
+                </select>
+              </label>
+              <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
+                {settings.lang === "ar" ? "صوت الإشعار" : "Notification sound"}
+                <select value={settings.notifySound || "tick"} onChange={e => setSettings(p => ({ ...p, notifySound: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
+                  <option value="silent">{settings.lang === "ar" ? "صامت" : "Silent"}</option>
+                  {[...DEFAULT_SOUNDS, ...(settings.customSounds || [])].map(s => <option key={`n_${s.id}`} value={s.id}>{settings.lang === "ar" && s.labelAr ? s.labelAr : s.label}</option>)}
+                </select>
+              </label>
+              <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
+                {settings.lang === "ar" ? "صوت البومودورو" : "Pomodoro sound"}
+                <select value={settings.pomodoroSound || "focus"} onChange={e => setSettings(p => ({ ...p, pomodoroSound: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>
+                  <option value="silent">{settings.lang === "ar" ? "صامت" : "Silent"}</option>
+                  {[...DEFAULT_SOUNDS, ...(settings.customSounds || [])].map(s => <option key={`p_${s.id}`} value={s.id}>{settings.lang === "ar" && s.labelAr ? s.labelAr : s.label}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div style={{ marginTop: 12, borderTop: `1px solid ${bg.border}`, paddingTop: 14 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 800, color: bg.text }}>
+                  {settings.lang === "ar" ? "مكتبة الأصوات" : "Sound Library"}
+                </div>
+                <label style={{ fontSize: 11, padding: "6px 10px", borderRadius: 9, border: `1px solid ${accent}`, background: accent + "18", color: accent, cursor: "pointer", fontWeight: 700 }}>
+                  {settings.lang === "ar" ? "رفع صوت مخصص" : "Upload Custom Sound"}
+                  <input type="file" accept="audio/*" style={{ display: "none" }} onChange={handleSoundUpload} />
+                </label>
+              </div>
+              
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
+                {[...DEFAULT_SOUNDS, ...(settings.customSounds || [])].map((s, idx) => (
+                  <div key={s.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "8px 10px", boxShadow: "0 2px 4px rgba(0,0,0,0.02)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                      <button onClick={() => playPreview(s.src)} style={{ width: 30, height: 30, flexShrink: 0, borderRadius: "50%", border: "none", background: accent + "22", color: accent, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "transform 0.15s" }} onMouseEnter={e => e.currentTarget.style.transform="scale(1.1)"} onMouseLeave={e => e.currentTarget.style.transform="scale(1)"}>
+                         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                      </button>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{settings.lang === "ar" && s.labelAr ? s.labelAr : s.label}</div>
+                    </div>
+                    {idx >= DEFAULT_SOUNDS.length && (
+                      <button onClick={() => removeCustomSound(s.id)} style={{ padding: "4px 8px", fontSize: 10, background: "#ef444415", color: "#ef4444", border: "1px solid #ef444444", borderRadius: 6, cursor: "pointer", fontWeight: 700 }}>{settings.lang === "ar" ? "حذف" : "Del"}</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Date & Time" group="datetime" icon="datetime">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
+            <label style={{ fontSize: 11, color: bg.muted }}>
+              Week starts on
+              <select value={settings.weekStart || "monday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
+                <option value="sunday">Sunday</option>
+                <option value="monday">Monday</option>
+                <option value="saturday">Saturday</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 11, color: bg.muted }}>
+              Time format
+              <select value={settings.timeFormat || "24h"} onChange={e => setSettings(p => ({ ...p, timeFormat: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
+                <option value="24h">24h</option>
+                <option value="12h">12h</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 11, color: bg.muted }}>
+              Timezone
+              <input value={settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} onChange={e => setSettings(p => ({ ...p, timezone: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, outline: "none" }} />
+            </label>
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Integrations & Import" group="integrations" icon="integrations">
+          <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Calendar</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8, marginBottom: 12 }}>
+            {calendarProviders.map(item => {
+              const connected = Boolean(connectedServices[item.id]);
+              return (
+                <button key={item.id} onClick={() => setSettings(p => ({ ...p, connectedServices: { ...(p.connectedServices || {}), [item.id]: !connected } }))} style={{ textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${connected ? accent : bg.border}`, borderRadius: 10, padding: "10px", cursor: "pointer", color: bg.text }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${connected ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: connected ? accent + "22" : bg.card, color: connected ? accent : bg.muted }}><SettingsGlyph icon={item.icon} size={12} color={connected ? accent : bg.muted} /></span>
+                    <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{item.name}</span>
+                  </div>
+                  <span style={{ fontSize: 10, color: connected ? accent : bg.muted }}>{connected ? "Connected" : "Connect"}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Integrate</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
+            {integrateProviders.map(item => {
+              const connected = Boolean(connectedServices[item.id]);
+              return (
+                <button key={item.id} onClick={() => setSettings(p => ({ ...p, connectedServices: { ...(p.connectedServices || {}), [item.id]: !connected } }))} style={{ textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${connected ? accent : bg.border}`, borderRadius: 10, padding: "10px", cursor: "pointer", color: bg.text }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${connected ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: connected ? accent + "22" : bg.card, color: connected ? accent : bg.muted }}><SettingsGlyph icon={item.icon} size={12} color={connected ? accent : bg.muted} /></span>
+                    <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{item.name}</span>
+                  </div>
+                  <span style={{ fontSize: 10, color: connected ? accent : bg.muted }}>{connected ? "Active" : "Add"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Collaborate" group="collaborate" icon="collaborate">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
+              <div style={{ fontSize: 11, color: bg.muted }}>Max sharing members</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: accent }}>29</div>
+            </div>
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
+              <div style={{ fontSize: 11, color: bg.muted }}>Activities history</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Enabled</div>
+            </div>
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Shortcuts" group="shortcuts" icon="shortcuts">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
+            {[
+              { k: "A", d: "Quick add task" },
+              { k: "F", d: "Focus search" },
+              { k: "C", d: "Open calendar" },
+              { k: "S", d: "Open settings" },
+            ].map(item => (
+              <div key={item.k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px" }}>
+                <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12 }}>{item.d}</span>
+                <kbd style={{ fontSize: 11, padding: "2px 7px", border: `1px solid ${bg.border}`, borderRadius: 6, background: bg.card }}>{item.k}</kbd>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="About" group="about" icon="about">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
+              <div style={{ fontSize: 10, color: bg.muted }}>Product</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>STRIDE</div>
+            </div>
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
+              <div style={{ fontSize: 10, color: bg.muted }}>Build</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>2026.03</div>
+            </div>
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
+              <div style={{ fontSize: 10, color: bg.muted }}>Status</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Pro</div>
+            </div>
+          </div>
+        </Section>
+
+        {/* Language */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.language} group="appearance" icon="language">
+          <div style={{ display: "flex", background: bg.surface, borderRadius: 12, padding: 4, border: `1px solid ${bg.border}` }}>
+            {[{ id: "en", label: "English 🇬🇧" }, { id: "ar", label: "العربية 🇪🇬" }].map(l => (
+              <button key={l.id} onClick={() => setSettings(p => ({ ...p, lang: l.id }))} style={{
+                flex: 1, padding: "8px 20px", borderRadius: 8, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer",
+                background: settings.lang === l.id ? accent : "transparent",
+                border: "none",
+                color: settings.lang === l.id ? "#fff" : bg.muted, transition: "all 0.2s",
+              }}>{l.label}</button>
+            ))}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Navigation Layout" group="appearance" icon="features">
+          <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "مكان الشريط الجانبي" : "Side strip position"}</div>
+          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+            {[{ id: "left", label: settings.lang === "ar" ? "يسار" : "Left" }, { id: "right", label: settings.lang === "ar" ? "يمين" : "Right" }].map(pos => (
+              <button key={pos.id} onClick={() => setSettings(p => ({ ...p, sideNavPosition: pos.id }))} style={{ flex: 1, padding: "9px", borderRadius: 10, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", background: sideNavPosition === pos.id ? accent + "22" : "transparent", border: `1px solid ${sideNavPosition === pos.id ? accent : bg.border}`, color: sideNavPosition === pos.id ? accent : bg.muted }}>{pos.label}</button>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط السفلي" : "Bottom bar"}</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
+                {orderedBottom.map(item => {
+                  const enabled = (bottomNavVisible || []).includes(item.id);
+                  const isDragging = dragNavKey === "bottomNavOrder" && dragNavId === item.id;
+                  return (
+                    <div key={`b_${item.id}`} 
+                      onPointerDown={(e) => {
+                        if(e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+                        setDragNavKey("bottomNavOrder"); setDragNavId(item.id);
+                      }}
+                      onPointerEnter={() => handleNavPointerEnter("bottomNavOrder", item.id)}
+                      style={{ 
+                        display: "grid", gridTemplateColumns: "auto 1fr auto", alignItems: "center", gap: 6, 
+                        background: bg.card, border: `1px solid ${isDragging ? accent : bg.border}`, borderRadius: 8, padding: "6px 7px",
+                        opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
+                        zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
+                      }}>
+                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                      <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
+                      <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
+                        <LucideIcon name="grip-vertical" size={14} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط الجانبي" : "Side bar"}</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
+                {orderedSide.map(item => {
+                  const enabled = (sideNavVisible || []).includes(item.id);
+                  const isDragging = dragNavKey === "sideNavOrder" && dragNavId === item.id;
+                  return (
+                    <div key={`s_${item.id}`} 
+                      onPointerDown={(e) => {
+                        if(e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+                        setDragNavKey("sideNavOrder"); setDragNavId(item.id);
+                      }}
+                      onPointerEnter={() => handleNavPointerEnter("sideNavOrder", item.id)}
+                      style={{ 
+                        display: "grid", gridTemplateColumns: "auto 1fr auto", alignItems: "center", gap: 6, 
+                        background: bg.card, border: `1px solid ${isDragging ? accent : bg.border}`, borderRadius: 8, padding: "6px 7px",
+                        opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
+                        zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
+                      }}>
+                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                      <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
+                      <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
+                        <LucideIcon name="grip-vertical" size={14} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط الرفيع" : "Thin sidebar"}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
+              {orderedRail.map(item => {
+                const enabled = (railVisible || []).includes(item.id);
+                const isDragging = dragNavKey === "railOrder" && dragNavId === item.id;
+                return (
+                  <div key={`r_${item.id}`} 
+                    onPointerDown={(e) => {
+                      if(e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+                      setDragNavKey("railOrder"); setDragNavId(item.id);
+                    }}
+                    onPointerEnter={() => handleNavPointerEnter("railOrder", item.id)}
+                    style={{ 
+                      display: "grid", gridTemplateColumns: "auto auto 1fr auto", alignItems: "center", gap: 6, 
+                      background: bg.card, border: `1px solid ${isDragging ? accent : bg.border}`, borderRadius: 8, padding: "6px 7px",
+                      opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
+                      zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
+                    }}>
+                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                    <span style={{ width: 20, height: 20, borderRadius: 6, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}><SettingsGlyph icon={item.icon || "more"} size={11} color={bg.muted} /></span>
+                    <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
+                    <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
+                      <LucideIcon name="grip-vertical" size={14} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: 10, color: bg.muted, marginTop: 8 }}>{settings.lang === "ar" ? "يمكن إعادة ترتيب الأيقونات بالسحب والإفلات." : "You can reorder components using drag and drop handles."}</div>
+          </div>
+        </Section>
+
+        {/* Theme */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.theme} group="appearance" icon="appearance">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(100px,1fr))", gap: 8 }}>
+            {Object.entries(THEMES).map(([id, th]) => (
+              <button key={id} onClick={() => setSettings(p => ({ ...p, theme: id }))} style={{
+                padding: "10px 8px", borderRadius: 12, cursor: "pointer",
+                background: settings.theme === id ? accent + "22" : "transparent",
+                border: `2px solid ${settings.theme === id ? accent : bg.border}`,
+                transition: "all 0.2s",
+              }}>
+                <div style={{ display: "flex", gap: 3, justifyContent: "center", marginBottom: 6 }}>
+                  {th.preview.map((c, i) => <div key={i} style={{ width: 14, height: 14, borderRadius: "50%", background: c, border: "1px solid #ffffff22" }} />)}
+                </div>
+                <div style={{ fontSize: 11, fontWeight: settings.theme === id ? 700 : 400, color: settings.theme === id ? accent : bg.muted }}>
+                  {settings.lang === "ar" ? th.nameAr : th.name}
+                </div>
+              </button>
+            ))}
+          </div>
+        </Section>
+
+        {/* Accent */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.accent} group="appearance" icon="appearance">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {ACCENTS.map(a => (
+              <button key={a.id} onClick={() => setSettings(p => ({ ...p, accent: a.id }))} style={{
+                width: 36, height: 36, borderRadius: "50%", background: a.color, cursor: "pointer",
+                border: `3px solid ${settings.accent === a.id ? "#fff" : "transparent"}`,
+                boxShadow: settings.accent === a.id ? `0 0 0 2px ${a.color}` : "none",
+                transition: "all 0.2s",
+              }} title={settings.lang === "ar" ? a.nameAr : a.name} />
+            ))}
+          </div>
+        </Section>
+
+        {/* Background */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.background} group="appearance" icon="appearance">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "مكتبة الخلفيات" : "Background gallery"}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <label style={{ fontSize: 11, padding: "7px 10px", borderRadius: 9, border: `1px solid ${accent}`, background: accent + "18", color: accent, cursor: "pointer", fontWeight: 700 }}>
+                {settings.lang === "ar" ? "رفع خلفية" : "Upload background"}
+                <input type="file" accept="image/*" style={{ display: "none" }} onChange={handleBackgroundUpload} />
+              </label>
+              <input
+                value={bgQuery}
+                onChange={e => setBgQuery(e.target.value)}
+                placeholder={settings.lang === "ar" ? "ابحث عن الخلفية..." : "Search background..."}
+                style={{ width: "min(240px,100%)", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", color: bg.text, fontSize: 11, outline: "none" }}
+              />
+            </div>
+          </div>
+          <div style={{ fontSize: 10, color: bg.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "يمكن سحب خلفياتك المرفوعة لإعادة ترتيبها." : "Drag your uploaded backgrounds to reorder them."}</div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: 420, overflowY: "auto", paddingRight: 2 }}>
+            {filteredBackgroundGroups.map(group => (
+              <div key={`bg_group_${group.id}`}>
+                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8, color: bg.text }}>{settings.lang === "ar" ? group.titleAr : group.title}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(120px,1fr))", gap: 8 }}>
+                  {group.entries.map(s => {
+                    const active = settings.bgStyle === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        onClick={() => setSettings(p => ({ ...p, bgStyle: s.id }))}
+                        draggable={Boolean(s.isCustom)}
+                        onDragStart={() => { if (s.isCustom) setBgDragId(s.id); }}
+                        onDragOver={e => { if (s.isCustom && bgDragId) { e.preventDefault(); } }}
+                        onDrop={e => { e.preventDefault(); if (s.isCustom && bgDragId) moveCustomBackground(bgDragId, s.id); setBgDragId(null); }}
+                        onDragEnd={() => setBgDragId(null)}
+                        style={{ textAlign: "left", padding: 5, borderRadius: 10, cursor: "pointer", background: active ? accent + "22" : "transparent", border: `1px solid ${active ? accent : bg.border}`, color: bg.text, transition: "all 0.2s" }}
+                      >
+                        <div style={{ height: 52, borderRadius: 8, border: `1px solid ${bg.border}`, ...getBackgroundPreviewStyle(s.id, bg, customBackgroundMap), position: "relative", overflow: "hidden" }}>
+                          {active && <div style={{ position: "absolute", top: 5, right: 5, fontSize: 10, background: accent, color: "#fff", borderRadius: 999, padding: "1px 6px", fontWeight: 800 }}>✓</div>}
+                          {s.isCustom && (
+                            <span
+                              onClick={(e) => { e.stopPropagation(); removeCustomBackground(s.id); }}
+                              style={{ position: "absolute", bottom: 5, right: 5, width: 18, height: 18, borderRadius: 999, background: "#000a", color: "#fff", fontSize: isMobile ? "var(--mob-font-base)" : 12, lineHeight: "18px", cursor: "pointer", textAlign: "center" }}
+                              title={settings.lang === "ar" ? "حذف الخلفية" : "Delete background"}
+                            >
+                              ×
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 11, fontWeight: 700, marginTop: 5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{settings.lang === "ar" ? s.labelAr : s.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            {!filteredBackgroundGroups.length && <div style={{ fontSize: 11, color: bg.muted, textAlign: "center", padding: "10px 0" }}>{settings.lang === "ar" ? "لا توجد نتائج مطابقة" : "No matching backgrounds"}</div>}
+          </div>
+        </Section>
+
+        {/* Font */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.font} group="appearance" icon="features">
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            {FONTS.map(f => (
+              <button key={f.id} onClick={() => setSettings(p => ({ ...p, font: f.id }))} style={{
+                padding: "10px", borderRadius: 10, fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", fontFamily: f.style,
+                background: settings.font === f.id ? accent + "22" : "transparent",
+                border: `1px solid ${settings.font === f.id ? accent : bg.border}`,
+                color: settings.font === f.id ? accent : bg.muted, transition: "all 0.2s",
+              }}>{f.label} — Abc</button>
+            ))}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
+          {!user ? (
+            /* ─── NOT SIGNED IN: Premium Welcome + Sign-in Cards ─── */
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {/* Welcome Banner */}
+              <div style={{ background: `linear-gradient(135deg, ${accent}18, ${accent}08)`, border: `1px solid ${accent}33`, borderRadius: 16, padding: "24px 20px", textAlign: "center" }}>
+                <div style={{ width: 64, height: 64, borderRadius: 20, background: `linear-gradient(135deg, ${accent}33, ${accent}11)`, border: `2px solid ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: 28 }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: bg.text, marginBottom: 6, letterSpacing: "-0.02em" }}>
+                  {settings.lang === "ar" ? "مرحبًا بك في Stride" : "Welcome to Stride"}
+                </div>
+                <div style={{ fontSize: 12, color: bg.muted, lineHeight: 1.6, maxWidth: 320, margin: "0 auto" }}>
+                  {settings.lang === "ar" ? "سجّل الدخول لمزامنة بياناتك عبر جميع أجهزتك بأمان" : "Sign in to sync your data securely across all your devices"}
+                </div>
+              </div>
+
+              {/* Sign-in Methods */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {/* Google Sign-in Card */}
+                <button
+                  onClick={() => { if (configured) onSignIn?.(); else setShowSetupHint(true); }}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 14,
+                    background: bg.surface, border: `1px solid ${bg.border}`,
+                    cursor: "pointer", transition: "all 0.2s", position: "relative", overflow: "hidden", textAlign: "left"
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#4285f4"; e.currentTarget.style.boxShadow = "0 4px 20px rgba(66,133,244,0.15)"; }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.boxShadow = "none"; }}
+                >
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }}>
+                    <svg width="22" height="22" viewBox="0 0 24 24">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
+                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                    </svg>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: bg.text, marginBottom: 3 }}>
+                      {settings.lang === "ar" ? "تسجيل الدخول بـ Google" : "Continue with Google"}
+                    </div>
+                    <div style={{ fontSize: 11, color: bg.muted }}>
+                      {settings.lang === "ar" ? "تسجيل دخول سريع وآمن" : "Quick and secure sign-in"}
+                    </div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+
+                {/* Email Sign-in Card */}
+                <button
+                  onClick={() => { if (configured) onSignIn?.(); else setShowSetupHint(true); }}
+                  style={{
+                    display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 14,
+                    background: bg.surface, border: `1px solid ${bg.border}`,
+                    cursor: "pointer", transition: "all 0.2s", position: "relative", overflow: "hidden", textAlign: "left"
+                  }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.boxShadow = `0 4px 20px ${accent}22`; }}
+                  onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.boxShadow = "none"; }}
+                >
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: `0 4px 12px ${accent}33` }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="2" y="4" width="20" height="16" rx="2"/>
+                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                    </svg>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: bg.text, marginBottom: 3 }}>
+                      {settings.lang === "ar" ? "تسجيل الدخول بالبريد" : "Continue with Email"}
+                    </div>
+                    <div style={{ fontSize: 11, color: bg.muted }}>
+                      {settings.lang === "ar" ? "استخدم بريدك الإلكتروني وكلمة المرور" : "Use your email and password"}
+                    </div>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+
+              {/* Info Banner */}
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12, padding: "12px 14px" }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                <div style={{ fontSize: 11, color: bg.muted, lineHeight: 1.6 }}>
+                  {settings.lang === "ar"
+                    ? "بياناتك محفوظة محليًا دائمًا. تسجيل الدخول يتيح المزامنة السحابية فقط."
+                    : "Your data is always saved locally. Signing in only enables cloud sync across devices."}
+                </div>
+              </div>
+
+              {configured && (
+                <button
+                  type="button"
+                  onClick={() => setShowFirebaseKeyForm((v) => !v)}
+                  style={{
+                    alignSelf: "flex-start",
+                    background: "transparent",
+                    border: "none",
+                    color: accent,
+                    padding: "4px 0",
+                    fontSize: isMobile ? "var(--mob-font-base)" : 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    textDecoration: "underline",
+                    textUnderlineOffset: 3,
+                  }}
+                >
+                  {showFirebaseKeyForm
+                    ? settings.lang === "ar"
+                      ? "إخفاء مفاتيح Firebase"
+                      : "Hide Firebase keys"
+                    : settings.lang === "ar"
+                      ? "تعديل مفاتيح Firebase"
+                      : "Edit Firebase keys"}
+                </button>
+              )}
+
+              {/* Setup hint for unconfigured Firebase */}
+              {!configured && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button onClick={() => setShowSetupHint(v => !v)} style={{ background: accent + "22", border: `1px solid ${accent}`, borderRadius: 9, color: accent, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, cursor: "pointer" }}>
+                    {settings.lang === "ar" ? "إعداد Firebase" : "Setup Firebase"}
+                  </button>
+                  <button onClick={handleCopyEnvTemplate} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, cursor: "pointer" }}>
+                    {copiedEnv ? "Copied ✓" : "Copy .env template"}
+                  </button>
+                </div>
+              )}
+
+              {/* Installed .deb: no .env — paste web app keys here */}
+              {(!configured || showFirebaseKeyForm) && (
+                <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: bg.text, marginBottom: 6 }}>
+                    {settings.lang === "ar" ? "مفاتيح Firebase (التطبيق المثبت)" : "Firebase keys (installed app)"}
+                  </div>
+                  <div style={{ fontSize: 10, color: bg.muted, lineHeight: 1.5, marginBottom: 10 }}>
+                    {settings.lang === "ar"
+                      ? "من Firebase → إعدادات المشروع → تطبيقاتك → Web. احفظ ثم أعد التشغيل. أضف 127.0.0.1 في Authentication → Authorized domains."
+                      : "From Firebase → Project settings → Your apps → Web. Save & restart. Add 127.0.0.1 under Authentication → Authorized domains."}
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {[
+                      ["apiKey", settings.lang === "ar" ? "API Key" : "API key"],
+                      ["authDomain", "authDomain"],
+                      ["projectId", "projectId"],
+                      ["appId", "App ID"],
+                    ].map(([key, label]) => (
+                      <input
+                        key={key}
+                        value={fbLocal[key] || ""}
+                        onChange={(e) => setFbLocal((p) => ({ ...p, [key]: e.target.value }))}
+                        placeholder={label}
+                        autoComplete="off"
+                        spellCheck={false}
+                        style={{
+                          width: "100%",
+                          boxSizing: "border-box",
+                          padding: "9px 11px",
+                          borderRadius: 9,
+                          border: `1px solid ${bg.border}`,
+                          background: bg.bg,
+                          color: bg.text,
+                          fontSize: 12,
+                        }}
+                      />
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        saveLocalFirebaseEnv({
+                          apiKey: fbLocal.apiKey || "",
+                          authDomain: fbLocal.authDomain || "",
+                          projectId: fbLocal.projectId || "",
+                          appId: fbLocal.appId || "",
+                        });
+                        window.location.reload();
+                      }}
+                      style={{
+                        marginTop: 4,
+                        padding: "10px 14px",
+                        borderRadius: 10,
+                        border: "none",
+                        cursor: "pointer",
+                        fontWeight: 800,
+                        fontSize: 13,
+                        background: accent,
+                        color: "#fff",
+                      }}
+                    >
+                      {settings.lang === "ar" ? "حفظ وإعادة تشغيل التطبيق" : "Save & restart app"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {showSetupHint && isDemoMode && !configured && (
+                <div style={{ fontSize: 10, color: bg.muted, background: bg.surface, border: `1px dashed ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", lineHeight: 1.6 }}>
+                  {settings.lang === "ar"
+                    ? "للتطوير: أنشئ ملف `.env` في مجلد التطبيق بنفس المفاتيح (VITE_FIREBASE_…) ثم `pnpm run build`."
+                    : "For dev builds: add `.env` in the desktop app folder with `VITE_FIREBASE_*` keys, then rebuild."}
+                </div>
+              )}
+
+              {authError && <div style={{ fontSize: 11, color: "#fca5a5", background: "#7f1d1d22", border: "1px solid #7f1d1d44", borderRadius: 10, padding: "10px 14px" }}>{authError}</div>}
+            </div>
+          ) : (
+            /* ─── SIGNED IN: User Profile + Sync Status ─── */
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {/* User Card */}
+              <div style={{ background: `linear-gradient(135deg, ${accent}12, ${accent}06)`, border: `1px solid ${accent}33`, borderRadius: 16, padding: "20px", display: "flex", alignItems: "center", gap: 16 }}>
+                <div style={{ width: 56, height: 56, borderRadius: 16, overflow: "hidden", border: `2px solid ${accent}55`, flexShrink: 0, background: bg.surface, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 4px 16px ${accent}22` }}>
+                  {user?.photoURL
+                    ? <img src={user.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    : <span style={{ fontSize: 22, fontWeight: 800, color: accent }}>{(user?.displayName || user?.email || "U").slice(0, 1).toUpperCase()}</span>
+                  }
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: bg.text, marginBottom: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {user?.displayName || user?.email?.split("@")[0] || "User"}
+                  </div>
+                  <div style={{ fontSize: 12, color: bg.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {user?.email || ""}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                    <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", boxShadow: "0 0 6px #22c55e66" }} />
+                    <span style={{ fontSize: 10, color: "#22c55e", fontWeight: 600 }}>{settings.lang === "ar" ? "متصل" : "Connected"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sync Status Card */}
+              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px 18px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: cloudSync?.status === "error" ? "#7f1d1d22" : `${accent}15`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    {cloudSync?.status === "saving" ? "🔄" : cloudSync?.status === "pulling" ? "☁️" : cloudSync?.status === "error" ? "⚠️" : "✅"}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: bg.text }}>
+                      {settings.lang === "ar" ? "المزامنة السحابية" : "Cloud Sync"}
+                    </div>
+                    <div style={{ fontSize: 11, color: cloudSync?.status === "error" ? "#fca5a5" : bg.muted }}>
+                      {cloudSync?.status === "saving" ? (settings.lang === "ar" ? "جاري الحفظ..." : "Saving...") :
+                       cloudSync?.status === "pulling" ? (settings.lang === "ar" ? "جاري التحميل..." : "Pulling...") :
+                       cloudSync?.status === "error" ? (cloudSync?.error || "Error") :
+                       cloudSync?.lastSync ? `${settings.lang === "ar" ? "آخر مزامنة" : "Last sync"}: ${new Date(cloudSync.lastSync).toLocaleTimeString()}` :
+                       (settings.lang === "ar" ? "جاهز" : "Idle")}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sign Out Button */}
+              <button
+                onClick={onLogout}
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                  background: "#7f1d1d11", border: "1px solid #7f1d1d44", borderRadius: 12,
+                  color: "#ef4444", padding: "12px 16px", fontSize: 13, fontWeight: 700, cursor: "pointer",
+                  transition: "all 0.2s"
+                }}
+                onMouseEnter={e => { e.currentTarget.style.background = "#7f1d1d33"; e.currentTarget.style.borderColor = "#ef4444"; }}
+                onMouseLeave={e => { e.currentTarget.style.background = "#7f1d1d11"; e.currentTarget.style.borderColor = "#7f1d1d44"; }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                {settings.lang === "ar" ? "تسجيل الخروج" : "Sign out"}
+              </button>
+
+              {authError && <div style={{ fontSize: 11, color: "#fca5a5", background: "#7f1d1d22", border: "1px solid #7f1d1d44", borderRadius: 10, padding: "10px 14px" }}>{authError}</div>}
+            </div>
+          )}
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الملف الشخصي" : "Profile"} group="account" icon="account">
+          <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.surface, display: "flex", alignItems: "center", justifyContent: "center", color: bg.muted, fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>
+                {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
+              </div>
+              <label style={{ fontSize: 11, color: bg.muted, cursor: "pointer", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px" }}>
+                {settings.lang === "ar" ? "رفع صورة" : "Upload photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={handleProfileFileChange}
+                />
+              </label>
+              <button onClick={() => setSettings(p => ({ ...p, profileAvatarUrl: "" }))} style={{ fontSize: 11, background: "transparent", border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.muted, padding: "7px 10px", cursor: "pointer" }}>{settings.lang === "ar" ? "مسح الصورة" : "Clear"}</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}>
+              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px" }}>
+                <div style={{ fontSize: 10, color: bg.muted, marginBottom: 3 }}>{settings.lang === "ar" ? "حالة الحساب" : "Account state"}</div>
+                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text }}>{isDemoMode ? "Local" : "Connected"}</div>
+              </div>
+              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px" }}>
+                <div style={{ fontSize: 10, color: bg.muted, marginBottom: 3 }}>{settings.lang === "ar" ? "النسق" : "Profile mode"}</div>
+                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text }}>{settings.profileDisplayName ? "Custom" : "Default"}</div>
+              </div>
+            </div>
+            <label style={{ fontSize: 11, color: bg.muted }}>
+              {settings.lang === "ar" ? "الاسم الظاهر" : "Display name"}
+              <input
+                value={settings.profileDisplayName || ""}
+                onChange={e => setSettings(p => ({ ...p, profileDisplayName: e.target.value }))}
+                placeholder={user?.displayName || "Your name"}
+                style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px 9px", color: bg.text, outline: "none" }}
+              />
+            </label>
+            <label style={{ fontSize: 11, color: bg.muted }}>
+              {settings.lang === "ar" ? "رابط الصورة" : "Avatar URL"}
+              <input
+                value={settings.profileAvatarUrl || ""}
+                onChange={e => setSettings(p => ({ ...p, profileAvatarUrl: e.target.value }))}
+                placeholder="https://..."
+                style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px 9px", color: bg.text, outline: "none" }}
+              />
+            </label>
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Mode" group="features" icon="features">
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            {[{ id: "specific", label: "Specific per item" }, { id: "generic", label: "General icons" }].map(m => (
+              <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconMode: m.id }))} style={{
+                flex: 1, padding: "10px", borderRadius: 10, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer",
+                background: (settings.iconMode || "specific") === m.id ? accent + "22" : "transparent",
+                border: `1px solid ${(settings.iconMode || "specific") === m.id ? accent : bg.border}`,
+                color: (settings.iconMode || "specific") === m.id ? accent : bg.muted,
+              }}>{m.label}</button>
+            ))}
+          </div>
+          <div style={{ fontSize: 11, color: bg.muted }}>Use `General icons` if your courses/habits are different from defaults.</div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Style" group="features" icon="features">
+          <div style={{ display: "flex", gap: 8 }}>
+            {[{ id: "modern", label: "Modern (TickTick-style)" }, { id: "emoji", label: "Emoji" }].map(m => (
+              <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconStyle: m.id }))} style={{
+                flex: 1, padding: "10px", borderRadius: 10, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer",
+                background: (settings.iconStyle || "modern") === m.id ? accent + "22" : "transparent",
+                border: `1px solid ${(settings.iconStyle || "modern") === m.id ? accent : bg.border}`,
+                color: (settings.iconStyle || "modern") === m.id ? accent : bg.muted,
+              }}>{m.label}</button>
+            ))}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "سلوك المهام والمهام الفرعية" : "Task & Subtask Behavior"} group="features" icon="features">
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {[
+              { key: "showSubtaskDetails", label: settings.lang === "ar" ? "فتح تفاصيل المهمة الفرعية عند الضغط" : "Open subtask detail panel on click", desc: settings.lang === "ar" ? "اضغط على أي مهمة فرعية لعرض الوصف والتاريخ والأولوية" : "Click any subtask to view description, date and priority" },
+              { key: "showDatePickerIcon", label: settings.lang === "ar" ? "أيقونة التاريخ على المهام" : "Date picker icon on tasks", desc: settings.lang === "ar" ? "عرض أيقونة التقويم بجانب كل مهمة" : "Show calendar icon next to each task" },
+              { key: "ctxStartFocus", label: settings.lang === "ar" ? "بدء التركيز في القائمة" : "Start Focus in context menu", desc: settings.lang === "ar" ? "إضافة خيار بدء التركيز (بومودورو) في القائمة" : "Add Start Focus (Pomodoro) option to context menu" },
+              { key: "ctxConvertNote", label: settings.lang === "ar" ? "تحويل إلى ملاحظة في القائمة" : "Convert to Note in context menu", desc: settings.lang === "ar" ? "إضافة خيار تحويل المهمة إلى ملاحظة" : "Add Convert to Note option to context menu" },
+              { key: "ctxCopyInfo", label: settings.lang === "ar" ? "نسخ المعلومات في القائمة" : "Copy Info in context menu", desc: settings.lang === "ar" ? "إضافة خيار نسخ معلومات المهمة" : "Add Copy Task Info option to context menu" },
+            ].map(opt => (
+              <div key={opt.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0", borderBottom: `1px solid ${bg.border}22` }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, color: bg.text }}>{opt.label}</div>
+                  <div style={{ fontSize: 10, color: bg.muted }}>{opt.desc}</div>
+                </div>
+                <button onClick={() => setSettings(p => ({ ...p, [opt.key]: !(p[opt.key] !== false) }))} style={{ width: 40, height: 22, borderRadius: 11, border: "none", background: settings[opt.key] !== false ? accent : "#4a536733", cursor: "pointer", position: "relative", transition: "background 0.2s", flexShrink: 0 }}>
+                  <div style={{ position: "absolute", top: 2, left: settings[opt.key] !== false ? 20 : 2, width: 18, height: 18, borderRadius: "50%", background: "#fff", transition: "left 0.2s", boxShadow: "0 1px 3px #0003" }} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.folders} group="features" icon="smartlist">
+          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            <input value={newFolderName} onChange={e => setNewFolderName(e.target.value)} placeholder={t.addFolder} style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
+            <button onClick={() => { const v = (newFolderName || "").trim(); if (!v) return; onAddFolder(v); setNewFolderName(""); }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "7px 11px", cursor: "pointer", fontWeight: 700 }}>Add</button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {(folders || []).map(f => (
+              <div key={f.id} style={{ display: "flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${editingFolderId === f.id ? accent + "55" : bg.border}`, borderRadius: 9, padding: "7px 9px" }}>
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: f.color, display: "inline-block", flexShrink: 0 }} />
+                {editingFolderId === f.id ? (
+                  <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } if (e.key === "Escape") { setEditingFolderId(null); setEditingFolderName(""); } }} onBlur={() => { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); }} style={{ flex: 1, background: bg.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
+                ) : (
+                  <span style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text }}>{f.name}</span>
+                )}
+                <button onClick={() => { if (editingFolderId === f.id) { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } else { setEditingFolderId(f.id); setEditingFolderName(f.name); } }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>{editingFolderId === f.id ? "✓" : "Edit"}</button>
+                <button onClick={() => onDeleteFolder(f.id)} style={{ background: "#7f1d1d22", border: "1px solid #7f1d1d", color: "#ef4444", borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>Delete</button>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.graphSettings} group="more" icon="more">
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <label style={{ fontSize: 11, color: bg.muted }}>{t.linkDistance}: {graphPrefs.linkDistance}
+              <input type="range" min="70" max="190" value={graphPrefs.linkDistance} onChange={e => setGraphSettings(p => ({ ...p, linkDistance: Number(e.target.value) }))} style={{ width: "100%" }} />
+            </label>
+            <label style={{ fontSize: 11, color: bg.muted }}>{t.nodeCharge}: {graphPrefs.nodeCharge}
+              <input type="range" min="-520" max="-120" step="10" value={graphPrefs.nodeCharge} onChange={e => setGraphSettings(p => ({ ...p, nodeCharge: Number(e.target.value) }))} style={{ width: "100%" }} />
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, cursor: "pointer" }}>
+              <input type="checkbox" checked={Boolean(graphPrefs.showLocked)} onChange={e => setGraphSettings(p => ({ ...p, showLocked: e.target.checked }))} />
+              {t.showLocked}
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, cursor: "pointer" }}>
+              <input type="checkbox" checked={Boolean(graphPrefs.showHabits)} onChange={e => setGraphSettings(p => ({ ...p, showHabits: e.target.checked }))} />
+              Show habits on graph
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, cursor: "pointer" }}>
+              <input type="checkbox" checked={Boolean(graphPrefs.showCourses)} onChange={e => setGraphSettings(p => ({ ...p, showCourses: e.target.checked }))} />
+              Show courses on graph
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, cursor: "pointer" }}>
+              <input type="checkbox" checked={Boolean(graphPrefs.showTaskStages)} onChange={e => setGraphSettings(p => ({ ...p, showTaskStages: e.target.checked }))} />
+              Show task stages
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text, cursor: "pointer" }}>
+              <input type="checkbox" checked={Boolean(graphPrefs.showCompletionPanel)} onChange={e => setGraphSettings(p => ({ ...p, showCompletionPanel: e.target.checked }))} />
+              Show completion summary
+            </label>
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Library" group="features" icon="features">
+          <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+            <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add icon name or emoji" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
+            <button onClick={() => {
+              const v = (newIcon || "").trim();
+              if (!v) return;
+              setIconLibrary(p => p.includes(v) ? p : [v, ...p]);
+              setNewIcon("");
+            }} style={{ background: accent, border: "none", borderRadius: 8, color: "#fff", padding: "7px 11px", cursor: "pointer", fontWeight: 700 }}>+</button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {(iconLibrary || []).map((ic, idx) => (
+              <button
+                key={`${ic}_${idx}`}
+                onClick={() => setIconLibrary(p => p.filter((_, i) => i !== idx))}
+                title="Remove icon"
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44,
+                  background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12,
+                  cursor: "pointer", transition: "all 0.2s"
+                }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = "#ef4444"; e.currentTarget.style.background = "#ef444411"; }}
+                onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.background = bg.surface; }}
+              >
+                <LucideIcon name={ic} size={20} />
+              </button>
+            ))}
+          </div>
+        </Section>
+
+        {/* Custom Icons */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.customIcons} group="features" icon="appearance">
+          <div style={{ fontSize: 11, color: bg.muted, marginBottom: 10 }}>{t.iconPicker}</div>
+          <div style={{ fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted, marginBottom: 7 }}>Habits</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
+            {(habits || []).map(h => (
+              <div key={h.id} onClick={() => setIconTarget(h.iconKey)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", background: bg.surface, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", border: `1px solid ${bg.border}`, minWidth: 52 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22 }}><LucideIcon name={(settings.iconMode || "specific") === "generic" ? (icons.habit_generic || "check-circle") : (icons[h.iconKey] || icons.habit_generic || "check-circle")} size={22} /></div>
+                <span style={{ fontSize: 9, color: bg.muted, textAlign: "center" }}>{(settings.lang === "ar" ? (h.nameAr || h.nameEn || h.name) : (h.nameEn || h.nameAr || h.name) || "").slice(0, 8)}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted, marginBottom: 7 }}>Courses</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
+            {(courses || []).map(c => (
+              <div key={c.id} onClick={() => setIconTarget(c.iconKey)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", background: bg.surface, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", border: `1px solid ${bg.border}`, minWidth: 52 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22 }}><LucideIcon name={(settings.iconMode || "specific") === "generic" ? (icons.course_generic || "book") : (icons[c.iconKey] || icons.course_generic || "book")} size={22} /></div>
+                <span style={{ fontSize: 9, color: bg.muted, textAlign: "center" }}>{c.name.slice(0, 6)}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted, marginBottom: 7 }}>Navigation</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+            {["today", "tasks", "courses", "habits", "graph", "notes", "stats", "settings"].map(k => (
+              <div key={k} onClick={() => setIconTarget(`tab_${k}`)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", background: bg.surface, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", border: `1px solid ${bg.border}`, minWidth: 52 }}>
+                <span style={{ fontSize: 22 }}>{icons[`tab_${k}`]}</span>
+                <span style={{ fontSize: 9, color: bg.muted }}>{k}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted, margin: "12px 0 7px" }}>General</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+            {["course_generic", "habit_generic", "hub", "session_node", "remaining"].map(k => (
+              <div key={k} onClick={() => setIconTarget(k)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", background: bg.surface, borderRadius: 10, padding: isMobile ? "12px 14px" : "8px 10px", border: `1px solid ${bg.border}`, minWidth: 52 }}>
+                <span style={{ fontSize: 22 }}>{icons[k]}</span>
+                <span style={{ fontSize: 9, color: bg.muted }}>{k.replace("_", " ")}</span>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        {/* Danger Zone */}
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Danger Zone" group="more" icon="more">
+          {!resetConfirm ? (
+            <button onClick={() => setResetConfirm(true)} style={{ width: "100%", background: "#7f1d1d22", border: "1px solid #7f1d1d", borderRadius: 10, color: "#ef4444", padding: "10px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{t.resetData}</button>
+          ) : (
+            <div style={{ background: "#7f1d1d22", borderRadius: 10, padding: "12px", border: "1px solid #7f1d1d" }}>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: "#fca5a5", marginBottom: 10 }}>{t.resetConfirm}</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={async () => {
+                  try {
+                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" ? window.storage : null;
+                    if (artifactStore) {
+                      const keys = await artifactStore.list();
+                      for (const k of (keys.keys || [])) {
+                        await artifactStore.delete(k);
+                      }
+                    } else if (typeof window !== "undefined") {
+                      Object.keys(window.localStorage)
+                        .filter((k) => k.startsWith("mlpv4_"))
+                        .forEach((k) => window.localStorage.removeItem(k));
+                    }
+                  } catch { }
+                  window.location.reload();
+                }} style={{ flex: 1, background: "#ef4444", border: "none", borderRadius: 8, color: "#fff", padding: "8px", cursor: "pointer", fontWeight: 700 }}>Reset</button>
+                <button onClick={() => setResetConfirm(false)} style={{ flex: 1, background: "#1a2235", border: "none", borderRadius: 8, color: "#94a3b8", padding: "8px", cursor: "pointer" }}>{t.cancel}</button>
+              </div>
+            </div>
+          )}
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GRAPH VIEW
+// ═══════════════════════════════════════════════════════════════

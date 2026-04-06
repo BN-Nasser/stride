@@ -1,0 +1,103 @@
+"use client";
+
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useTaskStore } from "@stride/shared";
+import { useMemo, useState } from "react";
+import { SortableTaskRow } from "@/components/app/tasks/SortableTaskRow";
+import { Button } from "@/components/ui/button";
+import { toDateKey } from "@stride/shared";
+import type { StrideTask } from "@stride/shared";
+
+export default function TasksPage() {
+  const { tasks, setTasks, createTask, updateTask, deleteTask } = useTaskStore();
+  const [filter, setFilter] = useState<"all" | "open" | "done">("all");
+  const [title, setTitle] = useState("");
+
+  const list = useMemo(() => {
+    let t = tasks;
+    if (filter === "open") t = t.filter((x) => !x.done);
+    if (filter === "done") t = t.filter((x) => x.done);
+    return [...t].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  }, [tasks, filter]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const ids = list.map((t) => t.id);
+    const oldIndex = ids.indexOf(String(active.id));
+    const newIndex = ids.indexOf(String(over.id));
+    if (oldIndex < 0 || newIndex < 0) return;
+    const newOrder = arrayMove(ids, oldIndex, newIndex);
+    const orderMap = new Map(newOrder.map((id, i) => [id, i]));
+    setTasks((prev) =>
+      prev.map((t) => (orderMap.has(t.id) ? { ...t, order: (orderMap.get(t.id) ?? 0) + 1 } : t))
+    );
+  };
+
+  const add = () => {
+    const v = title.trim();
+    if (!v) return;
+    createTask({
+      title: v,
+      folderId: "my_life",
+      priority: "medium",
+      startDate: toDateKey(),
+      dueDate: toDateKey(),
+      tags: [],
+      subtasks: [],
+      done: false,
+    });
+    setTitle("");
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-white">Tasks</h1>
+        <p className="text-slate-400">Create, filter, reorder, and complete tasks.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(["all", "open", "done"] as const).map((f) => (
+          <Button key={f} variant={filter === f ? "default" : "outline"} size="sm" type="button" onClick={() => setFilter(f)}>
+            {f}
+          </Button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="New task title"
+          className="flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+        />
+        <Button type="button" onClick={add}>
+          Add
+        </Button>
+      </div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={list.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+          <ul className="space-y-2">
+            {list.map((t: StrideTask) => (
+              <SortableTaskRow key={t.id} task={t} onToggle={() => updateTask(t.id, { done: !t.done, completedOn: !t.done ? toDateKey() : null })} onDelete={() => deleteTask(t.id)} />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      {list.length === 0 && <p className="text-center text-slate-500">No tasks yet — add one above.</p>}
+    </div>
+  );
+}

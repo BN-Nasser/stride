@@ -1,0 +1,15 @@
+export {
+  normalizeSubtasks,
+  flattenSubtasks,
+  toggleSubDeep,
+  removeSubDeep,
+  addSubDeep,
+  countSubDeep,
+  toggleCollapseDeep,
+  findNextUndoneDeep,
+  completeSubDeep,
+  flatSubsDeep,
+  patchSubDeep,
+  findSubDeep,
+  calculateProgressDeep,
+} from "@stride/shared";

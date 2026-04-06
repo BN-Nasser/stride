@@ -1,0 +1,31 @@
+name: Build Mobile
+
+on:
+  workflow_call:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install
+      - name: EAS Build APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npm install -g eas-cli@latest
+          cd apps/mobile && eas build --platform android --profile production --non-interactive
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STRIDE-Android
+          path: apps/mobile/*.apk
+        if: always()

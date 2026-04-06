@@ -1,9 +1,0 @@
-2026-03-11T17:00:35.678Z expo:telemetry Recording 1 event(s)
-DEBUG: STARTING CONFIG ASYNC
-2026-03-11T17:00:35.682Z expo:env /home/mo/task_app/stride-mobile/.env does not exist, skipping this env file
-2026-03-11T17:00:35.682Z expo:env /home/mo/task_app/stride-mobile/.env.development does not exist, skipping this env file
-2026-03-11T17:00:35.682Z expo:env /home/mo/task_app/stride-mobile/.env.local does not exist, skipping this env file
-2026-03-11T17:00:35.682Z expo:env /home/mo/task_app/stride-mobile/.env.development.local does not exist, skipping this env file
-DEBUG: CALLING GETCONFIG
-DEBUG: ATTEMPTING JSON WRITE
-2026-03-11T17:00:35.703Z expo:telemetry:client:detached Detached flush started

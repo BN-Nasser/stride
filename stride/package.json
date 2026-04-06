@@ -1,77 +1,22 @@
 {
-  "name": "stride",
+  "name": "stride-monorepo",
   "private": true,
-  "version": "1.1.27",
-  "description": "Professional productivity app with tasks, habits, and cloud sync.",
-  "author": "MO-NASSER9 <noreply@example.com>",
-  "homepage": "https://github.com/MO-NASSER9/stride",
-  "type": "module",
-  "main": "electron/main.cjs",
+  "packageManager": "pnpm@9.15.4",
   "scripts": {
-    "start": "npm run desktop:dev",
-    "dev": "vite --host",
-    "build": "vite build",
-    "preview": "vite preview --host",
-    "desktop": "npm run build && electron .",
-    "desktop:dev": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && cross-env STRIDE_DEV_URL=http://127.0.0.1:5173 electron .\"",
-    "desktop:linux": "npm run build && env -u LD_LIBRARY_PATH -u GIO_MODULE_DIR ./node_modules/.bin/electron .",
-    "desktop:dev:linux": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && env -u LD_LIBRARY_PATH -u GIO_MODULE_DIR STRIDE_DEV_URL=http://127.0.0.1:5173 ./node_modules/.bin/electron .\"",
-    "package:linux": "npm run build && electron-builder --linux deb",
-    "package:win": "npm run build && electron-builder --win",
-    "check": "npm run build",
-    "deploy": "firebase deploy",
-    "deploy:hosting": "firebase deploy --only hosting",
-    "deploy:rules": "firebase deploy --only firestore:rules"
-  },
-  "build": {
-    "appId": "com.monasser.stride",
-    "productName": "Stride",
-    "directories": {
-      "output": "dist_electron"
-    },
-    "files": [
-      "dist/**/*",
-      "electron/**/*",
-      "package.json"
-    ],
-    "linux": {
-      "target": [
-        "deb"
-      ],
-      "maintainer": "MO-NASSER9 <noreply@example.com>",
-      "category": "Utility",
-      "executableName": "stride",
-      "icon": "electron/assets/icon.svg"
-    },
-    "win": {
-      "target": "nsis",
-      "icon": "electron/assets/icon.ico"
-    }
-  },
-  "dependencies": {
-    "d3": "^7.9.0",
-    "firebase": "^11.10.0",
-    "html2pdf.js": "^0.14.0",
-    "lucide-react": "^1.7.0",
-    "marked": "^13.0.3",
-    "quill": "^2.0.2",
-    "quill-image-drop-and-paste": "^2.0.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-quill-new": "^3.8.3"
+    "dev": "turbo run dev --parallel",
+    "dev:desktop": "turbo run dev --filter=desktop",
+    "dev:web": "turbo run dev --filter=web",
+    "dev:mobile": "turbo run dev --filter=mobile",
+    "build": "turbo run build",
+    "build:web": "turbo run build --filter=web",
+    "build:desktop": "turbo run build --filter=desktop",
+    "type-check": "turbo run type-check",
+    "lint": "turbo run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mjs,cjs,json,md,css}\""
   },
   "devDependencies": {
-    "@capacitor/android": "^8.2.0",
-    "@capacitor/cli": "^8.2.0",
-    "@capacitor/core": "^8.2.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "concurrently": "^9.2.1",
-    "cross-env": "^10.1.0",
-    "electron": "^37.10.3",
-    "electron-builder": "^26.8.1",
-    "firebase-tools": "^13.32.0",
-    "vite": "^5.4.12",
-    "vite-plugin-pwa": "^1.2.0",
-    "wait-on": "^8.0.3"
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3"
   }
 }

@@ -1,0 +1,103 @@
+/* Web notes: RTL blocks + align (parity with desktop "align right" = rtl) */
+.stride-note-quill .ql-editor .ql-direction-rtl {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.stride-note-quill .ql-editor .ql-direction-ltr {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: embed !important;
+}
+
+/* ====== FULL ALIGNMENT SYSTEM (Gemini-Style) ====== */
+
+/* 1. RIGHT ALIGNMENT — Full RTL: English starts from the right like Arabic */
+.stride-note-quill .ql-editor .ql-align-right,
+.stride-note-quill .ql-editor p.ql-align-right,
+.stride-note-quill .ql-editor h1.ql-align-right,
+.stride-note-quill .ql-editor h2.ql-align-right,
+.stride-note-quill .ql-editor h3.ql-align-right,
+.stride-note-quill .ql-editor h4.ql-align-right,
+.stride-note-quill .ql-editor blockquote.ql-align-right,
+.stride-note-quill .ql-editor li.ql-align-right,
+.stride-note-quill .ql-editor li.ql-align-right[data-list] {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+/* 2. CENTER ALIGNMENT */
+.stride-note-quill .ql-editor .ql-align-center,
+.stride-note-quill .ql-editor p.ql-align-center,
+.stride-note-quill .ql-editor h1.ql-align-center,
+.stride-note-quill .ql-editor h2.ql-align-center,
+.stride-note-quill .ql-editor h3.ql-align-center,
+.stride-note-quill .ql-editor h4.ql-align-center,
+.stride-note-quill .ql-editor blockquote.ql-align-center,
+.stride-note-quill .ql-editor li.ql-align-center {
+  text-align: center !important;
+  text-align-last: center !important;
+}
+
+/* 3. JUSTIFY ALIGNMENT */
+.stride-note-quill .ql-editor .ql-align-justify,
+.stride-note-quill .ql-editor p.ql-align-justify,
+.stride-note-quill .ql-editor h1.ql-align-justify,
+.stride-note-quill .ql-editor h2.ql-align-justify,
+.stride-note-quill .ql-editor h3.ql-align-justify,
+.stride-note-quill .ql-editor h4.ql-align-justify,
+.stride-note-quill .ql-editor blockquote.ql-align-justify,
+.stride-note-quill .ql-editor li.ql-align-justify {
+  text-align: justify !important;
+  text-justify: inter-word !important;
+}
+
+/* 4. LEFT ALIGNMENT */
+.stride-note-quill .ql-editor .ql-align-left,
+.stride-note-quill .ql-editor p.ql-align-left,
+.stride-note-quill .ql-editor h1.ql-align-left,
+.stride-note-quill .ql-editor h2.ql-align-left,
+.stride-note-quill .ql-editor h3.ql-align-left,
+.stride-note-quill .ql-editor h4.ql-align-left,
+.stride-note-quill .ql-editor blockquote.ql-align-left,
+.stride-note-quill .ql-editor li.ql-align-left {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: embed !important;
+}
+
+/* Quill 2 lists: keep markers on the logical start (right) in RTL */
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="ordered"],
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="bullet"],
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="checked"],
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="unchecked"] {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list] > .ql-ui {
+  inset-inline-start: 0.28em !important;
+  inset-inline-end: auto !important;
+}
+
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list] {
+  padding-inline-start: 2.75em !important;
+}
+
+/* Force <li> to RTL when inner <p> has ql-align-right */
+.stride-note-quill .ql-editor li[data-list]:has(.ql-align-right),
+.stride-note-quill .ql-editor li[data-list]:has(.ql-direction-rtl) {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.stride-note-quill .ql-editor ol:has(li:has(.ql-align-right)),
+.stride-note-quill .ql-editor ul:has(li:has(.ql-align-right)),
+.stride-note-quill .ql-editor ol:has(> li.ql-direction-rtl),
+.stride-note-quill .ql-editor ul:has(> li.ql-direction-rtl) {
+  direction: rtl !important;
+}

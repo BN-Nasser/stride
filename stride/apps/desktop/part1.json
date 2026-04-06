@@ -1,0 +1,294 @@
+{
+  "savedAt": "2026-03-07T06:27:07.123Z",
+  "courses": [
+    {
+      "id": "oop",
+      "name": "OOP Python",
+      "iconKey": "oop",
+      "color": "#3b82f6",
+      "locked": false,
+      "sessions": [
+        {
+          "name": "Objects and Class in Python OOP",
+          "subs": [
+            "What is a class",
+            {
+              "title": "Creating objects",
+              "children": [
+                "Define class blueprint",
+                "Instantiate object",
+                "Access object attributes"
+              ]
+            },
+            "__init__ method",
+            "Self keyword"
+          ]
+        },
+        {
+          "name": "Class Attributes in Python OOP",
+          "subs": [
+            "Instance vs class attributes",
+            "Class variables",
+            "Static attributes"
+          ]
+        },
+        {
+          "name": "Class Methods in Python OOP",
+          "subs": [
+            "Defining methods",
+            "Instance methods",
+            "@classmethod"
+          ]
+        },
+        {
+          "name": "Static Method in Python OOP",
+          "subs": [
+            "@staticmethod decorator",
+            "When to use static methods"
+          ]
+        },
+        {
+          "name": "Inheritance in Python OOP",
+          "subs": [
+            "Parent & child classes",
+            "super()",
+            "Method overriding",
+            "Multiple inheritance"
+          ]
+        },
+        {
+          "name": "Polymorphism in Python OOP",
+          "subs": [
+            "Method overloading",
+            "Duck typing",
+            "Operator overloading"
+          ]
+        },
+        {
+          "name": "Encapsulation in Python OOP",
+          "subs": [
+            "Private attributes",
+            "Getters & setters",
+            "@property decorator"
+          ]
+        },
+        {
+          "name": "Abstraction in Python OOP",
+          "subs": [
+            "Abstract classes",
+            "ABC module",
+            "Interface concept"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mini-rag",
+      "name": "Mini RAG",
+      "iconKey": "minirag",
+      "color": "#8b5cf6",
+      "locked": false,
+      "sessions": [
+        {
+          "name": "About the Course",
+          "subs": [
+            "Course overview",
+            "What you will build",
+            "Prerequisites"
+          ]
+        },
+        {
+          "name": "What will we build",
+          "subs": [
+            "Project demo",
+            "Architecture overview"
+          ]
+        },
+        {
+          "name": "Setup your tools",
+          "subs": [
+            "Python setup",
+            "VS Code",
+            "Virtual environment",
+            "Install dependencies"
+          ]
+        },
+        {
+          "name": "Project Architecture",
+          "subs": [
+            "Folder structure",
+            "Design patterns",
+            "API design"
+          ]
+        },
+        {
+          "name": "Welcome to FastAPI",
+          "subs": [
+            "FastAPI intro",
+            "First endpoint",
+            "Swagger UI"
+          ]
+        },
+        {
+          "name": "Nested Routes + Env Values",
+          "subs": [
+            "Route nesting",
+            "APIRouter",
+            ".env files"
+          ]
+        },
+        {
+          "name": "Uploading a File",
+          "subs": [
+            "File upload endpoint",
+            "Multipart form",
+            "Validation"
+          ]
+        },
+        {
+          "name": "File Processing",
+          "subs": [
+            "Read uploaded file",
+            "Text extraction",
+            "Chunking"
+          ]
+        },
+        {
+          "name": "Docker - MongoDB - Motor",
+          "subs": [
+            "Docker basics",
+            "MongoDB setup",
+            "Motor async driver"
+          ]
+        },
+        {
+          "name": "Mongo Schemes and Models",
+          "subs": [
+            "Pydantic models",
+            "MongoDB schemas",
+            "CRUD basics"
+          ]
+        },
+        {
+          "name": "Mongo Indexing",
+          "subs": [
+            "Index types",
+            "Creating indexes",
+            "Query optimization"
+          ]
+        },
+        {
+          "name": "Data Pipeline Enhancements",
+          "subs": [
+            "Pipeline design",
+            "Error handling",
+            "Logging"
+          ]
+        },
+        {
+          "name": "Checkpoint 1",
+          "subs": [
+            "Review all code",
+            "Fix bugs",
+            "Test endpoints"
+          ]
+        },
+        {
+          "name": "LLM Factory",
+          "subs": [
+            "OpenAI integration",
+            "Factory pattern",
+            "Provider abstraction"
+          ]
+        },
+        {
+          "name": "Vector DB Factory / QDrant",
+          "subs": [
+            "QDrant setup",
+            "Collection creation",
+            "Factory pattern"
+          ]
+        },
+        {
+          "name": "Semantic Search",
+          "subs": [
+            "Embedding generation",
+            "Similarity search",
+            "Top-k retrieval"
+          ]
+        },
+        {
+          "name": "Augmented Answers",
+          "subs": [
+            "Prompt construction",
+            "Context injection",
+            "LLM call"
+          ]
+        },
+        {
+          "name": "Checkpoint 2 Fixes",
+          "subs": [
+            "Integration testing",
+            "Bug fixes",
+            "Refactoring"
+          ]
+        },
+        {
+          "name": "Ollama Local LLM Server",
+          "subs": [
+            "Ollama install",
+            "Pull models",
+            "Local API"
+          ]
+        },
+        {
+          "name": "From Mongo to Postgres",
+          "subs": [
+            "SQLAlchemy setup",
+            "Models",
+            "Migration"
+          ]
+        },
+        {
+          "name": "The Way to PGVector",
+          "subs": [
+            "pgvector extension",
+            "Vector columns",
+            "Similarity queries"
+          ]
+        },
+        {
+          "name": "App Deployment Step 1/2",
+          "subs": [
+            "Docker compose",
+            "Environment setup"
+          ]
+        },
+        {
+          "name": "App Deployment Step 2/2",
+          "subs": [
+            "Deploy to cloud",
+            "Domain setup",
+            "SSL"
+          ]
+        },
+        {
+          "name": "Celery Basics Step 1/2",
+          "subs": [
+            "Celery intro",
+            "Redis broker",
+            "Basic task"
+          ]
+        },
+        {
+          "name": "Advanced Celery Step 2/2",
+          "subs": [
+            "Task chaining",
+            "Periodic tasks",
+            "Monitoring"
+          ]
+        }
+      ]
+    }
+  ]
+}

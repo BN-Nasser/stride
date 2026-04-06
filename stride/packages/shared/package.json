@@ -1,0 +1,58 @@
+{
+  "name": "@stride/shared",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types/index.ts",
+    "./firebase/config": "./src/firebase/config.ts",
+    "./firebase/collections": "./src/firebase/collections.ts",
+    "./firebase/tasks": "./src/firebase/tasks.ts",
+    "./firebase/habits": "./src/firebase/habits.ts",
+    "./firebase/notes": "./src/firebase/notes.ts",
+    "./firebase/folders": "./src/firebase/folders.ts",
+    "./firebase/stats": "./src/firebase/stats.ts",
+    "./firebase/auth": "./src/firebase/auth.ts",
+    "./firebase/sync": "./src/firebase/sync.ts",
+    "./store/useTaskStore": "./src/store/useTaskStore.ts",
+    "./store/useHabitStore": "./src/store/useHabitStore.ts",
+    "./store/useNotesStore": "./src/store/useNotesStore.ts",
+    "./store/useStatsStore": "./src/store/useStatsStore.ts",
+    "./store/useAuthStore": "./src/store/useAuthStore.ts",
+    "./utils/dates": "./src/utils/dates.ts",
+    "./utils/streaks": "./src/utils/streaks.ts",
+    "./utils/productivity": "./src/utils/productivity.ts",
+    "./utils/formatting": "./src/utils/formatting.ts",
+    "./constants/colors": "./src/constants/colors.ts",
+    "./constants/collections": "./src/constants/collections.ts",
+    "./constants/developer": "./src/constants/developer.ts"
+  },
+  "scripts": {
+    "build": "echo \"shared types consumed via transpilePackages\"",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"lint skipped\""
+  },
+  "peerDependencies": {
+    "firebase": "^11.0.0",
+    "react": "^18.0.0",
+    "zustand": "^4.5.0"
+  },
+  "dependencies": {
+    "date-fns": "^4.1.0",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "typescript": "^5.7.2"
+  },
+  "turbo": {
+    "tasks": {
+      "build": {
+        "outputs": []
+      }
+    }
+  }
+}

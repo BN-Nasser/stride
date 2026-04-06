@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #060d1f; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: Arial; gap: 30px; }
+  .title { color: #e2e8f0; font-family: Arial Black, Arial; font-weight: 900; font-size: 42px; letter-spacing: 8px; }
+  .sub { color: #94a3b8; font-size: 13px; letter-spacing: 5px; text-transform: uppercase; margin-top: -20px; }
+</style>
+</head>
+<body>
+
+<svg width="220" height="220" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Background gradient - deep navy -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1f4a"/>
+      <stop offset="100%" stop-color="#091330"/>
+    </linearGradient>
+
+    <!-- Steps gradient - medium blue -->
+    <linearGradient id="stepsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e4da8"/>
+      <stop offset="100%" stop-color="#163a82"/>
+    </linearGradient>
+
+    <!-- Arrow gradient - bright cyan/light blue -->
+    <linearGradient id="arrowGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#60c8f5"/>
+    </linearGradient>
+
+    <!-- Glow filter for arrow -->
+    <filter id="arrowGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Soft shadow for whole icon -->
+    <filter id="iconShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="20" stdDeviation="30" flood-color="#050e25" flood-opacity="0.8"/>
+    </filter>
+
+    <!-- Inner glow on bg -->
+    <radialGradient id="innerGlow" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#1a3a7a" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#091330" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Main rounded square -->
+  <rect x="14" y="14" width="272" height="272" rx="60" fill="url(#bgGrad)" filter="url(#iconShadow)"/>
+
+  <!-- Inner glow overlay -->
+  <rect x="14" y="14" width="272" height="272" rx="60" fill="url(#innerGlow)"/>
+
+  <!-- Subtle border -->
+  <rect x="14" y="14" width="272" height="272" rx="60" fill="none" stroke="#1e3a8a" stroke-width="2" opacity="0.5"/>
+
+  <!-- STAIRCASE STEPS (3 steps, bottom-left to top-right) -->
+  <!-- Step 1 (bottom/largest) -->
+  <rect x="54" y="196" width="80" height="52" rx="6" fill="url(#stepsGrad)"/>
+
+  <!-- Step 2 (middle) -->
+  <rect x="106" y="146" width="80" height="52" rx="6" fill="url(#stepsGrad)"/>
+
+  <!-- Step 3 (top/smallest) -->
+  <rect x="158" y="96" width="80" height="52" rx="6" fill="url(#stepsGrad)"/>
+
+  <!-- ARROW going up-right over the steps -->
+  <!-- Arrow shaft -->
+  <line x1="80" y1="222" x2="218" y2="82"
+        stroke="url(#arrowGrad)" stroke-width="22"
+        stroke-linecap="round" filter="url(#arrowGlow)"/>
+
+  <!-- Arrow head -->
+  <polygon points="218,82 178,88 212,118"
+           fill="url(#arrowGrad)" filter="url(#arrowGlow)"/>
+</svg>
+
+<div class="title">STRIDE</div>
+<div class="sub">Steps to Ascent</div>
+
+</body>
+</html>

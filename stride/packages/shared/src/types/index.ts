@@ -1,0 +1,200 @@
+/** Recursive subtask node used throughout Stride task trees */
+export interface SubtaskNode {
+  id: string;
+  title: string;
+  done: boolean;
+  subtasks: SubtaskNode[];
+  collapsed?: boolean;
+  note?: string;
+  dueDate?: string;
+  priority?: string;
+}
+
+export type TaskPriority = "low" | "medium" | "high" | "urgent" | string;
+export type TaskRepeat = "none" | "daily" | "weekdays" | "weekly" | "monthly" | string;
+export type TaskReminder = "none" | "at_time" | "before15" | "before60" | "beforeDay" | string;
+
+export interface StrideTask {
+  id: string;
+  title: string;
+  folderId?: string;
+  pageId?: string;
+  priority: TaskPriority;
+  taskType?: string;
+  startDate?: string;
+  dueDate?: string;
+  dueTime?: string;
+  repeat?: TaskRepeat;
+  reminder?: TaskReminder;
+  estimateMin?: number;
+  tags: string[];
+  subtasks: SubtaskNode[];
+  note?: string;
+  location?: string;
+  pinned?: boolean;
+  done: boolean;
+  completedOn?: string | null;
+  completedAt?: number | null;
+  createdAt?: number;
+  order?: number;
+  iconKey?: string;
+}
+
+export interface StrideFolder {
+  id: string;
+  name: string;
+  nameAr?: string;
+  nameEn?: string;
+  color?: string;
+  parentId: string | null;
+  iconKey?: string;
+}
+
+export interface FolderPage {
+  id: string;
+  name: string;
+  nameAr?: string;
+  folderId?: string;
+  pageType?: string;
+}
+
+export interface HabitDefinition {
+  id: string;
+  nameEn?: string;
+  nameAr?: string;
+  name?: string;
+  iconKey?: string;
+  color?: string;
+  folderId?: string;
+  targetDays?: number;
+  frequency?: string;
+  archived?: boolean;
+}
+
+export interface CourseSession {
+  name: string;
+  subs?: Array<string | Subtaskish>;
+  /** Rich tree (desktop); preferred over `subs` when both exist */
+  subtasks?: SubtaskNode[];
+  collapsed?: boolean;
+}
+
+export interface Subtaskish {
+  title?: string;
+  children?: unknown[];
+  subs?: unknown[];
+}
+
+export interface CourseDefinition {
+  id: string;
+  name: string;
+  title?: string;
+  iconKey?: string;
+  color?: string;
+  locked?: boolean;
+  folderId?: string;
+  pageId?: string | null;
+  done?: boolean;
+  completedOn?: string | null;
+  completedAt?: number | null;
+  sessions: CourseSession[];
+}
+
+export type HabitDayMap = Record<string, Record<string, boolean>>;
+
+export interface GraphSettings {
+  showLocked?: boolean;
+  linkDistance?: number;
+  nodeCharge?: number;
+  showHabits?: boolean;
+  showCourses?: boolean;
+  showTaskStages?: boolean;
+  showCompletionPanel?: boolean;
+  showProgress?: boolean;
+  nodeSize?: number;
+  chargeStrength?: number;
+  collisionRadius?: number;
+  centerForce?: number;
+}
+
+export interface StrideSettings {
+  lang: string;
+  theme: string;
+  accent: string;
+  bgStyle: string;
+  font: string;
+  iconMode?: string;
+  sideNavPosition?: string;
+  bottomNavOrder?: string[];
+  bottomNavVisible?: string[];
+  sideNavOrder?: string[];
+  sideNavVisible?: string[];
+  railOrder?: string[];
+  railVisible?: string[];
+  profileDisplayName?: string;
+  profileAvatarUrl?: string;
+  profileGender?: string;
+  customBackgrounds?: unknown[];
+  notifyChannel?: string;
+  notifySound?: string;
+  pomodoroSound?: string;
+}
+
+export interface NotesStateV2 {
+  version: 2;
+  notes: StrideNote[];
+  folders: NotesFolder[];
+}
+
+export interface NotesFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt?: string;
+}
+
+export interface StrideNote {
+  id: string;
+  title?: string;
+  body?: string;
+  html?: string;
+  folderId?: string;
+  pinned?: boolean;
+  updatedAt?: number;
+  createdAt?: number;
+}
+
+export type NotesBlob = StrideNote[] | NotesStateV2;
+
+export interface StrideSyncPayload {
+  settings: StrideSettings;
+  icons: Record<string, string>;
+  iconLibrary: unknown[];
+  courseDefs: CourseDefinition[];
+  habitDefs: HabitDefinition[];
+  folders: StrideFolder[];
+  tasks: StrideTask[];
+  graphSettings: GraphSettings;
+  progress: Record<string, number>;
+  subProg: Record<string, unknown>;
+  habits: HabitDayMap;
+  habHist: Record<string, unknown>;
+  notes: NotesBlob;
+  recStart: string;
+}
+
+export type CloudSyncStatus = "idle" | "pulling" | "saving" | "synced" | "error";
+
+export interface ThemeColors {
+  name: string;
+  nameAr?: string;
+  bg: string;
+  card: string;
+  border: string;
+  text: string;
+  muted: string;
+  surface: string;
+  headerBg?: string;
+  navBg?: string;
+  preview?: string[];
+}

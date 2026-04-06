@@ -1,0 +1,107 @@
+import { View, Text, StyleSheet, FlatList, Pressable } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
+import { useTaskStore, useHabitStore, toDateKey, getHabits, type StrideTask } from "@stride/shared";
+import { colors, fontFamily, radius, space } from "@/constants/theme";
+
+export default function TodayScreen() {
+  const { tasks, updateTask } = useTaskStore();
+  const { habitDefs, habits, markHabitDone } = useHabitStore();
+  const today = toDateKey();
+  const habitMap = habits as Record<string, Record<string, boolean>>;
+
+  const todayTasks = tasks.filter(
+    (t) => !t.done && (t.dueDate === today || t.startDate === today)
+  );
+
+  const toggleTask = (t: StrideTask) => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    updateTask(t.id, { done: !t.done, completedOn: !t.done ? today : null });
+  };
+
+  return (
+    <View style={styles.screen}>
+      <LinearGradient colors={["#1e1b4b", "#08080f"]} style={styles.hero}>
+        <Text style={styles.heroTitle}>{today}</Text>
+        <Text style={styles.heroSub}>Tasks due or starting today · habits to check off</Text>
+      </LinearGradient>
+
+      <Text style={styles.section}>Tasks ({todayTasks.length})</Text>
+      <FlatList
+        data={todayTasks}
+        keyExtractor={(i) => i.id}
+        style={styles.list}
+        ListEmptyComponent={<Text style={styles.empty}>Nothing scheduled for today — open Tasks to plan.</Text>}
+        renderItem={({ item }) => (
+          <Pressable onPress={() => toggleTask(item)} style={styles.row}>
+            <View style={[styles.dot, item.priority === "urgent" && { backgroundColor: colors.danger }]} />
+            <Text style={styles.rowTitle}>{item.title}</Text>
+            <Text style={styles.doneHint}>Tap to complete</Text>
+          </Pressable>
+        )}
+      />
+
+      <Text style={styles.section}>Habits</Text>
+      <FlatList
+        data={getHabits(habitDefs)}
+        keyExtractor={(h) => h.id}
+        scrollEnabled={false}
+        renderItem={({ item: h }) => {
+          const done = Boolean(habitMap[h.id]?.[today]);
+          return (
+            <Pressable
+              onPress={() => {
+                void Haptics.selectionAsync();
+                markHabitDone(h.id, today, !done);
+              }}
+              style={styles.hRow}
+            >
+              <Text style={styles.hName}>{h.nameEn || h.name}</Text>
+              <Text style={[styles.hState, done && { color: colors.accent }]}>{done ? "Done" : "Mark"}</Text>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  hero: { padding: space.lg },
+  heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 22, color: "#fff" },
+  heroSub: { fontFamily: fontFamily.regular, fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 6 },
+  section: {
+    fontFamily: fontFamily.bold,
+    fontSize: 15,
+    color: colors.text,
+    marginHorizontal: space.lg,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  list: { maxHeight: 220, paddingHorizontal: space.lg },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.card,
+    padding: 14,
+    borderRadius: radius.md,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginRight: 10 },
+  rowTitle: { flex: 1, fontFamily: fontFamily.semibold, color: colors.text, fontSize: 15 },
+  doneHint: { fontFamily: fontFamily.regular, fontSize: 11, color: colors.muted },
+  empty: { fontFamily: fontFamily.regular, color: colors.muted, paddingVertical: 16, paddingHorizontal: space.lg },
+  hRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+    paddingHorizontal: space.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.white10,
+  },
+  hName: { fontFamily: fontFamily.medium, color: colors.text, fontSize: 15 },
+  hState: { fontFamily: fontFamily.semibold, color: colors.muted, fontSize: 14 },
+});

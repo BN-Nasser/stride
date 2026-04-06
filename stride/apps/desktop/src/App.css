@@ -1,0 +1,849 @@
+/* App.css */
+*{box-sizing:border-box}
+html,body,#root{margin:0;padding:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body{overscroll-behavior-y:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;user-select:none;-webkit-user-select:none}
+input,textarea,select{user-select:auto;-webkit-user-select:auto}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{border-radius:99px}
+
+button{transition:transform 0.15s cubic-bezier(.4,0,.2,1), opacity 0.15s, background 0.2s;outline:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+button:active{transform:scale(0.95);opacity:0.8;transition:none}
+
+/* Interactive Input Tuning */
+input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-shadow 0.2s;-webkit-appearance:none;appearance:none;font-size:16px!important}
+
+/* Fluid Mobile System */
+:root {
+  --mob-scale: 1; 
+  --mob-p: 0px; 
+  --mob-font: inherit; 
+  --mob-target: auto;
+  --mob-br: inherit;
+  --bg-blur: blur(16px);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --mob-scale: 1.1; 
+    --mob-p: 16px; 
+    --mob-font-lg: clamp(16px, 4.5vw, 18px);
+    --mob-font-base: clamp(13px, 3.8vw, 15px);
+    --mob-target: 48px;
+    --mob-br: 16px;
+    --bg-blur: none;
+  }
+  .mobile-hero-title { font-size: 28px !important; margin-bottom: 8px !important; }
+  .mobile-hero-sub { font-size: 14px !important; opacity: 0.8 !important; }
+  .mobile-card { padding: 18px !important; border-radius: 18px !important; margin-bottom: 12px !important; }
+  .mobile-item { padding: 14px 16px !important; min-height: 52px !important; border-radius: 12px !important; }
+  .mobile-item-title { font-size: 15px !important; }
+  .mobile-item-sub { font-size: 13px !important; }
+  .mobile-action-btn { min-height: 54px !important; border-radius: 14px !important; font-size: 16px !important; font-weight: 700 !important; }
+  .mobile-nav-btn { padding: 8px 0 !important; }
+  .mobile-nav-icon { transform: scale(1.15) !important; margin-bottom: 4px !important; }
+  .mobile-nav-text { font-size: 11px !important; letter-spacing: 0.2px !important; }
+  
+  .mobile-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 999; opacity: 0; animation: fadeIn 0.2s forwards; }
+  .mobile-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 280px; z-index: 1000; transform: translateX(-100%); animation: slideIn 0.25s cubic-bezier(.4,0,.2,1) forwards; box-shadow: 4px 0 24px rgba(0,0,0,0.5); overflow-y: auto; padding: 20px 12px !important; }
+}
+
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes floatCard{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+
+.tc{animation:fi 0.25s cubic-bezier(.4,0,.2,1) both}
+.section-card{animation:fi 0.28s cubic-bezier(.4,0,.2,1) both;transition:border-color 0.2s,box-shadow 0.25s,transform 0.2s;will-change:transform}
+
+/* Disable Heavy GPU Animations on Mobile */
+@media (min-width: 900px) {
+  .section-card:hover{box-shadow:0 4px 24px rgba(0,0,0,0.1)}
+}
+.resize-handle:hover .resize-bar{opacity:0.9!important;width:4px!important}
+.resize-handle:active .resize-bar{opacity:1!important;width:5px!important}
+
+@keyframes scaleIn {
+  0% { transform: translateX(-50%) scale(0.9); opacity: 0; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+/* --- Quill Editor: Normalize formatting & Fix Dark Mode --- */
+.ql-editor {
+  font-family: 'Inter', 'Segoe UI', 'SF Pro Display', -apple-system, system-ui, sans-serif !important;
+  font-size: 15px !important;
+  line-height: 1.8 !important;
+  color: inherit !important;
+  /* Don't force text-align here — let each block element auto-detect via unicode-bidi: plaintext */
+}
+
+/* Strip only margins/paddings that might have leaked in from past pastes, allow fonts/sizes */
+/* The !important overrides for font, size, color were removed to allow Quill inline styles to work */
+
+.ql-editor p { margin-bottom: 0.7em !important; }
+
+/* Force correct sizes for headers */
+.ql-editor h1 { font-size: 2em !important; margin-bottom: 0.5em !important; font-weight: 700 !important; }
+.ql-editor h2 { font-size: 1.5em !important; margin-bottom: 0.5em !important; font-weight: 600 !important; }
+.ql-editor h3 { font-size: 1.17em !important; margin-bottom: 0.5em !important; font-weight: 600 !important; }
+
+/* Ensure images inside notes scroll with content */
+.ql-editor img {
+  position: static !important;
+  max-width: 100% !important;
+  height: auto !important;
+  display: block !important;
+  margin: 12px auto !important;
+  border-radius: 6px !important;
+}
+
+/* CRITICAL: Disable Quill's internal scroll — let the PARENT wrapper handle scrolling
+   so that ResizableImage overlays (position:absolute) scroll with the content */
+.notes-editor-wrap .ql-container.ql-snow {
+  overflow: visible !important;
+  border: none !important;
+}
+.notes-editor-wrap .ql-editor {
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 300px !important;
+}
+
+/* 🚨 FIX: "White Rectangle" issue (Quill snow theme defaults for code block & pre) */
+.ql-editor pre.ql-syntax,
+.ql-editor pre,
+.ql-editor code {
+  background-color: rgba(128, 128, 128, 0.1) !important; /* Subtle dark/light agnostic background */
+  color: inherit !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(128, 128, 128, 0.2) !important;
+  padding: 2px 6px !important;
+  font-family: monospace !important;
+}
+
+.ql-editor pre {
+  padding: 12px !important;
+  overflow-x: auto !important;
+}
+
+/* FIX: Blockquotes */
+.ql-editor blockquote {
+  border-left: none !important;
+  border-right: none !important;
+  border-inline-start: 4px solid rgba(128, 128, 128, 0.4) !important;
+  background-color: rgba(128, 128, 128, 0.05) !important;
+  margin: 0 0 1em 0 !important;
+  padding: 10px 16px !important;
+  font-style: italic !important;
+  border-radius: 4px !important;
+}
+
+/* FIX: Links */
+.ql-editor a {
+  text-decoration: underline !important;
+  color: #3b82f6 !important; /* A safe blue */
+}
+
+/* Ensure user's manual alignment buttons still work override - HIGHEST PRIORITY */
+.ql-editor .ql-align-center { text-align: center !important; }
+.ql-editor .ql-align-right { text-align: right !important; }
+.ql-editor .ql-align-left { text-align: left !important; }
+.ql-editor .ql-align-justify { text-align: justify !important; }
+
+/* GEMINI STYLE RTL BALANCE: Logic for Smart English/Arabic Layout */
+.ql-editor {
+  unicode-bidi: plaintext !important;
+  text-align: start !important;
+  direction: rtl; /* Removed !important to allow plaintext override */
+  line-height: 1.7 !important;
+}
+
+/* SMART DEFAULT: Only apply auto-alignment if NO manual alignment class is present */
+.ql-editor p:not([class*="ql-align-"]), 
+.ql-editor li:not([class*="ql-align-"]), 
+.ql-editor h1:not([class*="ql-align-"]), 
+.ql-editor h2:not([class*="ql-align-"]), 
+.ql-editor h3:not([class*="ql-align-"]) {
+  unicode-bidi: plaintext !important;
+  text-align: start !important;
+  direction: inherit; /* Inherit RTL but allow plaintext to flip to LTR */
+}
+
+/* Notes list markers: see notesQuillLists.css (.notes-editor-wrap .ql-editor …) */
+
+/*
+ * Notes editor only: global .ql-editor { unicode-bidi: plaintext } makes English “win” inside list items
+ * even when the <li> is ql-direction-rtl. Neutral container + explicit RTL blocks = Gemini-style (EN from the right).
+ */
+.notes-editor-wrap .ql-editor {
+  unicode-bidi: normal !important;
+  direction: ltr !important;
+  text-align: start !important;
+}
+
+.notes-editor-wrap .ql-editor li.ql-direction-rtl > p,
+.notes-editor-wrap .ql-editor li.ql-direction-rtl > h1,
+.notes-editor-wrap .ql-editor li.ql-direction-rtl > h2,
+.notes-editor-wrap .ql-editor li.ql-direction-rtl > h3,
+.notes-editor-wrap .ql-editor li.ql-direction-rtl > h4 {
+  unicode-bidi: embed !important;
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+/* Headings & paragraphs (Gemini-style whole-note RTL) */
+.notes-editor-wrap .ql-editor p.ql-direction-rtl,
+.notes-editor-wrap .ql-editor h1.ql-direction-rtl,
+.notes-editor-wrap .ql-editor h2.ql-direction-rtl,
+.notes-editor-wrap .ql-editor h3.ql-direction-rtl,
+.notes-editor-wrap .ql-editor h4.ql-direction-rtl,
+.notes-editor-wrap .ql-editor blockquote.ql-direction-rtl {
+  unicode-bidi: embed !important;
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+/* --- 4. LIST DROPDOWN UI (Premium Theme) --- */
+
+.list-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  width: 280px;
+  max-height: 400px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  z-index: 9999;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: listMenuSlide 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  color: #f1f5f9;
+}
+
+@keyframes listMenuSlide {
+  from { opacity: 0; transform: translateX(-50%) translateY(5px) scale(0.98); }
+  to { opacity: 1; transform: translateX(-50%) translateY(10px) scale(1); }
+}
+
+.list-dropdown-search {
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.list-dropdown-search input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.list-dropdown-search input:focus {
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.list-dropdown-content {
+  overflow-y: auto;
+  padding: 8px 0;
+  flex: 1;
+}
+
+.list-dropdown-group {
+  padding: 4px 0;
+}
+
+.list-dropdown-header {
+  padding: 8px 16px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.list-dropdown-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.05);
+  margin: 4px 16px;
+}
+
+.list-dropdown-item {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.list-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.list-dropdown-item.active {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+}
+
+.list-dropdown-symbol {
+  width: 28px;
+  font-size: 18px;
+  display: flex;
+  justify-content: center;
+  margin-right: 12px;
+  font-weight: bold;
+  color: #fff !important; /* Guarantee visibility */
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Inter", sans-serif !important;
+}
+
+.list-dropdown-name {
+  flex: 1;
+  font-size: 13px;
+}
+
+.list-dropdown-preview {
+  font-size: 10px;
+  color: #64748b;
+  font-family: monospace;
+}
+
+/* BiDi Logic Specific to the Editor (Quill may set rtl on inner <p> only) */
+.ql-editor li.ql-direction-rtl,
+.notes-editor-wrap .ql-editor li:has(.ql-direction-rtl) {
+  direction: rtl !important;
+  text-align: right !important;
+}
+/* No separate RTL before logic needed — margin-inline-start on the marker works perfectly */
+
+.custom-list-toggle {
+  width: 32px !important;
+  height: 32px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 6px !important;
+  transition: all 0.2s !important;
+  color: #94a3b8 !important;
+}
+
+.custom-list-toggle:hover, .custom-list-toggle.active {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+}
+
+/* Let explicitly direction-tagged blocks behave naturally */
+.ql-editor .ql-direction-rtl { direction: rtl !important; text-align: right !important; unicode-bidi: embed !important; }
+.ql-editor .ql-direction-ltr { direction: ltr !important; text-align: left !important; unicode-bidi: embed !important; }
+
+/* --- Notes rich toolbar (glass) --- */
+#notes-toolbar.notes-rich-toolbar {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0 !important;
+  row-gap: 8px !important;
+  padding: 10px 14px !important;
+  background: linear-gradient(135deg, rgba(22, 27, 42, 0.72), rgba(15, 18, 28, 0.78)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 14px !important;
+  backdrop-filter: blur(20px) saturate(1.35) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.35) !important;
+  margin-bottom: 14px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-tb-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 4px !important;
+  padding: 0 6px !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-tb-sep {
+  width: 1px !important;
+  height: 22px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  margin: 0 4px !important;
+  flex-shrink: 0 !important;
+  align-self: center !important;
+}
+
+/* خط / حجم / لون Quill: <select> أصلي — بدون color-scheme والخلفية الداكنة تظهر قائمة النظام بيضاء ونص غير مقروء */
+#notes-toolbar.notes-rich-toolbar select.notes-toolbar-native-select,
+#notes-toolbar.notes-rich-toolbar .ql-font,
+#notes-toolbar.notes-rich-toolbar .ql-size {
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  background-color: rgba(15, 23, 42, 0.96) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  color: #f1f5f9 !important;
+  color-scheme: dark !important;
+  height: 32px !important;
+  min-width: 5.5rem !important;
+  padding: 0 32px 0 11px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+#notes-toolbar.notes-rich-toolbar select.notes-toolbar-native-select:hover,
+#notes-toolbar.notes-rich-toolbar .ql-font:hover,
+#notes-toolbar.notes-rich-toolbar .ql-size:hover {
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  background-color: rgba(30, 41, 59, 0.98) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar select.notes-toolbar-native-select:focus,
+#notes-toolbar.notes-rich-toolbar .ql-font:focus,
+#notes-toolbar.notes-rich-toolbar .ql-size:focus {
+  outline: none !important;
+  border-color: var(--note-accent, #6366f1) !important;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar select.notes-toolbar-native-select option,
+#notes-toolbar.notes-rich-toolbar .ql-font option,
+#notes-toolbar.notes-rich-toolbar .ql-size option {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  padding: 10px 12px !important;
+  font-size: 14px !important;
+}
+
+/* قائمة المحاذاة — عمود واضح بدون تداخل النصوص */
+#notes-toolbar.notes-rich-toolbar .notes-align-menu {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 3px !important;
+  min-width: 188px !important;
+  padding: 8px !important;
+  border-radius: 12px !important;
+  background: rgba(15, 23, 42, 0.97) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(18px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-align-menu-item {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 10px 12px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  cursor: pointer !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-align: start !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-align-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-align-menu-label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* قوائم خط / حجم مخصصة (بديل <select> لتفادي القائمة البيضاء للنظام) */
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger {
+  border-radius: 10px !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  background-color: rgba(15, 23, 42, 0.96) !important;
+  color: #f1f5f9 !important;
+  height: 32px !important;
+  min-width: 5.5rem !important;
+  padding: 0 28px 0 11px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  max-width: 11rem !important;
+}
+
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger:hover {
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  background-color: rgba(30, 41, 59, 0.98) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger:focus-visible {
+  outline: none !important;
+  border-color: var(--note-accent, #6366f1) !important;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger .notes-flyout-trigger-label {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: start !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-flyout {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 2px !important;
+  min-width: 200px !important;
+  max-width: min(320px, 92vw) !important;
+  max-height: min(320px, 52vh) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 8px !important;
+  border-radius: 12px !important;
+  background: rgba(15, 23, 42, 0.97) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(18px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-flyout-item {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 8px 11px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  cursor: pointer !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-align: start !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-flyout-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-flyout-item.is-active {
+  background: rgba(99, 102, 241, 0.2) !important;
+  color: #fff !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  margin-bottom: 8px !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-chip {
+  padding: 6px 4px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: rgba(30, 41, 59, 0.6) !important;
+  color: #e2e8f0 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-chip:hover {
+  border-color: rgba(148, 163, 184, 0.45) !important;
+  background: rgba(51, 65, 85, 0.85) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-chip.is-active {
+  border-color: var(--note-accent, #6366f1) !important;
+  background: rgba(99, 102, 241, 0.22) !important;
+  color: #fff !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-custom-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-custom-row label {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  flex-shrink: 0 !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-input {
+  width: 4rem !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(148, 163, 184, 0.35) !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+  color: #f1f5f9 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  padding: 0 8px !important;
+  text-align: center !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-input:focus {
+  outline: none !important;
+  border-color: var(--note-accent, #6366f1) !important;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-apply {
+  flex: 1 1 auto !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  border: none !important;
+  background: rgba(99, 102, 241, 0.35) !important;
+  color: #f8fafc !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .notes-toolbar-size-apply:hover {
+  background: rgba(99, 102, 241, 0.5) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .ql-picker-label {
+  transition: color 0.2s ease, background 0.2s ease !important;
+}
+
+#notes-toolbar.notes-rich-toolbar .ql-picker-label:hover {
+  color: #fff !important;
+}
+
+.ql-snow#notes-toolbar .ql-picker.ql-expanded .ql-picker-options,
+.ql-snow#notes-toolbar .ql-tooltip {
+  z-index: 10000 !important;
+}
+
+.ql-snow.ql-toolbar button,
+.ql-snow .ql-toolbar button {
+  width: 32px !important;
+  height: 32px !important;
+  background: transparent !important;
+  border-radius: 8px !important;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease !important;
+  color: #94a3b8 !important;
+}
+
+.ql-snow.ql-toolbar button:hover,
+.ql-snow .ql-toolbar button:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f1f5f9 !important;
+}
+
+.ql-snow.ql-toolbar button:active,
+.ql-snow .ql-toolbar button:active {
+  transform: scale(0.96) !important;
+}
+
+#notes-toolbar.notes-rich-toolbar.ql-snow.ql-toolbar button.ql-active,
+#notes-toolbar.notes-rich-toolbar .ql-snow.ql-toolbar button.ql-active {
+  color: var(--note-accent, #6366f1) !important;
+  background: rgba(99, 102, 241, 0.2) !important;
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.35) !important;
+}
+
+@supports (background: color-mix(in srgb, red, blue)) {
+  #notes-toolbar.notes-rich-toolbar.ql-snow.ql-toolbar button.ql-active,
+  #notes-toolbar.notes-rich-toolbar .ql-snow.ql-toolbar button.ql-active {
+    background: color-mix(in srgb, var(--note-accent, #6366f1) 22%, transparent) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--note-accent, #6366f1) 35%, transparent) !important;
+  }
+}
+
+/* Size labels */
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="10px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="10px"]::before { content: '10'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="12px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="12px"]::before { content: '12'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="14px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="14px"]::before { content: '14'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="16px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="16px"]::before { content: '16'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="18px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="18px"]::before { content: '18'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="20px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="20px"]::before { content: '20'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="24px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="24px"]::before { content: '24'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="30px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="30px"]::before { content: '30'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="36px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="36px"]::before { content: '36'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="48px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="48px"]::before { content: '48'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label[data-value="64px"]::before, .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="64px"]::before { content: '64'; }
+.ql-snow .ql-picker.ql-size .ql-picker-label:not([data-value])::before, .ql-snow .ql-picker.ql-size .ql-picker-item:not([data-value])::before { content: 'Normal'; }
+
+/* ====== FULL ALIGNMENT SYSTEM REWRITE ====== */
+/* 1. RIGHT ALIGNMENT (Gemini-Style RTL forces text & list markers to start from the right) */
+.notes-editor-wrap .ql-editor .ql-align-right,
+.notes-editor-wrap .ql-editor p.ql-align-right,
+.notes-editor-wrap .ql-editor h1.ql-align-right,
+.notes-editor-wrap .ql-editor h2.ql-align-right,
+.notes-editor-wrap .ql-editor h3.ql-align-right,
+.notes-editor-wrap .ql-editor h4.ql-align-right,
+.notes-editor-wrap .ql-editor blockquote.ql-align-right,
+.notes-editor-wrap .ql-editor li.ql-align-right,
+.notes-editor-wrap .ql-editor li.ql-align-right,
+.notes-editor-wrap .ql-editor li.ql-align-right[data-list],
+.notes-editor-wrap .ql-editor li.ql-align-right[data-list-style],
+.notes-editor-wrap .ql-editor li[data-list].ql-align-right[data-list-style],
+.notes-editor-wrap .ql-editor li[data-list].ql-align-right:not([data-list-style]),
+.notes-editor-wrap .ql-editor li[data-list].ql-direction-rtl[data-list-style],
+.notes-editor-wrap .ql-editor li[data-list].ql-direction-rtl:not([data-list-style]) {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.notes-editor-wrap .ql-editor ol:has(> li.ql-align-right),
+.notes-editor-wrap .ql-editor ul:has(> li.ql-align-right) {
+  direction: rtl !important;
+}
+
+.notes-editor-wrap .ql-editor li.ql-align-right > .ql-ui::before,
+.notes-editor-wrap .ql-editor li.ql-direction-rtl > .ql-ui::before {
+  margin-left: 0.3em !important;
+  margin-right: -1.5em !important;
+  text-align: center !important;
+}
+
+/* 2. CENTER ALIGNMENT (Professional layout where list markers join the center flow) */
+.notes-editor-wrap .ql-editor .ql-align-center,
+.notes-editor-wrap .ql-editor p.ql-align-center,
+.notes-editor-wrap .ql-editor h1.ql-align-center,
+.notes-editor-wrap .ql-editor h2.ql-align-center,
+.notes-editor-wrap .ql-editor h3.ql-align-center,
+.notes-editor-wrap .ql-editor h4.ql-align-center,
+.notes-editor-wrap .ql-editor blockquote.ql-align-center,
+.notes-editor-wrap .ql-editor li.ql-align-center,
+.notes-editor-wrap .ql-editor li.ql-align-center[data-list] {
+  text-align: center !important;
+  text-align-last: center !important;
+  direction: unset !important;
+}
+
+.notes-editor-wrap .ql-editor li.ql-align-center[data-list] {
+  padding-inline-start: 0 !important;
+  list-style-position: inside !important;
+}
+
+.notes-editor-wrap .ql-editor li.ql-align-center[data-list] > .ql-ui {
+  position: static !important;
+  display: inline-flex !important;
+  vertical-align: baseline !important;
+  margin-inline-end: 0.5em !important;
+  margin-inline-start: 0 !important;
+}
+
+.notes-editor-wrap .ql-editor li.ql-align-center[data-list] > .ql-ui::before {
+  margin: 0 !important;
+  text-align: center !important;
+  width: auto !important;
+  min-width: 1.2em !important;
+}
+
+/* 3. JUSTIFY ALIGNMENT (Clean book-style filling) */
+.notes-editor-wrap .ql-editor .ql-align-justify,
+.notes-editor-wrap .ql-editor p.ql-align-justify,
+.notes-editor-wrap .ql-editor h1.ql-align-justify,
+.notes-editor-wrap .ql-editor h2.ql-align-justify,
+.notes-editor-wrap .ql-editor h3.ql-align-justify,
+.notes-editor-wrap .ql-editor h4.ql-align-justify,
+.notes-editor-wrap .ql-editor blockquote.ql-align-justify,
+.notes-editor-wrap .ql-editor li.ql-align-justify,
+.notes-editor-wrap .ql-editor li.ql-align-justify[data-list] {
+  text-align: justify !important;
+  text-justify: inter-word !important;
+}
+
+/* 4. LEFT ALIGNMENT (Forced English style flow) */
+.notes-editor-wrap .ql-editor .ql-align-left,
+.notes-editor-wrap .ql-editor li.ql-align-left,
+.notes-editor-wrap .ql-editor li.ql-align-left[data-list],
+.notes-editor-wrap .ql-editor li.ql-align-left[data-list-style] {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: embed !important;
+}
+
+.notes-editor-wrap .ql-editor ol:has(> li.ql-align-left),
+.notes-editor-wrap .ql-editor ul:has(> li.ql-align-left) {
+  direction: ltr !important;
+}
+
+/* ====== CRITICAL: Force <li> to RTL when inner content has ql-align-right ====== */
+/* Quill puts ql-align-right on the inner <p>, not on <li>. These :has() rules
+   propagate RTL to the <li> so .ql-ui markers (position: absolute; inset-inline-start)
+   flip to the right side — achieving Gemini-style layout. */
+.notes-editor-wrap .ql-editor li[data-list]:has(.ql-align-right),
+.notes-editor-wrap .ql-editor li[data-list][data-list-style]:has(.ql-align-right),
+.notes-editor-wrap .ql-editor li[data-list=ordered]:has(.ql-align-right),
+.notes-editor-wrap .ql-editor li[data-list=ordered][data-list-style]:has(.ql-align-right),
+.notes-editor-wrap .ql-editor li[data-list=bullet]:has(.ql-align-right),
+.notes-editor-wrap .ql-editor li[data-list=unchecked]:has(.ql-align-right),
+.notes-editor-wrap .ql-editor li[data-list=checked]:has(.ql-align-right) {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.notes-editor-wrap .ql-editor ol:has(li:has(.ql-align-right)),
+.notes-editor-wrap .ql-editor ul:has(li:has(.ql-align-right)) {
+  direction: rtl !important;
+}
+
+/* CENTER: Remove forced direction on <li> so markers stay natural */
+.notes-editor-wrap .ql-editor li[data-list]:has(.ql-align-center),
+.notes-editor-wrap .ql-editor li[data-list][data-list-style]:has(.ql-align-center) {
+  text-align: center !important;
+  direction: unset !important;
+}
+
+/* JUSTIFY: Clean book-style on <li> level */
+.notes-editor-wrap .ql-editor li[data-list]:has(.ql-align-justify),
+.notes-editor-wrap .ql-editor li[data-list][data-list-style]:has(.ql-align-justify) {
+  text-align: justify !important;
+  text-justify: inter-word !important;
+}

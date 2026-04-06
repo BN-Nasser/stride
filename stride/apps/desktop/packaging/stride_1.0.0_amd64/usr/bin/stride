@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PORT=4176
+WEB_DIR="/opt/stride/web"
+LOG_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/stride-server.log"
+mkdir -p "$(dirname "$LOG_FILE")"
+
+if ! pgrep -f "python3 -m http.server --directory $WEB_DIR $PORT" >/dev/null 2>&1; then
+  nohup python3 -m http.server --directory "$WEB_DIR" "$PORT" >"$LOG_FILE" 2>&1 &
+  sleep 1
+fi
+
+xdg-open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 || true

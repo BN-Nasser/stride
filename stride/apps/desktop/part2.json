@@ -1,0 +1,74 @@
+{"habits": [
+    {
+      "id": "prayer",
+      "nameEn": "5 Prayers",
+      "nameAr": "الصلوات الخمس",
+      "iconKey": "prayer",
+      "color": "#10b981"
+    },
+    {
+      "id": "quran",
+      "nameEn": "Quran (1 page)",
+      "nameAr": "القرآن (صفحة)",
+      "iconKey": "quran",
+      "color": "#f59e0b"
+    },
+    {
+      "id": "english",
+      "nameEn": "BBC English",
+      "nameAr": "إنجليزي BBC",
+      "iconKey": "english",
+      "color": "#3b82f6"
+    },
+    {
+      "id": "workout",
+      "nameEn": "Workout/Walk",
+      "nameAr": "رياضة/مشي",
+      "iconKey": "workout",
+      "color": "#8b5cf6"
+    },
+    {
+      "id": "sleep",
+      "nameEn": "Sleep 11PM",
+      "nameAr": "نوم الـ11",
+      "iconKey": "sleep",
+      "color": "#06b6d4"
+    }
+  ]
+    {
+      "id": "prayer",
+      "nameEn": "5 Prayers",
+      "nameAr": "الصلوات الخمس",
+      "iconKey": "prayer",
+      "color": "#10b981"
+    },
+    {
+      "id": "quran",
+      "nameEn": "Quran (1 page)",
+      "nameAr": "القرآن (صفحة)",
+      "iconKey": "quran",
+      "color": "#f59e0b"
+    },
+    {
+      "id": "english",
+      "nameEn": "BBC English",
+      "nameAr": "إنجليزي BBC",
+      "iconKey": "english",
+      "color": "#3b82f6"
+    },
+    {
+      "id": "workout",
+      "nameEn": "Workout/Walk",
+      "nameAr": "رياضة/مشي",
+      "iconKey": "workout",
+      "color": "#8b5cf6"
+    },
+    {
+      "id": "sleep",
+      "nameEn": "Sleep 11PM",
+      "nameAr": "نوم الـ11",
+      "iconKey": "sleep",
+      "color": "#06b6d4"
+    }
+  ]
+}
