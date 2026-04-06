@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { FolderDrawer } from "@/components/tasks/FolderDrawer";
 import {
   View,
   Text,
@@ -28,7 +29,7 @@ import {
 } from "@stride/shared";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
 
-type FilterKey = "all" | "open" | "today" | "done";
+type FilterKey = "all" | "open" | "today" | "next7" | "inbox" | "done" | string; // string is for folderId
 
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
 
@@ -131,7 +132,13 @@ export default function TasksScreen() {
   const [draftPinned, setDraftPinned] = useState(false);
   const [subParent, setSubParent] = useState<string | null>(null);
   const [subDraft, setSubDraft] = useState("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const today = toDateKey();
+  
+  // Calculate next7
+  const next7Date = new Date();
+  next7Date.setDate(next7Date.getDate() + 7);
+  const next7 = next7Date.toISOString().slice(0, 10);
 
   const openModal = (t: StrideTask) => {
     void Haptics.selectionAsync();
@@ -172,11 +179,16 @@ export default function TasksScreen() {
     let list = tasks;
     const needle = q.trim().toLowerCase();
     if (needle) list = list.filter((t) => t.title.toLowerCase().includes(needle) || (t.note || "").toLowerCase().includes(needle));
+    
     if (filter === "open") list = list.filter((t) => !t.done);
-    if (filter === "done") list = list.filter((t) => t.done);
-    if (filter === "today") list = list.filter((t) => !t.done && (t.dueDate === today || t.startDate === today));
+    else if (filter === "done") list = list.filter((t) => t.done);
+    else if (filter === "today") list = list.filter((t) => !t.done && (t.dueDate === today || t.startDate === today));
+    else if (filter === "next7") list = list.filter((t) => !t.done && (t.dueDate! >= today && t.dueDate! <= next7));
+    else if (filter === "inbox") list = list.filter((t) => (!t.folderId || t.folderId === "my_life") && !t.done);
+    else if (filter !== "all") list = list.filter((t) => t.folderId === filter && !t.done);
+
     return list;
-  }, [tasks, q, filter, today]);
+  }, [tasks, q, filter, today, next7]);
 
   const add = () => {
     const v = title.trim();
@@ -203,12 +215,15 @@ export default function TasksScreen() {
     [updateTask, today]
   );
 
-  const filters: { key: FilterKey; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "open", label: "Open" },
-    { key: "today", label: "Today" },
-    { key: "done", label: "Done" },
-  ];
+  const currentFilterLabel = useMemo(() => {
+    if (filter === "all") return "All Open";
+    if (filter === "inbox") return "Inbox";
+    if (filter === "today") return "Today";
+    if (filter === "next7") return "Next 7 Days";
+    if (filter === "done") return "Completed";
+    const found = folders.find((f) => f.id === filter);
+    return found ? found.name : "Tasks";
+  }, [filter, folders]);
 
   const subProgress = modalTask ? calculateProgressDeep(modalTask.subtasks || []) : { done: 0, total: 0, pct: 0 };
 
@@ -221,7 +236,12 @@ export default function TasksScreen() {
   return (
     <View style={styles.screen}>
       <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
-        <Text style={styles.heroTitle}>Tasks</Text>
+        <View style={styles.heroHeader}>
+          <Text style={styles.heroTitle}>{currentFilterLabel}</Text>
+          <Pressable onPress={() => setDrawerOpen(true)} style={styles.menuBtn}>
+            <Ionicons name="menu" size={28} color={colors.text} />
+          </Pressable>
+        </View>
         <Text style={styles.heroSub}>Folders · tags · dates · nested subtasks (desktop parity)</Text>
       </LinearGradient>
 
@@ -249,20 +269,7 @@ export default function TasksScreen() {
         style={styles.search}
       />
 
-      <View style={styles.chips}>
-        {filters.map((f) => (
-          <Pressable
-            key={f.key}
-            onPress={() => {
-              void Haptics.selectionAsync();
-              setFilter(f.key);
-            }}
-            style={[styles.chip, filter === f.key && styles.chipOn]}
-          >
-            <Text style={[styles.chipTxt, filter === f.key && styles.chipTxtOn]}>{f.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+
 
       <FlatList
         data={filtered}
@@ -440,6 +447,14 @@ export default function TasksScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <FolderDrawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        activeFilter={filter}
+        onSelectFilter={setFilter}
+        folders={folders}
+      />
     </View>
   );
 }
@@ -447,7 +462,9 @@ export default function TasksScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
+  heroHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
+  menuBtn: { padding: 4 },
   heroSub: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginTop: 4 },
   compose: { flexDirection: "row", gap: 10, paddingHorizontal: space.lg, marginBottom: 10 },
   input: {

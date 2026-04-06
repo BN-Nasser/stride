@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview } from "@stride/shared";
+import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
 
 export default function NotesScreen() {
@@ -26,13 +27,7 @@ export default function NotesScreen() {
   const [folderFilter, setFolderFilter] = useState<string | "all">("all");
   const [folderModal, setFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
-  /** Plain-text body: RTL mode (Arabic-style flow; English also starts from the right). */
-  const [bodyRtl, setBodyRtl] = useState(false);
   const selected = list.find((n) => n.id === active);
-
-  useEffect(() => {
-    setBodyRtl(false);
-  }, [active]);
 
   const filtered = useMemo(() => {
     let rows = list;
@@ -187,31 +182,9 @@ export default function NotesScreen() {
             placeholder="Title"
             placeholderTextColor={colors.mutedDark}
           />
-          <View style={styles.rtlRow}>
-            <Text style={styles.rtlLbl}>RTL</Text>
-            <Pressable
-              onPress={() => {
-                void Haptics.selectionAsync();
-                setBodyRtl((v) => !v);
-              }}
-              style={[styles.rtlChip, bodyRtl && styles.rtlChipOn]}
-            >
-              <Text style={styles.rtlChipTxt}>{bodyRtl ? "On" : "Off"}</Text>
-            </Pressable>
-            <Text style={styles.rtlHint} numberOfLines={2}>
-              Right-to-left body (like ChatGPT Arabic mode). Rich editor: use web/desktop.
-            </Text>
-          </View>
-          <TextInput
-            multiline
-            value={selected.body ?? ""}
-            onChangeText={(t) => updateNote(selected.id, { body: t, updatedAt: Date.now() })}
-            style={styles.body}
-            placeholder="Write freely…"
-            placeholderTextColor={colors.mutedDark}
-            textAlignVertical="top"
-            textAlign={bodyRtl ? "right" : "left"}
-            {...(Platform.OS === "ios" ? { writingDirection: bodyRtl ? "rtl" : "ltr" } : {})}
+          <NotesWebViewEditor
+            initialHtml={selected.body ?? ""}
+            onChange={(html) => updateNote(selected.id, { body: html, updatedAt: Date.now() })}
           />
           <View style={styles.footer}>
             <View style={styles.savedRow}>
@@ -342,40 +315,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: colors.white10,
     paddingVertical: 10,
-  },
-  rtlRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 8,
-  },
-  rtlLbl: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.muted },
-  rtlChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rtlChipOn: { borderColor: colors.accent, backgroundColor: "rgba(16,185,129,0.12)" },
-  rtlChipTxt: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.text },
-  rtlHint: {
-    flex: 1,
-    minWidth: 120,
-    fontFamily: fontFamily.regular,
-    fontSize: 11,
-    color: colors.muted,
-  },
-  body: {
-    flex: 1,
-    marginTop: 10,
-    fontFamily: fontFamily.regular,
-    fontSize: 16,
-    lineHeight: 24,
-    color: colors.text,
-    minHeight: 200,
   },
   footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 12, marginBottom: 24 },
   savedRow: { flex: 1, flexDirection: "row", alignItems: "center", marginRight: 12 },

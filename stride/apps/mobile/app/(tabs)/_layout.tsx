@@ -13,8 +13,8 @@ export default function TabLayout() {
       <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
       <Tabs.Screen name="habits" options={{ title: "Habits" }} />
       <Tabs.Screen name="notes" options={{ title: "Notes" }} />
-      <Tabs.Screen name="stats" options={{ title: "Stats" }} />
-      <Tabs.Screen name="explore" options={{ title: "Explore", headerShown: false }} />
+      <Tabs.Screen name="stats" options={{ title: "Stats", href: null }} />
+      <Tabs.Screen name="explore" options={{ title: "Explore", headerShown: false, href: null }} />
     </Tabs>
   );
 }

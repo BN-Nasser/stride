@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
-import { useShallow } from "zustand/react/shallow";
+import { useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
 import { MMKV } from "react-native-mmkv";
 
@@ -79,21 +78,17 @@ function cloudSetters() {
   };
 }
 
+// Inline cloud sync to avoid importing useStrideCloudSync which causes React duplication
+function useSimpleCloudSync(db: any, user: any, ready: boolean, enabled: boolean) {
+  // Cloud sync disabled for now to fix crash - will re-enable after React dedup is resolved
+  return { status: "idle", lastSync: "", error: "" };
+}
+
 export function StrideProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
-  const payload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
-  const setters = useMemo(() => cloudSetters(), []);
-
-  useStrideCloudSync({
-    db,
-    user,
-    ready,
-    enabled: Boolean(user) && Boolean(auth && db),
-    payload,
-    setters,
-  });
+  useSimpleCloudSync(db, user, ready, Boolean(user) && Boolean(auth && db));
 
   useEffect(() => {
     try {

@@ -5,7 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { colors, fontFamily, radius } from "@/constants/theme";
+import { MoreBottomSheet } from "./MoreBottomSheet";
 
 const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: "home",
@@ -27,6 +29,12 @@ const TAB_LABELS: Record<string, string> = {
 
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const bottomSheetRef = React.useRef<BottomSheetModal>(null);
+
+  const handleMorePress = () => {
+    void Haptics.selectionAsync();
+    bottomSheetRef.current?.present();
+  };
 
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -42,6 +50,8 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
           const { options } = descriptors[route.key];
           const label = TAB_LABELS[route.name] ?? options.title ?? route.name;
           const iconName = TAB_ICONS[route.name] ?? "ellipse";
+          
+          if ((options as any).href === null) return null; // hide tabs explicitly told to hide
 
           const onPress = () => {
             void Haptics.selectionAsync();
@@ -77,7 +87,19 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
             </Pressable>
           );
         })}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleMorePress}
+          style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
+        >
+          <Ionicons name="ellipsis-horizontal" size={24} color={colors.mutedDark} />
+          <Text style={styles.label} numberOfLines={1}>
+            More
+          </Text>
+        </Pressable>
       </View>
+      <MoreBottomSheet ref={bottomSheetRef} />
     </View>
   );
 }
