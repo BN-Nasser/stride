@@ -29,9 +29,9 @@ export function useAppState({
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
   const [settings, setSettings, sL] = useStorage("mlpv4_settings", {
     lang: "en",
-    theme: "midnight",
+    theme: "deep_navy",
     accent: "blue",
-    bgStyle: "circuit",
+    bgStyle: "premium",
     font: "system",
     iconMode: "specific",
     sideNavPosition: "left",
@@ -48,6 +48,7 @@ export function useAppState({
     notifyChannel: "notification",
     notifySound: "tick",
     pomodoroSound: "focus",
+    rightPanelOpen: false,
   });
   const [icons, setIcons, iL] = useStorage("mlpv5_icons", DEFAULT_ICONS);
   const [iconLibrary, setIconLibrary, ilL] = useStorage("mlpv6_icon_library", []);
@@ -142,7 +143,7 @@ export function useAppState({
   const [isNavEditMode, setIsNavEditMode] = useState(false);
   const navLongPressTimerRef = useRef(null);
   const [dayCenterTick, setDayCenterTick] = useState(0);
-  const [todayOpen, setTodayOpen] = useState({ timeline: true, habits: true, study: true });
+  const [todayOpen, setTodayOpen] = useState({ timeline: true, habits: true, study: true, courses: true, completed: false });
   const [expandedTodayTaskId, setExpandedTodayTaskId] = useState(null);
   const [dragTodayTaskId, setDragTodayTaskId] = useState(null);
   const [dragCourseId, setDragCourseId] = useState(null);
@@ -398,6 +399,9 @@ export function useAppState({
     name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),
   }));
   const visibleCoursesForFolder = COURSES.filter(c => {
+    if (taskBoardPreset?.key === "tag" && taskBoardPreset?.value) {
+      if (!(c.tags || []).includes(taskBoardPreset.value)) return false;
+    }
     if (c.folderId === null || c.folderId === "global") return false;
     if (!activeFolderScope) return true;
     if (activeFolderId === "today" && !c.locked) return true;
@@ -688,6 +692,13 @@ export function useAppState({
       return completedDay === todayFocusDate;
     })
     .sort((a, b) => (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0));
+
+  const safeOpenTasks = allOpenTasks || [];
+  const safeCourses = COURSES || [];
+  const allTagEntries = [
+    ...safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean)),
+    ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
+  ];
 
   const tasksWithSubtasks = (tasks || [])
     .filter(task => (task.subtasks || []).length > 0)

@@ -99,138 +99,105 @@ const T = {
 // THEMES
 // ═══════════════════════════════════════════════════════════════
 const THEMES = {
+  deep_navy: {
+    name: "Deep Navy", nameAr: "كحلي عميق",
+    bg: "#0A0E1A", surface: "#0F1524", card: "#151D30", hover: "#1C2640", border: "#252F45",
+    text: "#EEF2FF", muted: "#7B8DB0", accent: "#4F8EF7"
+  },
   midnight: {
-    name:"Midnight", nameAr:"منتصف الليل",
-    bg:"#080b14", card:"#0d1525", border:"#1a2235",
-    text:"#e2e8f0", muted:"#64748b", surface:"#0a0f1e",
-    headerBg:"linear-gradient(135deg,#0d1a2e,#080b14)",
-    navBg:"#080b14", preview:["#080b14","#0d1525","#1a2235"],
+    name: "Midnight", nameAr: "منتصف الليل",
+    bg: "#0D0F1C", surface: "#161929", card: "#1C1F33", hover: "#242842", border: "#2A2F4D",
+    text: "#E8EBF0", muted: "#8A95A8", accent: "#F97316"
   },
   obsidian: {
-    name:"Obsidian", nameAr:"أوبسيديان",
-    bg:"#1a1a1a", card:"#252525", border:"#333",
-    text:"#dcddde", muted:"#72767d", surface:"#1e1e1e",
-    headerBg:"linear-gradient(135deg,#1e1e1e,#1a1a1a)",
-    navBg:"#1a1a1a", preview:["#1a1a1a","#252525","#444"],
+    name: "Obsidian", nameAr: "أوبسيديان",
+    bg: "#0D0D0D", surface: "#1A1A1A", card: "#242424", hover: "#2D2D2D", border: "#353535",
+    text: "#F5F5F5", muted: "#A3A3A3", accent: "#6366F1"
   },
   nord: {
-    name:"Nord", nameAr:"نورد",
-    bg:"#2e3440", card:"#3b4252", border:"#434c5e",
-    text:"#eceff4", muted:"#9099a8", surface:"#2e3440",
-    headerBg:"linear-gradient(135deg,#3b4252,#2e3440)",
-    navBg:"#2e3440", preview:["#2e3440","#3b4252","#5e81ac"],
+    name: "Nord", nameAr: "نورد",
+    bg: "#1A1E2E", surface: "#222738", card: "#2A3042", hover: "#333A4D", border: "#3C4458",
+    text: "#ECEFF4", muted: "#81A1C1", accent: "#88C0D0"
   },
   aurora: {
-    name:"Aurora", nameAr:"أورورا",
-    bg:"#0d1117", card:"#161b22", border:"#30363d",
-    text:"#c9d1d9", muted:"#8b949e", surface:"#0d1117",
-    headerBg:"linear-gradient(135deg,#0d1117,#161b22)",
-    navBg:"#0d1117", preview:["#0d1117","#161b22","#388bfd"],
+    name: "Aurora", nameAr: "أورورا",
+    bg: "#0F1117", surface: "#1A1F2E", card: "#242B3D", hover: "#2D354D", border: "#363F58",
+    text: "#E0E6ED", muted: "#94A3B8", accent: "#3B82F6"
   },
   sunset: {
-    name:"Sunset", nameAr:"غروب",
-    bg:"#1a0a0a", card:"#2a1010", border:"#3d1a1a",
-    text:"#fde8e8", muted:"#a87070", surface:"#1f0d0d",
-    headerBg:"linear-gradient(135deg,#2a1010,#1a0a0a)",
-    navBg:"#1a0a0a", preview:["#1a0a0a","#2a1010","#ef4444"],
+    name: "Sunset", nameAr: "غروب",
+    bg: "#1A0F0F", surface: "#2A1515", card: "#331A1A", hover: "#3D1F1F", border: "#472424",
+    text: "#FDE8E8", muted: "#A87070", accent: "#EF4444"
   },
   forest: {
-    name:"Forest", nameAr:"غابة",
-    bg:"#0a1a0a", card:"#102010", border:"#1a3a1a",
-    text:"#e8fde8", muted:"#70a870", surface:"#0d1f0d",
-    headerBg:"linear-gradient(135deg,#102010,#0a1a0a)",
-    navBg:"#0a1a0a", preview:["#0a1a0a","#102010","#10b981"],
+    name: "Forest", nameAr: "غابة",
+    bg: "#0A1410", surface: "#111F18", card: "#182A21", hover: "#1F352A", border: "#264033",
+    text: "#E8FDE8", muted: "#70A870", accent: "#22C55E"
   },
   ocean: {
-    name:"Ocean", nameAr:"محيط",
-    bg:"#0a1020", card:"#0f1a30", border:"#1a2d50",
-    text:"#e8f0fe", muted:"#7090b8", surface:"#0c1428",
-    headerBg:"linear-gradient(135deg,#0f1a30,#0a1020)",
-    navBg:"#0a1020", preview:["#0a1020","#0f1a30","#3b82f6"],
-  },
-  light: {
-    name:"Light", nameAr:"فاتح",
-    bg:"#f5f5f5", card:"#ffffff", border:"#e0e0e0",
-    text:"#1a1a2e", muted:"#888", surface:"#fafafa",
-    headerBg:"linear-gradient(135deg,#ffffff,#f0f0f0)",
-    navBg:"#ffffff", preview:["#f5f5f5","#ffffff","#3b82f6"],
+    name: "Ocean", nameAr: "محيط",
+    bg: "#080F1A", surface: "#0F1C30", card: "#152540", hover: "#1C2E4F", border: "#22375F",
+    text: "#E8F0FE", muted: "#7090B8", accent: "#0EA5E9"
   },
   sky: {
-    name:"Sky", nameAr:"سماء",
-    bg:"#0f172a", card:"#1e3a8a", border:"#334155",
-    text:"#e2e8f0", muted:"#94a3b8", surface:"#0b1220",
-    headerBg:"linear-gradient(135deg,#1e3a8a,#0f172a)",
-    navBg:"#0f172a", preview:["#e5e7eb","#3b82f6","#1e3a8a"],
+    name: "Sky", nameAr: "سماء",
+    bg: "#EFF6FF", surface: "#F0F9FF", card: "#FFFFFF", hover: "#E0F2FE", border: "#BAE6FD",
+    text: "#0F172A", muted: "#64748B", accent: "#0284C7", isLight: true
+  },
+  light: {
+    name: "Light", nameAr: "فاتح",
+    bg: "#F8FAFC", surface: "#FFFFFF", card: "#FFFFFF", hover: "#F1F5F9", border: "#E2E8F0",
+    text: "#0F172A", muted: "#64748B", accent: "#6366F1", isLight: true
   },
   turquoise: {
-    name:"Turquoise", nameAr:"فيروزي",
-    bg:"#0b1020", card:"#0f2b33", border:"#1f4a52",
-    text:"#e6fffb", muted:"#8db9b5", surface:"#09151b",
-    headerBg:"linear-gradient(135deg,#0f2b33,#0b1020)",
-    navBg:"#0b1020", preview:["#22d3ee","#14b8a6","#0f2b33"],
+    name: "Turquoise", nameAr: "فيروزي",
+    bg: "#081918", surface: "#0D2626", card: "#133333", hover: "#184040", border: "#1D4D4D",
+    text: "#E6FFFB", muted: "#8DB9B5", accent: "#14B8A6"
   },
   teal: {
-    name:"Teal", nameAr:"تركواز",
-    bg:"#08161b", card:"#0f2a33", border:"#204651",
-    text:"#e6f7fb", muted:"#85a3ad", surface:"#0b1b22",
-    headerBg:"linear-gradient(135deg,#134e5e,#0b1b22)",
-    navBg:"#08161b", preview:["#67e8f9","#22d3ee","#0f2a33"],
+    name: "Teal", nameAr: "تركواز",
+    bg: "#081A1A", surface: "#0D2828", card: "#133535", hover: "#184242", border: "#1D4F4F",
+    text: "#E6F7FB", muted: "#85A3AD", accent: "#2DD4BF"
   },
   matcha: {
-    name:"Matcha", nameAr:"ماتشا",
-    bg:"#0e1a12", card:"#1d2d1f", border:"#3b4d35",
-    text:"#ecfdf5", muted:"#9cb59b", surface:"#132116",
-    headerBg:"linear-gradient(135deg,#3b4d35,#0e1a12)",
-    navBg:"#0e1a12", preview:["#c7d2b0","#a3b18a","#3b4d35"],
+    name: "Matcha", nameAr: "ماتشا",
+    bg: "#0F1A0F", surface: "#162416", card: "#1D321D", hover: "#244024", border: "#2B4D2B",
+    text: "#ECFDF5", muted: "#9CB59B", accent: "#84CC16"
   },
   sunshine: {
-    name:"Sunshine", nameAr:"شمس",
-    bg:"#1a1408", card:"#2a2010", border:"#4a3b1f",
-    text:"#fff8e1", muted:"#c7b58a", surface:"#21190c",
-    headerBg:"linear-gradient(135deg,#f59e0b,#1a1408)",
-    navBg:"#1a1408", preview:["#fcd34d","#f59e0b","#2a2010"],
+    name: "Sunshine", nameAr: "شمس",
+    bg: "#1A1500", surface: "#261E00", card: "#332700", hover: "#403100", border: "#4D3B00",
+    text: "#FFF8E1", muted: "#C7B58A", accent: "#EAB308"
   },
   peach: {
-    name:"Peach", nameAr:"خوخي",
-    bg:"#1b0f12", card:"#2b171d", border:"#4a2a32",
-    text:"#fff1f2", muted:"#c8a2aa", surface:"#221218",
-    headerBg:"linear-gradient(135deg,#fb7185,#1b0f12)",
-    navBg:"#1b0f12", preview:["#fda4af","#fb7185","#2b171d"],
+    name: "Peach", nameAr: "خوخي",
+    bg: "#1A0F0D", surface: "#261815", card: "#331E1B", hover: "#402521", border: "#4D2C27",
+    text: "#FFF1F2", muted: "#C8A2AA", accent: "#FB923C"
   },
   lilac: {
-    name:"Lilac", nameAr:"ليلكي",
-    bg:"#120f1f", card:"#201a35", border:"#3a2f55",
-    text:"#f5f3ff", muted:"#b4a7d6", surface:"#171328",
-    headerBg:"linear-gradient(135deg,#a78bfa,#171328)",
-    navBg:"#120f1f", preview:["#c4b5fd","#a78bfa","#201a35"],
+    name: "Lilac", nameAr: "ليلكي",
+    bg: "#130F1A", surface: "#1E1528", card: "#281D35", hover: "#322542", border: "#3C2C4F",
+    text: "#F5F3FF", muted: "#B4A7D6", accent: "#A855F7"
   },
   ebony: {
-    name:"Ebony", nameAr:"إيبوني",
-    bg:"#111111", card:"#1b1b1b", border:"#2d2d2d",
-    text:"#f5f5f5", muted:"#a3a3a3", surface:"#161616",
-    headerBg:"linear-gradient(135deg,#2d2d2d,#111111)",
-    navBg:"#111111", preview:["#c4a484","#8d6e63","#1b1b1b"],
+    name: "Ebony", nameAr: "إيبوني",
+    bg: "#100D08", surface: "#1A1610", card: "#241F16", hover: "#2D271C", border: "#373022",
+    text: "#F5F5F5", muted: "#A3A3A3", accent: "#D97706"
   },
   navy: {
-    name:"Navy", nameAr:"كحلي",
-    bg:"#0a0f1f", card:"#16213e", border:"#253b66",
-    text:"#e2e8f0", muted:"#94a3b8", surface:"#0f162c",
-    headerBg:"linear-gradient(135deg,#16213e,#0a0f1f)",
-    navBg:"#0a0f1f", preview:["#0f172a","#1e3a8a","#16213e"],
+    name: "Navy", nameAr: "كحلي",
+    bg: "#080E1A", surface: "#0D1629", card: "#131D38", hover: "#182447", border: "#1D2C56",
+    text: "#E2E8F0", muted: "#94A3B8", accent: "#3B82F6"
   },
   graphite: {
-    name:"Graphite", nameAr:"جرافيت",
-    bg:"#121417", card:"#1f242b", border:"#343b45",
-    text:"#e5e7eb", muted:"#9ca3af", surface:"#171b21",
-    headerBg:"linear-gradient(135deg,#1f242b,#121417)",
-    navBg:"#121417", preview:["#374151","#6b7280","#1f242b"],
+    name: "Graphite", nameAr: "جرافيت",
+    bg: "#111111", surface: "#1C1C1C", card: "#262626", hover: "#303030", border: "#3A3A3A",
+    text: "#E5E7EB", muted: "#9CA3AF", accent: "#94A3B8"
   },
-  carbon: {
-    name:"Dark", nameAr:"غامق",
-    bg:"#0b0d10", card:"#151922", border:"#2a3040",
-    text:"#f3f4f6", muted:"#9ca3af", surface:"#11141a",
-    headerBg:"linear-gradient(135deg,#151922,#0b0d10)",
-    navBg:"#0b0d10", preview:["#111827","#374151","#151922"],
+  dark: {
+    name: "Dark", nameAr: "غامق",
+    bg: "#0A0A0A", surface: "#141414", card: "#1E1E1E", hover: "#282828", border: "#323232",
+    text: "#F3F4F6", muted: "#9CA3AF", accent: "#6B7280"
   },
 };
 
@@ -282,6 +249,7 @@ const BG_STYLES = [
   {id:"photo_frozen", label:"Frozen", labelAr:"متجمد"},
   {id:"photo_meadow", label:"Meadow", labelAr:"مرج"},
   {id:"photo_silence", label:"Silence", labelAr:"هدوء"},
+  {id:"premium", label:"Premium", labelAr:"بريميوم"},
 ];
 
 // ═══════════════════════════════════════════════════════════════

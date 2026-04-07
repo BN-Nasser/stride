@@ -102,23 +102,23 @@ function normalizePastedHtmlForRtlGemini(root) {
 }
 
 export default function EditorArea({
-  activeNote, localContent, isRecording, recordingTime, showRecordingMenu, 
+  activeNote, localContent, isRecording, recordingTime, showRecordingMenu,
   setShowRecordingMenu, folders, active, editorRef,
   isAr, bg, accent, ROOT_NOTES_FOLDER_ID,
-  patchNote, stopRecording, startRecording, exportToPDF, exportToWord, 
+  patchNote, stopRecording, startRecording, exportToPDF, exportToWord,
   deleteAttachment, handleEditorChange, updateStore
 }) {
 
-const PROFESSIONAL_COLORS = [
-  "#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff",
-  "#980000", "#ff0000", "#ff9900", "#ffff00", "#00ff00", "#00ffff", "#4a86e8", "#0000ff", "#9900ff", "#ff00ff",
-  "#e6b8af", "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3", "#d0e0e3", "#c9daf8", "#cfe2f3", "#d9d2e9", "#ead1dc",
-  "#dd7e6b", "#ea9999", "#f9cb9c", "#ffe599", "#b6d7a8", "#a2c4c9", "#a4c2f4", "#9fc5e8", "#b4a7d6", "#d5a6bd",
-  "#cc4125", "#e06666", "#f6b26b", "#ffd966", "#93c47d", "#76a5af", "#6d9eeb", "#6fa8dc", "#8e7cc3", "#c27ba0",
-  "#a61c00", "#cc0000", "#e69138", "#f1c232", "#6aa84f", "#45818e", "#3c78d8", "#3d85c6", "#674ea7", "#a64d79",
-  "#85200c", "#990000", "#b45f06", "#bf9000", "#38761d", "#134f5c", "#1155cc", "#0b5394", "#351c75", "#741b47",
-  "#5b0f00", "#660000", "#783f04", "#7f6000", "#274e13", "#0c343d", "#1c4587", "#073763", "#20124d", "#4c1130"
-];
+  const PROFESSIONAL_COLORS = [
+    "#000000", "#434343", "#666666", "#999999", "#b7b7b7", "#cccccc", "#d9d9d9", "#efefef", "#f3f3f3", "#ffffff",
+    "#980000", "#ff0000", "#ff9900", "#ffff00", "#00ff00", "#00ffff", "#4a86e8", "#0000ff", "#9900ff", "#ff00ff",
+    "#e6b8af", "#f4cccc", "#fce5cd", "#fff2cc", "#d9ead3", "#d0e0e3", "#c9daf8", "#cfe2f3", "#d9d2e9", "#ead1dc",
+    "#dd7e6b", "#ea9999", "#f9cb9c", "#ffe599", "#b6d7a8", "#a2c4c9", "#a4c2f4", "#9fc5e8", "#b4a7d6", "#d5a6bd",
+    "#cc4125", "#e06666", "#f6b26b", "#ffd966", "#93c47d", "#76a5af", "#6d9eeb", "#6fa8dc", "#8e7cc3", "#c27ba0",
+    "#a61c00", "#cc0000", "#e69138", "#f1c232", "#6aa84f", "#45818e", "#3c78d8", "#3d85c6", "#674ea7", "#a64d79",
+    "#85200c", "#990000", "#b45f06", "#bf9000", "#38761d", "#134f5c", "#1155cc", "#0b5394", "#351c75", "#741b47",
+    "#5b0f00", "#660000", "#783f04", "#7f6000", "#274e13", "#0c343d", "#1c4587", "#073763", "#20124d", "#4c1130"
+  ];
 
   // --- IMAGE & METADATA HANDLERS ---
   const handleImageInsert = (blob) => {
@@ -176,7 +176,7 @@ const PROFESSIONAL_COLORS = [
         'table-enter': {
           key: 'Enter',
           format: ['table-cell'],
-          handler: function(range, context) {
+          handler: function (range, context) {
             this.quill.insertText(range.index, '\n', 'user');
             this.quill.setSelection(range.index + 1, 'silent');
             return false;
@@ -186,7 +186,7 @@ const PROFESSIONAL_COLORS = [
           key: 'Enter',
           collapsed: true,
           format: { list: 'unchecked' },
-          handler: function(range) {
+          handler: function (range) {
             const [line, offset] = this.quill.getLine(range.index);
             const formats = { ...line.formats(), list: 'unchecked' };
             const delta = new Delta().retain(range.index).insert('\n', formats)
@@ -201,7 +201,7 @@ const PROFESSIONAL_COLORS = [
           key: 'Enter',
           collapsed: true,
           format: { list: 'checked' },
-          handler: function(range) {
+          handler: function (range) {
             const [line, offset] = this.quill.getLine(range.index);
             const formats = { ...line.formats(), list: 'unchecked' };
             const delta = new Delta().retain(range.index).insert('\n', formats)
@@ -218,7 +218,7 @@ const PROFESSIONAL_COLORS = [
           offset: 0,
           empty: true,
           format: { list: 'unchecked' },
-          handler: function(range) {
+          handler: function (range) {
             const [line] = this.quill.getLine(range.index);
             const idx = this.quill.getIndex(line);
             this.quill.formatLine(range.index, 1, { list: false, 'list-style': false }, 'user');
@@ -235,7 +235,7 @@ const PROFESSIONAL_COLORS = [
           offset: 0,
           empty: true,
           format: { list: 'checked' },
-          handler: function(range) {
+          handler: function (range) {
             const [line] = this.quill.getLine(range.index);
             const idx = this.quill.getIndex(line);
             this.quill.formatLine(range.index, 1, { list: false, 'list-style': false }, 'user');
@@ -398,93 +398,85 @@ const PROFESSIONAL_COLORS = [
     }, "user");
   }, [isAr]);
 
-  const applyAlign = useCallback((val) => {
-    if (!editorRef.current) return;
-    const quill = editorRef.current.getEditor();
-
-    const applyToEachLine = (lines, formats) => {
-      lines.forEach((line) => {
-        const idx = quill.getIndex(line);
-        quill.formatLine(idx, 1, formats, "user");
-      });
-    };
-
-    // Whole-note paragraph alignment (Word / Gemini): one click applies to entire note.
-    const docLen = Math.max(1, quill.getLength() - 1);
-    const allLines = quill.getLines(0, docLen);
-    if (!allLines.length) {
-      setAlignMenuOpen(false);
-      return;
-    }
-
-    // Selector for ALL block-level elements inside the Quill editor
+  // Helper to apply the Gemini-style manual DOM alignment that the user liked
+  const applyManualDOMAlignment = useCallback((val, quillInstance = null) => {
+    const quill = quillInstance || editorRef.current?.getEditor();
+    if (!quill) return;
+    const editor = quill.root;
     const ALL_BLOCKS = "p, h1, h2, h3, h4, h5, h6, blockquote, li[data-list]";
 
-    if (val === "right") {
-      applyToEachLine(allLines, { align: "right", direction: "rtl" });
-      // Force full RTL on every block so headings + list markers all flip right (Gemini-style)
-      requestAnimationFrame(() => {
-        const editor = quill.root;
-        editor.querySelectorAll(ALL_BLOCKS).forEach((el) => {
-          el.classList.add("ql-direction-rtl");
-          el.classList.add("ql-align-right");
+    requestAnimationFrame(() => {
+      editor.querySelectorAll(ALL_BLOCKS).forEach((el) => {
+        if (val === "right") {
+          el.classList.add("ql-direction-rtl", "ql-align-right");
           el.style.direction = "rtl";
           el.style.textAlign = "right";
           el.style.unicodeBidi = "embed";
-        });
-        // Also flip ol/ul containers so inset-inline-start works correctly
-        editor.querySelectorAll("ol, ul").forEach((list) => {
-          list.style.direction = "rtl";
-        });
-      });
-    } else if (val === "left") {
-      applyToEachLine(allLines, { align: false, direction: "ltr" });
-      requestAnimationFrame(() => {
-        const editor = quill.root;
-        editor.querySelectorAll(ALL_BLOCKS).forEach((el) => {
-          el.classList.remove("ql-direction-rtl");
-          el.classList.remove("ql-align-right", "ql-align-center", "ql-align-justify");
+        } else if (val === "left") {
+          el.classList.remove("ql-direction-rtl", "ql-align-right", "ql-align-center", "ql-align-justify");
           el.style.direction = "ltr";
           el.style.textAlign = "left";
           el.style.unicodeBidi = "";
-        });
-        editor.querySelectorAll("ol, ul").forEach((list) => {
-          list.style.direction = "ltr";
-        });
-      });
-    } else if (val === "center") {
-      applyToEachLine(allLines, { align: "center", direction: false });
-      requestAnimationFrame(() => {
-        const editor = quill.root;
-        editor.querySelectorAll(ALL_BLOCKS).forEach((el) => {
+        } else if (val === "center") {
           el.classList.remove("ql-direction-rtl", "ql-align-right", "ql-align-justify");
           el.classList.add("ql-align-center");
           el.style.direction = "";
           el.style.textAlign = "center";
           el.style.unicodeBidi = "";
-        });
-        editor.querySelectorAll("ol, ul").forEach((list) => {
-          list.style.direction = "";
-        });
-      });
-    } else if (val === "justify") {
-      applyToEachLine(allLines, { align: "justify", direction: false });
-      requestAnimationFrame(() => {
-        const editor = quill.root;
-        editor.querySelectorAll(ALL_BLOCKS).forEach((el) => {
+        } else if (val === "justify") {
           el.classList.remove("ql-direction-rtl", "ql-align-right", "ql-align-center");
           el.classList.add("ql-align-justify");
           el.style.direction = "";
           el.style.textAlign = "justify";
           el.style.unicodeBidi = "";
-        });
-        editor.querySelectorAll("ol, ul").forEach((list) => {
-          list.style.direction = "";
-        });
+        }
       });
-    }
-    setAlignMenuOpen(false);
+      // Flip list containers
+      editor.querySelectorAll("ol, ul").forEach((list) => {
+        list.style.direction = (val === "right") ? "rtl" : (val === "left" ? "ltr" : "");
+      });
+    });
   }, []);
+
+  const applyAlign = useCallback((val) => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const docLen = Math.max(1, quill.getLength() - 1);
+    const allLines = quill.getLines(0, docLen);
+
+    // Apply native formats for Delta persistence
+    const formats = val === "right" ? { align: "right", direction: "rtl" } :
+                   val === "center" ? { align: "center", direction: false } :
+                   val === "justify" ? { align: "justify", direction: false } :
+                   { align: false, direction: "ltr" };
+    
+    allLines.forEach((line) => {
+      const idx = quill.getIndex(line);
+      quill.formatLine(idx, 1, formats, "user");
+    });
+
+    // Apply the visual "Gemini-style" manual DOM fix
+    applyManualDOMAlignment(val, quill);
+    
+    // Save preference and HTML
+    if (activeNote) {
+      patchNote(activeNote.id, { noteAlign: val });
+      setTimeout(() => {
+        handleEditorChange(quill.root.innerHTML);
+      }, 50);
+    }
+
+    setAlignMenuOpen(false);
+  }, [activeNote, patchNote, handleEditorChange, applyManualDOMAlignment]);
+
+  // AUTO-RESTORE: Ensure alignment stays when switching notes
+  useEffect(() => {
+    if (!editorRef.current || !activeNote?.id) return;
+    const timer = setTimeout(() => {
+      applyManualDOMAlignment(activeNote.noteAlign || "left");
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [activeNote?.id, activeNote?.noteAlign, applyManualDOMAlignment]);
 
   const applyToolbarFont = useCallback((value) => {
     if (!editorRef.current || !value) return;
@@ -559,7 +551,7 @@ const PROFESSIONAL_COLORS = [
         idx += 1;
         q.setSelection(idx, 'silent');
       }
-    })().catch(() => {});
+    })().catch(() => { });
   }, []);
 
   // --- SMART BIDI AUTO-DETECTION ---
@@ -712,7 +704,7 @@ const PROFESSIONAL_COLORS = [
   useEffect(() => {
     if (!editorRef.current) return;
     const quill = editorRef.current.getEditor();
-    
+
     // --- SELECTION CHANGE LISTENER (DISCOVER TOOLS) ---
     const checkSelection = (range) => {
       if (!range) {
@@ -723,7 +715,7 @@ const PROFESSIONAL_COLORS = [
       if (line && line.domNode) {
         const cell = line.domNode.closest('td, th');
         const container = line.domNode.closest('.ql-table-container');
-        
+
         if (container && cell) {
           const scrollContainer = scrollRef.current;
           const containerRect = container.getBoundingClientRect();
@@ -762,16 +754,16 @@ const PROFESSIONAL_COLORS = [
 
       const clipboardData = e.clipboardData || window.clipboardData;
       const pastedText = clipboardData.getData('text');
-      
+
       if (!pastedText || pastedText.trim().length < 2) return;
 
       // --- ADVANCED SMART PASTE LOGIC (v2.6 REDUX) ---
       // Use a universal regex for any space-like character (Unicode + Tabs)
       const universalSeparator = /[\s\t\n\u00A0\u1680​\u180e\u2000-\u200a\u202f\u205f\u3000\ufeff]+/;
-      
+
       // 1. Initial split by structural delimiters (Tabs, Double Spaces, Newlines)
       let parts = pastedText.split(/\t|\r?\n| {2,}/).map(p => p.trim()).filter(p => p !== "");
-      
+
       // 2. Aggressive split for Arabic headers and single spaces
       if (parts.length <= 1) {
         const words = pastedText.trim().split(universalSeparator).filter(w => w.length > 0);
@@ -878,7 +870,7 @@ const PROFESSIONAL_COLORS = [
     if (resizing) {
       const deltaX = e.clientX - resizing.startX;
       const deltaY = e.clientY - (resizing.startY || 0);
-      
+
       if (resizing.type === 'col') {
         const newWidth = Math.max(40, resizing.startWidth + deltaX);
         resizing.node.style.width = newWidth + 'px';
@@ -1003,7 +995,7 @@ const PROFESSIONAL_COLORS = [
     const table = quill.getModule('table');
     if (!table) return;
 
-    switch(type) {
+    switch (type) {
       case 'insert-row-above': table.insertRowAbove(); break;
       case 'insert-row-below': table.insertRowBelow(); break;
       case 'insert-col-left': table.insertColumnLeft(); break;
@@ -1011,8 +1003,8 @@ const PROFESSIONAL_COLORS = [
       case 'delete-row': table.deleteRow(); break;
       case 'delete-col': table.deleteColumn(); break;
       case 'delete-table': table.deleteTable(); break;
-      case 'set-bg': 
-        quill.format('cell-background', arguments[1]); 
+      case 'set-bg':
+        quill.format('cell-background', arguments[1]);
         break;
       case 'set-border-color':
         quill.format('cell-border-color', arguments[1]);
@@ -1152,15 +1144,15 @@ const PROFESSIONAL_COLORS = [
       <div style={{ padding: "10px 20px", borderBottom: `1px solid ${bg.border}33`, background: "rgba(255,255,255,0.01)", flexShrink: 0 }}>
         {/* Row 1: Title + Main Actions */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-          <div 
+          <div
             style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}
           >
             <FolderIcon color={activeNote.folderId === ROOT_NOTES_FOLDER_ID ? "#3b82f6" : folders.find(f => f.id === activeNote.folderId)?.color} size={24} />
           </div>
-          <input 
-            value={activeNote.title} 
-            onChange={e => patchNote(activeNote.id, { title: e.target.value })} 
-            style={{ flex: 1, background: "transparent", border: "none", fontSize: 20, fontWeight: 800, color: bg.text, outline: "none", minWidth: 0 }} 
+          <input
+            value={activeNote.title}
+            onChange={e => patchNote(activeNote.id, { title: e.target.value })}
+            style={{ flex: 1, background: "transparent", border: "none", fontSize: 20, fontWeight: 800, color: bg.text, outline: "none", minWidth: 0 }}
           />
         </div>
 
@@ -1168,11 +1160,11 @@ const PROFESSIONAL_COLORS = [
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {/* Record */}
           <div style={{ position: "relative" }}>
-            <button 
-              onClick={() => isRecording ? stopRecording() : setShowRecordingMenu(!showRecordingMenu)} 
-              style={{ 
-                background: isRecording ? "linear-gradient(135deg, #ef4444, #dc2626)" : "linear-gradient(135deg, #f59e0b, #f97316)", 
-                border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, 
+            <button
+              onClick={() => isRecording ? stopRecording() : setShowRecordingMenu(!showRecordingMenu)}
+              style={{
+                background: isRecording ? "linear-gradient(135deg, #ef4444, #dc2626)" : "linear-gradient(135deg, #f59e0b, #f97316)",
+                border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700,
                 fontSize: 12, cursor: "pointer", display: "flex", gap: 7, alignItems: "center",
                 boxShadow: isRecording ? "0 2px 10px rgba(239,68,68,0.4)" : "0 2px 10px rgba(245,158,11,0.3)",
                 animation: isRecording ? "pulse-recording 1.5s infinite" : "none", transition: "all 0.2s"
@@ -1202,10 +1194,10 @@ const PROFESSIONAL_COLORS = [
 
           <div style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
 
-          <button 
-            onClick={exportToPDF} 
-            style={{ 
-              background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: 10, 
+          <button
+            onClick={exportToPDF}
+            style={{
+              background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: 10,
               padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
               display: "flex", alignItems: "center", gap: 5,
               boxShadow: "0 2px 10px rgba(16,185,129,0.3)", transition: "all 0.2s"
@@ -1216,10 +1208,10 @@ const PROFESSIONAL_COLORS = [
             <LucideIcon name="file-text" size={14} color="#fff" /> PDF
           </button>
 
-          <button 
-            onClick={exportToWord} 
-            style={{ 
-              background: "linear-gradient(135deg, #2563eb, #1d4ed8)", border: "none", borderRadius: 10, 
+          <button
+            onClick={exportToWord}
+            style={{
+              background: "linear-gradient(135deg, #2563eb, #1d4ed8)", border: "none", borderRadius: 10,
               padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
               display: "flex", alignItems: "center", gap: 5,
               boxShadow: "0 2px 10px rgba(37,99,235,0.3)", transition: "all 0.2s"
@@ -1231,9 +1223,9 @@ const PROFESSIONAL_COLORS = [
           </button>
 
           <div style={{ position: "relative" }}>
-            <button 
-              onClick={() => setShowGridPicker(!showGridPicker)} 
-              style={{ 
+            <button
+              onClick={() => setShowGridPicker(!showGridPicker)}
+              style={{
                 background: "linear-gradient(135deg, #3b82f6, #2563eb)",
                 border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer",
                 display: "flex", alignItems: "center", gap: 7,
@@ -1263,7 +1255,7 @@ const PROFESSIONAL_COLORS = [
                       const col = c + 1;
                       const active = row <= hoverGrid.r && col <= hoverGrid.c;
                       return (
-                        <div 
+                        <div
                           key={`${row}-${col}`}
                           onMouseEnter={() => setHoverGrid({ r: row, c: col })}
                           onClick={() => {
@@ -1302,9 +1294,9 @@ const PROFESSIONAL_COLORS = [
 
 
 
-          <button 
-            onClick={() => setDrawingActive(!drawingActive)} 
-            style={{ 
+          <button
+            onClick={() => setDrawingActive(!drawingActive)}
+            style={{
               background: drawingActive ? "linear-gradient(135deg, #8b5cf6, #7c3aed)" : "linear-gradient(135deg, #6366f1, #4f46e5)",
               border: "none", borderRadius: 10, padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
               display: "flex", alignItems: "center", gap: 7,
@@ -1319,8 +1311,8 @@ const PROFESSIONAL_COLORS = [
           </button>
 
           {(activeNote.attachments || []).length > 0 && (
-            <span style={{ 
-              fontSize: 11, color: "#f59e0b", background: "rgba(245,158,11,0.12)", 
+            <span style={{
+              fontSize: 11, color: "#f59e0b", background: "rgba(245,158,11,0.12)",
               borderRadius: 20, padding: "5px 12px", fontWeight: 700, marginLeft: "auto",
               display: "flex", alignItems: "center", gap: 6
             }}>
@@ -1333,7 +1325,7 @@ const PROFESSIONAL_COLORS = [
 
       {/* --- RECORDING IN PROGRESS BANNER --- */}
       {isRecording && (
-        <div style={{ 
+        <div style={{
           padding: "10px 20px", display: "flex", alignItems: "center", gap: 12,
           background: "linear-gradient(90deg, rgba(239,68,68,0.15), rgba(239,68,68,0.05))",
           borderBottom: `1px solid rgba(239,68,68,0.2)`, flexShrink: 0
@@ -1349,8 +1341,8 @@ const PROFESSIONAL_COLORS = [
       )}
 
       {/* --- EDITOR AREA --- */}
-      <div 
-        className="notes-editor-wrap" 
+      <div
+        className="notes-editor-wrap"
         onMouseMove={handleEditorMouseMove}
         onMouseUp={handleEditorMouseUp}
         onMouseDown={handleEditorMouseDown}
@@ -1358,10 +1350,10 @@ const PROFESSIONAL_COLORS = [
       >
         {/* Single scrollable container for both editor and images */}
         <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", position: "relative" }}>
-          
+
           {/* FLOATING IMAGES LAYER */}
           {(activeNote.images || []).map(img => (
-            <ResizableImage 
+            <ResizableImage
               key={img.id}
               img={img}
               onUpdate={(updates) => {
@@ -1381,7 +1373,7 @@ const PROFESSIONAL_COLORS = [
 
           {/* WHOLE TABLE RESIZE CORNER (Kept for utility but visually subtle) */}
           {tableContext.visible && (
-            <div 
+            <div
               className="royal-table-resizer"
               onMouseDown={startTotalResize}
               style={{
@@ -1394,11 +1386,11 @@ const PROFESSIONAL_COLORS = [
 
           {/* TABLE DRAG HANDLE (GLOBAL MOVER) */}
           {tableContext.container && (
-            <div 
+            <div
               title={isAr ? "اسحب لتحريك الجدول" : "Drag to move table"}
               onMouseDown={startTableMove}
               style={{
-                position: "absolute", 
+                position: "absolute",
                 left: tableContext.fullRect.left - 42,
                 top: tableContext.fullRect.top,
                 width: 32, height: 32, borderRadius: 8, background: "#334155",
@@ -1722,10 +1714,10 @@ const PROFESSIONAL_COLORS = [
 
             {/* PROFESSIONAL TABLE QUICK TOOLS (Top Toolbar Integration) */}
             {tableContext.visible && (
-              <div 
+              <div
                 className="table-quick-tools"
-                style={{ 
-                  display: "flex", alignItems: "center", gap: 8, padding: "0 12px", 
+                style={{
+                  display: "flex", alignItems: "center", gap: 8, padding: "0 12px",
                   background: "rgba(59,130,246,0.1)", borderRadius: 10, border: "1px solid rgba(59,130,246,0.2)",
                   animation: "slideInRight 0.3s ease-out"
                 }}
@@ -1733,16 +1725,16 @@ const PROFESSIONAL_COLORS = [
                 <div style={{ fontSize: 11, fontWeight: 800, color: "#3b82f6", marginRight: 4 }}>TABLE:</div>
                 <button onClick={() => tableOp('insert-row-below')} title={isAr ? "إضافة صف" : "Add Row"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#e2e8f0", display: "flex", alignItems: "center", gap: 4, fontWeight: 700 }}><LucideIcon name="plus" size={14} />{isAr ? "صف" : "Row"}</button>
                 <button onClick={() => tableOp('insert-col-right')} title={isAr ? "إضافة عمود" : "Add Col"} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "#e2e8f0", display: "flex", alignItems: "center", gap: 4, fontWeight: 700 }}><LucideIcon name="plus" size={14} />{isAr ? "عمود" : "Col"}</button>
-                
+
                 <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
-                
+
                 {/* Background Palette */}
                 <div style={{ display: "flex", gap: 3 }}>
                   {WORD_PALETTE.slice(0, 5).map(p => (
-                    <button 
-                      key={p.color} 
-                      onClick={() => tableOp('set-bg', p.color)} 
-                      style={{ width: 18, height: 18, borderRadius: 4, background: p.color === 'transparent' ? '#334155' : p.color, border: "none", cursor: "pointer" }} 
+                    <button
+                      key={p.color}
+                      onClick={() => tableOp('set-bg', p.color)}
+                      style={{ width: 18, height: 18, borderRadius: 4, background: p.color === 'transparent' ? '#334155' : p.color, border: "none", cursor: "pointer" }}
                     />
                   ))}
                 </div>
@@ -1750,11 +1742,11 @@ const PROFESSIONAL_COLORS = [
                 <div style={{ width: 1, height: 20, background: "rgba(255,255,255,0.1)" }} />
 
                 {/* THE SMART HEADER FIXER */}
-                <button 
+                <button
                   onClick={() => tableOp('distribute-headers')}
                   title={isAr ? "توزيع النص على الأعمدة" : "Distribute Text to Columns"}
-                  style={{ 
-                    background: "rgba(251,191,36,0.2)", border: "1px solid #fbbf24", color: "#fbbf24", 
+                  style={{
+                    background: "rgba(251,191,36,0.2)", border: "1px solid #fbbf24", color: "#fbbf24",
                     borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer"
                   }}
                 >
@@ -1768,27 +1760,27 @@ const PROFESSIONAL_COLORS = [
             )}
           </div>
 
-          <ReactQuill 
-            theme="snow" 
+          <ReactQuill
+            theme="snow"
             ref={editorRef}
             key={activeNote.id}
-            value={localContent || ""} 
+            value={localContent || ""}
             useSemanticHTML={false}
             onChange={handleEditorChange}
             placeholder={isAr ? "ابدأ الكتابة هنا..." : "Start writing here..."}
             id="notes-quill-editor"
             formats={editorFormats}
             modules={editorModules}
-            style={{ 
+            style={{
               minHeight: "600px",
-              background: "transparent", 
+              background: "transparent",
               color: bg.text,
               fontSize: 16,
               pointerEvents: "auto",
               cursor: "text"
             }}
           />
-          
+
           {activeNote?.images?.map(img => (
             <ResizableImage
               key={img.id}
@@ -1833,8 +1825,8 @@ const PROFESSIONAL_COLORS = [
 
       {/* --- ATTACHMENTS PANEL --- */}
       {(activeNote.attachments || []).length > 0 && (
-        <div style={{ 
-          borderTop: `1px solid ${bg.border}33`, padding: "12px 20px", flexShrink: 0, 
+        <div style={{
+          borderTop: `1px solid ${bg.border}33`, padding: "12px 20px", flexShrink: 0,
           maxHeight: 180, overflowY: "auto",
           background: "rgba(0,0,0,0.08)"
         }}>
@@ -1843,14 +1835,14 @@ const PROFESSIONAL_COLORS = [
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {(activeNote.attachments || []).map(att => (
-              <div key={att.id} style={{ 
-                display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", 
-                borderRadius: 10, background: "rgba(255,255,255,0.04)", 
+              <div key={att.id} style={{
+                display: "flex", alignItems: "center", gap: 10, padding: "8px 12px",
+                borderRadius: 10, background: "rgba(255,255,255,0.04)",
                 border: `1px solid ${bg.border}33`,
                 transition: "all 0.2s"
               }}
-              onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.08)"}
-              onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
+                onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.08)"}
+                onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
               >
                 <div style={{ width: 34, height: 34, borderRadius: 8, background: "rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <LucideIcon name="mic" size={18} color={accent} />
@@ -1867,10 +1859,10 @@ const PROFESSIONAL_COLORS = [
                     <source src={att.data} />
                   </audio>
                 )}
-                <button 
-                  onClick={() => deleteAttachment(att.id)} 
-                  style={{ 
-                    background: "transparent", border: "none", color: "#f87171", 
+                <button
+                  onClick={() => deleteAttachment(att.id)}
+                  style={{
+                    background: "transparent", border: "none", color: "#f87171",
                     cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 4
                   }}
                 >

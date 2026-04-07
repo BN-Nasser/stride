@@ -12,11 +12,12 @@ import {
   Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone } from "@stride/shared";
 import type { CourseDefinition, CourseSession } from "@stride/shared";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
+import IconPickerSheet from "@/components/common/IconPickerSheet";
 
 function sessionTree(sess: CourseSession) {
   return normalizeSubtasks((sess.subtasks ?? sess.subs ?? []) as unknown[]);
@@ -25,6 +26,10 @@ function sessionTree(sess: CourseSession) {
 export default function CoursesScreen() {
   const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, deleteCourse, addSession } =
     useCourseStore();
+  const [editing, setEditing] = useState<CourseDefinition | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editColor, setEditColor] = useState<string>(colors.primary);
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [newCourseName, setNewCourseName] = useState("");
   const [newSubByKey, setNewSubByKey] = useState<Record<string, string>>({});
@@ -81,9 +86,17 @@ export default function CoursesScreen() {
     const curIdx = Math.min(progress[c.id] ?? 0, Math.max(0, c.sessions.length - 1));
     return (
       <View style={styles.card}>
-        <Pressable onPress={() => toggleExp(c.id)} style={styles.cardHead}>
+        <Pressable
+          onPress={() => toggleExp(c.id)}
+          onLongPress={() => {
+            setEditing(c);
+            setEditName(c.name || "");
+            setEditColor(c.color || colors.primary);
+          }}
+          style={styles.cardHead}
+        >
           <LinearGradient colors={[c.color || "#8b5cf6", "#4f46e5"]} style={styles.courseIcon}>
-            <Ionicons name="school" size={18} color="#fff" />
+            <LucideIcon name={c.iconKey || "graduation-cap"} size={18} color="#fff" />
           </LinearGradient>
           <View style={styles.cardTitle}>
             <Text style={styles.courseName}>{c.name}</Text>
@@ -92,7 +105,7 @@ export default function CoursesScreen() {
               {c.done ? " · completed" : ""}
             </Text>
           </View>
-          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
+          <LucideIcon name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
         </Pressable>
         {open && (
           <View style={styles.body}>
@@ -116,11 +129,7 @@ export default function CoursesScreen() {
                         }}
                         style={[styles.subRow, { paddingLeft: 12 + sub._depth * 14 }]}
                       >
-                        <Ionicons
-                          name={sub.done ? "checkbox" : "square-outline"}
-                          size={20}
-                          color={sub.done ? colors.accent : colors.muted}
-                        />
+                        <LucideIcon name={sub.done ? "check-square" : "square"} size={20} color={sub.done ? colors.accent : colors.muted} />
                         <Text style={[styles.subTxt, sub.done && styles.subDone]}>{sub.title}</Text>
                       </Pressable>
                     ))
@@ -218,6 +227,59 @@ export default function CoursesScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal visible={Boolean(editing)} transparent animationType="slide">
+        <View style={styles.modalWrap}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setEditing(null)} />
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>Course editor</Text>
+            <TextInput
+              style={styles.modalInp}
+              placeholder="Course name"
+              placeholderTextColor={colors.mutedDark}
+              value={editName}
+              onChangeText={setEditName}
+            />
+            <View style={styles.editorRow}>
+              <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
+                <LucideIcon name={editing?.iconKey || "graduation-cap"} size={17} color={colors.text} />
+                <Text style={styles.iconPickTxt}>Icon</Text>
+              </Pressable>
+              <View style={styles.colorRow}>
+                {["#3b82f6", "#8b5cf6", "#10b981", "#f97316", "#ef4444"].map((c) => (
+                  <Pressable key={c} onPress={() => setEditColor(c)} style={[styles.colorDot, { backgroundColor: c, borderColor: editColor === c ? "#fff" : "transparent" }]} />
+                ))}
+              </View>
+            </View>
+            <Pressable
+              onPress={() => {
+                if (!editing) return;
+                const name = editName.trim() || editing.name;
+                useStrideStore.setState((st) => ({
+                  courseDefs: st.courseDefs.map((x) => (x.id === editing.id ? { ...x, name, color: editColor } : x)),
+                }));
+                setEditing(null);
+              }}
+              style={styles.modalOk}
+            >
+              <Text style={styles.modalOkTxt}>Save</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <IconPickerSheet
+        visible={iconPickerOpen}
+        current={editing?.iconKey || "graduation-cap"}
+        onClose={() => setIconPickerOpen(false)}
+        onSelect={(iconName) => {
+          if (!editing) return;
+          useStrideStore.setState((st) => ({
+            courseDefs: st.courseDefs.map((x) => (x.id === editing.id ? { ...x, iconKey: iconName } : x)),
+          }));
+          setIconPickerOpen(false);
+        }}
+      />
     </View>
   );
 }
@@ -306,6 +368,21 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     marginBottom: 14,
   },
+  editorRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 },
+  iconPickBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  iconPickTxt: { color: colors.text, fontFamily: fontFamily.medium, fontSize: 12 },
+  colorRow: { flexDirection: "row", gap: 8, flex: 1, justifyContent: "flex-end" },
+  colorDot: { width: 20, height: 20, borderRadius: 99, borderWidth: 2 },
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
   modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff" },
 });

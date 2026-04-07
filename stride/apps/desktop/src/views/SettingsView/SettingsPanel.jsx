@@ -25,6 +25,30 @@ export const Section = ({ title, children, group = "appearance", icon = "more", 
   );
 };
 
+const MiniAppPreview = ({ th }) => {
+  return (
+    <div style={{ width: "100%", height: "100%", background: th.bg, display: "flex", borderRadius: 8, overflow: "hidden", border: `1px solid ${th.border}55` }}>
+      {/* Mini Sidebar */}
+      <div style={{ width: "20%", height: "100%", background: th.surface, borderRight: `1px solid ${th.border}55`, padding: "4px" }}>
+        <div style={{ width: "100%", height: 3, background: th.accent, borderRadius: 2, marginBottom: 4, opacity: 0.6 }} />
+        <div style={{ width: "60%", height: 2, background: th.muted, borderRadius: 1, marginBottom: 2, opacity: 0.3 }} />
+        <div style={{ width: "80%", height: 2, background: th.muted, borderRadius: 1, marginBottom: 2, opacity: 0.3 }} />
+        <div style={{ width: "70%", height: 2, background: th.muted, borderRadius: 1, marginBottom: 2, opacity: 0.3 }} />
+      </div>
+      {/* Mini Content */}
+      <div style={{ flex: 1, height: "100%", padding: "4px", display: "flex", flexDirection: "column", gap: 3 }}>
+        <div style={{ width: "30%", height: 3, background: th.text, borderRadius: 2, opacity: 0.4 }} />
+        <div style={{ width: "100%", height: 14, background: th.card, borderRadius: 3, border: `1px solid ${th.border}44` }} />
+        <div style={{ display: "flex", gap: 3 }}>
+           <div style={{ flex: 1, height: 18, background: th.card, borderRadius: 3, border: `1px solid ${th.border}44` }} />
+           <div style={{ flex: 1, height: 18, background: th.card, borderRadius: 3, border: `1px solid ${th.border}44` }} />
+        </div>
+        <div style={{ width: "100%", height: 8, background: th.card, borderRadius: 3, border: `1px solid ${th.border}44` }} />
+      </div>
+    </div>
+  );
+};
+
 export function SettingsPanel({
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
@@ -700,22 +724,51 @@ export function SettingsPanel({
 
         {/* Theme */}
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.theme} group="appearance" icon="appearance">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(100px,1fr))", gap: 8 }}>
-            {Object.entries(THEMES).map(([id, th]) => (
-              <button key={id} onClick={() => setSettings(p => ({ ...p, theme: id }))} style={{
-                padding: "10px 8px", borderRadius: 12, cursor: "pointer",
-                background: settings.theme === id ? accent + "22" : "transparent",
-                border: `2px solid ${settings.theme === id ? accent : bg.border}`,
-                transition: "all 0.2s",
-              }}>
-                <div style={{ display: "flex", gap: 3, justifyContent: "center", marginBottom: 6 }}>
-                  {th.preview.map((c, i) => <div key={i} style={{ width: 14, height: 14, borderRadius: "50%", background: c, border: "1px solid #ffffff22" }} />)}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 14, padding: "8px 0" }}>
+            {Object.entries(THEMES).map(([id, th]) => {
+              const isActive = settings.theme === id;
+              const themeAccent = th.accent || accent;
+              return (
+                <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                  <button
+                    onClick={() => setSettings(p => ({ ...p, theme: id, accentColor: th.accent }))}
+                    className="premium-theme-card"
+                    style={{
+                      width: 120,
+                      height: 80,
+                      borderRadius: 12,
+                      padding: 6,
+                      background: th.surface,
+                      cursor: "pointer",
+                      border: isActive ? `2px solid ${themeAccent}` : `1px solid ${bg.border}`,
+                      boxShadow: isActive ? `0 0 12px ${themeAccent}66` : "0 4px 10px rgba(0,0,0,0.1)",
+                      transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                      position: "relative",
+                      overflow: "hidden",
+                      transform: "scale(1)"
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.transform = "scale(1.04)";
+                      if (!isActive) e.currentTarget.style.borderColor = themeAccent;
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.transform = "scale(1)";
+                      if (!isActive) e.currentTarget.style.borderColor = bg.border;
+                    }}
+                  >
+                    <MiniAppPreview th={th} />
+                    {isActive && (
+                      <div style={{ position: "absolute", top: 4, right: 4, background: themeAccent, color: "#fff", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 900 }}>
+                        ✓
+                      </div>
+                    )}
+                  </button>
+                  <div style={{ fontSize: 11, fontWeight: isActive ? 800 : 500, color: isActive ? themeAccent : bg.muted, transition: "color 0.2s" }}>
+                    {settings.lang === "ar" ? th.nameAr : th.name}
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, fontWeight: settings.theme === id ? 700 : 400, color: settings.theme === id ? accent : bg.muted }}>
-                  {settings.lang === "ar" ? th.nameAr : th.name}
-                </div>
-              </button>
-            ))}
+              );
+            })}
           </div>
         </Section>
 

@@ -27,21 +27,36 @@ export function usePomodoroCore({ settings }) {
   const [totalPomo, setTotalPomo] = useStorage("mlpv4_pomo_total_c", 0);
   const [totalFocusSecs, setTotalFocusSecs] = useStorage("mlpv4_pomo_total_s", 0);
   const [records, setRecords] = useStorage("mlpv4_pomo_records", []);
+  const [dailyFocusLog, setDailyFocusLog] = useStorage("mlpv4_pomo_daily", {});
   
   const [selectedItem, setSelectedItem] = useState(null);
   const timerRef = useRef(null);
 
+  // New Global Timer Settings (Adjust Amount & Custom Sound ID)
+  const [adjustAmount, setAdjustAmount] = useStorage("mlpv4_pomo_adj", 60);
+  const [pomoSoundId, setPomoSoundId] = useStorage("mlpv4_pomo_sid", "tick");
+  const [pomoVolume, setPomoVolume] = useStorage("mlpv4_pomo_v", 0.8);
+  const [pomoRepeatAlert, setPomoRepeatAlert] = useStorage("mlpv4_pomo_ra", false);
+
+  const alertIntervalRef = useRef(null);
+
   const isRTL = settings?.lang === "ar";
   const channel = settings?.notifyChannel || "notification";
-  const soundProfile = settings?.pomodoroSound || "focus";
+
+  const stopAlert = () => {
+    if (alertIntervalRef.current) {
+      clearInterval(alertIntervalRef.current);
+      alertIntervalRef.current = null;
+    }
+  };
 
   const playTone = (profile) => {
-    if (profile === "silent") return;
-    const custom = settings?.customSounds?.find(s => s.id === profile)?.src;
-    const src = custom || SOUND_ASSET_MAP[profile] || SOUND_ASSET_MAP.tick;
+    const activeProfile = profile || pomoSoundId;
+    if (activeProfile === "silent") return;
+    const src = SOUND_ASSET_MAP[activeProfile] || SOUND_ASSET_MAP.tick;
     if (!src) return;
     const audio = new Audio(src);
-    audio.volume = profile === "urgent" ? 1 : 0.75;
+    audio.volume = pomoVolume;
     audio.play().catch(() => {});
   };
 
@@ -63,7 +78,12 @@ export function usePomodoroCore({ settings }) {
       window.speechSynthesis.speak(utter);
       return;
     }
-    playTone(soundProfile);
+
+    playTone(pomoSoundId);
+    if (pomoRepeatAlert) {
+      stopAlert();
+      alertIntervalRef.current = setInterval(() => playTone(pomoSoundId), 10000); // Every 10s
+    }
   };
 
   const currentTargetSecs = sessionMode === "work" 
@@ -73,7 +93,7 @@ export function usePomodoroCore({ settings }) {
   useEffect(() => {
     if (viewMode !== "pomo" || isRunning) return;
     setRemainingSecs(currentTargetSecs);
-  }, [viewMode, sessionMode, workMinutes, workSeconds, breakMinutes, breakSeconds, isRunning]);
+  }, [viewMode, sessionMode, workMinutes, workSeconds, breakMinutes, breakSeconds]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -97,19 +117,28 @@ export function usePomodoroCore({ settings }) {
           setTodayFocusSecs((v) => v + focusSec);
           setTotalFocusSecs((v) => v + focusSec);
           
-          setRecords((prevRecords) => {
-             const label = selectedItem ? `${selectedItem.icon || "✓"} ${selectedItem.label}` : (isRTL ? "جلسة تركيز" : "Focus session");
-             return [
-              {
-                id: `pomo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                mode: "work",
-                label,
-                startedAt: Date.now(),
-                durationSec: focusSec,
-              },
-              ...prevRecords,
-            ].slice(0, 60);
-          });
+          const dKey = new Date().toISOString().slice(0, 10);
+          setDailyFocusLog(prev => ({
+            ...prev,
+            [dKey]: (prev[dKey] || 0) + focusSec
+          }));
+
+          // Only save to records if duration is 5 minutes (300s) or more
+          if (focusSec >= 300) {
+            setRecords((prevRecords) => {
+               const label = selectedItem ? `${selectedItem.icon || "✓"} ${selectedItem.label}` : (isRTL ? "جلسة تركيز" : "Focus session");
+               return [
+                {
+                  id: `pomo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  mode: "work",
+                  label,
+                  startedAt: Date.now(),
+                  durationSec: focusSec,
+                },
+                ...prevRecords,
+              ].slice(0, 60);
+            });
+          }
         }
 
         const nextMode = finishedMode === "work" ? "break" : "work";
@@ -126,7 +155,7 @@ export function usePomodoroCore({ settings }) {
       });
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [isRunning, viewMode, sessionMode, workMinutes, workSeconds, breakMinutes, breakSeconds, autoStartBreak, autoStartWork, soundProfile, channel, isRTL, selectedItem]);
+  }, [isRunning, viewMode, sessionMode, workMinutes, workSeconds, breakMinutes, breakSeconds, autoStartBreak, autoStartWork, pomoSoundId, channel, isRTL, selectedItem]);
 
   return {
     viewMode, setViewMode,
@@ -145,7 +174,13 @@ export function usePomodoroCore({ settings }) {
     totalPomo, setTotalPomo,
     totalFocusSecs, setTotalFocusSecs,
     records, setRecords,
+    dailyFocusLog, setDailyFocusLog,
     selectedItem, setSelectedItem,
-    currentTargetSecs
+    currentTargetSecs,
+    adjustAmount, setAdjustAmount,
+    pomoSoundId, setPomoSoundId,
+    pomoVolume, setPomoVolume,
+    pomoRepeatAlert, setPomoRepeatAlert,
+    playTone, stopAlert
   };
 }

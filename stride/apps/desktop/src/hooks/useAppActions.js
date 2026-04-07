@@ -144,7 +144,11 @@ export function useAppActions(S) {
   const onDayStripTouchEnd = () => onDayStripMouseUp();
 
   const safeOpenTasks = allOpenTasks || [];
-  const allTagEntries = safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean));
+  const safeCourses = S.courseDefs || [];
+  const allTagEntries = [
+    ...safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean)),
+    ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
+  ];
   const tagCountMap = allTagEntries.reduce((acc, tag) => {
     acc[tag] = (acc[tag] || 0) + 1;
     return acc;

@@ -18,7 +18,14 @@ import { useTaskReminders } from "../hooks/useTaskReminders";
 import { useTaskFilters } from "../hooks/useTaskFilters";
 const ROOT_MY_LIFE_ID = "my_life";
 
-export function TaskBoard({ isMobile = typeof window !== "undefined" && window.innerWidth < 900, tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, defaultNotifyChannel = "notification", defaultNotifySound = "tick", courses = [], renderCourseCard, settings = {} }) {
+export function TaskBoard({ 
+  isMobile = typeof window !== "undefined" && window.innerWidth < 900, 
+  tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, 
+  onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, 
+  defaultNotifyChannel = "notification", defaultNotifySound = "tick", 
+  courses = [], renderCourseCard, settings = {},
+  taskCtxMenu, setTaskCtxMenu
+}) {
   const iconBtnBase = { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 16, flexShrink: 0, transition: "all 0.15s" };
   const fieldStyle = { background: bg.surface, border: `1px solid ${bg.border}33`, borderRadius: 8, padding: "9px 12px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" };
   const pillStyle = (active) => ({ padding: "6px 14px", borderRadius: 99, border: "none", background: active ? accent + "22" : "transparent", color: active ? accent : bg.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: active ? 600 : 400, transition: "all 0.15s" });
@@ -46,6 +53,7 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
   const [uiMode, setUiMode] = useState("simple");
   const [statusFilter, setStatusFilter] = useState("open");
   const [smartFilter, setSmartFilter] = useState("all");
+  const [tagValue, setTagValue] = useState("");
   const [dueFilter, setDueFilter] = useState("all");
   const [folderFilter, setFolderFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -88,6 +96,15 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
     setFolderFilter(activeFolderId);
     if ((folders || []).some(f => f.id === activeFolderId)) { setFolderId(activeFolderId); setQuickFolderId(activeFolderId); }
   }, [activeFolderId, folders]);
+  
+  useEffect(() => {
+    if (!externalPreset) return;
+    const { key, value } = externalPreset;
+    if (key === "folder") { setSmartFilter("all"); setTagValue(""); return; }
+    if (key === "tag") { setSmartFilter("tag"); setTagValue(value); return; }
+    setSmartFilter(key || "all");
+    setTagValue("");
+  }, [externalPreset]);
 
   const folderScopeSet = useMemo(() => {
     if (folderFilter === "all") return null;
@@ -100,7 +117,7 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
 
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
   useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
-  const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t });
+  const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t });
 
   const addTask = () => {
     const clean = (title || "").trim(); if (!clean) return;
@@ -209,6 +226,7 @@ export function TaskBoard({ isMobile = typeof window !== "undefined" && window.i
           toggleSubtask={toggleSubtask} deleteSubtaskFromTask={deleteSubtaskFromTask} addSubtaskToTask={addSubtaskToTask} renameSubtaskInTask={renameSubtaskInTask}
           getTaskStatus={getTaskStatus} isTaskDone={isTaskDone}
           filteredCourses={filteredCourses} renderCourseCard={renderCourseCard}
+          setTaskCtxMenu={setTaskCtxMenu}
         />
       )}
       {viewMode === "calendar" && (

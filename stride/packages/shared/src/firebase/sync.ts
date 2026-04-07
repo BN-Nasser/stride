@@ -23,6 +23,7 @@ export interface CloudSyncSetters {
   setCourseDefs: (v: StrideSyncPayload["courseDefs"] | ((p: StrideSyncPayload["courseDefs"]) => StrideSyncPayload["courseDefs"])) => void;
   setHabitDefs: (v: StrideSyncPayload["habitDefs"] | ((p: StrideSyncPayload["habitDefs"]) => StrideSyncPayload["habitDefs"])) => void;
   setFolders: (v: StrideSyncPayload["folders"] | ((p: StrideSyncPayload["folders"]) => StrideSyncPayload["folders"])) => void;
+  setFolderPages: (v: StrideSyncPayload["folderPages"] | ((p: StrideSyncPayload["folderPages"]) => StrideSyncPayload["folderPages"])) => void;
   setTasks: (v: StrideSyncPayload["tasks"] | ((p: StrideSyncPayload["tasks"]) => StrideSyncPayload["tasks"])) => void;
   setGraphSettings: (
     v: StrideSyncPayload["graphSettings"] | ((p: StrideSyncPayload["graphSettings"]) => StrideSyncPayload["graphSettings"])
@@ -46,6 +47,7 @@ function applyRemoteData(remote: Record<string, unknown>, setters: CloudSyncSett
   if (r.courseDefs) applyIfChanged(setters.setCourseDefs, r.courseDefs);
   if (r.habitDefs) applyIfChanged(setters.setHabitDefs, r.habitDefs);
   if (r.folders) applyIfChanged(setters.setFolders, r.folders);
+  if (r.folderPages) applyIfChanged(setters.setFolderPages, r.folderPages);
   if (r.tasks) applyIfChanged(setters.setTasks, r.tasks);
   if (r.graphSettings) applyIfChanged(setters.setGraphSettings, r.graphSettings);
   if (r.progress) applyIfChanged(setters.setProgress, r.progress);

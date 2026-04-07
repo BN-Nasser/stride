@@ -4,10 +4,10 @@ import { router } from "expo-router";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
 import { GoogleAuthProvider, signInWithCredential } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { colors, fontFamily, radius } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -47,7 +47,7 @@ export default function LoginScreen() {
         }}
       >
         <View style={styles.btnInner}>
-          <Ionicons name="logo-google" size={20} color="#1f2937" />
+          <LucideIcon name="logo-google" size={20} color="#1f2937" />
           <Text style={styles.btnText}>Sign in with Google</Text>
         </View>
       </Pressable>

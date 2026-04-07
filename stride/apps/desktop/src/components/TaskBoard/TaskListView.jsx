@@ -14,7 +14,8 @@ export default function TaskListView({
   editingSubId, setEditingSubId, editingSubTitle, setEditingSubTitle,
   toggleSubtask, deleteSubtaskFromTask, addSubtaskToTask, renameSubtaskInTask,
   getTaskStatus, isTaskDone,
-  filteredCourses = [], renderCourseCard
+  filteredCourses = [], renderCourseCard,
+  setTaskCtxMenu
 }) {
   const listContent = (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -115,14 +116,16 @@ export default function TaskListView({
                 </button>
               </div>
               <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
-                <button onClick={() => setEditingId(x => x === task.id ? null : task.id)} title={t.editTask} style={{ ...iconBtnBase, width: 28, height: 28 }}>
-                  <LucideIcon name="pencil" size={13} />
-                </button>
-                <button onClick={() => pinTask(task.id)} title={t.pinned} style={{ ...iconBtnBase, width: 28, height: 28, color: task.pinned ? accent : bg.muted }}>
-                  <LucideIcon name="pin" size={13} color={task.pinned ? accent : bg.muted} />
-                </button>
-                <button onClick={() => deleteTask(task.id)} title="Delete" style={{ ...iconBtnBase, width: 28, height: 28, border: "1px solid #7f1d1d", background: "#7f1d1d22", color: "#ef4444" }}>
-                  <LucideIcon name="trash-2" size={13} color="#ef4444" />
+                {/* Single Context Menu Trigger Replace Separate Pin/Edit/Delete Buttons */}
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setTaskCtxMenu && setTaskCtxMenu({ id: task.id, x: e.clientX, y: e.clientY });
+                  }} 
+                  title={isRTL ? "المزيد" : "More"} 
+                  style={{ ...iconBtnBase, width: 32, height: 32, borderRadius: 10, background: bg.surface, border: `1px solid ${bg.border}55` }}
+                >
+                  <LucideIcon name="more-horizontal" size={16} />
                 </button>
               </div>
             </div>

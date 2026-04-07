@@ -33,6 +33,33 @@ export default function App() {
     newCourseInlineName, setNewCourseInlineName, addInlineCourse
   } = ctx;
 
+  // Click-Outside Reset for Right Panel
+  React.useEffect(() => {
+    if (isMobile) return;
+    const handleClickOutside = (e) => {
+      // Only trigger if a specific item is selected (not in default dashboard mode)
+      if (!sidebarSelection?.type) return;
+
+      const rightPanel = document.getElementById("right-panel-root");
+      // If click target is NOT in right panel AND NOT in a context menu/modal
+      if (rightPanel && !rightPanel.contains(e.target)) {
+        // Also check if it's a click on something that *should* open the sidebar (like a task)
+        // Usually those elements have specific handlers, but we can check if it's a "dashboard click"
+        // For simplicity, we reset if it's a click in the main content area that didn't trigger a new selection.
+        // We'll use a small timeout to let any specific item click handlers run first.
+        setTimeout(() => {
+           // We check if the selection changed in that time. If not, and we clicked outside, reset.
+           // Actually, a simpler approach is often better: setTab or other navigation resets it.
+           // But here we specifically want "click outside details to go back to dashboard".
+           setSidebarSelection({ type: null, id: null });
+        }, 50);
+      }
+    };
+
+    window.addEventListener("mousedown", handleClickOutside);
+    return () => window.removeEventListener("mousedown", handleClickOutside);
+  }, [sidebarSelection, isMobile, setSidebarSelection]);
+
   useHabitNotifications(habitDefs);
 
   // Ctrl+Z Undo Listener
@@ -54,7 +81,38 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [ctx.gentleTaskNotice, ctx.setGentleTaskNotice]);
 
-  // console.log("APP_IS_HANGING: " + JSON.stringify({ authLoading, loaded, ls: typeof window !== "undefined" ? !!window.localStorage : false }));
+    // Liquid Theme Engine: Sync settings.theme to CSS Variables
+    React.useEffect(() => {
+        const th = ctx.THEMES[settings.theme] || ctx.THEMES.deep_navy;
+        const root = document.documentElement;
+        // Map theme properties to CSS variables
+        const mapping = {
+            "--bg-primary": th.bg,
+            "--bg-secondary": th.surface,
+            "--bg-card": th.card,
+            "--bg-hover": th.hover,
+            "--border": th.border,
+            "--text-primary": th.text,
+            "--text-secondary": th.muted,
+            "--text-muted": th.muted,
+            "--accent-blue": th.accent,
+            "--accent-purple": th.accent,
+            "--accent-orange": th.accent,
+            "--accent-green": "#34C97A",
+            "--accent-red": "#EF4444",
+            "--accent-teal": "#2DD4BF",
+            "--bottom-nav-height": isMobile ? "80px" : "0px"
+        };
+    Object.entries(mapping).forEach(([key, val]) => {
+      root.style.setProperty(key, val);
+    });
+    
+    // Also inject specific accent if it's a known theme accent
+    if (th.accent) root.style.setProperty("--accent-blue", th.accent);
+    
+    // Persistence handled by useStorage in settings
+  }, [settings.theme, ctx.THEMES]);
+
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
   const mainContentProps = {
@@ -107,7 +165,7 @@ export default function App() {
       <AppHeader
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setMobileDrawerOpen={ctx.setMobileDrawerOpen} settings={settings}
         tasksToday={tasksToday} ovPct={ovPct} t={t} cloudSync={cloudSync} syncIcon={syncIcon} isDemoMode={isDemoMode}
-        logout={logout} appIconBtnBase={appIconBtnBase} accent={accent}
+        logout={logout} appIconBtnBase={appIconBtnBase} accent={accent} setSettings={setSettings} sidebarSelection={sidebarSelection}
       />
 
       <MainContent {...mainContentProps} />

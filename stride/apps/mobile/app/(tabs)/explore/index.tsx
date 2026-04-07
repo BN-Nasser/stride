@@ -1,20 +1,19 @@
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
 
 const LINKS: {
-  href: "/explore/today" | "/explore/graph" | "/explore/courses" | "/explore/pomodoro" | "/explore/folders";
+  href: "/explore/today" | "/explore/graph" | "/explore/pomodoro" | "/explore/folders";
   title: string;
   desc: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: string;
   grad: [string, string];
 }[] = [
-  { href: "/explore/today", title: "Today", desc: "Due today & habits", icon: "sunny", grad: ["#f59e0b", "#ea580c"] },
-  { href: "/explore/graph", title: "Graph", desc: "Tasks · habits · courses map", icon: "git-network", grad: ["#6366f1", "#7c3aed"] },
-  { href: "/explore/courses", title: "Courses", desc: "Sessions & lesson trees", icon: "school", grad: ["#8b5cf6", "#6366f1"] },
+  { href: "/explore/today", title: "Today", desc: "Due today & habits", icon: "sun", grad: ["#f59e0b", "#ea580c"] },
+  { href: "/explore/graph", title: "Graph", desc: "Tasks · habits · courses map", icon: "network", grad: ["#6366f1", "#7c3aed"] },
   { href: "/explore/pomodoro", title: "Pomodoro", desc: "Focus timer", icon: "timer", grad: ["#10b981", "#059669"] },
   { href: "/explore/folders", title: "Life folders", desc: "Organize areas of life", icon: "folder-open", grad: ["#38bdf8", "#0ea5e9"] },
 ];
@@ -36,13 +35,13 @@ export default function ExploreHomeScreen() {
           style={({ pressed }) => [styles.card, pressed && { opacity: 0.94 }]}
         >
           <LinearGradient colors={item.grad} style={styles.iconWrap}>
-            <Ionicons name={item.icon} size={24} color="#fff" />
+            <LucideIcon name={item.icon} size={24} color="#fff" />
           </LinearGradient>
           <View style={styles.body}>
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.desc}>{item.desc}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.mutedDark} />
+          <LucideIcon name="chevron-right" size={20} color={colors.mutedDark} />
         </Pressable>
       ))}
     </ScrollView>

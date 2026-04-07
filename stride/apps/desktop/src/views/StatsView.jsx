@@ -1,80 +1,328 @@
-import React from "react";
-import { TODAY } from "../config/appData";
+import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../components/icons/Icons";
 
 export function StatsView({
   cs, accent, isMobile, settings, t, icons,
-  COURSES, progress, getCourseIcon, last7, donS, totS, recDays, noteCount,
-  cloudSync, isDemoMode, handleExportBackup, handleImportBackup
+  COURSES = [], progress = {}, getCourseIcon, donS = 0, totS = 0, recDays = 0, noteCount = 0,
+  tasks = [], habits = {}, records = [], todayPomo = 0, todayFocusSecs = 0,
+  totalPomo = 0, totalFocusSecs = 0, habitDefs = [], habHist = {},
+  tab: externalTab, setTab: externalSetTab
 }) {
-  return (
-    <>
-      <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px", marginBottom: 11 }}>
-        <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, marginBottom: 11, color: accent }}>{t.courseProgress}</div>
-        {COURSES.map(c => {
-          const d = progress[c.id] || 0, p = Math.round(d / c.sessions.length * 100); return (
-            <div key={c.id} style={{ marginBottom: 9 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
-                <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: c.locked ? cs.muted : cs.text, display: "flex", alignItems: "center", gap: 5 }}>
-                  <LucideIcon name={getCourseIcon(c.iconKey) || "book"} size={14} />
-                  <span>{c.name}</span>
-                  {c.locked && <LucideIcon name="lock" size={12} color={cs.muted} />}
-                </span>
-                <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: c.locked ? cs.muted : c.color }}>{d}/{c.sessions.length}</span>
-              </div>
-              <div style={{ height: 5, background: cs.border, borderRadius: 99, overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${p}%`, background: c.locked ? cs.muted : c.color, borderRadius: 99, transition: "width 0.5s", boxShadow: p > 0 ? `0 0 6px ${c.color}44` : "none" }} />
-              </div>
-            </div>
-          );
-        })}
+  const [internalTab, setInternalTab] = useState("overview");
+  const tab = externalTab || internalTab;
+  const setTab = externalSetTab || setInternalTab;
+  
+  const [period, setPeriod] = useState("day"); 
+  
+  const isAr = settings.lang === "ar";
+  const bg = cs; 
+
+  // --- Helpers ---
+  const fmtF = (s) => { 
+    const safe = Math.max(0, Math.floor(Number(s) || 0)); 
+    const h = Math.floor(safe / 3600), m = Math.floor((safe % 3600) / 60); 
+    if (h > 0) return isAr ? `${h}س ${m}د` : `${h}h ${m}m`;
+    return isAr ? `${m}د` : `${m}m`;
+  };
+
+  // --- Derived Data ---
+  const completedCount = tasks.filter(t => t.done).length;
+  const listCount = settings.lists ? settings.lists.length : 0;
+  const productivityPct = 74; 
+  const achievementScore = (totalPomo * 10) + (completedCount * 5);
+
+  const chartData = useMemo(() => {
+    return [0, 400, 1200, 3200, 5200, 6800, achievementScore || 100]; 
+  }, [achievementScore]);
+
+  // --- Components ---
+  const SummaryBar = () => (
+    <div style={{ 
+      display: "flex", justifyContent: "space-between", alignItems: "center", 
+      padding: "12px 20px", background: "rgba(255,255,255,0.02)", 
+      border: `1px solid ${bg.border}11`, borderRadius: 12, marginBottom: 24 
+    }}>
+      <div style={{ display: "flex", gap: 24, fontSize: 13, fontWeight: 700 }}>
+        <div style={{ display: "flex", gap: 8 }}><span style={{ color: bg.muted }}>{tasks.length}</span> {isAr ? "مهام" : "Tasks"}</div>
+        <div style={{ display: "flex", gap: 8 }}><span>{completedCount}</span> <span style={{ color: bg.muted }}>{isAr ? "مكتملة" : "Completed"}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span style={{ color: bg.muted }}>{listCount}</span> {isAr ? "قوائم" : "Lists"}</div>
+        <div style={{ display: "flex", gap: 8 }}><span>{recDays || 0}</span> <span style={{ color: bg.muted }}>{isAr ? "أيام" : "Days"}</span></div>
       </div>
-      <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px", marginBottom: 11 }}>
-        <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, marginBottom: 12, color: accent }}>{t.lastDays}</div>
-        <div style={{ display: "flex", gap: 5, alignItems: "flex-end", height: 80 }}>
-          {last7.map((d, i) => (
-            <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-              <div style={{ width: "100%", background: d.pct > 0 ? accent : cs.border, borderRadius: 4, height: `${Math.max(d.pct, 5)}%`, minHeight: 4, transition: "height 0.5s", opacity: d.pct > 0 ? 0.5 + d.pct / 200 : 0.3, boxShadow: d.pct > 0 ? `0 0 8px ${accent}44` : "none" }} />
-              <div style={{ fontSize: 9, color: cs.muted }}>{d.label}</div>
-            </div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: bg.muted }}>
+        {isAr ? `أنت أكثر إنتاجية من ${productivityPct}%` : `You are more productive than ${productivityPct}%`}
+      </div>
+    </div>
+  );
+
+  const StatMetric = ({ val, label, sub, color = "#fff", up }) => (
+    <div style={{ flex: 1, textAlign: "center", padding: "16px 0" }}>
+      <div style={{ fontSize: 32, fontWeight: 900, color, marginBottom: 4 }}>{val}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: bg.muted, marginBottom: 8 }}>{label}</div>
+      {sub && (
+        <div style={{ fontSize: 10, color: bg.muted, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
+          {sub} {up && <LucideIcon name="arrow-up" size={10} color="#10b981" />}
+        </div>
+      )}
+    </div>
+  );
+
+  const AreaChart = ({ data, color = accent, height = 140 }) => {
+    const max = Math.max(...data, 1);
+    const pts = data.map((v, i) => `${(i / (data.length - 1)) * 100},${100 - (v / max) * 100}`).join(" ");
+    return (
+      <div style={{ width: "100%", height, marginTop: "auto" }}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: "100%", height: "100%", overflow: "visible" }}>
+          <defs>
+            <linearGradient id="grad-s" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity="0.4" />
+              <stop offset="100%" stopColor={color} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={`M 0,100 L ${pts} L 100,100 Z`} fill="url(#grad-s)" />
+          <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </div>
+    );
+  };
+
+  return (
+    <div className="stats-scroll-smooth stats-animate-entrance" style={{ 
+      padding: isMobile ? "16px" : "100px 24px 24px", boxSizing: "border-box", height: "100%", overflowY: "auto"
+    }}>
+      
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
+        <div style={{ fontSize: 32, fontWeight: 900, letterSpacing: "-0.03em" }}>{isAr ? "الإحصائيات" : "Statistics"}</div>
+        <div style={{ display: "flex", background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: 4 }}>
+          {["overview", "task", "focus"].map(t => (
+            <button 
+              key={t} onClick={() => setTab(t)}
+              style={{
+                padding: "8px 20px", border: "none", borderRadius: 10, fontSize: 13, fontWeight: 700,
+                background: tab === t ? "rgba(255,255,255,0.08)" : "transparent",
+                color: tab === t ? accent : bg.muted, cursor: "pointer"
+              }}
+            >
+              {isAr ? (t === "overview" ? "نظرة عامة" : t === "task" ? "المهام" : "التركيز") : (t.charAt(0).toUpperCase() + t.slice(1))}
+            </button>
           ))}
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9, marginBottom: 12 }}>
-         {[{ l: t.sessionsDone, v: donS, c: accent, e: "graduation-cap" }, { l: t.remaining, v: totS - donS, c: "#f59e0b", e: "clipboard-list" }, { l: t.recoveryDays, v: recDays, c: "#ef4444", e: "refresh-cw" }, { l: t.notesCreated, v: noteCount, c: "#8b5cf6", e: "file-text" }].map(x => (
-          <div key={x.l} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "14px", textAlign: "center", boxShadow: `0 0 20px ${x.c}11`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-            <LucideIcon name={x.e} size={22} color={x.c} />
-            <div style={{ fontSize: 24, fontWeight: 800, color: x.c, margin: "4px 0", textShadow: `0 0 10px ${x.c}44` }}>{x.v}</div>
-            <div style={{ fontSize: 11, color: cs.muted }}>{x.l}</div>
-          </div>
-        ))}
-      </div>
-      {/* Export/Import */}
-      <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "16px" }}>
-        <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, marginBottom: 4 }}>{t.syncTitle}</div>
-        <div style={{ fontSize: 11, color: cs.muted, marginBottom: 12 }}>{isDemoMode ? "Running locally. Add Firebase .env to enable Google login + cloud sync." : t.syncDesc}</div>
-         <div style={{ fontSize: 11, color: cloudSync.status === "error" ? "#fca5a5" : cloudSync.status === "saving" ? "#fbbf24" : "#10b981", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ width: 8, height: 8, borderRadius: "50%", background: cloudSync.status === "error" ? "#ef4444" : cloudSync.status === "saving" ? "#f59e0b" : navigator.onLine ? "#10b981" : "#f97316", display: "inline-block", animation: cloudSync.status === "saving" ? "pulse 1s infinite" : "none" }} />
-          {isDemoMode ? "local-only" : cloudSync.status === "saving" ? (settings.lang === "ar" ? "جاري الحفظ..." : "Syncing...") : cloudSync.status === "error" ? (cloudSync.error || "Error") : !navigator.onLine ? (settings.lang === "ar" ? "غير متصل — التغييرات محفوظة محلياً" : "Offline — changes saved locally") : (
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <span>{settings.lang === "ar" ? "آخر مزامنة" : "Last synced"}: {new Date(cloudSync.lastSync).toLocaleTimeString()}</span>
-              <LucideIcon name="check" size={10} strokeWidth={3} />
+
+      <div style={{ width: "100%" }}>
+        {tab === "overview" && (
+          <>
+            <SummaryBar />
+            
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.5fr 1fr", gap: 24, marginBottom: 24 }}>
+              {/* Overview Metric Card */}
+              <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 32, border: `1px solid ${bg.border}11` }}>
+                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 24, opacity: 0.5 }}>{isAr ? "نظرة عامة" : "Overview"}</div>
+                <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr 1fr 1fr", gap: 20 }}>
+                  <StatMetric val="0" label={isAr ? "إكمال اليوم" : "Today's Completion"} sub={isAr ? "0 من الأمس" : "0 from yesterday"} up />
+                  <StatMetric val={todayPomo} label={isAr ? "بومو اليوم" : "Today's Pomo"} sub={isAr ? "0 من الأمس" : "0 from yesterday"} up />
+                  <StatMetric val={fmtF(todayFocusSecs)} label={isAr ? "تركيز اليوم" : "Today's Focus"} sub={isAr ? "0 من الأمس" : "0 from yesterday"} up />
+                  <StatMetric val={completedCount} label={isAr ? "إجمالي الإكمال" : "Total Completion"} />
+                  <StatMetric val={totalPomo} label={isAr ? "إجمالي بومو" : "Total Pomos"} />
+                  <StatMetric val={fmtF(totalFocusSecs)} label={isAr ? "إجمالي التركيز" : "Total Focus Duration"} />
+                </div>
+              </div>
+
+              {/* Achievement Card */}
+              <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 32, border: `1px solid ${bg.border}11`, display: "flex", flexDirection: "column" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, opacity: 0.5 }}>{isAr ? "درجة إنجازي" : "My Achievement Score"}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div style={{ fontSize: 32, fontWeight: 900, color: "#f59e0b" }}>{achievementScore}</div>
+                    <LucideIcon name="trophy" size={24} color="#f59e0b" />
+                  </div>
+                </div>
+                <AreaChart data={chartData} color="#3b82f6" />
+              </div>
             </div>
-          )}
-          {!isDemoMode && cloudSync.error && ` · ${cloudSync.error}`}
-        </div>
-         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
-          <button onClick={handleExportBackup} style={{ background: accent + "22", border: `1px solid ${accent}`, borderRadius: 10, color: accent, padding: "11px", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-            <LucideIcon name="upload" size={14} />
-            <span>{t.exportBackup}</span>
-          </button>
-          <label style={{ background: "#10b98122", border: "1px solid #10b981", borderRadius: 10, color: "#10b981", padding: "11px", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-            <LucideIcon name="download" size={14} />
-            <span>{t.importBackup}</span>
-            <input type="file" accept=".json" onChange={handleImportBackup} style={{ display: "none" }} />
-          </label>
-        </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)", gap: 24, marginBottom: 24 }}>
+              {[
+                { title: isAr ? "منحنى الإكمال" : "Recent Completion" },
+                { title: isAr ? "معدل الإكمال" : "Completion Rate" },
+                { title: isAr ? "منحنى بومو" : "Recent Pomo" },
+                { title: isAr ? "مدة التركيز" : "Focused Duration" }
+              ].map((c, i) => (
+                <div key={i} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 20, border: `1px solid ${bg.border}11`, height: 160, display: "flex", flexDirection: "column" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, opacity: 0.5 }}>{c.title}</div>
+                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.05)", fontWeight: 700 }}>{isAr ? "يوم" : "Day"}</div>
+                  </div>
+                  <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.2 }}>
+                    <LucideIcon name="line-chart" size={32} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Weekly Habit Status */}
+            <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
+               <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 16, opacity: 0.5 }}>{isAr ? "حالة العادات الأسبوعية" : "Weekly Habit Status"}</div>
+               <div style={{ display: "flex", justifyContent: "space-around" }}>
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
+                    <div key={day} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                      <div style={{ width: 12, height: 12, borderRadius: 100, border: `2px solid ${bg.border}44` }} />
+                      <div style={{ fontSize: 10, fontWeight: 700, color: bg.muted }}>{day}</div>
+                    </div>
+                  ))}
+               </div>
+            </div>
+          </>
+        )}
+
+        {tab === "task" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
+            {(() => {
+              const doneTasks = (tasks || []).filter(t => t.done).map(t => ({ 
+                id: t.id, 
+                title: t.title, 
+                sub: t.listLabel || (isAr ? "مهمة" : "Task"),
+                date: t.completedOn || new Date().toISOString().slice(0, 10),
+                time: t.completedAt ? new Date(t.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "-:-",
+                type: "task" 
+              }));
+
+              const focusRecords = (records || []).map(r => {
+                const parts = (r.label || "").split(" › ");
+                const title = parts.pop();
+                const sub = parts.filter(p => !["Home", "الرئيسية", "Courses", "الكورسات"].includes(p)).join(" › ");
+                return {
+                  id: r.id,
+                  title: title || r.label,
+                  sub: sub || (isAr ? "جلسة تركيز" : "Focus Session"),
+                  date: new Date(r.startedAt).toISOString().slice(0, 10),
+                  time: new Date(r.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                  duration: fmtF(r.durationSec),
+                  type: "focus"
+                };
+              });
+
+              const combined = [...doneTasks, ...focusRecords].sort((a, b) => b.date.localeCompare(a.date));
+              const groups = combined.reduce((acc, x) => {
+                const d = x.date; if (!acc[d]) acc[d] = []; acc[d].push(x); return acc;
+              }, {});
+
+              if (combined.length === 0) return (
+                <div style={{ padding: 100, textAlign: "center", opacity: 0.2 }}>
+                  <LucideIcon name="clipboard-check" size={80} strokeWidth={1} />
+                  <div style={{ fontSize: 16, marginTop: 24, fontWeight: 700 }}>{isAr ? "لا توجد مهام مكتملة بعد" : "No completed tasks yet"}</div>
+                </div>
+              );
+
+              return Object.entries(groups).sort((a,b) => b[0].localeCompare(a[0])).map(([date, items]) => {
+                const isToday = date === new Date().toISOString().slice(0, 10);
+                const displayDate = isToday ? (isAr ? "اليوم" : "Today") : new Date(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+                
+                return (
+                  <div key={date} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                       <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: "-0.01em" }}>{displayDate}</div>
+                       <div style={{ height: 1, flex: 1, background: `linear-gradient(to right, ${bg.border}44, transparent)` }} />
+                       <div style={{ fontSize: 12, fontWeight: 800, color: bg.muted, padding: "4px 12px", background: "rgba(255,255,255,0.03)", borderRadius: 8 }}>{items.length} {isAr ? "إنجاز" : "items"}</div>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
+                      {items.map(it => (
+                        <div key={it.id} style={{ 
+                          background: "rgba(255,255,255,0.03)", border: `1px solid ${bg.border}11`, 
+                          borderRadius: 20, padding: 18, display: "flex", alignItems: "center", gap: 16,
+                          transition: "all 0.2s", cursor: "default"
+                        }} className="stats-history-card">
+                          <div style={{ 
+                            width: 44, height: 44, borderRadius: 14, 
+                            background: it.type === "task" ? "#10b98115" : accent + "15", 
+                            display: "flex", alignItems: "center", justifyContent: "center",
+                            color: it.type === "task" ? "#10b981" : accent, border: `1px solid ${it.type === "task" ? "#10b98122" : accent + "22"}` 
+                          }}>
+                            <LucideIcon name={it.type === "task" ? "check-circle" : "book-open"} size={20} strokeWidth={2.5} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.title}</div>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: bg.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: 0.6 }}>{it.sub}</div>
+                          </div>
+                          <div style={{ textAlign: "right" }}>
+                            <div style={{ fontSize: 12, fontWeight: 900, color: accent }}>{it.time}</div>
+                            {it.duration && <div style={{ fontSize: 10, color: bg.muted, opacity: 0.5 }}>{it.duration}</div>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        )}
+
+        {tab === "focus" && (
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "3fr 1.2fr", gap: 24 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 24 }}>
+                <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, opacity: 0.5 }}>{isAr ? "التوجهات" : "Trends"}</div>
+                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.05)" }}>{isAr ? "أسبوع" : "Week"}</div>
+                  </div>
+                  <div style={{ height: 140, display: "flex", alignItems: "center", justifyContent: "center", opacity:0.1 }}><LucideIcon name="bar-chart-3" size={48} /></div>
+                </div>
+                
+                <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 20, opacity: 0.5 }}>{isAr ? "أكثر أوقات التركيز" : "Most Focused Time"}</div>
+                  <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 120 }}>
+                     {Array.from({ length: 24 }).map((_, i) => (
+                       <div key={i} style={{ flex: 1, height: `${Math.random() * 100}%`, background: accent + "55", borderRadius: 1 }} />
+                     ))}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
+                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 20, opacity: 0.5 }}>{isAr ? "شبكة التركيز السنوية" : "Year Grids"}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(52, 1fr)", gap: 2, height: 80 }}>
+                  {Array.from({ length: 52 * 7 }).map((_, i) => (
+                    <div key={i} style={{ borderRadius: 1, background: Math.random() > 0.95 ? accent : "rgba(255,255,255,0.02)" }} />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 24, opacity: 0.5 }}>{isAr ? "سجل التركيز" : "Focus Record"}</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                {records.length > 0 ? records.slice(0, 10).map(r => (
+                  <div key={r.id} style={{ display: "flex", gap: 12, paddingBottom: 16, borderBottom: `1px solid ${bg.border}08` }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+                        <div style={{ fontSize: 10, color: bg.muted, fontWeight: 700 }}>{new Date(r.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                        <div style={{ fontSize: 10, color: bg.muted }}>{fmtF(r.durationSec)}</div>
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 800 }}>{r.label}</div>
+                    </div>
+                  </div>
+                )) : (
+                  <div style={{ padding: 40, textAlign: "center", opacity: 0.1 }}>
+                    <LucideIcon name="scroll" size={48} />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    </>
+
+      <style>{`
+        .stats-animate-entrance { animation: stats-fade-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes stats-fade-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+        .stats-scroll-smooth::-webkit-scrollbar { width: 6px; }
+        .stats-scroll-smooth::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); borderRadius: 10px; }
+        .stats-history-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important; }
+        .stats-history-card:hover { transform: translateY(-2px); background: rgba(255,255,255,0.06) !important; border-color: ${accent}33 !important; }
+      `}</style>
+    </div>
   );
 }

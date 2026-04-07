@@ -88,6 +88,9 @@ export function Sidebar({
   selectedFolder,
   selectedFolderChildren,
   renderFolderTree,
+  // Stats
+  statsSubTab,
+  setStatsSubTab,
   // Utils
   appIconBtnBase,
   tickTagColors,
@@ -98,7 +101,7 @@ export function Sidebar({
   // Sidebar content JSX
   const sidebarContent = (
     <>
-      <style>{`.sidebar-modern button:hover{opacity:1!important}.sidebar-nav-item{transition:background 0.15s,color 0.15s}.sidebar-nav-item:hover{background:${cs.surface}!important}.sidebar-section-btn{opacity:0;transition:opacity 0.15s}.sidebar-section:hover .sidebar-section-btn{opacity:0.7}`}</style>
+      <style>{`.sidebar-modern button:hover{opacity:1!important}.sidebar-nav-item{transition:background 0.15s,color 0.15s}.sidebar-nav-item:hover{background:rgba(255,255,255,0.05)!important}.sidebar-section-btn{opacity:0;transition:opacity 0.15s}.sidebar-section:hover .sidebar-section-btn{opacity:0.7}`}</style>
       
       {/* Smart Lists */}
       <div style={{ display: "flex", flexDirection: "column", gap: 1, marginBottom: 12 }}>
@@ -107,23 +110,37 @@ export function Sidebar({
           { id: "today", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>, label: isAr ? "اليوم" : "Today", count: todayOpenCount, onClick: () => applyTaskPreset("today") },
           { id: "next7", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>, label: isAr ? "الأسبوع" : "Next 7 Days", count: next7OpenCount, onClick: () => applyTaskPreset("next7") },
           { id: "inbox", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>, label: "Inbox", count: inboxOpenCount, onClick: () => applyTaskPreset("folder", ROOT_MY_LIFE_ID) },
-          { id: "summary", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>, label: isAr ? "الملخص" : "Summary", count: summaryCount, onClick: () => applyTaskPreset("summary") },
+          { id: "summary", icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>, label: isAr ? "الملخص" : "Summary", count: summaryCount, onClick: () => { setTab("stats"); if (setStatsSubTab) setStatsSubTab("overview"); } },
         ].map(item => {
-          const active = (item.id === "today" && tab === "today") || (item.id === "summary" && tab === "stats") || (item.id === "inbox" && tab === "tasks" && activeFolderId === ROOT_MY_LIFE_ID) || (item.id === "all" && tab === "tasks" && activeFolderId === "all") || (item.id === "next7" && taskBoardPreset?.key === "next7");
+          const active = (item.id === "all" && taskBoardPreset?.key === "all") ||
+                        (item.id === "today" && taskBoardPreset?.key === "today") ||
+                        (item.id === "next7" && taskBoardPreset?.key === "next7") ||
+                        (item.id === "inbox" && taskBoardPreset?.key === "folder" && taskBoardPreset?.value === ROOT_MY_LIFE_ID) ||
+                        (item.id === "summary" && tab === "stats");
+
           return (
-            <button key={`smart_${item.id}`} onClick={item.onClick} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 14px", borderRadius: 10, border: "none", background: active ? accent + "18" : "transparent", color: active ? accent : cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15, textAlign: "left", width: "100%", fontWeight: active ? 600 : 400, letterSpacing: "-0.01em" }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 11, overflow: "hidden" }}><span style={{ color: active ? accent : cs.muted, display: "flex", flexShrink: 0 }}>{item.icon}</span><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span></span>
-              {item.count > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? accent : cs.muted, fontWeight: 500, minWidth: 18, textAlign: "right" }}>{item.count}</span>}
+            <button key={`smart_${item.id}`} onClick={item.onClick} className="sidebar-nav-item" style={{ 
+              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 14px", 
+              borderRadius: 8, border: "none", 
+              background: active ? "rgba(79, 142, 247, 0.10)" : "transparent", 
+              borderLeft: active ? "3px solid #4F8EF7" : "3px solid transparent",
+              color: active ? "#4F8EF7" : "var(--text-primary)", 
+              cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : "var(--font-size-base)", textAlign: "left", width: "100%", 
+              fontWeight: active ? "var(--font-weight-semibold)" : "var(--font-weight-regular)", 
+              transition: "all 0.15s ease"
+            }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 11, overflow: "hidden" }}><span style={{ color: active ? "var(--accent-blue)" : "var(--text-secondary)", display: "flex", flexShrink: 0 }}>{item.icon}</span><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span></span>
+              {item.count > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? "var(--accent-blue)" : "var(--text-secondary)", fontWeight: 500, minWidth: 18, textAlign: "right" }}>{item.count}</span>}
             </button>
           );
         })}
       </div>
 
-      <div style={{ height: 1, background: cs.border + "44", margin: "4px 8px 8px" }} />
+      <div style={{ height: 1, background: "var(--border)", opacity: 0.3, margin: "8px 12px" }} />
       
       {/* Lists Section */}
-      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 12px" }}>
-        <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "القوائم" : "Lists"}</div>
+      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px", marginTop: 8 }}>
+        <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "القوائم" : "Lists"}</div>
         <button className="sidebar-section-btn" onClick={() => { setSidebarAddingFolder("__root__"); setSidebarNewFolderName(""); }} style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
           <LucideIcon name="plus" size={16} />
         </button>
@@ -150,7 +167,13 @@ export function Sidebar({
               const isEditing = editingFolderId === f.id;
               return (
                 <div key={`sb_f_${f.id}`}>
-                  <div className="sidebar-nav-item sidebar-section" style={{ display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", borderRadius: 9, border: "none", background: active ? accent + "18" : "transparent", marginLeft: depth * 16, cursor: "pointer", position: "relative" }}
+                  <div className="sidebar-nav-item sidebar-section" style={{ 
+                    display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", borderRadius: 8, border: "none", 
+                    background: active ? "rgba(79, 142, 247, 0.08)" : "transparent", 
+                    borderLeft: active ? "3px solid var(--accent-blue)" : "3px solid transparent",
+                    marginLeft: depth * 12, cursor: "pointer", position: "relative",
+                    transition: "all 0.15s ease"
+                  }}
                     onContextMenu={e => { e.preventDefault(); if (f.id !== ROOT_MY_LIFE_ID) { beginFolderRename(f); } }}
                   >
                     {subChildren.length > 0 ? (
@@ -219,8 +242,9 @@ export function Sidebar({
       </div>
 
       {/* Filters Section */}
-      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px", marginTop: 8 }}>
-        <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "الفلاتر" : "Filters"}</div>
+      <div style={{ height: 1, background: "var(--border)", opacity: 0.3, margin: "12px 12px 8px" }} />
+      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px" }}>
+        <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "الفلاتر" : "Filters"}</div>
         <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
           <LucideIcon name="plus" size={14} />
         </button>
@@ -271,8 +295,9 @@ export function Sidebar({
       </div>
 
       {/* Tags Section */}
-      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, padding: "0 10px" }}>
-        <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{isAr ? "الوسوم" : "Tags"}</div>
+      <div style={{ height: 1, background: "var(--border)", opacity: 0.3, margin: "12px 12px 8px" }} />
+      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px" }}>
+        <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "الوسوم" : "Tags"}</div>
         <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
           <LucideIcon name="plus" size={14} />
         </button>
@@ -325,10 +350,9 @@ export function Sidebar({
         })()}
       </div>
 
-      {/* Completed / Won't Do / Trash */}
       <div style={{ marginTop: "auto", paddingTop: 12, borderTop: `1px solid ${cs.border}33` }}>
-         <button onClick={() => applyTaskPreset("completed")} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 8, border: "none", background: taskBoardPreset?.key === "completed" ? accent + "18" : "transparent", color: taskBoardPreset?.key === "completed" ? accent : cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, textAlign: "left", width: "100%" }}>
-          <LucideIcon name="check-circle" size={16} color={taskBoardPreset?.key === "completed" ? accent : cs.muted} />
+         <button onClick={() => { setTab("stats"); if (setStatsSubTab) setStatsSubTab("task"); }} className="sidebar-nav-item" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 8, border: "none", background: (tab === "stats" && statsSubTab === "task") ? accent + "18" : "transparent", color: (tab === "stats" && statsSubTab === "task") ? accent : cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 14, textAlign: "left", width: "100%" }}>
+          <LucideIcon name="check-circle" size={16} color={(tab === "stats" && statsSubTab === "task") ? accent : cs.muted} />
           {isAr ? "مكتمل" : "Completed"}
         </button>
       </div>
@@ -426,7 +450,7 @@ export function Sidebar({
 
       {/* Main Sidebar - Desktop */}
       {((!isMobile) || mobileDrawerOpen) && (
-        <aside style={{ flexShrink: 0, background: cs.bg, borderInlineEnd: `1px solid ${cs.border}22`, borderRadius: 0, padding: "12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
+        <aside style={{ flexShrink: 0, background: "var(--bg-secondary)", borderInlineEnd: `1px solid var(--border)`, borderRadius: 0, padding: "12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
           {sidebarContent}
         </aside>
       )}

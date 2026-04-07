@@ -109,28 +109,44 @@ export function TaskSidebar({
           style={{ minHeight: 120, marginBottom: 12 }}
         />
         
-        {/* Subtasks list in Sidebar */}
-        {(task.subtasks || []).length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingBottom: 12 }}>
-            <div style={{ fontSize: 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>{isAr ? "المهام الفرعية" : "Subtasks"}</div>
-            {(task.subtasks || []).map((sub, i) => (
-              <div key={sub.id || i} id={`sub_${sub.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 8, transition: "background 0.3s" }}>
-                <button
-                  onClick={(e) => { e.stopPropagation(); toggleSidebarSubtask(sub.id); }}
-                  style={{ width: 20, height: 20, borderRadius: "50%", border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s" }}
-                >
-                  {sub.done ? "✓" : ""}
-                </button>
-                <div 
-                  onClick={() => setOpenSubtaskId(sub.id)}
-                  style={{ fontSize: 14, color: sub.done ? cs.muted : cs.text, textDecoration: sub.done ? "line-through" : "none", cursor: "pointer", flex: 1 }}
-                >
-                  {sub.title}
-                </div>
+        {/* Tags section in Sidebar */}
+        <div style={{ paddingBottom: 12 }}>
+          <div style={{ fontSize: 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span>{isAr ? "الأوسمة" : "Tags"}</span>
+            <button 
+              onClick={() => {
+                const nt = window.prompt(isAr ? "أضف وسماً جديداً:" : "Add new tag:");
+                if (nt && nt.trim()) {
+                  const existing = task.tags || [];
+                  if (!existing.includes(nt.trim())) {
+                    patchSidebarTask({ tags: [...existing, nt.trim()] });
+                  }
+                }
+              }} 
+              style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", display: "flex", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700 }}
+            >
+              <span>+ Add</span>
+            </button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {(task.tags || []).map(tag => (
+              <div key={tag} style={{ display: "flex", alignItems: "center", gap: 6, background: accent + "12", border: `1px solid ${accent}33`, borderRadius: 12, padding: "4px 10px", fontSize: 12, color: accent, fontWeight: 600 }}>
+                <span>#{tag}</span>
+                <span 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const filtered = (task.tags || []).filter(t => t !== tag);
+                    patchSidebarTask({ tags: filtered });
+                  }} 
+                  style={{ cursor: "pointer", fontSize: 14, opacity: 0.6, marginLeft: 2 }}
+                >×</span>
               </div>
             ))}
+            {(!task.tags || task.tags.length === 0) && (
+              <div style={{ color: cs.muted + "66", fontSize: 12, fontStyle: "italic" }}>{isAr ? "لا توجد أوسمة" : "No tags assigned"}</div>
+            )}
           </div>
-        )}
+        </div>
       </div>
       <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "6px 0 2px", borderTop: `1px solid ${cs.border}22` }}>
         <span style={{ fontSize: 12, color: cs.muted, display: "flex", alignItems: "center", gap: 4 }}>{folder?.name || "Inbox"}</span>

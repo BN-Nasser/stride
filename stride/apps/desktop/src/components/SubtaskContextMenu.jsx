@@ -71,7 +71,7 @@ export function SubtaskContextMenu({
   };
 
   const menuW = subtaskCtxCal ? 460 : 220;
-  const isBottomHalf = y > window.innerHeight / 2;
+  const isBottomHalf = y > window.innerHeight * 0.6;
   const finalX = Math.min(x, window.innerWidth - menuW - 20);
 
   return (

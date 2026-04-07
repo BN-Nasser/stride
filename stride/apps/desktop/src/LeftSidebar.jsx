@@ -12,31 +12,10 @@ export function LeftSidebar({
   tasks, statusOf, ACCENTS, setIconTarget, editingFolderColor, setEditingFolderColor, editingFolderIcon, setEditingFolderIcon,
   dailyFocusCount, overdueOpenCount, folders, folderPages, activeFolderPageId, setActiveFolderPageId, t
 }) {
+  const [sidebarSearch, setSidebarSearch] = React.useState("");
   const tickTagColors = ["#8b5cf6", "#94a3b8", "#ec4899", "#fca5a5", "#22c55e", "#3b82f6", "#f59e0b"];
 
-  const safeAllOpen = allOpenTasks || [];
-  const SMART_FILTERS = [
-    { id: "all", icon: "clipboard-list", label: t?.all || "All",
-      count: safeAllOpen.length }, 
-    { id: "today", icon: "calendar-days", label: t?.today || "Today",
-      count: todayOpenCount },
-    { id: "next7", icon: "calendar-range", label: "Next 7 Days",
-      count: next7OpenCount },
-    { id: "inbox", icon: "inbox", label: "Inbox",
-      count: inboxOpenCount },
-    { id: "daily_focus", icon: "zap", label: "Daily Focus",
-      count: dailyFocusCount },
-    { id: "high_priority", icon: "alert-octagon", label: "High Priority",
-      count: safeAllOpen.filter(tsk => tsk.priority === "high").length },
-    { id: "overdue", icon: "clock-alert", label: "Overdue",
-      count: overdueOpenCount },
-    { id: "pinned", icon: "pin", label: "Pinned",
-      count: safeAllOpen.filter(tsk => tsk.pinned).length },
-    { id: "repeating", icon: "repeat-2", label: "Repeating",
-      count: safeAllOpen.filter(tsk => tsk.repeat && tsk.repeat !== "none").length },
-    { id: "no_date", icon: "calendar-off", label: "No Date",
-      count: safeAllOpen.filter(tsk => !tsk.dueDate).length }
-  ];
+  const isAr = settings?.lang === "ar";
 
   const FilterItem = ({ filter, isActive, onClick }) => (
     <button
@@ -86,7 +65,7 @@ export function LeftSidebar({
 
   const renderFolderItems = (parentId = null, depth = 0) => {
     const children = (folders || []).filter(
-      f => (f.parentId ?? null) === parentId
+      f => (f.parentId ?? null) === parentId && (!sidebarSearch || f.name.toLowerCase().includes(sidebarSearch.toLowerCase()))
     );
     return children.map(folder => {
       const count = openByFolder(folder.id);
@@ -279,48 +258,84 @@ export function LeftSidebar({
   const allDisplayTags = [...(customTags || []).map(ct => {
     const autoMatch = safeTopTags.find(at => at.name === ct.name);
     return { ...ct, count: autoMatch ? autoMatch.count : 0, isCustom: true };
-  }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))];
+  }), ...autoOnly.map(at => ({ ...at, id: `auto_${at.name}`, isCustom: false }))].filter(t => !sidebarSearch || t.name.toLowerCase().includes(sidebarSearch.toLowerCase()));
+
+  const safeAllOpenTasks = allOpenTasks || [];
+  const SMART_FILTERS_SOURCE = [
+    { id: "all", icon: "clipboard-list", label: isAr ? "الكل" : "All", count: safeAllOpenTasks.length }, 
+    { id: "today", icon: "calendar-days", label: isAr ? "اليوم" : "Today", count: todayOpenCount },
+    { id: "next7", icon: "calendar-range", label: isAr ? "الـ 7 أيام القادمة" : "Next 7 Days", count: next7OpenCount },
+    { id: "inbox", icon: "inbox", label: isAr ? "صندوق الوريد" : "Inbox", count: inboxOpenCount },
+    { id: "daily_focus", icon: "zap", label: isAr ? "تركيز يومي" : "Daily Focus", count: dailyFocusCount },
+    { id: "high_priority", icon: "alert-octagon", label: isAr ? "أولوية قصوى" : "High Priority", count: safeAllOpenTasks.filter(tsk => tsk.priority === "high").length },
+    { id: "overdue", icon: "clock-alert", label: isAr ? "متأخرات" : "Overdue", count: overdueOpenCount },
+    { id: "pinned", icon: "pin", label: isAr ? "مثبت" : "Pinned", count: safeAllOpenTasks.filter(tsk => tsk.pinned).length },
+  ];
+
+  const SMART_FILTERS = SMART_FILTERS_SOURCE.filter(f => !sidebarSearch || f.label.toLowerCase().includes(sidebarSearch.toLowerCase()));
 
   return (
     <aside style={{ background: cs.bg, borderInlineEnd: `1px solid ${cs.border}22`, borderRadius: 0, padding: "12px 0 12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12 }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
       <style>{`.sidebar-modern button:hover{opacity:1!important}.sidebar-nav-item{transition:background 0.15s,color 0.15s}.sidebar-nav-item:hover{background:${cs.surface}!important}.sidebar-section-btn{opacity:0;transition:opacity 0.15s}.sidebar-section:hover .sidebar-section-btn{opacity:0.7}`}</style>
       
-      <div style={{ padding: "8px 6px" }}>
-
-        {/* SMART FILTERS */}
-        <div style={{
-          fontSize: 10, fontWeight: 700,
-          color: cs.muted, letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          padding: "4px 10px 6px"
-        }}>
-          Smart Filters
+      <div style={{ padding: "0 6px" }}>
+        
+        {/* PREMIUM SIDEBAR SEARCH */}
+        <div style={{ marginBottom: 16, padding: "0 4px" }}>
+          <div style={{ position: "relative", display: "flex", alignItems: "center", background: cs.surface + "33", border: `1px solid ${cs.border}15`, borderRadius: 12, padding: "6px 10px", backdropFilter: "blur(4px)" }}>
+            <LucideIcon name="search" size={14} color={cs.muted} />
+            <input 
+              value={sidebarSearch}
+              onChange={e => setSidebarSearch(e.target.value)}
+              placeholder={isAr ? "بحث في القوائم..." : "Search lists..."}
+              style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: 13, marginLeft: isRTL ? 0 : 8, marginRight: isRTL ? 8 : 0, fontWeight: 500 }}
+            />
+            {sidebarSearch && (
+               <button onClick={() => setSidebarSearch("")} style={{ border:"none", background:"transparent", cursor:"pointer", color: cs.muted }}>
+                 <LucideIcon name="x" size={12} />
+               </button>
+            )}
+          </div>
         </div>
 
-        {SMART_FILTERS.map(filter => {
-          let isActive = taskBoardPreset?.key === filter.id;
-          if (filter.id === "all" && tab === "tasks" && activeFolderId === "all" && !taskBoardPreset) isActive = true;
-          if (filter.id === "inbox" && tab === "tasks" && activeFolderId === ROOT_MY_LIFE_ID && !taskBoardPreset) isActive = true;
-          if (filter.id === "today" && tab === "today") isActive = true;
+        {/* SMART FILTERS */}
+        {SMART_FILTERS.length > 0 && (
+          <>
+            <div style={{
+              fontSize: 10, fontWeight: 700,
+              color: cs.muted, letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              padding: "4px 10px 6px"
+            }}>
+              {isAr ? "فهارس ذكية" : "Smart Filters"}
+            </div>
 
-          return (
-            <FilterItem
-              key={filter.id}
-              filter={filter}
-              isActive={isActive}
-              onClick={() => {
-                if (filter.id === "today") setTab("today");
-                else if (filter.id === "inbox") {
-                  applyTaskPreset("folder", ROOT_MY_LIFE_ID);
-                } else if (filter.id === "all") {
-                  applyTaskPreset("all");
-                } else {
-                  applyTaskPreset(filter.id);
-                }
-              }}
-            />
-          );
-        })}
+            {SMART_FILTERS.map(filter => {
+              let isActive = taskBoardPreset?.key === filter.id;
+              if (filter.id === "all" && tab === "tasks" && activeFolderId === "all" && !taskBoardPreset) isActive = true;
+              if (filter.id === "inbox" && tab === "tasks" && activeFolderId === ROOT_MY_LIFE_ID && !taskBoardPreset) isActive = true;
+              if (filter.id === "today" && tab === "today") isActive = true;
+
+              return (
+                <FilterItem
+                  key={filter.id}
+                  filter={filter}
+                  isActive={isActive}
+                  onClick={() => {
+                    if (filter.id === "today") setTab("today");
+                    else if (filter.id === "inbox") {
+                      applyTaskPreset("folder", ROOT_MY_LIFE_ID);
+                    } else if (filter.id === "all") {
+                      applyTaskPreset("all");
+                    } else {
+                      applyTaskPreset(filter.id);
+                    }
+                  }}
+                />
+              );
+            })}
+          </>
+        )}
 
         {/* Divider */}
         <div style={{

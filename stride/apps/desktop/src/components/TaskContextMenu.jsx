@@ -29,7 +29,8 @@ export function TaskContextMenu({
   setPomodoroActive,
   setPomodoroEnd,
   setPomodoroSec,
-  setPomodoroTaskId
+  setPomodoroTaskId,
+  pomodoroCore
 }) {
   if (!taskCtxMenu) return null;
   const task = (tasks || []).find(t => t.id === taskCtxMenu.id);
@@ -37,12 +38,12 @@ export function TaskContextMenu({
 
   const isAr = lang === "ar";
   const menuW = taskCtxCal ? 500 : 240;
-  const isBottomHalf = taskCtxMenu.y > window.innerHeight / 2;
+  const isBottomHalf = taskCtxMenu.y > window.innerHeight * 0.6;
   const left = Math.min(taskCtxMenu.x, window.innerWidth - menuW - 12);
   const posStyle = {
     position: "fixed", left,
     ...(isBottomHalf ? { bottom: window.innerHeight - taskCtxMenu.y } : { top: taskCtxMenu.y }),
-    display: "flex", zIndex: 200, maxHeight: "90vh"
+    display: "flex", zIndex: 10000, maxHeight: "90vh"
   };
   const itemStyle = { width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 14px", border: "none", background: "transparent", color: cs.text, cursor: "pointer", borderRadius: 8, textAlign: "left", fontSize: isMobile ? "var(--mob-font-lg)" : 14, transition: "background 0.12s" };
   const dangerStyle = { ...itemStyle, color: "#ef4444" };
@@ -59,6 +60,10 @@ export function TaskContextMenu({
   const setTaskStatus = (id, st) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, status: st, done: st === "done" } : x));
   const duplicateTask = tsk => setTasks(p => [{ ...tsk, id: `task_${Date.now()}` }, ...(p || [])]);
   const deleteTask = id => setTasks(p => (p || []).filter(x => x.id !== id));
+  const renameTask = (id, oldTitle) => {
+    const newTitle = window.prompt(isAr ? "أدخل العنوان الجديد:" : "Enter new title:", oldTitle);
+    if (newTitle && newTitle.trim()) updateTask(id, { title: newTitle.trim() });
+  };
 
   const buildCal = () => {
     const m = taskCtxCalMonth;
@@ -115,6 +120,19 @@ export function TaskContextMenu({
               <LucideIcon name="flag" size={16} color={priColors[p]} fill={task.priority === p ? priColors[p] : "none"} />
             </button>
           ))}
+        </div>
+        {divider()}
+        {sectionLabel(isAr ? "هدف التركيز" : "Focus Goal")}
+        <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "4px 10px 6px" }}>
+          {[1, 2, 4, 6, 8].map(g => (
+            <button key={g} onClick={() => { updateTask(task.id, { pomoGoal: g }); setTaskCtxMenu(null); }} style={{ flex: 1, padding: "7px 0", borderRadius: 8, border: `1px solid ${task.pomoGoal === g ? accent : cs.border}`, background: task.pomoGoal === g ? accent + "18" : "transparent", color: task.pomoGoal === g ? accent : cs.text, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }} title={`${g} Pomodoros`}>
+               <LucideIcon name="timer" size={14} color={task.pomoGoal === g ? accent : cs.muted} />
+               <span style={{ fontSize: 10, fontWeight: 700 }}>{g}</span>
+            </button>
+          ))}
+          <button onClick={() => { updateTask(task.id, { pomoGoal: null }); setTaskCtxMenu(null); }} style={{ flex: 1, padding: "7px 0", borderRadius: 8, border: `1px solid ${!task.pomoGoal ? accent : cs.border}`, background: !task.pomoGoal ? accent + "18" : "transparent", color: !task.pomoGoal ? accent : cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }} title={isAr ? "بدون" : "None"}>
+             <LucideIcon name="minus" size={14} color={!task.pomoGoal ? accent : cs.muted} />
+          </button>
         </div>
         {divider()}
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { 
@@ -174,14 +192,34 @@ export function TaskContextMenu({
         </div>
         {divider()}
          <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { 
-          if(setPomodoroActive) { setPomodoroActive(true); setPomodoroEnd(Date.now() + 25 * 60 * 1000); setPomodoroSec(25 * 60); setPomodoroTaskId(task.id); } 
-          setTab("pomodoro"); setTaskCtxMenu(null); 
+          if(pomodoroCore) {
+            pomodoroCore.setViewMode("pomo");
+            pomodoroCore.setSelectedItem({ type: "task", id: task.id, label: (isAr ? "مهام > " : "Tasks > ") + task.title, icon: "clipboard-list" });
+          }
+          if (setTab) setTab("pomodoro"); setTaskCtxMenu(null); 
         }} style={{ ...itemStyle, justifyContent: "space-between" }}>
           <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <LucideIcon name="timer" size={16} />
-            <span>{isAr ? "بدء التركيز" : "Start Focus"}</span>
+            <span>{isAr ? "بدء بومودورو" : "Start Pomodoro"}</span>
           </span>
           <LucideIcon name="chevron-right" size={14} color={cs.muted} />
+        </button>
+        <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { 
+          if(pomodoroCore) {
+            pomodoroCore.setViewMode("stopwatch");
+            pomodoroCore.setSelectedItem({ type: "task", id: task.id, label: (isAr ? "مهام > " : "Tasks > ") + task.title, icon: "clipboard-list" });
+          }
+          if (setTab) setTab("pomodoro"); setTaskCtxMenu(null); 
+        }} style={{ ...itemStyle, justifyContent: "space-between" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <LucideIcon name="clock" size={16} />
+            <span>{isAr ? "بدء ستوب واتش" : "Start Stopwatch"}</span>
+          </span>
+          <LucideIcon name="chevron-right" size={14} color={cs.muted} />
+        </button>
+        <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { renameTask(task.id, task.title); setTaskCtxMenu(null); }} style={itemStyle}>
+          <LucideIcon name="type" size={16} />
+          <span>{isAr ? "إعادة تسمية" : "Rename"}</span>
         </button>
         <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} onClick={() => { duplicateTask(task); setTaskCtxMenu(null); }} style={itemStyle}>
           <LucideIcon name="copy" size={16} />

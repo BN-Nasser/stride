@@ -7,9 +7,24 @@ import { colors, fontFamily, radius, space } from "@/constants/theme";
 export default function StatsScreen() {
   const summary = useStatsStore();
   const tasks = useStrideStore((s) => s.tasks);
+  const habits = useStrideStore((s) => s.habits);
+  const courseDefs = useStrideStore((s) => s.courseDefs);
+  const progress = useStrideStore((s) => s.progress);
   const done = tasks.filter((t) => t.done).length;
   const open = tasks.filter((t) => !t.done).length;
   const pct = summary.productivityScore;
+  const totalSessions = courseDefs.reduce((n, c) => n + (c.sessions?.length || 0), 0);
+  const doneSessions = courseDefs.reduce((n, c) => n + Math.min(progress[c.id] ?? 0, c.sessions?.length || 0), 0);
+
+  const last7 = Array.from({ length: 7 }).map((_, idx) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - idx));
+    const key = d.toISOString().slice(0, 10);
+    const dayDone = tasks.filter((t) => t.completedOn === key).length;
+    const habitsDone = Object.values(habits || {}).filter((h: any) => Boolean(h?.[key])).length;
+    return { key, val: dayDone + habitsDone };
+  });
+  const peak = Math.max(1, ...last7.map((x) => x.val));
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -53,6 +68,28 @@ export default function StatsScreen() {
           <Text style={styles.cardLabel}>Habits today</Text>
           <Text style={styles.cardVal}>{summary.habitsCompletedToday}</Text>
         </GlassCard>
+        <GlassCard style={styles.card}>
+          <Text style={styles.cardLabel}>Course sessions</Text>
+          <Text style={styles.cardVal}>
+            {doneSessions}/{totalSessions}
+          </Text>
+        </GlassCard>
+        <GlassCard style={styles.card}>
+          <Text style={styles.cardLabel}>Sync status</Text>
+          <Text style={styles.cardVal}>synced</Text>
+        </GlassCard>
+      </View>
+
+      <View style={styles.weekCard}>
+        <Text style={styles.weekTitle}>Last 7 days</Text>
+        <View style={styles.weekBars}>
+          {last7.map((d) => (
+            <View key={d.key} style={styles.weekCol}>
+              <View style={[styles.weekBar, { height: `${Math.max(8, Math.round((d.val / peak) * 100))}%` }]} />
+              <Text style={styles.weekVal}>{d.val}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     </ScrollView>
   );
@@ -98,4 +135,18 @@ const styles = StyleSheet.create({
   card: { flex: 1, minWidth: "42%", padding: 16 },
   cardLabel: { fontFamily: fontFamily.semibold, fontSize: 11, color: colors.muted, textTransform: "uppercase" },
   cardVal: { fontFamily: fontFamily.extrabold, fontSize: 26, color: colors.text, marginTop: 8 },
+  weekCard: {
+    marginTop: 16,
+    marginHorizontal: space.lg,
+    padding: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  weekTitle: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 14, marginBottom: 10 },
+  weekBars: { height: 110, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 },
+  weekCol: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
+  weekBar: { width: "100%", borderRadius: 6, backgroundColor: colors.primary },
+  weekVal: { color: colors.muted, fontFamily: fontFamily.medium, fontSize: 11, marginTop: 4 },
 });

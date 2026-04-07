@@ -42,6 +42,9 @@ const QUILL_HTML = `
     .ql-align-center { text-align: center; }
     .ql-align-justify { text-align: justify; }
     .ql-direction-rtl { direction: rtl; text-align: right; }
+    /* Better list direction parity */
+    .ql-editor ol, .ql-editor ul { padding-inline-start: 24px; }
+    .ql-editor li { line-height: 1.75; }
   </style>
 </head>
 <body>
@@ -82,11 +85,107 @@ const QUILL_HTML = `
   <script>
     var quill = new Quill('#editor-container', {
       modules: {
-        toolbar: '#toolbar-container'
+        toolbar: {
+          container: '#toolbar-container',
+          handlers: {
+            align: function(value) {
+              // Whole-note alignment (Gemini/Word behavior)
+              var len = Math.max(1, quill.getLength() - 1);
+              var lines = quill.getLines(0, len);
+              for (var i = 0; i < lines.length; i++) {
+                var idx = quill.getIndex(lines[i]);
+                if (value === 'right') quill.formatLine(idx, 1, { align: 'right', direction: 'rtl' }, 'user');
+                else if (value === 'center') quill.formatLine(idx, 1, { align: 'center', direction: null }, 'user');
+                else if (value === 'justify') quill.formatLine(idx, 1, { align: 'justify', direction: null }, 'user');
+                else quill.formatLine(idx, 1, { align: null, direction: 'ltr' }, 'user');
+              }
+              // Force CSS direction on blocks for list markers, headings, etc.
+              requestAnimationFrame(function() {
+                var root = quill.root;
+                var blocks = root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, blockquote, li');
+                for (var j = 0; j < blocks.length; j++) {
+                  var el = blocks[j];
+                  if (value === 'right') {
+                    el.setAttribute('dir', 'rtl');
+                    el.classList.add('ql-direction-rtl');
+                    el.classList.add('ql-align-right');
+                    el.style.direction = 'rtl';
+                    el.style.textAlign = 'right';
+                    el.style.unicodeBidi = 'embed';
+                  } else if (value === 'center') {
+                    el.removeAttribute('dir');
+                    el.classList.remove('ql-direction-rtl');
+                    el.classList.remove('ql-align-right');
+                    el.classList.add('ql-align-center');
+                    el.style.direction = '';
+                    el.style.textAlign = 'center';
+                    el.style.unicodeBidi = '';
+                  } else if (value === 'justify') {
+                    el.removeAttribute('dir');
+                    el.classList.remove('ql-direction-rtl');
+                    el.classList.remove('ql-align-right');
+                    el.classList.remove('ql-align-center');
+                    el.classList.add('ql-align-justify');
+                    el.style.direction = '';
+                    el.style.textAlign = 'justify';
+                    el.style.unicodeBidi = '';
+                  } else {
+                    el.setAttribute('dir', 'ltr');
+                    el.classList.remove('ql-direction-rtl');
+                    el.classList.remove('ql-align-right');
+                    el.classList.remove('ql-align-center');
+                    el.classList.remove('ql-align-justify');
+                    el.style.direction = 'ltr';
+                    el.style.textAlign = 'left';
+                    el.style.unicodeBidi = '';
+                  }
+                }
+                var lists = root.querySelectorAll('ol, ul');
+                for (var k = 0; k < lists.length; k++) {
+                  lists[k].style.direction = value === 'right' ? 'rtl' : (value ? '' : 'ltr');
+                }
+              });
+            },
+            direction: function(value) {
+              // Treat RTL direction button like "align right whole note"
+              this.quill.getModule('toolbar').handlers.align('right');
+            }
+          }
+        }
       },
       placeholder: 'Write freely...',
       theme: 'snow'
     });
+
+    function containsArabic(text) {
+      return /[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\ufb50-\\ufdff\\ufe70-\\ufefc]/.test(text || "");
+    }
+
+    function normalizeHtmlToRtl(html) {
+      try {
+        var doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html');
+        var root = doc.body.firstChild;
+        var blocks = root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li');
+        for (var i = 0; i < blocks.length; i++) {
+          var el = blocks[i];
+          if (el.closest('pre')) continue;
+          el.setAttribute('dir', 'rtl');
+          el.classList.add('ql-direction-rtl');
+          el.classList.add('ql-align-right');
+          el.style.direction = 'rtl';
+          el.style.textAlign = 'right';
+          el.style.unicodeBidi = 'embed';
+        }
+        var lists = root.querySelectorAll('ol, ul');
+        for (var j = 0; j < lists.length; j++) {
+          if (lists[j].closest('pre')) continue;
+          lists[j].setAttribute('dir', 'rtl');
+        }
+        return root.innerHTML;
+      } catch (e) {
+        return html;
+      }
+    }
 
     // Receive data from React Native
     document.addEventListener("message", function(event) {
@@ -99,9 +198,28 @@ const QUILL_HTML = `
              // Clean history so undo doesn't empty the document
              quill.history.clear();
           }
+          window.__RTL_UI__ = !!msg.rtlUi;
         }
       } catch (e) {}
     });
+
+    quill.root.addEventListener('paste', function(e) {
+      try {
+        var cd = e.clipboardData;
+        if (!cd) return;
+        var html = cd.getData('text/html') || '';
+        var plain = cd.getData('text/plain') || '';
+        if (!html || html.length < 10) return;
+        if (!window.__RTL_UI__ && !containsArabic(html) && !containsArabic(plain)) return;
+        if (/<table[\\s>]/i.test(html)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var out = normalizeHtmlToRtl(html);
+        var range = quill.getSelection(true);
+        if (!range) range = { index: quill.getLength() - 1, length: 0 };
+        quill.clipboard.dangerouslyPasteHTML(range.index, out, 'user');
+      } catch (e) {}
+    }, true);
 
     // Send data to React Native
     quill.on('text-change', function() {
@@ -121,9 +239,10 @@ const QUILL_HTML = `
 type NotesWebViewEditorProps = {
   initialHtml: string;
   onChange: (html: string) => void;
+  rtlUi?: boolean;
 };
 
-export default function NotesWebViewEditor({ initialHtml, onChange }: NotesWebViewEditorProps) {
+export default function NotesWebViewEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
   const webviewRef = useRef<WebView>(null);
   const isReadyRef = useRef(false);
   const lastHtmlRef = useRef(initialHtml);
@@ -132,10 +251,10 @@ export default function NotesWebViewEditor({ initialHtml, onChange }: NotesWebVi
     lastHtmlRef.current = initialHtml;
     if (isReadyRef.current && webviewRef.current) {
       webviewRef.current.postMessage(
-        JSON.stringify({ type: "setContent", html: initialHtml })
+        JSON.stringify({ type: "setContent", html: initialHtml, rtlUi: Boolean(rtlUi) })
       );
     }
-  }, [initialHtml]);
+  }, [initialHtml, rtlUi]);
 
   const onMessage = (event: any) => {
     try {
@@ -153,7 +272,7 @@ export default function NotesWebViewEditor({ initialHtml, onChange }: NotesWebVi
     isReadyRef.current = true;
     if (webviewRef.current) {
       webviewRef.current.postMessage(
-        JSON.stringify({ type: "setContent", html: lastHtmlRef.current })
+        JSON.stringify({ type: "setContent", html: lastHtmlRef.current, rtlUi: Boolean(rtlUi) })
       );
     }
   };

@@ -20,6 +20,8 @@ export function useNotesStore() {
       useStrideStore.setState((st) => ({ notes: noteOps.createFolder(st.notes, f) })),
     renameFolder: (id: string, name: string) =>
       useStrideStore.setState((st) => ({ notes: noteOps.renameNotesFolder(st.notes, id, name) })),
+    moveFolder: (id: string, parentId: string | null) =>
+      useStrideStore.setState((st) => ({ notes: noteOps.moveNotesFolder(st.notes, id, parentId) })),
     deleteFolder: (id: string) =>
       useStrideStore.setState((st) => ({ notes: noteOps.deleteFolder(st.notes, id) })),
   };

@@ -220,12 +220,34 @@ export function useTaskActions(S) {
     setTaskCtxCalMonth(new Date());
   };
 
+  const reorderSubtasksInTask = (taskId, fromId, toId) => {
+    if (fromId === toId) return;
+    setTasks(prev => (prev || []).map(task => {
+      if (task.id !== taskId) return task;
+      const reorderInList = (list) => {
+        const arr = [...(list || [])];
+        const fi = arr.findIndex(x => x.id === fromId);
+        const ti = arr.findIndex(x => x.id === toId);
+        if (fi >= 0 && ti >= 0) {
+          const [m] = arr.splice(fi, 1);
+          arr.splice(ti, 0, m);
+          return arr;
+        }
+        return arr.map(item => ({
+          ...item,
+          subtasks: item.subtasks?.length ? reorderInList(item.subtasks) : item.subtasks
+        }));
+      };
+      return { ...task, subtasks: reorderInList(task.subtasks) };
+    }));
+  };
+
   return {
     deleteTask, toggleTaskDone, completeNextSubtaskForTask, reorderTodayTasks,
     startTodayTaskPress, endTodayTaskPress, patchSidebarTask, toggleSidebarTaskDone,
     pinSidebarTask, duplicateSidebarTask, deleteSidebarTask, toggleSidebarSubtask,
     removeSidebarSubtask, addSidebarSubtask, toggleSidebarSubCollapse,
     patchSidebarSubtask, openTaskCtxMenu, toggleSubtask, addSubtaskToTask,
-    removeSubtaskFromTask, patchSubtaskInTask, updateTask
+    removeSubtaskFromTask, patchSubtaskInTask, updateTask, reorderSubtasksInTask
   };
 }

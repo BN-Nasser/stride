@@ -308,10 +308,10 @@ export function FolderView({
                 </div>
               </div>
             ) : (
-              <>
-                <div style={{ fontSize: isMobile ? 26 : 22, fontWeight: 800, color: cs.text, letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "قائمة" : "List")}</div>
-                <button onClick={() => beginFolderRename(selectedFolder)} style={{ ...appIconBtnBase, width: 32, height: 32 }} title="Edit Folder"><TabIcon id="settings" size={18} icons={icons} /></button>
-              </>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+                <div style={{ fontSize: "var(--font-size-xl)", fontWeight: "var(--font-weight-bold)", color: "var(--text-primary)", letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "قائمة" : "List")}</div>
+                <button onClick={() => beginFolderRename(selectedFolder)} style={{ opacity: 0.6, cursor: "pointer", background: "transparent", border: "none", color: "var(--text-secondary)", transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0.6} title="Edit Folder"><LucideIcon name="pencil" size={16} /></button>
+              </div>
             )}
           </div>
         </div>
@@ -578,8 +578,8 @@ export function FolderView({
                           <div style={{ fontSize: 13, color: cs.muted, fontWeight: 600, marginTop: 4 }}>{cp.done}/{cp.total} {settings.lang === 'ar' ? 'مهام' : 'tasks'}</div>
                         </div>
                       </div>
-                      <div style={{ height: 10, background: cs.border + '44', borderRadius: 10, overflow: 'hidden', border: `1px solid ${cs.border}11` }}>
-                        <div style={{ height: '100%', width: `${cp.pct}%`, background: `linear-gradient(90deg, ${gradColor}bb, ${gradColor})`, borderRadius: 10, transition: 'width 0.5s ease', boxShadow: cp.pct > 0 ? `0 0 15px ${gradColor}44` : 'none' }} />
+                      <div style={{ height: 10, background: "var(--border)", borderRadius: 10, overflow: 'hidden', opacity: 0.6 }}>
+                        <div style={{ height: '100%', width: `${cp.pct}%`, background: `linear-gradient(90deg, var(--accent-blue), var(--accent-purple))`, borderRadius: 10, transition: 'width 0.8s' }} />
                       </div>
                     </div>
                   )}
@@ -652,13 +652,13 @@ export function FolderView({
 
                     return (
                       <div key={task.id} style={{
-                        background: cs.card,
-                        border: `1px solid ${cs.border}22`,
-                        borderRadius: 14,
-                        marginBottom: 4,
+                        background: "var(--bg-card)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 10,
+                        marginBottom: 8,
                         overflow: "hidden",
-                        opacity: isDone ? 0.6 : 1,
-                        transition: "all 0.2s"
+                        opacity: isDone ? 0.5 : 1,
+                        transition: "all 0.2s ease"
                       }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px" }}>
                           {hasSubs ? (
@@ -680,13 +680,13 @@ export function FolderView({
                             <button 
                               onClick={() => setIconTarget({ type: "task", id: task.id })}
                               style={{ 
-                                width: 30, height: 30, borderRadius: 8,
-                                background: accent + "11", border: "1px solid " + cs.border + "33",
+                                width: 32, height: 32, borderRadius: 8,
+                                background: "var(--bg-secondary)", border: "1px solid var(--border)",
                                 display: "flex", alignItems: "center", justifyContent: "center",
                                 cursor: "pointer", transition: "all 0.2s"
                               }}
                             >
-                              <LucideIcon name={task.iconKey || "clipboard-list"} size={16} />
+                              <LucideIcon name={task.iconKey || "clipboard-list"} size={16} color="var(--text-secondary)" />
                             </button>
                             {task.iconKey && (
                               <button
@@ -723,10 +723,16 @@ export function FolderView({
                             ) : (
                               <div 
                                 onDoubleClick={() => { setRenamingTaskId(task.id); setRenameTaskValue(task.title); }}
-                                style={{ fontSize: 14, fontWeight: 700, color: isDone ? cs.muted : cs.text, textDecoration: isDone ? "line-through" : "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}
+                                style={{ fontSize: "var(--font-size-base)", fontWeight: "var(--font-weight-semibold)", color: isDone ? "var(--text-muted)" : "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}
                               >
                                 {task.title}
                               </div>
+                            )}
+                            
+                            {task.dueDate && (
+                               <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", background: "var(--bg-secondary)", padding: "2px 8px", borderRadius: 20, border: "1px solid var(--border)" }}>
+                                 {new Date(task.dueDate).toLocaleDateString(settings.lang === "ar" ? "ar-EG" : "en-US", { month: 'short', day: 'numeric', year: 'numeric' })}
+                               </div>
                             )}
                             
                             {prog && (

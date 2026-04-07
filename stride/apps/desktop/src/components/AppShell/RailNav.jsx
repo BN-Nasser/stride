@@ -28,11 +28,11 @@ export const RailNav = ({
   if (isMobile) return null;
 
   return (
-    <div style={{ position: "fixed", [sideNavPosition]: 0, top: 0, bottom: 0, width: 62, background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 5px", gap: 10, paddingTop: 42 }}>
+    <div style={{ position: "fixed", [sideNavPosition]: 0, top: 0, bottom: 0, width: 62, background: "var(--bg-secondary)", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 5px", gap: 10, paddingTop: 42 }}>
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
         title={settings.lang === "ar" ? "إعدادات الحساب" : "Account settings"}
-        style={{ width: 46, height: 46, borderRadius: 11, border: `1px solid ${tab === "settings" && settingsPreferredTab === "account" ? accent : cs.border}`, background: tab === "settings" && settingsPreferredTab === "account" ? accent + "22" : cs.surface, color: cs.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 2, overflow: "hidden" }}
+        style={{ width: 46, height: 46, borderRadius: 11, border: `1px solid ${tab === "settings" && settingsPreferredTab === "account" ? accent : cs.border}`, background: tab === "settings" && settingsPreferredTab === "account" ? accent + "22" : "#111", color: cs.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 2, overflow: "hidden" }}
       >
         {userPhoto ? (
           <img

@@ -1,42 +1,148 @@
 import React from "react";
 import { LucideIcon } from "./icons/Icons";
+import { DailyFocusOrbit } from "./DailyFocusOrbit";
 
-export function QuickPanel({ cs, accent, isMobile, lang, tasks, quickPanelDate, quickPanelDateLabel, quickUpcomingTasks, quickRecentTasks, setSidebarSelection, t }) {
-  const priorityColorMap = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
+export function QuickPanel({
+  cs, accent, isMobile, lang, tasks,
+  setSidebarSelection, t,
+  habitDefs, todayH, pomodoroCore, folders, visibleCoursesForFolder, progress
+}) {
+  const isAr = lang === "ar";
+
+  const openTasksCount = (tasks || []).filter(x => !x.done).length;
+  const todayDateKey = new Date().toISOString().slice(0, 10);
+  const todayTasksCount = (tasks || []).filter(x => !x.done && x.dueDate === todayDateKey).length;
+
+  const todayHabits = (habitDefs || []).filter(h => true);
+
+  const todayCourses = (visibleCoursesForFolder || []).filter(c => {
+    if (!c || c.locked) return false;
+    const courseMatches = c.dueDate === todayDateKey;
+    const sessionMatches = (c.sessions || []).some(s => s && s.dueDate === todayDateKey);
+    const subtaskMatches = (c.sessions || []).some(s => s && (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
+    const hasAnyDates = !!c.dueDate || (c.sessions || []).some(s => s && !!s.dueDate);
+    if (hasAnyDates) return courseMatches || sessionMatches || subtaskMatches;
+    return true;
+  });
+
+  const handleStartFocus = () => {
+    if (pomodoroCore?.setViewMode) pomodoroCore.setViewMode("pomo");
+    if (window.location.hash) window.location.hash = "#/pomodoro";
+    else if (window.history.pushState) window.history.pushState({}, "", "/pomodoro");
+  };
+
   return (
-    <>
-      <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 8 }}>{lang === "ar" ? "نظرة سريعة" : "Quick View"}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginBottom: 10 }}>
-        <div style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: isMobile ? "14px 16px" : "9px 10px" }}>
-          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{lang === "ar" ? "المهام المفتوحة" : "Open Tasks"}</div>
-          <div style={{ fontSize: 19, fontWeight: 800, color: accent }}>{(tasks || []).filter(x => !x.done).length}</div>
+    <div className="quick-view-panel-wrapper" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - var(--bottom-nav-height, 60px))", overflow: "hidden" }}>
+      <div className="quick-view-panel" style={{
+        flex: 1, display: "flex", flexDirection: "column", gap: 24,
+        overflow: "hidden", padding: "24px 20px 10px",
+      }}>
+
+        {/* Max-Scaled Top Stats Row */}
+        <div style={{ display: "flex", gap: 14 }}>
+          <div style={{
+            background: "var(--bg-card)", borderRadius: 18,
+            padding: "32px 20px", flex: 1, display: "flex", flexDirection: "column", gap: 14,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.12)", border: "1px solid var(--border)", borderLeft: "6px solid #4F8EF7"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700 }}>
+              <LucideIcon name="list-todo" size={16} color="#4F8EF7" />
+              {isAr ? "المهام المفتوحة" : "Open Tasks"}
+            </div>
+            <div style={{ fontSize: 52, fontWeight: 900, color: "#4F8EF7", lineHeight: 1 }}>{openTasksCount}</div>
+          </div>
+          <div style={{
+            background: "var(--bg-card)", borderRadius: 18,
+            padding: "32px 20px", flex: 1, display: "flex", flexDirection: "column", gap: 14,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.12)", border: "1px solid var(--border)", borderLeft: "6px solid #7C6FF7"
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700 }}>
+              <LucideIcon name="calendar" size={16} color="#7C6FF7" />
+              {isAr ? "اليوم" : "Today"}
+            </div>
+            <div style={{ fontSize: 52, fontWeight: 900, color: "#7C6FF7", lineHeight: 1 }}>{todayTasksCount}</div>
+          </div>
         </div>
-        <div style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: isMobile ? "14px 16px" : "9px 10px" }}>
-          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{quickPanelDateLabel}</div>
-          <div style={{ fontSize: 19, fontWeight: 800, color: accent }}>{(tasks || []).filter(x => !x.done && x.dueDate === quickPanelDate).length}</div>
+
+        {/* Daily Focus Orbit - Width set to 100% implicitly by flex item */}
+        <div style={{ width: "100%" }}>
+          <DailyFocusOrbit
+            tasks={(tasks || []).filter(x => x.dueDate === todayDateKey)}
+            courses={todayCourses}
+            progress={progress || {}}
+            accent={accent}
+            isAr={isAr}
+            t={t}
+          />
         </div>
-      </div>
-      <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 6 }}>{lang === "ar" ? "القادم" : "Upcoming"}</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 220, overflow: "auto", paddingRight: 2, marginBottom: 8 }}>
-        {quickUpcomingTasks.map(task => (
-          <button key={`right_task_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: isMobile ? "14px 16px" : "9px 10px", cursor: "pointer", textAlign: "left", color: cs.text }}>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{task.title}</div>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{task.dueDate}{task.dueTime ? ` • ${task.dueTime}` : ""}</div>
-          </button>
-        ))}
-      </div>
-      <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginBottom: 6 }}>{lang === "ar" ? "كل المهام" : "Tasks"}</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 220, overflow: "auto", paddingRight: 2 }}>
-        {quickRecentTasks.map(task => {
-          const pColor = priorityColorMap[task.priority] || cs.muted;
+
+        {/* Daily Habits Orbit - Matching padding and width */}
+        {(() => {
+          const totalHabits = todayHabits.length;
+          const doneHabits = todayHabits.filter(h => todayH && todayH[h.id]).length;
+          const pct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
+
+          const size = 180;
+          const center = size / 2;
+          const strokeWidth = 10;
+          const radius = (size - strokeWidth * 4) / 2;
+          const circumference = 2 * Math.PI * radius;
+
           return (
-            <button key={`quick_task_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: isMobile ? "14px 16px" : "9px 10px", cursor: "pointer", textAlign: "left", color: cs.text, opacity: task.done ? 0.7 : 1 }}>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 4 }}>{task.done && <LucideIcon name="check" size={12} strokeWidth={4} />}{task.title}</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{task.dueDate || "-"}{task.dueTime ? ` • ${task.dueTime}` : ""} <span style={{ color: pColor }}>• {t[task.priority] || task.priority}</span></div>
-            </button>
+            <div className="glass-panel" style={{
+              padding: "24px 20px", display: "flex", flexDirection: "column",
+              alignItems: "center", gap: 14, position: "relative", overflow: "hidden",
+              width: "100%" // Ensure it takes full width of container
+            }}>
+              <div style={{ position: "absolute", bottom: "-20%", left: "-15%", width: "45%", height: "45%", background: "#10b9810a", filter: "blur(50px)", borderRadius: "50%" }} />
+
+              <div style={{ position: "relative", width: size, height: size }}>
+                <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+                  <circle cx={center} cy={center} r={radius} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={strokeWidth} />
+                  <circle
+                    className="orbit-ring orbit-glow"
+                    cx={center} cy={center} r={radius}
+                    fill="none" stroke="#10b981" strokeWidth={strokeWidth} strokeLinecap="round"
+                    style={{ "--orbit-size": circumference, "--orbit-offset": circumference - (pct / 100) * circumference, "--orbit-color": "#10b981" }}
+                  />
+                </svg>
+                <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+                  <div style={{ fontSize: 40, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.12em", marginTop: -2 }}>
+                    {isAr ? "العادات اليومية" : "Daily Habits"}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#10b981", borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 12, width: "100%", justifyContent: "center" }}>
+                <LucideIcon name="target" size={14} />
+                <span style={{ fontSize: 15, fontWeight: 800 }}>{doneHabits}/{totalHabits}</span>
+              </div>
+            </div>
           );
-        })}
+        })()}
       </div>
-    </>
+
+      {/* Footer */}
+      <div className="quick-view-footer" style={{ padding: "12px 24px 30px" }}>
+        <button
+          onClick={handleStartFocus}
+          style={{
+            width: "100%",
+            background: "linear-gradient(135deg, #4F8EF7, #7C6FF7)",
+            border: "none", borderRadius: 14,
+            padding: "16px", color: "var(--text-primary)", fontWeight: 800, fontSize: 15, cursor: "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
+            transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+            boxShadow: "0 8px 20px rgba(79, 142, 247, 0.2)"
+          }}
+          onMouseEnter={e => { e.currentTarget.style.opacity = "0.9"; e.currentTarget.style.transform = "translateY(-1px)"; }}
+          onMouseLeave={e => { e.currentTarget.style.opacity = "1"; e.currentTarget.style.transform = "none"; }}
+        >
+          <LucideIcon name="flame" size={18} color="var(--text-primary)" />
+          {isAr ? "ابدأ التركيز" : "Start Focus"}
+        </button>
+      </div>
+    </div>
   );
 }

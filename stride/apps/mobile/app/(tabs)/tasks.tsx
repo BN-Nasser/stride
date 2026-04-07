@@ -1,12 +1,12 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FolderDrawer } from "@/components/tasks/FolderDrawer";
+import CircularProgress from "@/components/CircularProgress";
 import {
   View,
   Text,
   TextInput,
   Pressable,
   StyleSheet,
-  FlatList,
   Modal,
   KeyboardAvoidingView,
   Platform,
@@ -14,22 +14,26 @@ import {
   Switch,
   Alert,
 } from "react-native";
-import { Swipeable } from "react-native-gesture-handler";
-import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   useTaskStore,
   useStrideStore,
+  useHabitStore,
   toDateKey,
   calculateProgressDeep,
   type StrideTask,
   type TaskPriority,
   type SubtaskNode,
+  type CourseDefinition,
+  type FolderPage,
 } from "@stride/shared";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
 
-type FilterKey = "all" | "open" | "today" | "next7" | "inbox" | "done" | string; // string is for folderId
+type FilterKey = "all" | "open" | "today" | "next7" | "inbox" | "done" | "summary" | string; // string is for folderId or tag:*
+type PillKey = "open" | "today" | "next7";
 
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
 
@@ -44,6 +48,29 @@ function priorityColor(p: TaskPriority): string {
     default:
       return colors.primary;
   }
+}
+
+function folderColorHex(hex: string | undefined) {
+  return hex || colors.primary;
+}
+
+function taskProgressPct(t: StrideTask): { pct: number; done: number; total: number } {
+  const p = calculateProgressDeep(t.subtasks || []);
+  if (!p.total) return { pct: t.done ? 100 : 0, done: p.done, total: p.total };
+  return { pct: p.pct, done: p.done, total: p.total };
+}
+
+function courseTreeForProgress(c: CourseDefinition): SubtaskNode[] {
+  const out: SubtaskNode[] = [];
+  for (const s of c.sessions || []) {
+    if (Array.isArray(s.subtasks) && s.subtasks.length) out.push(...s.subtasks);
+  }
+  return out;
+}
+
+function courseProgress(c: CourseDefinition) {
+  const tree = courseTreeForProgress(c);
+  return calculateProgressDeep(tree);
 }
 
 function SubtaskTree({
@@ -74,11 +101,11 @@ function SubtaskTree({
                 onMutate();
               }}
             >
-              <Ionicons name={n.done ? "checkbox" : "square-outline"} size={20} color={n.done ? colors.accent : colors.muted} />
+              <LucideIcon name={n.done ? "check-square" : "square"} size={20} color={n.done ? colors.accent : colors.muted} />
             </Pressable>
             <Text style={[styles.subTitle, n.done && styles.subDone]}>{n.title}</Text>
             <Pressable onPress={() => onAddChild(n.id)} hitSlop={6}>
-              <Ionicons name="add-circle-outline" size={20} color={colors.secondary} />
+              <LucideIcon name="plus-circle" size={20} color={colors.secondary} />
             </Pressable>
             <Pressable
               onPress={() => {
@@ -96,7 +123,7 @@ function SubtaskTree({
               }}
               hitSlop={6}
             >
-              <Ionicons name="trash-outline" size={18} color={colors.danger} />
+              <LucideIcon name="trash-2" size={18} color={colors.danger} />
             </Pressable>
           </View>
           {n.subtasks?.length ? (
@@ -116,11 +143,29 @@ function SubtaskTree({
 }
 
 export default function TasksScreen() {
+  const router = useRouter();
   const folders = useStrideStore((s) => s.folders);
-  const { tasks, createTask, updateTask, deleteTask, addSubtask, toggleSubtask, removeSubtask } = useTaskStore();
+  const courseDefs = useStrideStore((s) => s.courseDefs);
+  const folderPages = useStrideStore((s) => (s as any).folderPages as FolderPage[] | undefined) ?? [];
+  const { habitDefs, habits, markHabitDone } = useHabitStore();
+  const { tasks, createTask, updateTask, deleteTask, addSubtask, removeSubtask } = useTaskStore();
+
   const [title, setTitle] = useState("");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [pill, setPill] = useState<PillKey>("open");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeFolderPageId, setActiveFolderPageId] = useState<string>("builtin:tasks");
+  const [newPageOpen, setNewPageOpen] = useState(false);
+  const [newPageName, setNewPageName] = useState("");
+  const [newPageType, setNewPageType] = useState<"tasks" | "courses" | "habits" | "notes">("tasks");
+  const [newCourseInlineName, setNewCourseInlineName] = useState("");
+  const [newHabitInlineName, setNewHabitInlineName] = useState("");
+  const [fabOpen, setFabOpen] = useState(false);
+  const [inlineSubfolderOpen, setInlineSubfolderOpen] = useState(false);
+  const [inlineSubfolderName, setInlineSubfolderName] = useState("");
+
+  // Modal editor (keep existing full editor for parity)
   const [modalTask, setModalTask] = useState<StrideTask | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftNote, setDraftNote] = useState("");
@@ -132,13 +177,17 @@ export default function TasksScreen() {
   const [draftPinned, setDraftPinned] = useState(false);
   const [subParent, setSubParent] = useState<string | null>(null);
   const [subDraft, setSubDraft] = useState("");
-  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Courses UI
+  const [expandedCourses, setExpandedCourses] = useState<Set<string>>(new Set());
+  const [activeCourseId, setActiveCourseId] = useState<string | null>(courseDefs[0]?.id ?? null);
+
   const today = toDateKey();
-  
-  // Calculate next7
-  const next7Date = new Date();
-  next7Date.setDate(next7Date.getDate() + 7);
-  const next7 = next7Date.toISOString().slice(0, 10);
+  const next7 = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().slice(0, 10);
+  }, []);
 
   const openModal = (t: StrideTask) => {
     void Haptics.selectionAsync();
@@ -175,20 +224,81 @@ export default function TasksScreen() {
     setModalTask(null);
   };
 
-  const filtered = useMemo(() => {
+  const activeFolder = useMemo(() => {
+    if (filter === "all" || filter === "open" || filter === "today" || filter === "next7" || filter === "inbox" || filter === "done" || filter === "summary") {
+      return null;
+    }
+    if (String(filter).startsWith("tag:")) return null;
+    return folders.find((f) => f.id === filter) || null;
+  }, [filter, folders]);
+
+  const folderViewPages = useMemo(() => {
+    if (!activeFolder) return [];
+    const builtins: FolderPage[] = [
+      { id: "builtin:tasks", name: "Tasks", folderId: activeFolder.id, pageType: "tasks" },
+      { id: "builtin:habits", name: "Habits", folderId: activeFolder.id, pageType: "habits" },
+      { id: "builtin:notes", name: "Notes", folderId: activeFolder.id, pageType: "notes" },
+    ];
+    const custom = (folderPages || []).filter((p) => p.folderId === activeFolder.id);
+    return [...builtins, ...custom];
+  }, [activeFolder, folderPages]);
+
+  const currentFolderPage = useMemo(
+    () => folderViewPages.find((p) => p.id === activeFolderPageId) || folderViewPages[0] || null,
+    [folderViewPages, activeFolderPageId]
+  );
+  const isCustomPage = Boolean(currentFolderPage && !String(currentFolderPage.id).startsWith("builtin:"));
+  const childFolders = useMemo(() => {
+    if (!activeFolder) return [];
+    return folders.filter((f) => f.parentId === activeFolder.id);
+  }, [folders, activeFolder]);
+
+  const baseFiltered = useMemo(() => {
     let list = tasks;
     const needle = q.trim().toLowerCase();
     if (needle) list = list.filter((t) => t.title.toLowerCase().includes(needle) || (t.note || "").toLowerCase().includes(needle));
-    
-    if (filter === "open") list = list.filter((t) => !t.done);
+
+    if (String(filter).startsWith("tag:")) {
+      const tag = String(filter).slice("tag:".length);
+      list = list.filter((t) => (t.tags || []).includes(tag));
+      return list;
+    }
+
+    if (filter === "open") list = list.filter((t) => !t.done && (t as any).status !== "wontdo");
     else if (filter === "done") list = list.filter((t) => t.done);
+    else if (filter === "completed") list = list.filter((t) => t.done);
+    else if (filter === "wontdo") list = list.filter((t) => (t as any).status === "wontdo");
     else if (filter === "today") list = list.filter((t) => !t.done && (t.dueDate === today || t.startDate === today));
-    else if (filter === "next7") list = list.filter((t) => !t.done && (t.dueDate! >= today && t.dueDate! <= next7));
+    else if (filter === "next7") list = list.filter((t) => !t.done && (t.dueDate || "") >= today && (t.dueDate || "") <= next7);
     else if (filter === "inbox") list = list.filter((t) => (!t.folderId || t.folderId === "my_life") && !t.done);
-    else if (filter !== "all") list = list.filter((t) => t.folderId === filter && !t.done);
+    else if (filter === "custom:high_priority") list = list.filter((t) => !t.done && (t.priority === "high" || t.priority === "urgent"));
+    else if (filter === "custom:no_date") list = list.filter((t) => !t.done && !t.dueDate);
+    else if (filter === "custom:daily_focus") list = list.filter((t) => !t.done && t.startDate === today);
+    else if (filter === "custom:completed") list = list.filter((t) => t.done);
+    else if (filter === "custom:today") list = list.filter((t) => !t.done && (t.dueDate === today || t.startDate === today));
+    else if (filter === "custom:next7") list = list.filter((t) => !t.done && (t.dueDate || "") >= today && (t.dueDate || "") <= next7);
+    else if (filter !== "all" && filter !== "summary") list = list.filter((t) => t.folderId === filter);
 
     return list;
   }, [tasks, q, filter, today, next7]);
+
+  // For folder views, pills control sub-list filtering
+  const folderScopedTasks = useMemo(() => {
+    if (!activeFolder) return baseFiltered;
+    let list = tasks.filter((t) => t.folderId === activeFolder.id);
+    if (currentFolderPage?.pageType === "tasks") {
+      const isBuiltinTasks = currentFolderPage.id === "builtin:tasks";
+      list = list.filter((t) => (isBuiltinTasks ? !t.pageId : t.pageId === currentFolderPage.id));
+    }
+    const needle = q.trim().toLowerCase();
+    if (needle) list = list.filter((t) => t.title.toLowerCase().includes(needle) || (t.note || "").toLowerCase().includes(needle));
+
+    if (pill === "open") list = list.filter((t) => !t.done);
+    else if (pill === "today") list = list.filter((t) => !t.done && (t.dueDate === today || t.startDate === today));
+    else if (pill === "next7") list = list.filter((t) => !t.done && (t.dueDate || "") >= today && (t.dueDate || "") <= next7);
+
+    return list;
+  }, [activeFolder, tasks, q, pill, today, next7, currentFolderPage]);
 
   const add = () => {
     const v = title.trim();
@@ -196,7 +306,11 @@ export default function TasksScreen() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     createTask({
       title: v,
-      folderId: folders[0]?.id ?? "my_life",
+      folderId: activeFolder?.id ?? folders[0]?.id ?? "my_life",
+      pageId:
+        activeFolder && currentFolderPage?.pageType === "tasks" && currentFolderPage.id !== "builtin:tasks"
+          ? currentFolderPage.id
+          : undefined,
       priority: "medium",
       startDate: today,
       dueDate: today,
@@ -216,14 +330,19 @@ export default function TasksScreen() {
   );
 
   const currentFilterLabel = useMemo(() => {
-    if (filter === "all") return "All Open";
+    if (activeFolder) return activeFolder.name;
+    if (filter === "all" || filter === "open") return "All Open";
     if (filter === "inbox") return "Inbox";
     if (filter === "today") return "Today";
     if (filter === "next7") return "Next 7 Days";
     if (filter === "done") return "Completed";
-    const found = folders.find((f) => f.id === filter);
-    return found ? found.name : "Tasks";
-  }, [filter, folders]);
+    if (filter === "completed") return "Completed";
+    if (filter === "wontdo") return "Won't Do";
+    if (filter === "summary") return "Summary";
+    if (String(filter).startsWith("custom:")) return String(filter).slice("custom:".length).replace("_", " ");
+    if (String(filter).startsWith("tag:")) return `Tag: ${String(filter).slice("tag:".length)}`;
+    return "Tasks";
+  }, [filter, activeFolder]);
 
   const subProgress = modalTask ? calculateProgressDeep(modalTask.subtasks || []) : { done: 0, total: 0, pct: 0 };
 
@@ -233,33 +352,390 @@ export default function TasksScreen() {
     if (t) setModalTask(t);
   };
 
+  // Task tree rendering
+  const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
+  const toggleTaskExpand = (id: string) => {
+    setExpandedTasks((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  };
+
+  const renderTaskTree = (items: StrideTask[], depth: number): React.ReactNode => {
+    return items.map((t) => {
+      const hasChildren = (t.subtasks || []).length > 0;
+      const open = expandedTasks.has(t.id);
+      const prog = taskProgressPct(t);
+
+      return (
+        <View key={t.id}>
+          <Pressable
+            onPress={() => openModal(t)}
+            onLongPress={() => {
+              Alert.alert(t.title, "Quick actions", [
+                { text: t.done ? "Mark as open" : "Mark as done", onPress: () => toggleDone(t) },
+                {
+                  text: "Delete",
+                  style: "destructive",
+                  onPress: () => {
+                    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                    deleteTask(t.id);
+                  },
+                },
+                { text: "Cancel", style: "cancel" },
+              ]);
+            }}
+            style={[styles.treeRow, { paddingLeft: space.lg + depth * 20 }]}
+          >
+            {hasChildren ? (
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  toggleTaskExpand(t.id);
+                }}
+                hitSlop={8}
+                style={styles.treeArrowBtn}
+              >
+                <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.treeArrowSpacer} />
+            )}
+
+            <CircularProgress
+              size={30}
+              progress={t.done ? 100 : prog.pct}
+              color={t.done ? colors.accent : colors.primary}
+              strokeWidth={3}
+            />
+
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={[styles.treeTitle, t.done && styles.rowDone]} numberOfLines={2}>
+                {t.title}
+              </Text>
+              <Text style={styles.treeMeta} numberOfLines={1}>
+                {prog.total > 0 ? `${prog.done}/${prog.total} • ${prog.pct}%` : t.done ? "Completed" : "No subtasks"}
+                {(t.tags || []).length ? ` • ${(t.tags || []).slice(0, 3).join(" · ")}` : ""}
+              </Text>
+            </View>
+
+            <LucideIcon name="chevron-right" size={16} color={colors.mutedDark} />
+          </Pressable>
+
+          {hasChildren && open ? (
+            <View style={{ paddingLeft: space.lg + (depth + 1) * 20 }}>
+              {(t.subtasks || []).map((s) => (
+                <View key={s.id} style={styles.subPreviewRow}>
+                  <LucideIcon name={s.done ? "check-square" : "square"} size={18} color={s.done ? colors.accent : colors.muted} />
+                  <Text style={[styles.subPreviewTxt, s.done && styles.subDone]} numberOfLines={1}>
+                    {s.title}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      );
+    });
+  };
+
+  // Courses section
+  const folderCourses = useMemo(() => {
+    if (!activeFolder) return [];
+    const list = (courseDefs || []).filter((c) => c.folderId === activeFolder.id);
+    if (!currentFolderPage) return list;
+    if (isCustomPage) return list.filter((c) => c.pageId === currentFolderPage.id);
+    if (currentFolderPage?.pageType !== "courses") return list;
+    return list.filter((c) => c.pageId === currentFolderPage.id);
+  }, [courseDefs, activeFolder, currentFolderPage, isCustomPage]);
+
+  const folderHabits = useMemo(() => {
+    if (!activeFolder) return [];
+    const list = (habitDefs || []).filter((h) => h.folderId === activeFolder.id && !h.archived);
+    if (currentFolderPage?.pageType !== "habits") return list;
+    if (currentFolderPage.id === "builtin:habits") return list.filter((h) => !h.pageId);
+    return list.filter((h) => h.pageId === currentFolderPage.id);
+  }, [habitDefs, activeFolder, currentFolderPage]);
+
+  const coursesSummary = useMemo(() => {
+    const list = folderCourses;
+    let done = 0;
+    let total = 0;
+    for (const c of list) {
+      const p = courseProgress(c);
+      done += p.done;
+      total += p.total;
+    }
+    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    return { done, total, pct };
+  }, [folderCourses]);
+
+  const toggleCourse = (id: string) => {
+    setExpandedCourses((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  };
+
+  const addInlineCourse = () => {
+    if (!activeFolder || currentFolderPage?.pageType !== "courses") return;
+    const v = newCourseInlineName.trim();
+    if (!v) return;
+    const pageId = currentFolderPage.id === "builtin:courses" ? undefined : currentFolderPage.id;
+    useStrideStore.setState((st) => {
+      const id = `course_${Date.now()}`;
+      return {
+        courseDefs: [
+          ...st.courseDefs,
+          {
+            id,
+            name: v,
+            folderId: activeFolder.id,
+            pageId,
+            color: "#8b5cf6",
+            iconKey: "graduation-cap",
+            locked: false,
+            sessions: [{ name: "Session 1", subtasks: [] }],
+          },
+        ],
+        progress: { ...st.progress, [id]: 0 },
+      };
+    });
+    setNewCourseInlineName("");
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const addInlineHabit = () => {
+    if (!activeFolder || currentFolderPage?.pageType !== "habits") return;
+    const v = newHabitInlineName.trim();
+    if (!v) return;
+    const pageId = currentFolderPage.id === "builtin:habits" ? undefined : currentFolderPage.id;
+    useStrideStore.setState((st) => ({
+      habitDefs: [
+        ...st.habitDefs,
+        {
+          id: `habit_${Date.now()}`,
+          nameEn: v,
+          name: v,
+          color: colors.accent,
+          iconKey: "flame",
+          folderId: activeFolder.id,
+          pageId,
+          archived: false,
+        } as any,
+      ],
+    }) as any);
+    setNewHabitInlineName("");
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  useEffect(() => {
+    if (!activeFolder) return;
+    setActiveFolderPageId("builtin:tasks");
+    setInlineSubfolderOpen(false);
+    setInlineSubfolderName("");
+  }, [activeFolder?.id]);
+
+  const addInlineSubfolder = () => {
+    if (!activeFolder) return;
+    const name = inlineSubfolderName.trim();
+    if (!name) return;
+    useStrideStore.setState((st) => ({
+      folders: [
+        ...st.folders,
+        {
+          id: `fld_${Date.now()}`,
+          name,
+          parentId: activeFolder.id,
+          color: activeFolder.color || colors.primary,
+        },
+      ],
+    }) as any);
+    setInlineSubfolderName("");
+    setInlineSubfolderOpen(false);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
   return (
     <View style={styles.screen}>
       <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
         <View style={styles.heroHeader}>
           <Text style={styles.heroTitle}>{currentFilterLabel}</Text>
-          <Pressable onPress={() => setDrawerOpen(true)} style={styles.menuBtn}>
-            <Ionicons name="menu" size={28} color={colors.text} />
+          <Pressable onPress={() => setDrawerOpen(true)} style={styles.menuBtn} hitSlop={10}>
+            <LucideIcon name="menu" size={28} color={colors.text} />
           </Pressable>
         </View>
-        <Text style={styles.heroSub}>Folders · tags · dates · nested subtasks (desktop parity)</Text>
+        <Text style={styles.heroSub}>Folders · courses · nested subtasks (mobile parity)</Text>
       </LinearGradient>
 
-      <View style={styles.compose}>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Add a task…"
-          placeholderTextColor={colors.mutedDark}
-          style={styles.input}
-          onSubmitEditing={add}
-        />
-        <Pressable onPress={add} style={styles.addBtn}>
-          <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.addGrad}>
-            <Ionicons name="add" size={22} color="#fff" />
-          </LinearGradient>
-        </Pressable>
-      </View>
+      {activeFolder ? (
+        <View style={styles.activeFolderHeader}>
+          <View style={[styles.folderDot, { backgroundColor: folderColorHex(activeFolder.color) }]} />
+          <Text style={styles.activeFolderName} numberOfLines={1}>
+            {activeFolder.name}
+          </Text>
+          <Pressable
+            onPress={() => {
+              setInlineSubfolderOpen((v) => !v);
+              setInlineSubfolderName("");
+            }}
+            hitSlop={10}
+          >
+            <LucideIcon name="plus" size={18} color={colors.muted} />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {activeFolder ? (
+        <View style={styles.folderBoard}>
+          {inlineSubfolderOpen ? (
+            <View style={styles.compose}>
+              <TextInput
+                value={inlineSubfolderName}
+                onChangeText={setInlineSubfolderName}
+                placeholder="New subfolder name…"
+                placeholderTextColor={colors.mutedDark}
+                style={styles.input}
+                onSubmitEditing={addInlineSubfolder}
+              />
+              <Pressable onPress={addInlineSubfolder} style={styles.addBtn}>
+                <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.addGrad}>
+                  <LucideIcon name="check" size={20} color="#fff" />
+                </LinearGradient>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+            {childFolders.map((f) => (
+              <Pressable
+                key={f.id}
+                onPress={() => {
+                  setFilter(f.id);
+                  setPill("open");
+                }}
+                style={styles.folderCard}
+              >
+                <View style={[styles.folderDot, { backgroundColor: f.color || colors.primary }]} />
+                <Text style={styles.folderCardName} numberOfLines={1}>
+                  {f.name}
+                </Text>
+                <Text style={styles.folderCardSub}>Folder</Text>
+              </Pressable>
+            ))}
+
+            {folderViewPages.map((p) => {
+              const on = currentFolderPage?.id === p.id;
+              return (
+                <Pressable key={p.id} onPress={() => setActiveFolderPageId(p.id)} style={[styles.folderCard, on && styles.folderCardOn]}>
+                  <LucideIcon
+                    name={p.pageType === "habits" ? "flame" : p.pageType === "notes" ? "file-text" : "list"}
+                    size={16}
+                    color={on ? colors.text : colors.muted}
+                  />
+                  <Text style={styles.folderCardName} numberOfLines={1}>
+                    {p.name}
+                  </Text>
+                  <Text style={styles.folderCardSub}>Page</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {activeFolder ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pills} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+          {([
+            { id: "open", label: "Open" },
+            { id: "today", label: "Today" },
+            { id: "next7", label: "Next 7 Days" },
+          ] as const).map((p) => {
+            const on = pill === p.id;
+            return (
+              <Pressable key={p.id} onPress={() => setPill(p.id)} style={[styles.pill, on && styles.pillOn]}>
+                <Text style={[styles.pillTxt, on && styles.pillTxtOn]}>{p.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {activeFolder ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pills} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+          {folderViewPages.map((p) => {
+            const on = currentFolderPage?.id === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => setActiveFolderPageId(p.id)}
+                onLongPress={() => {
+                  if (String(p.id).startsWith("builtin:")) return;
+                  Alert.alert(p.name, "Page options", [
+                    {
+                      text: "Rename",
+                      onPress: () =>
+                        Alert.prompt?.("Rename page", "", [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Save",
+                            onPress: (v?: string) => {
+                              const nm = String(v || "").trim();
+                              if (!nm) return;
+                              useStrideStore.setState((st) => ({
+                                folderPages: ((st as any).folderPages || []).map((x: FolderPage) => (x.id === p.id ? { ...x, name: nm } : x)),
+                              }) as any);
+                            },
+                          },
+                        ]),
+                    },
+                    {
+                      text: "Delete",
+                      style: "destructive",
+                      onPress: () =>
+                        useStrideStore.setState((st) => ({
+                          folderPages: ((st as any).folderPages || []).filter((x: FolderPage) => x.id !== p.id),
+                          tasks: st.tasks.map((t) => (t.pageId === p.id ? { ...t, pageId: undefined } : t)),
+                          courseDefs: st.courseDefs.map((c) => (c.pageId === p.id ? { ...c, pageId: undefined } : c)),
+                          habitDefs: st.habitDefs.map((h) => ((h as any).pageId === p.id ? ({ ...h, pageId: undefined } as any) : h)),
+                        }) as any),
+                    },
+                    { text: "Cancel", style: "cancel" },
+                  ]);
+                }}
+                style={[styles.pill, on && styles.pillOn]}
+              >
+                <Text style={[styles.pillTxt, on && styles.pillTxtOn]}>{p.name}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable onPress={() => setNewPageOpen(true)} style={styles.pill}>
+            <LucideIcon name="plus" size={14} color={colors.muted} />
+          </Pressable>
+        </ScrollView>
+      ) : null}
+
+      {!activeFolder || (currentFolderPage?.pageType === "tasks" && !isCustomPage) ? (
+        <View style={styles.compose}>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Add a task…"
+            placeholderTextColor={colors.mutedDark}
+            style={styles.input}
+            onSubmitEditing={add}
+          />
+          <Pressable onPress={add} style={styles.addBtn}>
+            <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.addGrad}>
+              <LucideIcon name="plus" size={22} color="#fff" />
+            </LinearGradient>
+          </Pressable>
+        </View>
+      ) : null}
 
       <TextInput
         value={q}
@@ -269,56 +745,251 @@ export default function TasksScreen() {
         style={styles.search}
       />
 
-
-
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listPad}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>📋</Text>
-            <Text style={styles.emptyTitle}>Nothing here</Text>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <Swipeable
-            renderLeftActions={() => (
-              <Pressable style={styles.swipeLeft} onPress={() => toggleDone(item)}>
-                <Ionicons name="checkmark-done" size={26} color="#fff" />
-                <Text style={styles.swipeLbl}>Done</Text>
+      <ScrollView contentContainerStyle={styles.listPad} showsVerticalScrollIndicator={false}>
+        {activeFolder && currentFolderPage?.pageType === "courses" ? (
+          <>
+            <View style={styles.compose}>
+              <TextInput
+                value={newCourseInlineName}
+                onChangeText={setNewCourseInlineName}
+                placeholder="Add a course…"
+                placeholderTextColor={colors.mutedDark}
+                style={styles.input}
+                onSubmitEditing={addInlineCourse}
+              />
+              <Pressable onPress={addInlineCourse} style={styles.addBtn}>
+                <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.addGrad}>
+                  <LucideIcon name="plus" size={22} color="#fff" />
+                </LinearGradient>
               </Pressable>
-            )}
-            renderRightActions={() => (
-              <Pressable
-                style={styles.swipeRight}
-                onPress={() => {
-                  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                  deleteTask(item.id);
-                }}
-              >
-                <Ionicons name="trash-outline" size={24} color="#fff" />
-                <Text style={styles.swipeLbl}>Delete</Text>
-              </Pressable>
-            )}
-          >
-            <Pressable onPress={() => openModal(item)} style={styles.row}>
-              <View style={[styles.prioDot, { backgroundColor: priorityColor(item.priority as TaskPriority) }]} />
-              <View style={styles.rowBody}>
-                <Text style={[styles.rowTitle, item.done && styles.rowDone]} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                  {(item.tags || []).join(" · ") || "No tags"}
-                  {item.folderId ? ` · ${item.folderId}` : ""}
+            </View>
+
+            <View style={styles.courseSummary}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.courseSummaryTitle}>COURSES PROGRESS</Text>
+                <Text style={styles.courseSummaryMeta}>
+                  {coursesSummary.pct}% • {coursesSummary.done}/{coursesSummary.total} tasks
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.mutedDark} />
-            </Pressable>
-          </Swipeable>
-        )}
-      />
+              <CircularProgress size={44} progress={coursesSummary.pct} color={colors.primary} strokeWidth={4} />
+            </View>
 
+            {folderCourses.length ? (
+              folderCourses.map((c) => {
+                const p = courseProgress(c);
+                const open = expandedCourses.has(c.id);
+                const isCurrent = activeCourseId === c.id;
+                return (
+                  <View key={c.id} style={styles.courseCard}>
+                    <Pressable
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        setActiveCourseId(c.id);
+                        toggleCourse(c.id);
+                      }}
+                      style={styles.courseRow}
+                    >
+                      <Pressable
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          toggleCourse(c.id);
+                        }}
+                        hitSlop={8}
+                        style={styles.treeArrowBtn}
+                      >
+                        <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                      </Pressable>
+                      <CircularProgress size={30} progress={p.pct} color={colors.accent} strokeWidth={3} />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={styles.courseName} numberOfLines={1}>
+                          {c.name}
+                        </Text>
+                        <Text style={styles.courseMeta}>
+                          {p.pct}% • {p.done}/{p.total}
+                        </Text>
+                      </View>
+                      {isCurrent ? (
+                        <View style={styles.currentBadge}>
+                          <Text style={styles.currentBadgeTxt}>CURRENT</Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+
+                    {open ? (
+                      <View style={{ marginTop: 8 }}>
+                        {(c.sessions || []).map((s, idx) => (
+                          <View key={`${c.id}_${idx}`} style={styles.courseSessionRow}>
+                            <LucideIcon name="bookmark" size={16} color={colors.muted} style={{ marginRight: 8 }} />
+                            <Text style={styles.courseSessionTxt} numberOfLines={1}>
+                              {s.name}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })
+            ) : (
+              <View style={styles.empty}>
+                <Text style={styles.emptyEmoji}>🎓</Text>
+                <Text style={styles.emptyTitle}>No courses in this folder</Text>
+              </View>
+            )}
+          </>
+        ) : activeFolder && currentFolderPage?.pageType === "habits" && !isCustomPage ? (
+          <>
+            <View style={styles.compose}>
+              <TextInput
+                value={newHabitInlineName}
+                onChangeText={setNewHabitInlineName}
+                placeholder="Add a habit…"
+                placeholderTextColor={colors.mutedDark}
+                style={styles.input}
+                onSubmitEditing={addInlineHabit}
+              />
+              <Pressable onPress={addInlineHabit} style={styles.addBtn}>
+                <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.addGrad}>
+                  <LucideIcon name="plus" size={22} color="#fff" />
+                </LinearGradient>
+              </Pressable>
+            </View>
+
+            {folderHabits.length ? (
+              folderHabits.map((h) => {
+                const done = Boolean((habits as any)?.[h.id]?.[today]);
+                return (
+                  <View key={h.id} style={styles.courseCard}>
+                    <Pressable
+                      onPress={() => markHabitDone(h.id, today, !done)}
+                      style={[styles.courseRow, { justifyContent: "space-between" }]}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+                        <LucideIcon name={h.iconKey || "flame"} size={18} color={colors.accent} />
+                        <Text style={[styles.courseName, { marginLeft: 10 }]} numberOfLines={1}>
+                          {h.nameEn || h.name || "Habit"}
+                        </Text>
+                      </View>
+                      <LucideIcon name={done ? "check-circle" : "circle"} size={18} color={done ? colors.accent : colors.muted} />
+                    </Pressable>
+                  </View>
+                );
+              })
+            ) : (
+              <View style={styles.empty}>
+                <Text style={styles.emptyEmoji}>🔥</Text>
+                <Text style={styles.emptyTitle}>No habits on this page</Text>
+              </View>
+            )}
+          </>
+        ) : activeFolder && currentFolderPage?.pageType === "notes" && !isCustomPage ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyEmoji}>📝</Text>
+            <Text style={styles.emptyTitle}>This page is for notes</Text>
+            <Pressable onPress={() => router.push("/notes")} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryTxt}>Open Notes</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {(() => {
+              const listToShow = activeFolder ? folderScopedTasks : baseFiltered;
+              const pageCourses = isCustomPage ? folderCourses : [];
+              if (!listToShow.length) {
+                if (pageCourses.length) {
+                  return pageCourses.map((c) => {
+                    const p = courseProgress(c);
+                    const open = expandedCourses.has(c.id);
+                    return (
+                      <View key={c.id} style={styles.courseCard}>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setActiveCourseId(c.id);
+                            toggleCourse(c.id);
+                          }}
+                          style={styles.courseRow}
+                        >
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              toggleCourse(c.id);
+                            }}
+                            hitSlop={8}
+                            style={styles.treeArrowBtn}
+                          >
+                            <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                          </Pressable>
+                          <CircularProgress size={30} progress={p.pct} color={colors.accent} strokeWidth={3} />
+                          <View style={{ flex: 1, marginLeft: 10 }}>
+                            <Text style={styles.courseName} numberOfLines={1}>
+                              {c.name}
+                            </Text>
+                            <Text style={styles.courseMeta}>
+                              {p.pct}% • {p.done}/{p.total}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      </View>
+                    );
+                  });
+                }
+                return (
+                  <View style={styles.empty}>
+                    <Text style={styles.emptyEmoji}>📋</Text>
+                    <Text style={styles.emptyTitle}>Nothing here</Text>
+                  </View>
+                );
+              }
+              return (
+                <>
+                  {pageCourses.map((c) => {
+                    const p = courseProgress(c);
+                    const open = expandedCourses.has(c.id);
+                    return (
+                      <View key={c.id} style={styles.courseCard}>
+                        <Pressable
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setActiveCourseId(c.id);
+                            toggleCourse(c.id);
+                          }}
+                          style={styles.courseRow}
+                        >
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              toggleCourse(c.id);
+                            }}
+                            hitSlop={8}
+                            style={styles.treeArrowBtn}
+                          >
+                            <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                          </Pressable>
+                          <CircularProgress size={30} progress={p.pct} color={colors.accent} strokeWidth={3} />
+                          <View style={{ flex: 1, marginLeft: 10 }}>
+                            <Text style={styles.courseName} numberOfLines={1}>
+                              {c.name}
+                            </Text>
+                            <Text style={styles.courseMeta}>
+                              {p.pct}% • {p.done}/{p.total}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                  {renderTaskTree(listToShow, 0)}
+                </>
+              );
+            })()}
+          </>
+        )}
+
+        <View style={{ height: 28 }} />
+      </ScrollView>
+
+      {/* Task detail modal (kept) */}
       <Modal visible={modalTask !== null} animationType="slide" transparent>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalOverlay}>
           <Pressable style={styles.modalBackdrop} onPress={() => setModalTask(null)} />
@@ -433,6 +1104,7 @@ export default function TasksScreen() {
                   <Text style={styles.saveTxt}>Save task</Text>
                 </LinearGradient>
               </Pressable>
+
               <Pressable
                 onPress={() => {
                   if (modalTask) toggleDone(modalTask);
@@ -448,11 +1120,152 @@ export default function TasksScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal visible={newPageOpen} transparent animationType="fade">
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setNewPageOpen(false)} />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>New custom page</Text>
+            <TextInput
+              style={styles.sheetInp}
+              value={newPageName}
+              onChangeText={setNewPageName}
+              placeholder="Page name"
+              placeholderTextColor={colors.mutedDark}
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folderStrip}>
+              {(["tasks", "habits", "notes"] as const).map((tp) => (
+                <Pressable key={tp} onPress={() => setNewPageType(tp)} style={[styles.folderChip, newPageType === tp && styles.folderChipOn]}>
+                  <Text style={styles.folderChipTxt}>{tp}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable
+              onPress={() => {
+                if (!activeFolder) return;
+                const name = newPageName.trim();
+                if (!name) return;
+                const page: FolderPage = {
+                  id: `page_${Date.now()}`,
+                  name,
+                  folderId: activeFolder.id,
+                  pageType: newPageType,
+                };
+                useStrideStore.setState((st) => ({
+                  folderPages: [...(((st as any).folderPages || []) as FolderPage[]), page],
+                }) as any);
+                setActiveFolderPageId(page.id);
+                setNewPageName("");
+                setNewPageType("tasks");
+                setNewPageOpen(false);
+              }}
+              style={styles.saveBtn}
+            >
+              <LinearGradient colors={[colors.primary, "#4f46e5"]} style={styles.saveGrad}>
+                <Text style={styles.saveTxt}>Create page</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {activeFolder && currentFolderPage ? (
+        <>
+          <Pressable onPress={() => setFabOpen(true)} style={styles.fab}>
+            <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.fabGrad}>
+              <LucideIcon name="plus" size={24} color="#fff" />
+            </LinearGradient>
+          </Pressable>
+
+          <Modal visible={fabOpen} transparent animationType="fade">
+            <View style={styles.modalOverlay}>
+              <Pressable style={styles.modalBackdrop} onPress={() => setFabOpen(false)} />
+              <View style={styles.fabSheet}>
+                <Text style={styles.fabTitle}>Create in this page</Text>
+                <Pressable
+                  onPress={() => {
+                    setFabOpen(false);
+                    Alert.prompt?.("New task", "Task title", [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Create",
+                        onPress: (v?: string) => {
+                          const name = String(v || "").trim();
+                          if (!name || !activeFolder || !currentFolderPage) return;
+                          createTask({
+                            title: name,
+                            folderId: activeFolder.id,
+                            pageId: String(currentFolderPage.id).startsWith("builtin:") ? undefined : currentFolderPage.id,
+                            priority: "medium",
+                            startDate: today,
+                            dueDate: today,
+                            tags: [],
+                            subtasks: [],
+                            done: false,
+                          });
+                        },
+                      },
+                    ]);
+                  }}
+                  style={styles.fabAction}
+                >
+                  <LucideIcon name="check-square" size={18} color={colors.text} />
+                  <Text style={styles.fabActionTxt}>Create Task</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setFabOpen(false);
+                    Alert.prompt?.("New course", "Course name", [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Create",
+                        onPress: (v?: string) => {
+                          const name = String(v || "").trim();
+                          if (!name || !activeFolder || !currentFolderPage) return;
+                          const id = `course_${Date.now()}`;
+                          useStrideStore.setState((st) => ({
+                            courseDefs: [
+                              ...st.courseDefs,
+                              {
+                                id,
+                                name,
+                                folderId: activeFolder.id,
+                                pageId: String(currentFolderPage.id).startsWith("builtin:") ? undefined : currentFolderPage.id,
+                                color: "#8b5cf6",
+                                iconKey: "book",
+                                locked: false,
+                                sessions: [{ name: "Session 1", subtasks: [] }],
+                              },
+                            ],
+                            progress: { ...st.progress, [id]: 0 },
+                          }));
+                        },
+                      },
+                    ]);
+                  }}
+                  style={styles.fabAction}
+                >
+                  <LucideIcon name="graduation-cap" size={18} color={colors.text} />
+                  <Text style={styles.fabActionTxt}>Create Course</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Modal>
+        </>
+      ) : null}
+
       <FolderDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         activeFilter={filter}
-        onSelectFilter={setFilter}
+        onSelectFilter={(next) => {
+          setFilter(next as any);
+          // when switching to a folder, default to open tasks pill
+          if (!String(next).startsWith("tag:") && next !== "today" && next !== "next7" && next !== "inbox" && next !== "summary" && next !== "done" && next !== "all" && next !== "open") {
+            setPill("open");
+            setActiveFolderPageId("builtin:tasks");
+          }
+        }}
         folders={folders}
       />
     </View>
@@ -466,6 +1279,52 @@ const styles = StyleSheet.create({
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
   menuBtn: { padding: 4 },
   heroSub: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginTop: 4 },
+
+  activeFolderHeader: {
+    marginHorizontal: space.lg,
+    marginTop: 10,
+    marginBottom: 6,
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  folderDot: { width: 10, height: 10, borderRadius: 999 },
+  activeFolderName: { flex: 1, fontFamily: fontFamily.bold, fontSize: 16, color: colors.text },
+  folderBoard: { marginBottom: 6 },
+  folderCard: {
+    width: 112,
+    minHeight: 88,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 10,
+    marginRight: 10,
+    justifyContent: "space-between",
+  },
+  folderCardOn: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },
+  folderCardName: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 13, marginTop: 8 },
+  folderCardSub: { fontFamily: fontFamily.regular, color: colors.muted, fontSize: 11, marginTop: 2 },
+
+  pills: { maxHeight: 44, marginBottom: 6 },
+  pill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.white10,
+    marginRight: 8,
+  },
+  pillOn: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },
+  pillTxt: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.muted },
+  pillTxtOn: { color: colors.text },
+
   compose: { flexDirection: "row", gap: 10, paddingHorizontal: space.lg, marginBottom: 10 },
   input: {
     flex: 1,
@@ -492,56 +1351,71 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     marginBottom: 10,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: space.lg, marginBottom: 8 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.white10,
-  },
-  chipOn: { borderColor: colors.primary, backgroundColor: colors.primaryMuted },
-  chipTxt: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.muted },
-  chipTxtOn: { color: colors.text },
-  listPad: { paddingHorizontal: space.lg, paddingBottom: 120 },
-  row: {
+
+  listPad: { paddingBottom: 140 },
+
+  treeRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: 14,
+    paddingRight: space.lg,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.06)",
+  },
+  treeArrowBtn: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
+  treeArrowSpacer: { width: 20, height: 20 },
+  treeArrow: { color: colors.muted, fontSize: 11, marginTop: 1 },
+  treeTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: colors.text },
+  treeMeta: { fontFamily: fontFamily.regular, fontSize: 11, color: colors.mutedDark, marginTop: 2 },
+  rowDone: { textDecorationLine: "line-through", color: colors.mutedDark },
+
+  subPreviewRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
+  subPreviewTxt: { flex: 1, fontFamily: fontFamily.regular, color: colors.text, fontSize: 13 },
+  subDone: { textDecorationLine: "line-through", color: colors.mutedDark },
+
+  courseSummary: {
+    marginHorizontal: space.lg,
+    marginTop: 8,
     marginBottom: 10,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  courseSummaryTitle: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 13, letterSpacing: 0.6 },
+  courseSummaryMeta: { fontFamily: fontFamily.regular, color: colors.muted, fontSize: 12, marginTop: 4 },
+
+  courseCard: {
+    marginHorizontal: space.lg,
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  prioDot: { width: 6, height: 36, borderRadius: 3, marginRight: 12 },
-  rowBody: { flex: 1 },
-  rowTitle: { fontFamily: fontFamily.semibold, fontSize: 16, color: colors.text },
-  rowDone: { textDecorationLine: "line-through", color: colors.mutedDark },
-  meta: { fontFamily: fontFamily.regular, fontSize: 11, color: colors.mutedDark, marginTop: 4 },
-  swipeLeft: {
-    backgroundColor: colors.accent,
-    justifyContent: "center",
-    alignItems: "center",
-    width: 88,
-    borderRadius: radius.md,
-    marginBottom: 10,
-    marginRight: 8,
+  courseRow: { flexDirection: "row", alignItems: "center" },
+  courseName: { fontFamily: fontFamily.semibold, color: colors.text, fontSize: 15 },
+  courseMeta: { fontFamily: fontFamily.regular, color: colors.muted, fontSize: 12, marginTop: 2 },
+  currentBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "#1d4ed8",
   },
-  swipeRight: {
-    backgroundColor: colors.danger,
-    justifyContent: "center",
-    alignItems: "center",
-    width: 88,
-    borderRadius: radius.md,
-    marginBottom: 10,
-    marginLeft: 8,
-  },
-  swipeLbl: { color: "#fff", fontSize: 11, fontFamily: fontFamily.semibold, marginTop: 4 },
+  currentBadgeTxt: { color: "#fff", fontFamily: fontFamily.bold, fontSize: 11, letterSpacing: 0.4 },
+  courseSessionRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
+  courseSessionTxt: { flex: 1, color: colors.muted, fontFamily: fontFamily.regular, fontSize: 12 },
+
   empty: { alignItems: "center", paddingVertical: 40 },
   emptyEmoji: { fontSize: 40 },
   emptyTitle: { fontFamily: fontFamily.bold, color: colors.muted, marginTop: 8 },
+
+  // Modal styles (kept)
   modalOverlay: { flex: 1, justifyContent: "flex-end" },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.55)" },
   sheet: {
@@ -607,7 +1481,6 @@ const styles = StyleSheet.create({
   },
   subRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, marginHorizontal: space.lg },
   subTitle: { flex: 1, fontFamily: fontFamily.regular, color: colors.text, fontSize: 14 },
-  subDone: { textDecorationLine: "line-through", color: colors.mutedDark },
   addSubRow: { flexDirection: "row", gap: 8, marginHorizontal: space.lg, marginTop: 8, marginBottom: 8 },
   addSubInp: {
     flex: 1,
@@ -628,4 +1501,44 @@ const styles = StyleSheet.create({
   saveTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
   secondaryBtn: { paddingVertical: 14, alignItems: "center" },
   secondaryTxt: { fontFamily: fontFamily.semibold, color: colors.primary, fontSize: 15 },
+  fab: {
+    position: "absolute",
+    right: 18,
+    bottom: 96,
+    borderRadius: 999,
+    overflow: "hidden",
+    zIndex: 120,
+  },
+  fabGrad: {
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+  },
+  fabSheet: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    marginHorizontal: 22,
+    marginBottom: 120,
+  },
+  fabTitle: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14, marginBottom: 10 },
+  fabAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 8,
+  },
+  fabActionTxt: { color: colors.text, fontFamily: fontFamily.semibold, fontSize: 13 },
 });

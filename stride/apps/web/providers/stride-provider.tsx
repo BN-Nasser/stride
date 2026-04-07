@@ -40,6 +40,14 @@ function cloudSettersFromStore() {
       useStrideStore.setState((s) => ({
         folders: typeof v === "function" ? (v as (p: StrideSyncPayload["folders"]) => StrideSyncPayload["folders"])(s.folders) : v,
       })),
+    setFolderPages: (
+      v: StrideSyncPayload["folderPages"] | ((p: StrideSyncPayload["folderPages"]) => StrideSyncPayload["folderPages"])
+    ) =>
+      useStrideStore.setState((s) => ({
+        folderPages: typeof v === "function"
+          ? (v as (p: StrideSyncPayload["folderPages"]) => StrideSyncPayload["folderPages"])(s.folderPages)
+          : v,
+      })),
     setTasks: (v: StrideSyncPayload["tasks"] | ((p: StrideSyncPayload["tasks"]) => StrideSyncPayload["tasks"])) =>
       useStrideStore.setState((s) => ({
         tasks: typeof v === "function" ? (v as (p: StrideSyncPayload["tasks"]) => StrideSyncPayload["tasks"])(s.tasks) : v,

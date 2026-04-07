@@ -2,20 +2,21 @@ import React from "react";
 import { View, Pressable, Text, StyleSheet, Platform } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { colors, fontFamily, radius } from "@/constants/theme";
 import { MoreBottomSheet } from "./MoreBottomSheet";
+import LucideIcon from "@/components/common/LucideIcon";
+import { useStrideStore } from "@stride/shared";
 
-const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+const TAB_ICONS: Record<string, string> = {
   index: "home",
   tasks: "list",
   habits: "flame",
-  notes: "document-text",
-  stats: "stats-chart",
-  explore: "apps",
+  notes: "file-text",
+  stats: "bar-chart-2",
+  explore: "layout-grid",
 };
 
 const TAB_LABELS: Record<string, string> = {
@@ -30,6 +31,25 @@ const TAB_LABELS: Record<string, string> = {
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomSheetRef = React.useRef<BottomSheetModal>(null);
+  const settings = useStrideStore((s) => s.settings);
+  const routeNames = state.routes.map((r) => r.name);
+  const orderRaw = settings?.bottomNavOrder || ["index", "tasks", "habits", "notes", "explore", "stats"];
+  const visibleRaw = settings?.bottomNavVisible || ["index", "tasks", "habits", "notes", "explore"];
+  const order = orderRaw.filter((x) => routeNames.includes(x));
+  const visible = visibleRaw.filter((x) => routeNames.includes(x));
+
+  const orderedRoutes = React.useMemo(() => {
+    const map = new Map(state.routes.map((r) => [r.name, r]));
+    const routesInOrder = order
+      .map((n) => map.get(n))
+      .filter(Boolean) as typeof state.routes;
+    const remaining = state.routes.filter((r) => !order.includes(r.name));
+    return [...routesInOrder, ...remaining];
+  }, [state.routes, order]);
+
+  const visibleRoutes = orderedRoutes.filter((r) => visible.includes(r.name));
+  const finalVisibleRoutes = visibleRoutes.length ? visibleRoutes : orderedRoutes.slice(0, 5);
+  const hiddenRoutes = orderedRoutes.filter((r) => !visible.includes(r.name));
 
   const handleMorePress = () => {
     void Haptics.selectionAsync();
@@ -45,11 +65,12 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
       />
       <View style={styles.topLine} />
       <View style={styles.row}>
-        {state.routes.map((route: (typeof state.routes)[number], index: number) => {
-          const focused = state.index === index;
+        {finalVisibleRoutes.map((route: (typeof state.routes)[number]) => {
+          const routeIndex = state.routes.findIndex((r) => r.key === route.key);
+          const focused = state.index === routeIndex;
           const { options } = descriptors[route.key];
           const label = TAB_LABELS[route.name] ?? options.title ?? route.name;
-          const iconName = TAB_ICONS[route.name] ?? "ellipse";
+          const iconName = TAB_ICONS[route.name] ?? "circle";
           
           if ((options as any).href === null) return null; // hide tabs explicitly told to hide
 
@@ -80,7 +101,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
                   pointerEvents="none"
                 />
               )}
-              <Ionicons name={iconName} size={22} color={focused ? colors.text : colors.mutedDark} />
+              <LucideIcon name={iconName} size={22} color={focused ? colors.text : colors.mutedDark} />
               <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
                 {label}
               </Text>
@@ -93,13 +114,13 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
           onPress={handleMorePress}
           style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
         >
-          <Ionicons name="ellipsis-horizontal" size={24} color={colors.mutedDark} />
+          <LucideIcon name="more-horizontal" size={24} color={colors.mutedDark} />
           <Text style={styles.label} numberOfLines={1}>
             More
           </Text>
         </Pressable>
       </View>
-      <MoreBottomSheet ref={bottomSheetRef} />
+      <MoreBottomSheet ref={bottomSheetRef} hiddenRoutes={hiddenRoutes.map((r) => r.name)} />
     </View>
   );
 }

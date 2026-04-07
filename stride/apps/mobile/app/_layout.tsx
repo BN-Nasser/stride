@@ -1,5 +1,4 @@
 import "react-native-gesture-handler";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import {
   Inter_400Regular,
@@ -30,7 +29,6 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
     Inter_800ExtraBold,
-    ...FontAwesome.font,
   });
 
   useEffect(() => {

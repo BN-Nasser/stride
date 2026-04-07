@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
 import { toDateKey } from "../utils/helpers";
 
 export function CalendarView({
-  cs, accent, isMobile, settings, t, tasks, habits, setTab, setSidebarSelection, icons
+  cs, accent, isMobile, settings, t, tasks, habits, setTab, setSidebarSelection, icons,
+  COURSES, habitDefs, progress, pomodoroCore
 }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(toDateKey(new Date()));
@@ -12,6 +13,7 @@ export function CalendarView({
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
 
   const firstDayOfMonth = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -19,32 +21,132 @@ export function CalendarView({
 
   const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1));
-  const goToToday = () => {
-    const d = new Date();
-    setCurrentMonth(d);
-    setSelectedDate(toDateKey(d));
+  const goToToday = () => { setCurrentMonth(new Date()); setSelectedDate(toDateKey(new Date())); };
+
+  // ═══ Build unified event map for the visible month ═══
+  const eventMap = useMemo(() => {
+    const map = {}; // dateKey -> { tasks:[], completedTasks:[], courses:[], sessions:[], subtasks:[], habits:[] }
+    const ensure = (key) => { if (!map[key]) map[key] = { tasks: [], completedTasks: [], courses: [], sessions: [], subtasks: [], habits: [] }; return map[key]; };
+
+    // 1. Tasks with dueDate
+    (tasks || []).forEach(task => {
+      if (task.dueDate) {
+        const bucket = ensure(task.dueDate);
+        bucket.tasks.push(task);
+      }
+      // 2. Completed tasks on their completion date
+      if (task.done && task.completedOn) {
+        const bucket = ensure(task.completedOn);
+        if (!bucket.completedTasks.some(t => t.id === task.id)) {
+          // Avoid double-adding if dueDate === completedOn
+          if (task.dueDate !== task.completedOn) {
+            bucket.completedTasks.push(task);
+          }
+        }
+      }
+    });
+
+    // 3. Courses with dueDate
+    (COURSES || []).forEach(course => {
+      if (course.dueDate) {
+        ensure(course.dueDate).courses.push(course);
+      }
+      // 4. Sessions with dueDate
+      (course.sessions || []).forEach((sess, si) => {
+        if (!sess) return;
+        if (sess.dueDate) {
+          ensure(sess.dueDate).sessions.push({ ...sess, courseName: course.name, courseColor: course.color, courseId: course.id, si });
+        }
+        // 5. Subtasks with dueDate
+        (sess.subtasks || sess.subs || []).forEach(sub => {
+          if (!sub) return;
+          if (sub.dueDate) {
+            ensure(sub.dueDate).subtasks.push({ ...sub, courseName: course.name, sessionName: sess.name, courseColor: course.color });
+          }
+        });
+      });
+    });
+
+    // 6. Habits
+    if (habits) {
+      Object.entries(habits).forEach(([dateKey, dayMap]) => {
+        const doneIds = Object.keys(dayMap || {}).filter(id => dayMap[id]);
+        if (doneIds.length > 0) {
+          const bucket = ensure(dateKey);
+          doneIds.forEach(id => {
+            const hab = (habitDefs || []).find(h => h.id === id);
+            bucket.habits.push({ id, name: hab ? (isAr ? hab.nameAr || hab.name : hab.nameEn || hab.name) : id });
+          });
+        }
+      });
+    }
+
+    return map;
+  }, [tasks, COURSES, habits, habitDefs, isAr]);
+
+  const getEvents = (dateKey) => eventMap[dateKey] || { tasks: [], completedTasks: [], courses: [], sessions: [], subtasks: [], habits: [] };
+
+  const selectedEvents = getEvents(selectedDate);
+  const allSelectedItems = [
+    ...selectedEvents.tasks.map(t => ({ type: "task", color: t.priority === "high" ? "#ef4444" : t.priority === "medium" ? "#f59e0b" : accent, title: t.title, done: t.done, id: t.id })),
+    ...selectedEvents.completedTasks.map(t => ({ type: "completed", color: "#10b981", title: t.title, done: true, id: t.id })),
+    ...selectedEvents.courses.map(c => ({ type: "course", color: c.color || "#8b5cf6", title: c.name, done: c.done, id: c.id })),
+    ...selectedEvents.sessions.map(s => ({ type: "session", color: s.courseColor || "#f59e0b", title: `${s.courseName} → ${s.name}`, done: false, id: s.courseId + "_" + s.si })),
+    ...selectedEvents.subtasks.map(s => ({ type: "subtask", color: s.courseColor || accent, title: `${s.title}`, done: s.done, sub: true })),
+    ...selectedEvents.habits.map(h => ({ type: "habit", color: "#10b981", title: h.name, done: true, id: h.id })),
+  ];
+
+  // ═══ Type colors & labels ═══
+  const typeInfo = {
+    task: { color: accent, label: isAr ? "مهمة" : "Task", icon: "check-square" },
+    completed: { color: "#10b981", label: isAr ? "مكتملة" : "Done", icon: "check-circle" },
+    course: { color: "#8b5cf6", label: isAr ? "كورس" : "Course", icon: "book-open" },
+    session: { color: "#f59e0b", label: isAr ? "سكشن" : "Session", icon: "layers" },
+    subtask: { color: accent, label: isAr ? "مهمة فرعية" : "Subtask", icon: "list" },
+    habit: { color: "#10b981", label: isAr ? "عادة" : "Habit", icon: "target" },
   };
 
-  const getDayTasks = (dateKey) => (tasks || []).filter(t => t.dueDate === dateKey);
-  const getDayHabits = (dateKey) => {
-    const dayMap = habits?.[dateKey] || {};
-    return Object.keys(dayMap).filter(id => dayMap[id]);
-  };
+  // ═══ Monthly stats ═══
+  const monthStats = useMemo(() => {
+    let totalItems = 0, doneItems = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = `${monthPrefix}-${String(d).padStart(2, "0")}`;
+      const ev = getEvents(key);
+      totalItems += ev.tasks.length + ev.courses.length + ev.sessions.length + ev.subtasks.length;
+      doneItems += ev.tasks.filter(t => t.done).length + ev.completedTasks.length + ev.habits.length;
+    }
+    return { totalItems, doneItems };
+  }, [eventMap, daysInMonth, monthPrefix]);
 
-  const selectedTasks = getDayTasks(selectedDate);
-  const selectedHabitsCount = getDayHabits(selectedDate).length;
+  const monthPct = monthStats.totalItems === 0 ? 0 : Math.round((monthStats.doneItems / (monthStats.totalItems + monthStats.doneItems)) * 100);
 
   const renderDay = (day, isCurrentMonth, dateKey) => {
-    const dayTasks = getDayTasks(dateKey);
-    const total = dayTasks.length;
-    const done = dayTasks.filter(t => t.done).length;
+    const ev = dateKey ? getEvents(dateKey) : { tasks: [], completedTasks: [], courses: [], sessions: [], subtasks: [], habits: [] };
+    const totalCount = ev.tasks.length + ev.completedTasks.length + ev.courses.length + ev.sessions.length + ev.subtasks.length + ev.habits.length;
     const isToday = dateKey === todayKey;
     const isSelected = dateKey === selectedDate;
-    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-    const dayHabits = getDayHabits(dateKey);
+
+    // Collect dot colors for this day
+    const dots = [];
+    if (ev.tasks.length > 0) dots.push(accent);
+    if (ev.completedTasks.length > 0) dots.push("#10b981");
+    if (ev.courses.length > 0) dots.push("#8b5cf6");
+    if (ev.sessions.length > 0) dots.push("#f59e0b");
+    if (ev.habits.length > 0) dots.push("#10b981");
+    if (ev.subtasks.length > 0) dots.push("#3b82f6");
+
+    // Top items to preview
+    const previewItems = [
+      ...ev.tasks.slice(0, 2).map(t => ({ title: t.title, color: t.priority === "high" ? "#ef4444" : accent, done: t.done })),
+      ...ev.courses.slice(0, 1).map(c => ({ title: c.name, color: c.color || "#8b5cf6", done: c.done })),
+      ...ev.sessions.slice(0, 1).map(s => ({ title: s.name, color: s.courseColor || "#f59e0b", done: false })),
+    ].slice(0, isMobile ? 1 : 3);
+
+    const focusSec = dateKey && pomodoroCore?.dailyFocusLog ? (pomodoroCore.dailyFocusLog[dateKey] || 0) : 0;
+    const focusLabel = focusSec > 0 ? (focusSec >= 3600 ? `${Math.floor(focusSec / 3600)}h ${Math.floor((focusSec % 3600) / 60)}m` : `${Math.floor(focusSec / 60)}m`) : "";
 
     return (
-      <div 
+      <div
         key={dateKey || `empty-${day}-${Math.random()}`}
         onClick={() => { if (dateKey) setSelectedDate(dateKey); }}
         style={{
@@ -55,7 +157,7 @@ export function CalendarView({
           padding: "10px",
           display: "flex",
           flexDirection: "column",
-          gap: 4,
+          gap: 3,
           opacity: isCurrentMonth ? 1 : 0.2,
           position: "relative",
           transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
@@ -65,9 +167,9 @@ export function CalendarView({
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ 
-            fontSize: isToday ? 16 : 14, 
-            fontWeight: isToday || isSelected ? 800 : 500, 
+          <span style={{
+            fontSize: isToday ? 16 : 14,
+            fontWeight: isToday || isSelected ? 800 : 500,
             color: isToday ? accent : (isSelected ? accent : cs.text),
             width: 26, height: 26, borderRadius: "50%",
             display: "flex", alignItems: "center", justifyContent: "center",
@@ -75,33 +177,37 @@ export function CalendarView({
           }}>
             {day}
           </span>
-          {dayHabits.length > 0 && (
-             <div style={{ display: "flex", gap: 2 }}>
-                {dayHabits.slice(0, 3).map((_, i) => (
-                  <div key={i} style={{ width: 4, height: 4, borderRadius: "50%", background: "#10b981" }} />
-                ))}
-             </div>
+          {totalCount > 0 && (
+            <span style={{ fontSize: 9, fontWeight: 700, color: accent, background: accent + "15", padding: "2px 5px", borderRadius: 6 }}>{totalCount}</span>
           )}
         </div>
 
-        <div style={{ flex: 1, marginTop: 4 }}>
-           {dayTasks.slice(0, 2).map(t => (
-             <div key={t.id} style={{ fontSize: 9, color: t.done ? cs.muted : cs.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 4 }}>
-                <div style={{ width: 3, height: 3, borderRadius: "50%", background: t.priority === "high" ? "#ef4444" : accent, flexShrink: 0 }} />
-                {t.title}
-             </div>
-           ))}
-           {total > 2 && <div style={{ fontSize: 8, color: cs.muted, fontWeight: 700 }}>+{total - 2}</div>}
-        </div>
-
-        {total > 0 && (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto" }}>
-             <div style={{ fontSize: 9, fontWeight: 800, color: pct === 100 ? "#10b981" : cs.muted }}>{done}/{total}</div>
-             <div style={{ width: 30, height: 2, background: cs.border, borderRadius: 1, overflow: "hidden" }}>
-                <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#10b981" : accent }} />
-             </div>
+        {/* Dots row */}
+        {dots.length > 0 && (
+          <div style={{ display: "flex", gap: 3, marginTop: 2 }}>
+            {[...new Set(dots)].slice(0, 4).map((c, i) => (
+              <div key={i} style={{ width: 5, height: 5, borderRadius: "50%", background: c, boxShadow: `0 0 4px ${c}44` }} />
+            ))}
           </div>
         )}
+
+        {/* Preview items */}
+        <div style={{ flex: 1, marginTop: 2 }}>
+          {previewItems.map((item, i) => (
+            <div key={i} style={{ fontSize: 9, color: item.done ? cs.muted : cs.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 3, lineHeight: 1.5 }}>
+              <div style={{ width: 3, height: 3, borderRadius: "50%", background: item.color, flexShrink: 0 }} />
+              <span style={{ textDecoration: item.done ? "line-through" : "none" }}>{item.title}</span>
+            </div>
+          ))}
+          {totalCount > previewItems.length && <div style={{ fontSize: 8, color: cs.muted, fontWeight: 700 }}>+{totalCount - previewItems.length}</div>}
+          
+          {focusLabel && (
+            <div style={{ display: "flex", alignItems: "center", gap: 3, marginTop: "auto", paddingTop: 4, color: accent, fontSize: 10, fontWeight: 700 }}>
+              <LucideIcon name="timer" size={10} color={accent} />
+              {focusLabel}
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -121,90 +227,130 @@ export function CalendarView({
     return cells;
   };
 
-  const monthTasks = (tasks || []).filter(t => t.dueDate && t.dueDate.startsWith(`${year}-${String(month + 1).padStart(2, "0")}`));
-  const stats = {
-    total: monthTasks.length,
-    done: monthTasks.filter(t => t.done).length,
-    streak: 0 // Placeholder
-  };
-  const monthPct = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100);
+  const selectedDateLabel = (() => {
+    try { return new Date(selectedDate + "T00:00:00").toLocaleDateString(isAr ? "ar" : "en", { weekday: "long", day: "numeric", month: "short" }); }
+    catch { return selectedDate; }
+  })();
 
   return (
     <div className="calendar-view-container" style={{ display: "flex", gap: 24, padding: isMobile ? "0 4px" : "10px", flexDirection: isMobile ? "column" : "row" }}>
-      {/* Sidebar: Dashboard */}
-      <div style={{ width: isMobile ? "100%" : 300, display: "flex", flexDirection: "column", gap: 20 }}>
+      {/* Sidebar */}
+      <div style={{ width: isMobile ? "100%" : 300, display: "flex", flexDirection: "column", gap: 16 }}>
+        {/* Stats Card */}
         <div style={{ background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, borderRadius: 24, padding: 24, color: "#fff", display: "flex", flexDirection: "column", gap: 16, boxShadow: `0 10px 40px ${accent}33` }}>
-           <div style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, opacity: 0.9 }}>{isAr ? "إحصائيات الشهر" : "Monthly Insights"}</div>
-           <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-              <span style={{ fontSize: 42, fontWeight: 900, lineHeight: 1 }}>{monthPct}%</span>
-              <span style={{ fontSize: 14, fontWeight: 600, paddingBottom: 6 }}>{isAr ? "إنجاز" : "Completion"}</span>
-           </div>
-           <div style={{ height: 6, background: "rgba(255,255,255,0.2)", borderRadius: 10, overflow: "hidden" }}>
-              <div style={{ width: `${monthPct}%`, height: "100%", background: "#fff", boxShadow: "0 0 15px #fff" }} />
-           </div>
-           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <div style={{ background: "rgba(255,255,255,0.1)", padding: "10px", borderRadius: 14 }}>
-                 <div style={{ fontSize: 18, fontWeight: 800 }}>{stats.done}</div>
-                 <div style={{ fontSize: 10, fontWeight: 600 }}>{isAr ? "مكتملة" : "Done"}</div>
-              </div>
-              <div style={{ background: "rgba(255,255,255,0.1)", padding: "10px", borderRadius: 14 }}>
-                 <div style={{ fontSize: 18, fontWeight: 800 }}>{stats.total - stats.done}</div>
-                 <div style={{ fontSize: 10, fontWeight: 600 }}>{isAr ? "متبقية" : "Left"}</div>
-              </div>
-           </div>
+          <div style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, opacity: 0.9 }}>{isAr ? "إحصائيات الشهر" : "Monthly Insights"}</div>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+            <span style={{ fontSize: 42, fontWeight: 900, lineHeight: 1 }}>{monthPct}%</span>
+            <span style={{ fontSize: 14, fontWeight: 600, paddingBottom: 6 }}>{isAr ? "إنجاز" : "Done"}</span>
+          </div>
+          <div style={{ height: 6, background: "rgba(255,255,255,0.2)", borderRadius: 10, overflow: "hidden" }}>
+            <div style={{ width: `${monthPct}%`, height: "100%", background: "#fff", boxShadow: "0 0 15px #fff", transition: "width 0.5s" }} />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div style={{ background: "rgba(255,255,255,0.1)", padding: "10px", borderRadius: 14 }}>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{monthStats.doneItems}</div>
+              <div style={{ fontSize: 10, fontWeight: 600 }}>{isAr ? "مكتملة" : "Done"}</div>
+            </div>
+            <div style={{ background: "rgba(255,255,255,0.1)", padding: "10px", borderRadius: 14 }}>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{monthStats.totalItems}</div>
+              <div style={{ fontSize: 10, fontWeight: 600 }}>{isAr ? "عناصر" : "Items"}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Legend */}
+        <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: "12px 14px", display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {Object.entries(typeInfo).map(([key, info]) => (
+            <div key={key} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: cs.muted, fontWeight: 600 }}>
+              <div style={{ width: 6, height: 6, borderRadius: "50%", background: info.color }} />
+              {info.label}
+            </div>
+          ))}
         </div>
 
         {/* Selected Day Details */}
-        <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 24, padding: 20, flex: 1, display: "flex", flexDirection: "column", gap: 16 }}>
-           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: cs.text }}>{new Date(selectedDate).toLocaleDateString(isAr? "ar":"en", {day:"numeric", month:"short"})}</div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{selectedTasks.length} {isAr ? "مهام" : "tasks"}</div>
-           </div>
-           
-           <div style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", maxHeight: 300 }}>
-              {selectedTasks.length === 0 && (
-                <div style={{ textAlign: "center", padding: "30px 10px", color: cs.muted, fontSize: 13 }}>{isAr ? "لا مهام لهذا اليوم" : "No tasks for this day"}</div>
-              )}
-              {selectedTasks.map(t => (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, background: cs.surface, padding: "10px", borderRadius: 14, border: `1px solid ${cs.border}33` }}>
-                   <div style={{ width: 8, height: 8, borderRadius: "50%", background: t.priority === "high" ? "#ef4444" : accent }} />
-                   <div style={{ flex: 1, fontSize: 12, fontWeight: 600, color: t.done ? cs.muted : cs.text, textDecoration: t.done ? "line-through" : "none" }}>{t.title}</div>
-                </div>
-              ))}
-           </div>
+        <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 24, padding: 20, flex: 1, display: "flex", flexDirection: "column", gap: 12, minHeight: 200 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: cs.text }}>{selectedDateLabel}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {isAr ? "عناصر" : "items"}</div>
+          </div>
+          
+          {selectedDate && pomodoroCore?.dailyFocusLog?.[selectedDate] ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, background: accent + "18", padding: "8px 12px", borderRadius: 12 }}>
+              <LucideIcon name="timer" size={16} color={accent} />
+              <span style={{ fontSize: 13, fontWeight: 700, color: accent }}>
+                {isAr ? "وقت التركيز اليومي:" : "Daily Focus:"} {pomodoroCore.dailyFocusLog[selectedDate] >= 3600 ? `${Math.floor(pomodoroCore.dailyFocusLog[selectedDate] / 3600)}h ${Math.floor((pomodoroCore.dailyFocusLog[selectedDate] % 3600) / 60)}m` : `${Math.floor(pomodoroCore.dailyFocusLog[selectedDate] / 60)}m`}
+              </span>
+            </div>
+          ) : null}
 
-           {selectedHabitsCount > 0 && (
-             <div style={{ marginTop: "auto", padding: "10px", background: "#10b98112", borderRadius: 14, border: "1px solid #10b98133", color: "#10b981", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <LucideIcon name="target" size={14} color="#10b981" /> 
-                <span>{isAr ? `أتممت ${selectedHabitsCount} عادات!` : `Completed ${selectedHabitsCount} habits!`}</span>
-             </div>
-           )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1 }}>
+            {allSelectedItems.length === 0 && (
+              <div style={{ textAlign: "center", padding: "30px 10px", color: cs.muted, fontSize: 13 }}>
+                <LucideIcon name="calendar-x" size={28} color={cs.muted} />
+                <div style={{ marginTop: 8 }}>{isAr ? "لا عناصر لهذا اليوم" : "No items for this day"}</div>
+              </div>
+            )}
+            {allSelectedItems.map((item, i) => (
+              <div
+                key={i}
+                onClick={() => {
+                  if (item.type === "task" || item.type === "completed") setSidebarSelection({ type: "task", id: item.id });
+                  else if (item.type === "course") setSidebarSelection({ type: "course", courseId: item.id });
+                }}
+                style={{
+                  display: "flex", alignItems: "center", gap: 10,
+                  background: cs.surface, padding: "10px 12px", borderRadius: 12,
+                  border: `1px solid ${cs.border}33`, cursor: "pointer",
+                  transition: "background 0.15s"
+                }}
+                onMouseEnter={e => e.currentTarget.style.background = cs.card}
+                onMouseLeave={e => e.currentTarget.style.background = cs.surface}
+              >
+                <div style={{
+                  width: 28, height: 28, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
+                  background: item.color + "18", border: `1px solid ${item.color}33`, flexShrink: 0
+                }}>
+                  <LucideIcon name={typeInfo[item.type]?.icon || "circle"} size={14} color={item.color} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{
+                    fontSize: 12, fontWeight: 600, color: item.done ? cs.muted : cs.text,
+                    textDecoration: item.done ? "line-through" : "none",
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"
+                  }}>{item.title}</div>
+                  <div style={{ fontSize: 9, color: cs.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5 }}>{typeInfo[item.type]?.label}</div>
+                </div>
+                {item.done && <LucideIcon name="check" size={14} color="#10b981" />}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Main: Calendar Grid */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 20 }}>
-         <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 24, padding: "8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, paddingLeft: 12 }}>
-               <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: cs.text }}>{monthName}</h2>
-               <div style={{ display: "flex", gap: 4 }}>
-                  <button onClick={prevMonth} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <LucideIcon name="chevron-left" size={18} />
-                  </button>
-                  <button onClick={nextMonth} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <LucideIcon name="chevron-right" size={18} />
-                  </button>
-               </div>
+        <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 24, padding: "8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, paddingLeft: 12 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: cs.text }}>{monthName}</h2>
+            <div style={{ display: "flex", gap: 4 }}>
+              <button onClick={prevMonth} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <LucideIcon name="chevron-left" size={18} />
+              </button>
+              <button onClick={nextMonth} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <LucideIcon name="chevron-right" size={18} />
+              </button>
             </div>
-            <button onClick={goToToday} style={{ padding: "8px 20px", borderRadius: 12, background: accent, color: "#fff", border: "none", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>{isAr ? "اليوم" : "Today"}</button>
-         </div>
+          </div>
+          <button onClick={goToToday} style={{ padding: "8px 20px", borderRadius: 12, background: accent, color: "#fff", border: "none", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>{isAr ? "اليوم" : "Today"}</button>
+        </div>
 
-         <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 10 }}>
-            {weekDays.map(d => (
-              <div key={d} style={{ textAlign: "center", fontSize: 11, fontWeight: 800, color: cs.muted, padding: "5px 0", letterSpacing: 1 }}>{d}</div>
-            ))}
-            {buildCalendar().map((cell, idx) => renderDay(cell.day, cell.current, cell.key))}
-         </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 10 }}>
+          {weekDays.map(d => (
+            <div key={d} style={{ textAlign: "center", fontSize: 11, fontWeight: 800, color: cs.muted, padding: "5px 0", letterSpacing: 1 }}>{d}</div>
+          ))}
+          {buildCalendar().map((cell, idx) => renderDay(cell.day, cell.current, cell.key))}
+        </div>
       </div>
 
       <style>{`

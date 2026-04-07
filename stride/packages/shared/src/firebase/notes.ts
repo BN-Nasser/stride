@@ -1,27 +1,30 @@
 import type { NotesBlob, StrideNote, NotesFolder, NotesStateV2 } from "../types";
 
+const ROOT_ID = "notes_root";
+const DEFAULT_FOLDER_COLOR = "#3b82f6";
+
 function ensureV2(notes: NotesBlob): NotesStateV2 {
   if (Array.isArray(notes)) {
     return {
       version: 2,
-      notes,
-      folders: [{ id: "notes_root", name: "All Notes", parentId: null, createdAt: new Date().toISOString() }],
+      notes: notes.map((n) => ({ ...n, folderId: n.folderId || ROOT_ID })),
+      folders: [{ id: ROOT_ID, name: "All Notes", parentId: null, createdAt: new Date().toISOString(), color: DEFAULT_FOLDER_COLOR }],
     };
   }
   if (notes && typeof notes === "object" && Array.isArray((notes as NotesStateV2).notes)) {
     const n = notes as NotesStateV2;
     return {
       version: 2,
-      notes: n.notes,
+      notes: n.notes.map((x) => ({ ...x, folderId: x.folderId || ROOT_ID })),
       folders: n.folders?.length
-        ? n.folders
-        : [{ id: "notes_root", name: "All Notes", parentId: null, createdAt: new Date().toISOString() }],
+        ? n.folders.map((f) => ({ ...f, color: f.color || DEFAULT_FOLDER_COLOR }))
+        : [{ id: ROOT_ID, name: "All Notes", parentId: null, createdAt: new Date().toISOString(), color: DEFAULT_FOLDER_COLOR }],
     };
   }
   return {
     version: 2,
     notes: [],
-    folders: [{ id: "notes_root", name: "All Notes", parentId: null, createdAt: new Date().toISOString() }],
+    folders: [{ id: ROOT_ID, name: "All Notes", parentId: null, createdAt: new Date().toISOString(), color: DEFAULT_FOLDER_COLOR }],
   };
 }
 
@@ -61,11 +64,39 @@ export function renameNotesFolder(state: NotesBlob, id: string, name: string): N
   return { ...v2, folders: v2.folders.map((f) => (f.id === id ? { ...f, name } : f)) };
 }
 
-export function deleteFolder(state: NotesBlob, id: string): NotesBlob {
+function collectDescendantFolderIds(folders: NotesFolder[], rootId: string): Set<string> {
+  const ids = new Set<string>();
+  const visit = (id: string) => {
+    ids.add(id);
+    for (const f of folders) {
+      if (f.parentId === id) visit(f.id);
+    }
+  };
+  visit(rootId);
+  return ids;
+}
+
+export function moveNotesFolder(state: NotesBlob, id: string, newParentId: string | null): NotesBlob {
   const v2 = ensureV2(state);
+  if (id === ROOT_ID) return v2;
+  if (id === newParentId) return v2;
+
+  const descendantIds = collectDescendantFolderIds(v2.folders, id);
+  if (newParentId && descendantIds.has(newParentId)) return v2; // prevent cycles
+
   return {
     ...v2,
-    folders: v2.folders.filter((f) => f.id !== id),
-    notes: v2.notes.map((n) => (n.folderId === id ? { ...n, folderId: undefined } : n)),
+    folders: v2.folders.map((f) => (f.id === id ? { ...f, parentId: newParentId } : f)),
+  };
+}
+
+export function deleteFolder(state: NotesBlob, id: string): NotesBlob {
+  const v2 = ensureV2(state);
+  if (id === ROOT_ID) return v2;
+  const ids = collectDescendantFolderIds(v2.folders, id);
+  return {
+    ...v2,
+    folders: v2.folders.filter((f) => !ids.has(f.id)),
+    notes: v2.notes.map((n) => (n.folderId && ids.has(n.folderId) ? { ...n, folderId: ROOT_ID } : n)),
   };
 }

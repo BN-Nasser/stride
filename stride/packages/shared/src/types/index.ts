@@ -54,6 +54,7 @@ export interface FolderPage {
   id: string;
   name: string;
   nameAr?: string;
+  nameEn?: string;
   folderId?: string;
   pageType?: string;
 }
@@ -69,6 +70,7 @@ export interface HabitDefinition {
   targetDays?: number;
   frequency?: string;
   archived?: boolean;
+  pageId?: string;
 }
 
 export interface CourseSession {
@@ -151,6 +153,8 @@ export interface NotesFolder {
   name: string;
   parentId: string | null;
   createdAt?: string;
+  color?: string;
+  icon?: string;
 }
 
 export interface StrideNote {
@@ -173,6 +177,7 @@ export interface StrideSyncPayload {
   courseDefs: CourseDefinition[];
   habitDefs: HabitDefinition[];
   folders: StrideFolder[];
+  folderPages: FolderPage[];
   tasks: StrideTask[];
   graphSettings: GraphSettings;
   progress: Record<string, number>;

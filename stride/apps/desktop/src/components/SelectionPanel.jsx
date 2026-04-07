@@ -22,9 +22,10 @@ export function SelectionPanel({
   startSubtaskRename, viewingCourseSubKey, setViewingCourseSubKey,
   viewingCourseSubNote, setViewingCourseSubNote, editingPanelTitle,
   setEditingPanelTitle, panelTitleDraft, setPanelTitleDraft,
-  renameSubtaskInSession, doSub, addSubtaskToSession,
-  toggleSubtaskInCourse, markSessionDone, toggleSidebarSubtask, tasks, quickPanelDate,
-  quickPanelDateLabel, quickUpcomingTasks, quickRecentTasks
+  patchSubtaskInSession, doSub, addSubtaskToSession,
+  toggleSubtaskInCourse, markSessionDone, toggleSidebarSubtask, removeSubtaskFromSession, tasks, quickPanelDate,
+  quickPanelDateLabel, quickUpcomingTasks, quickRecentTasks, visibleCoursesForFolder, progress,
+  habitDefs, todayH, pomodoroCore
 }) {
   if (selectedTaskForSidebar) {
     return (
@@ -118,7 +119,7 @@ export function SelectionPanel({
         setEditingPanelTitle={setEditingPanelTitle}
         panelTitleDraft={panelTitleDraft}
         setPanelTitleDraft={setPanelTitleDraft}
-        renameSubtaskInSession={renameSubtaskInSession}
+        patchSubtaskInSession={patchSubtaskInSession}
         doSub={doSub}
         addSubtaskToSession={addSubtaskToSession}
         toggleSubtaskInCourse={toggleSubtaskInCourse}
@@ -139,6 +140,11 @@ export function SelectionPanel({
       quickUpcomingTasks={quickUpcomingTasks}
       quickRecentTasks={quickRecentTasks}
       setSidebarSelection={setSidebarSelection}
+      visibleCoursesForFolder={visibleCoursesForFolder}
+      progress={progress}
+      habitDefs={habitDefs}
+      todayH={todayH}
+      pomodoroCore={pomodoroCore}
       t={t}
     />
   );

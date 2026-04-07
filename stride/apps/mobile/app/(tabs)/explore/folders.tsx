@@ -11,10 +11,10 @@ import {
   Platform,
   KeyboardAvoidingView,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, createFolderEntry, renameStrideFolder, deleteFolderCascade, type StrideFolder } from "@stride/shared";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
 
 function flattenFolders(list: StrideFolder[], parentId: string | null, depth: number): { f: StrideFolder; depth: number }[] {
   const kids = list.filter((x) => x.parentId === parentId);
@@ -91,7 +91,7 @@ export default function LifeFoldersScreen() {
           setAddName("");
         }}
       >
-        <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+        <LucideIcon name="plus-circle" size={22} color={colors.primary} />
         <Text style={styles.addRootTxt}>New root folder</Text>
       </Pressable>
       <FlatList
@@ -113,13 +113,13 @@ export default function LifeFoldersScreen() {
               }}
               hitSlop={8}
             >
-              <Ionicons name="folder-open-outline" size={20} color={colors.muted} />
+              <LucideIcon name="folder-open" size={20} color={colors.muted} />
             </Pressable>
             <Pressable onPress={() => startRename(f)} hitSlop={8} style={{ marginLeft: 8 }}>
-              <Ionicons name="pencil" size={18} color={colors.muted} />
+              <LucideIcon name="pencil" size={18} color={colors.muted} />
             </Pressable>
             <Pressable onPress={() => remove(f)} hitSlop={8} style={{ marginLeft: 8 }}>
-              <Ionicons name="trash-outline" size={18} color={colors.danger} />
+              <LucideIcon name="trash-2" size={18} color={colors.danger} />
             </Pressable>
           </View>
         )}

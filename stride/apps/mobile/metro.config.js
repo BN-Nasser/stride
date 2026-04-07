@@ -19,8 +19,12 @@ config.resolver.unstable_enableSymlinks = true;
 // caused by duplicate React copies in a pnpm monorepo
 const resolvedReact = require.resolve("react", { paths: [projectRoot] });
 const resolvedRN = require.resolve("react-native", { paths: [projectRoot] });
+const resolvedExpoRouterEntry = require.resolve("expo-router/entry", { paths: [projectRoot] });
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === "expo-router/entry" || moduleName.includes("expo-router/entry")) {
+    return { type: "sourceFile", filePath: resolvedExpoRouterEntry };
+  }
   if (moduleName === "react") {
     return { type: "sourceFile", filePath: resolvedReact };
   }

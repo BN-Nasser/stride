@@ -3,13 +3,16 @@ import { getTaskStatus, isTaskDone, isTaskOpen, isToday, isUpcoming, isOverdue, 
 import { TODAY } from "../config/appData";
 
 export function useTaskFilters({
-  tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t
+  tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t
 }) {
   const filtered = useMemo(() => {
     return (tasks || []).filter(task => {
       if (search) {
         const hay = [task.title, task.note, (task.tags || []).join(" "), task.location].join(" ").toLowerCase();
         if (!hay.includes(search.toLowerCase())) return false;
+      }
+      if (smartFilter === "tag" && tagValue) {
+        if (!(task.tags || []).includes(tagValue)) return false;
       }
       if (smartFilter === "high" && task.priority !== "high") return false;
       if (smartFilter === "repeating" && (!task.repeat || task.repeat === "none")) return false;

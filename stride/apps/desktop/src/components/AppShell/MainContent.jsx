@@ -19,7 +19,7 @@ import { CalendarView } from "../../views/CalendarView";
 
 export const MainContent = (P) => {
   const {
-    isMobile, sideNavPosition, tab, leftSidebarW, rightSidebarW, isResizing, mobileDrawerOpen, setMobileDrawerOpen,
+    isMobile, sideNavPosition, tab, leftSidebarW, rightSidebarW, isResizing, mobileDrawerOpen, setMobileDrawerOpen, sidebarSelection,
     cs, accent, settings, allOpenTasks, todayOpenCount, next7OpenCount, inboxOpenCount, summaryCount,
     activeFolderId, setActiveFolderId, taskBoardPreset, applyTaskPreset, ROOT_MY_LIFE_ID,
     sidebarAddingFolder, setSidebarAddingFolder, sidebarNewFolderName, setSidebarNewFolderName,
@@ -64,18 +64,35 @@ export const MainContent = (P) => {
     setFolderCollapsed, startAddChildFolder, addingChildForId, newChildFolderName, setNewChildFolderName,
     commitAddChildFolder, cancelAddChildFolder, toggleSubtask, addSubtaskToTask,
     removeSubtaskFromTask, patchSubtaskInTask, updateTask,
-    dailyFocusCount, overdueOpenCount
+    dailyFocusCount, overdueOpenCount,
+    taskCtxMenu, setTaskCtxMenu, taskCtxCal, setTaskCtxCal, taskCtxCalMonth, setTaskCtxCalMonth,
+    taskCtxCalMode, setTaskCtxCalMode, taskCtxConfirm, setTaskCtxConfirm, 
+    taskCtxSubMenu, setTaskCtxSubMenu, allTagEntries, pomodoroCore,
+    records, todayPomo, todayFocusSecs, totalPomo, totalFocusSecs,
+    subtaskCtxMenu, setSubtaskCtxMenu, subtaskCtxCal, setSubtaskCtxCal,
+    subtaskCtxCalMonth, setSubtaskCtxCalMonth, subtaskCtxConfirm, setSubtaskCtxConfirm,
+    dragSubTaskKey, setDragSubTaskKey, reorderSubtasksInTask
   } = P;
+  
+  const [statsSubTab, setStatsSubTab] = React.useState("overview");
 
-  const showMainSidebar = tab === "today" || tab === "tasks" || tab === "folder";
-  const hasLeftSidebar = (!isMobile && showMainSidebar);
-  const hasRightSidebar = (!isMobile && showMainSidebar);
+  const showMainSidebar = tab === "today" || tab === "tasks" || tab === "folder" || tab === "stats" || tab === "habits";
+  const isSettings = tab === "settings";
+  const hasLeftSidebar = (!isMobile && showMainSidebar && !isSettings);
+  const hasRightSidebar = (!isMobile && showMainSidebar && !isSettings && (settings.rightPanelOpen || !!sidebarSelection));
   
   const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
   const rightCol = hasRightSidebar ? ` 10px ${rightSidebarW}px` : '';
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, maxWidth: tab === "notes" ? "none" : "100%", margin: tab === "notes" ? 0 : "0 auto", padding: isMobile ? "6px" : 0, [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, position: "relative", zIndex: 1, width: "100%" }} className="tc">
+    <div style={{ 
+      display: "flex", flexDirection: "column", flex: 1, minHeight: 0, 
+      maxWidth: (tab === "notes" || isSettings) ? "none" : "100%", 
+      margin: (tab === "notes" || isSettings) ? 0 : "0 auto", 
+      padding: isMobile ? "6px" : 0, 
+      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, 
+      position: "relative", zIndex: 1, width: "100%" 
+    }} className="tc">
       <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
         {isMobile && mobileDrawerOpen && <div className="mobile-overlay" onClick={() => setMobileDrawerOpen(false)} />}
         {((!isMobile && sideNavPosition === "left" && showMainSidebar) || (isMobile && mobileDrawerOpen)) && (
@@ -92,6 +109,9 @@ export const MainContent = (P) => {
             inboxOpenCount={inboxOpenCount}
             summaryCount={summaryCount}
             tab={tab}
+            setTab={setTab}
+            statsSubTab={statsSubTab}
+            setStatsSubTab={setStatsSubTab}
             activeFolderId={activeFolderId}
             setActiveFolderId={setActiveFolderId}
             taskBoardPreset={taskBoardPreset}
@@ -110,7 +130,6 @@ export const MainContent = (P) => {
             setEditingFolderName={setEditingFolderName}
             commitFolderRename={commitFolderRename}
             cancelFolderRename={cancelFolderRename}
-            setTab={setTab}
             openByFolder={openByFolder}
             beginFolderRename={beginFolderRename}
             deleteFolder={deleteFolder}
@@ -158,7 +177,7 @@ export const MainContent = (P) => {
 
         {!isMobile && sideNavPosition === "right" && showMainSidebar && (
           <ResizableRightSidebar defaultWidth={320} minWidth={180} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
-            <aside style={{ background: cs.card, borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
+            <aside id="right-panel-root" style={{ background: "var(--bg-secondary)", borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
               {renderQuickOrSelectionPanel()}
             </aside>
           </ResizableRightSidebar>
@@ -170,7 +189,7 @@ export const MainContent = (P) => {
           </div>
         )}
 
-        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "auto", overflowX: "hidden", minWidth: 0, paddingBottom: 58 }}>
+        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: isMobile ? 120 : 110, display: "flex", flexDirection: "column" }}>
           {tab === "today" && (
             <TodayView
               gentleTaskNotice={gentleTaskNotice}
@@ -228,10 +247,25 @@ export const MainContent = (P) => {
               todaySubtaskTasks={todaySubtaskTasks}
               completeNextSubtaskForTask={completeNextSubtaskForTask}
               visibleCoursesForFolder={visibleCoursesForFolder}
+              allCourses={COURSES}
               renderCourseCard={renderCourseCard}
               appIconBtnBase={appIconBtnBase}
               toggleSubtask={toggleSubtask}
               addSubtaskToTask={addSubtaskToTask}
+              activeFolderId={activeFolderId}
+              progress={progress}
+              subProg={subProg}
+              subtaskCtxMenu={subtaskCtxMenu}
+              setSubtaskCtxMenu={setSubtaskCtxMenu}
+              subtaskCtxCal={subtaskCtxCal}
+              setSubtaskCtxCal={setSubtaskCtxCal}
+              subtaskCtxCalMonth={subtaskCtxCalMonth}
+              setSubtaskCtxCalMonth={setSubtaskCtxCalMonth}
+              subtaskCtxConfirm={subtaskCtxConfirm}
+              setSubtaskCtxConfirm={setSubtaskCtxConfirm}
+              dragSubTaskKey={dragSubTaskKey}
+              setDragSubTaskKey={setDragSubTaskKey}
+              reorderSubtasksInTask={reorderSubtasksInTask}
             />
           )}
 
@@ -258,7 +292,20 @@ export const MainContent = (P) => {
           )}
 
           {tab === "tasks" && (
-            <TaskBoard tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); if (subId) setOpenSubtaskId(subId); }} externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} defaultNotifyChannel={settings.notifyChannel || "notification"} defaultNotifySound={settings.notifySound || "tick"} courses={courseDefs || []} renderCourseCard={renderCourseCard} settings={settings} />
+            <TaskBoard 
+              tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} 
+              activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} 
+              onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); if (subId) setOpenSubtaskId(subId); }} 
+              externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} 
+              defaultNotifyChannel={settings.notifyChannel || "notification"} defaultNotifySound={settings.notifySound || "tick"} 
+              courses={courseDefs || []} renderCourseCard={renderCourseCard} settings={settings}
+              taskCtxMenu={taskCtxMenu} setTaskCtxMenu={setTaskCtxMenu} taskCtxCal={taskCtxCal} setTaskCtxCal={setTaskCtxCal}
+              taskCtxCalMonth={taskCtxCalMonth} setTaskCtxCalMonth={setTaskCtxCalMonth}
+              taskCtxCalMode={taskCtxCalMode} setTaskCtxCalMode={setTaskCtxCalMode}
+              taskCtxConfirm={taskCtxConfirm} setTaskCtxConfirm={setTaskCtxConfirm}
+              taskCtxSubMenu={taskCtxSubMenu} setTaskCtxSubMenu={setTaskCtxSubMenu}
+              allTagEntries={allTagEntries || []} pomodoroCore={pomodoroCore}
+            />
           )}
 
           {tab === "more" && (() => {
@@ -387,21 +434,32 @@ export const MainContent = (P) => {
             <CalendarView
               cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t}
               tasks={tasks} habits={habits} setTab={setTab} setSidebarSelection={setSidebarSelection} icons={icons}
+              COURSES={COURSES} habitDefs={habitDefs} progress={progress} pomodoroCore={pomodoroCore}
             />
           )}
 
           {tab === "stats" && (
             <StatsView
-              cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t} icons={icons} COURSES={COURSES} progress={progress} getCourseIcon={getCourseIcon} last7={last7} donS={donS} totS={totS} recDays={recDays} noteCount={noteCount} cloudSync={cloudSync} isDemoMode={isDemoMode} handleExportBackup={handleExportBackup} handleImportBackup={handleImportBackup}
+              cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t} icons={icons} 
+              COURSES={COURSES} progress={progress} getCourseIcon={getCourseIcon} 
+              last7={last7} donS={donS} totS={totS} recDays={recDays} noteCount={noteCount} 
+              cloudSync={cloudSync} isDemoMode={isDemoMode} handleExportBackup={handleExportBackup} handleImportBackup={handleImportBackup}
+              tasks={tasks} habits={habits} records={records} todayPomo={todayPomo} todayFocusSecs={todayFocusSecs}
+              totalPomo={totalPomo} totalFocusSecs={totalFocusSecs} habitDefs={habitDefs} habHist={habHist}
+              tab={statsSubTab} setTab={setStatsSubTab}
             />
           )}
 
-          {tab === "settings" && <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />}
+          {tab === "settings" && (
+            <div style={{ maxWidth: 1200, margin: "0 auto", width: "100%", padding: isMobile ? 0 : "20px 40px" }}>
+              <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
+            </div>
+          )}
         </div>
 
         {!isMobile && sideNavPosition === "left" && showMainSidebar && (
           <ResizableRightSidebar defaultWidth={320} minWidth={180} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
-            <aside style={{ background: cs.card, borderInlineStart: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
+            <aside id="right-panel-root" style={{ background: "var(--bg-secondary)", borderInlineStart: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
               {renderQuickOrSelectionPanel()}
             </aside>
           </ResizableRightSidebar>

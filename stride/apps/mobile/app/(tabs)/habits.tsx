@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, TextInput, Pressable, StyleSheet, FlatList, Alert } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, Text, TextInput, Pressable, StyleSheet, FlatList, Alert, Modal } from "react-native";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -12,6 +11,8 @@ import {
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
+import IconPickerSheet from "@/components/common/IconPickerSheet";
 
 function currentStreak(doneByDay: Record<string, boolean>): number {
   const d = new Date();
@@ -49,6 +50,9 @@ export default function HabitsScreen() {
   const today = toDateKey();
   const habitMap = habits as HabitDayMap;
   const visible = useMemo(() => getHabits(habitDefs), [habitDefs]);
+  const [editing, setEditing] = useState<HabitDefinition | null>(null);
+  const [editName, setEditName] = useState("");
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
 
   const add = () => {
     const v = name.trim();
@@ -70,6 +74,10 @@ export default function HabitsScreen() {
     return (
       <Pressable
         style={styles.card}
+        onPress={() => {
+          setEditing(h);
+          setEditName(h.nameEn || h.name || "");
+        }}
         onLongPress={() => {
           Alert.alert("Archive habit", `Hide "${h.nameEn || h.name}" from the list?`, [
             { text: "Cancel", style: "cancel" },
@@ -84,7 +92,7 @@ export default function HabitsScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Ionicons name="flame" size={20} color="#fff" />
+            <LucideIcon name={h.iconKey || "flame"} size={20} color="#fff" />
           </LinearGradient>
           <View style={styles.cardInfo}>
             <Text style={styles.habitName}>{h.nameEn || h.name}</Text>
@@ -102,7 +110,7 @@ export default function HabitsScreen() {
             }}
             style={[styles.checkOuter, done && styles.checkOuterOn]}
           >
-            {done ? <Ionicons name="checkmark" size={22} color="#fff" /> : null}
+            {done ? <LucideIcon name="check" size={22} color="#fff" strokeWidth={3} /> : null}
           </Pressable>
         </View>
       </Pressable>
@@ -144,6 +152,60 @@ export default function HabitsScreen() {
           </View>
         }
         renderItem={renderHabit}
+      />
+
+      <Modal visible={Boolean(editing)} transparent animationType="slide">
+        <View style={styles.modalWrap}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setEditing(null)} />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Habit editor</Text>
+            <TextInput
+              value={editName}
+              onChangeText={setEditName}
+              placeholder="Habit name"
+              placeholderTextColor={colors.mutedDark}
+              style={styles.modalInp}
+            />
+            <View style={styles.modalRow}>
+              <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
+                <LucideIcon name={editing?.iconKey || "flame"} size={18} color={colors.text} />
+                <Text style={styles.iconPickTxt}>Change icon</Text>
+              </Pressable>
+              <Pressable
+                style={styles.archiveBtn}
+                onPress={() => {
+                  if (!editing) return;
+                  updateHabit(editing.id, { archived: true });
+                  setEditing(null);
+                }}
+              >
+                <Text style={styles.archiveTxt}>Archive</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              style={styles.saveBtn}
+              onPress={() => {
+                if (!editing) return;
+                const nameNext = editName.trim() || editing.nameEn || editing.name || "Habit";
+                updateHabit(editing.id, { nameEn: nameNext, name: nameNext });
+                setEditing(null);
+              }}
+            >
+              <Text style={styles.saveTxt}>Save</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <IconPickerSheet
+        visible={iconPickerOpen}
+        current={editing?.iconKey || "flame"}
+        onClose={() => setIconPickerOpen(false)}
+        onSelect={(iconName) => {
+          if (!editing) return;
+          updateHabit(editing.id, { iconKey: iconName });
+          setIconPickerOpen(false);
+        }}
       />
     </View>
   );
@@ -216,4 +278,43 @@ const styles = StyleSheet.create({
   emptyEmoji: { fontSize: 40, marginBottom: 8 },
   emptyTitle: { fontFamily: fontFamily.bold, fontSize: 18, color: colors.text },
   emptySub: { fontFamily: fontFamily.regular, fontSize: 14, color: colors.muted, marginTop: 6, textAlign: "center", paddingHorizontal: 20 },
+  modalWrap: { flex: 1, justifyContent: "flex-end" },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.6)" },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+    paddingBottom: 28,
+  },
+  modalTitle: { fontFamily: fontFamily.bold, fontSize: 18, color: colors.text, marginBottom: 12 },
+  modalInp: {
+    borderWidth: 1,
+    borderColor: colors.white10,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: colors.text,
+    fontFamily: fontFamily.regular,
+  },
+  modalRow: { flexDirection: "row", marginTop: 12, gap: 10 },
+  iconPickBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  iconPickTxt: { color: colors.text, fontFamily: fontFamily.medium, fontSize: 13 },
+  archiveBtn: { justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: "rgba(239,68,68,0.16)" },
+  archiveTxt: { color: colors.danger, fontFamily: fontFamily.bold, fontSize: 12 },
+  saveBtn: { marginTop: 12, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
+  saveTxt: { color: "#fff", fontFamily: fontFamily.bold, fontSize: 14 },
 });

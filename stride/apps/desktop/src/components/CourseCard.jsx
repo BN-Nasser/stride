@@ -103,6 +103,7 @@ function SubtaskTreeItem({
         ) : (
           <div 
             onClick={openSidebar}
+            onDoubleClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
             style={{ 
               flex: 1, fontSize: isMobile ? "var(--mob-font-lg)" : 14, 
               color: sub.done ? cs.muted : cs.text, 
@@ -111,7 +112,8 @@ function SubtaskTreeItem({
               padding: "2px 0",
               overflow: "hidden",
               textOverflow: "ellipsis",
-              whiteSpace: "nowrap"
+              whiteSpace: "nowrap",
+              userSelect: "none"
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, overflow: "hidden" }}>
@@ -214,6 +216,7 @@ export function CourseCard({
   // Professional Progress Calculation
   let totalPct = 0;
   sessions.forEach((s, idx) => {
+    if (!s) return;
     if (idx < doneS) totalPct += 100;
     else if (idx === doneS) {
       const res = calculateProgressDeep(s.subtasks || s.subs || []);
@@ -228,7 +231,7 @@ export function CourseCard({
     <div 
       key={course.id} 
       onPointerEnter={() => { if (dragCourseId && dragCourseId !== course.id) reorderCourses?.(dragCourseId, course.id); }}
-      style={{ background: course.locked ? cs.surface : cs.card, border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, borderRadius: 14, marginBottom: 9, overflow: "hidden", opacity: course.locked ? 0.55 : (dragCourseId === course.id ? 0.7 : 1), transform: dragCourseId === course.id ? "scale(1.01)" : "scale(1)", transition: "all 0.1s ease" }}
+      style={{ background: course.locked ? cs.surface : "var(--bg-card)", border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, borderRadius: 14, marginBottom: 9, overflow: "hidden", opacity: course.locked ? 0.55 : (dragCourseId === course.id ? 0.7 : 1), transform: dragCourseId === course.id ? "scale(1.01)" : "scale(1)", transition: "all 0.1s ease" }}
     >
       <div onClick={() => { setSidebarSelection({ type: "course", courseId: course.id, sessionIndex: null, subId: null, leafIndex: null }); setSidebarCourseExpSession(null); if(setViewingCourseSubKey) setViewingCourseSubKey(null); }} style={{ padding: isMobile ? "var(--mob-p)" : "14px 16px", display: "flex", alignItems: "center", gap: 11, cursor: "pointer" }}>
         {sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }}>
@@ -269,6 +272,7 @@ export function CourseCard({
       {isExp && !course.locked && (
         <div style={{ borderTop: `1px solid ${cs.border}` }}>
           {sessions.map((sess, si) => {
+            if (!sess) return null;
             const isDone = (progress[course.id] || 0) > si, isCurS = (progress[course.id] || 0) === si;
             const isExpS = !sess.collapsed;
             const isEditingSession = editingSessionRef?.cid === course.id && editingSessionRef?.sessionIndex === si;

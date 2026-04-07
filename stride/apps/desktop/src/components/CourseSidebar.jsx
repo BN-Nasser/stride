@@ -59,6 +59,33 @@ export function CourseSidebar({
             <div onClick={() => { setEditingPanelTitle(true); setPanelTitleDraft(subTitle); }} style={{ fontSize: 18, fontWeight: 700, color: cs.text, lineHeight: 1.4, cursor: "pointer", padding: "4px 0" }}>{subTitle || "Subtask"}</div>
           )}
           <div style={{ fontSize: 13, color: cs.muted }}>{isAr ? "مهمة فرعية" : "Subtask"}</div>
+          
+          <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+            {["high", "medium", "low", "none"].map(p => {
+              const priColors = { high: "#ef4444", medium: "#f59e0b", low: "#3b82f6", none: cs.muted };
+              const priLabels = { high: isAr ? "عالية" : "High", medium: isAr ? "متوسطة" : "Medium", low: isAr ? "منخفضة" : "Low", none: isAr ? "بدون" : "None" };
+              const isSel = (subLeaves[vXi]?.priority || "none") === p;
+              return (
+                <button
+                  key={p}
+                  onClick={() => {
+                    const sL = flattenSubtasks(c.sessions[vSi].subtasks || c.sessions[vSi].subs);
+                    if (sL[vXi]) patchSubtaskInSession(c.id, vSi, sL[vXi].id, { priority: p });
+                  }}
+                  style={{
+                    flex: 1, height: 32, borderRadius: 6, cursor: "pointer",
+                    border: `1px solid ${isSel ? priColors[p] : cs.border}`,
+                    background: isSel ? priColors[p] + "18" : "transparent",
+                    display: "flex", alignItems: "center", justifyContent: "center", gap: 6
+                  }}
+                  title={priLabels[p]}
+                >
+                  <LucideIcon name="flag" size={14} fill={isSel && p !== "none" ? priColors[p] : "none"} color={priColors[p]} />
+                  <span style={{ fontSize: 12, color: isSel ? priColors[p] : cs.text }}>{priLabels[p]}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
           <div style={{ marginBottom: 10 }}>
@@ -102,6 +129,45 @@ export function CourseSidebar({
         </div>
         <div style={{ height: 4, background: cs.border, borderRadius: 99, overflow: "hidden" }}>
           <div style={{ height: "100%", width: `${pct}%`, background: c.color || accent, borderRadius: 99, transition: "width 0.4s", boxShadow: pct > 0 ? `0 0 6px ${(c.color || accent)}55` : "none" }} />
+        </div>
+      </div>
+
+      {/* Tags section in Course Sidebar */}
+      <div style={{ paddingBottom: 16 }}>
+        <div style={{ fontSize: 12, color: cs.muted, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <span>{isAr ? "الأوسمة" : "Tags"}</span>
+          <button 
+            onClick={() => {
+              const nt = window.prompt(isAr ? "أضف وسماً جديداً:" : "Add new tag:");
+              if (nt && nt.trim()) {
+                const existing = c.tags || [];
+                if (!existing.includes(nt.trim())) {
+                  updateRef({ tags: [...existing, nt.trim()] });
+                }
+              }
+            }} 
+            style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", display: "flex", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700 }}
+          >
+            <span>+ Add</span>
+          </button>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {(c.tags || []).map(tag => (
+            <div key={tag} style={{ display: "flex", alignItems: "center", gap: 6, background: accent + "12", border: `1px solid ${accent}33`, borderRadius: 12, padding: "4px 10px", fontSize: 12, color: accent, fontWeight: 600 }}>
+              <span>#{tag}</span>
+              <span 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const filtered = (c.tags || []).filter(t => t !== tag);
+                  updateRef({ tags: filtered });
+                }} 
+                style={{ cursor: "pointer", fontSize: 14, opacity: 0.6, marginLeft: 2 }}
+              >×</span>
+            </div>
+          ))}
+          {(!c.tags || c.tags.length === 0) && (
+            <div style={{ color: cs.muted + "66", fontSize: 12, fontStyle: "italic" }}>{isAr ? "لا توجد أوسمة" : "No tags assigned"}</div>
+          )}
         </div>
       </div>
 

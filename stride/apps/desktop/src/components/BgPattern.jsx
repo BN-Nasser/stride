@@ -58,6 +58,48 @@ export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) 
     photo_meadow: "linear-gradient(135deg, #166534 0%, #1f2937 100%)",
     photo_silence: "linear-gradient(135deg, #334155 0%, #020617 100%)",
   };
+  if (style === "premium") return (
+    <div style={{ ...s, opacity: 1 }}>
+      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="stars" x="0" y="0" width="100" height="100" patternUnits="userSpaceOnUse">
+             <path d="M50 48v4M48 50h4" stroke={bg.border} strokeWidth="1" opacity="0.4" />
+             <circle cx="20" cy="20" r="0.5" fill={bg.border} opacity="0.3" />
+             <circle cx="80" cy="70" r="0.8" fill={bg.border} opacity="0.5" />
+             <path d="M10 88l2 2m0-2l-2 2" stroke={bg.border} strokeWidth="0.5" opacity="0.2" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#stars)" />
+        
+        {/* Study Hero Illustration - Bottom Right */}
+        <g transform="translate(100%, 100%) translate(-320, -280)" opacity="0.08" stroke={bg.border} strokeWidth="1.5" fill="none">
+          {/* Notebook */}
+          <rect x="40" y="80" width="180" height="140" rx="8" transform="rotate(-5, 130, 150)" />
+          <path d="M60 110h140M60 135h140M60 160h140M60 185h100" transform="rotate(-5, 130, 150)" opacity="0.5" />
+          
+          {/* Pencil */}
+          <g transform="translate(240, 160) rotate(20)">
+            <path d="M0 0l10 -5l80 0l5 5l-5 5l-80 0z" />
+            <path d="M0 0l-10 2.5l10 2.5z" fill={bg.border} />
+          </g>
+          
+          {/* Coffee Cup */}
+          <g transform="translate(-20, 180)">
+             <circle cx="40" cy="40" r="30" />
+             <circle cx="40" cy="40" r="22" opacity="0.4" />
+             <path d="M70 30c10-5 15 5 10 15s-10 5-10 5" />
+          </g>
+          
+          {/* Post-it Note */}
+          <g transform="translate(180, 40) rotate(10)">
+            <rect width="50" height="50" rx="2" />
+            <path d="M10 15h30M10 25h30" opacity="0.6" />
+            <circle cx="25" cy="40" r="4" opacity="0.3" fill={bg.border} />
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
   if (atmosphere[style]) return <div style={{ ...s, opacity: 0.55, background: atmosphere[style] }} />;
   return null;
 }

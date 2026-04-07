@@ -24,7 +24,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, syncIcon, logout, is
     justifyContent: 'center',
     border: 'none',
     background: 'transparent',
-    color: '#ffffff',
+    color: 'var(--text-primary)',
     transition: 'background 0.2s',
     WebkitAppRegion: 'no-drag',
     cursor: 'pointer',

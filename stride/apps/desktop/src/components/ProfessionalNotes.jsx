@@ -755,10 +755,11 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           margin: 4px 0;
           line-height: 1.7;
         }
-        
+
         /* Let EditorArea.jsx handle the numbered list styling */
       `}
       </style>
     </div>
   );
 }
+

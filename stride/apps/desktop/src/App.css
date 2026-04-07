@@ -1,21 +1,57 @@
 /* App.css */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 *{box-sizing:border-box}
-html,body,#root{margin:0;padding:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-body{overscroll-behavior-y:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;user-select:none;-webkit-user-select:none}
-input,textarea,select{user-select:auto;-webkit-user-select:auto}
+html,body,#root{
+  margin:0;padding:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  font-family: 'Inter', sans-serif;
+  letter-spacing: -0.01em;
+  line-height: 1.6;
+}
+body{
+  overscroll-behavior-y:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;user-select:none;-webkit-user-select:none;
+}
+input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: inherit;}
 
-::-webkit-scrollbar{width:4px;height:4px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{border-radius:99px}
-
-button{transition:transform 0.15s cubic-bezier(.4,0,.2,1), opacity 0.15s, background 0.2s;outline:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
-button:active{transform:scale(0.95);opacity:0.8;transition:none}
-
-/* Interactive Input Tuning */
-input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-shadow 0.2s;-webkit-appearance:none;appearance:none;font-size:16px!important}
-
-/* Fluid Mobile System */
+/* Fluid Design System */
 :root {
+  --font-main: 'Inter', sans-serif;
+  --font-size-xs:   11px;
+  --font-size-sm:   13px;
+  --font-size-base: 14px;
+  --font-size-md:   16px;
+  --font-size-lg:   20px;
+  --font-size-xl:   24px;
+  
+  --font-weight-regular: 400;
+  --font-weight-medium:  500;
+  --font-weight-semibold:600;
+  --font-weight-bold:    700;
+
+  --bg-primary:     #000000;
+  --bg-secondary:   #050505;
+  --bg-card:        #0a0a0a;
+  --bg-surface:     #111111;
+  --bg-hover:       #1a1a1a;
+
+  --accent-blue:    #4F8EF7;
+  --accent-purple:  #7C6FF7;
+  --accent-orange:  #F5A623;
+  --accent-green:   #34C97A;
+  --accent-teal:    #2DD4BF;
+
+  --text-primary:   #E8EBF0;
+  --text-secondary: #8A95A8;
+  --text-muted:     #4A5568;
+
+  --border:         #2A3347;
+  --border-active:  #4F8EF7;
+
+  --spacing-main:   24px;
+  --spacing-card:   16px;
+  --spacing-section:16px;
+
   --mob-scale: 1; 
   --mob-p: 0px; 
   --mob-font: inherit; 
@@ -53,6 +89,7 @@ input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-s
 @keyframes slideIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
 @keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes floatCard{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 .tc{animation:fi 0.25s cubic-bezier(.4,0,.2,1) both}
 .section-card{animation:fi 0.28s cubic-bezier(.4,0,.2,1) both;transition:border-color 0.2s,box-shadow 0.25s,transform 0.2s;will-change:transform}
@@ -846,4 +883,166 @@ input,textarea,select{transition:border-color 0.2s cubic-bezier(.4,0,.2,1),box-s
 .notes-editor-wrap .ql-editor li[data-list][data-list-style]:has(.ql-align-justify) {
   text-align: justify !important;
   text-justify: inter-word !important;
+}
+
+/* Professional Statistics Animations & Shapes */
+@keyframes stats-fade-in-up {
+  0% { opacity: 0; transform: translateY(16px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.stats-animate-entrance {
+  animation: stats-fade-in-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.stats-card-hover {
+  transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.25s ease;
+}
+.stats-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.12);
+}
+
+.stats-scroll-smooth {
+  scroll-behavior: smooth;
+}
+
+.stats-tab-active {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px var(--accent-alpha-33);
+}
+
+.stats-tooltip {
+  pointer-events: none;
+  z-index: 1000;
+  background: rgba(15, 15, 20, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+}
+
+/* Global Scrollbars */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2A3347;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3D4F6B;
+}
+
+/* Hide horizontal scrollbar completely */
+::-webkit-scrollbar:horizontal {
+  display: none;
+}
+
+/* Calendar Strip Scrollbar Hide */
+.calendar-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.calendar-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* Sticky Footer for Quick View */
+.quick-view-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 16px 16px;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  z-index: 10;
+}
+
+/* Premium Section Strips */
+.premium-strip {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  padding: 14px 18px !important;
+  cursor: pointer !important;
+  position: relative !important;
+  border-radius: 12px !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0%, transparent 100%) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+
+.premium-strip:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  transform: translateX(4px);
+}
+
+.premium-strip::before {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  height: 20px !important; /* Shorter than strip (Pill Design) */
+  width: 4px !important;
+  background: var(--strip-accent, var(--accent-blue)) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 0 10px rgba(var(--strip-accent-rgb, 79, 142, 247), 0.3) !important;
+}
+
+.premium-strip .chevron-icon {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.premium-strip .chevron-icon.open {
+  transform: rotate(180deg) !important;
+}
+
+.premium-strip .strip-title {
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  letter-spacing: 0.01em !important;
+}
+
+.premium-strip .strip-count {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--text-muted) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+
+/* Daily Focus Orbit & Glassmorphism */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.03) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.05) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2) !important;
+}
+
+@keyframes orbit-draw {
+  from { stroke-dashoffset: var(--orbit-size); }
+  to { stroke-dashoffset: var(--orbit-offset); }
+}
+
+.orbit-ring {
+  stroke-dasharray: var(--orbit-size);
+  stroke-dashoffset: var(--orbit-size);
+  animation: orbit-draw 1.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.orbit-glow {
+  filter: drop-shadow(0 0 8px var(--orbit-color));
+}
+
+.orbit-text-animate {
+  animation: fi 0.5s ease-out forwards;
 }

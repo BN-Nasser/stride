@@ -41,6 +41,7 @@ export const AppTaskCtxMenu = ({ ctx }) => {
       setSidebarSelection={ctx.setSidebarSelection} setTab={ctx.setTab} setNotes={ctx.setNotes}
       setOpenSubtaskId={ctx.setOpenSubtaskId} setPomodoroActive={ctx.setPomodoroActive}
       setPomodoroEnd={ctx.setPomodoroEnd} setPomodoroSec={ctx.setPomodoroSec} setPomodoroTaskId={ctx.setPomodoroTaskId}
+      pomodoroCore={{ setViewMode: ctx.setViewMode, setSelectedItem: ctx.setSelectedItem }}
     />
   );
 };
@@ -58,6 +59,7 @@ export const AppCourseCtxMenu = ({ ctx, onMoveCourse, onExportCourseAsTasks }) =
       setSidebarSelection={ctx.setSidebarSelection} setSidebarCourseExpSession={ctx.setSidebarCourseExpSession}
       startCourseRename={ctx.startCourseRename} deleteCourse={ctx.deleteCourse}
       onMoveCourse={onMoveCourse} onExportCourseAsTasks={onExportCourseAsTasks}
+      pomodoroCore={{ setViewMode: ctx.setViewMode, setSelectedItem: ctx.setSelectedItem }} setTab={ctx.setTab}
     />
   );
 };
@@ -70,7 +72,8 @@ export const AppSessionCtxMenu = ({ ctx, onMoveSession }) => {
       accent={ctx.accent} isMobile={ctx.isMobile} lang={ctx.settings.lang} sessionCtxMode={ctx.sessionCtxMode}
       setSessionCtxMode={ctx.setSessionCtxMode} startSessionRename={ctx.startSessionRename}
       removeSessionFromCourse={ctx.removeSessionFromCourse} doSess={ctx.doSess} addSubtaskToSession={ctx.addSubtaskToSession}
-      markSessionDone={ctx.markSessionDone} onMoveSession={onMoveSession}
+      markSessionDone={ctx.markSessionDone} onMoveSession={onMoveSession} 
+      pomodoroCore={{ setViewMode: ctx.setViewMode, setSelectedItem: ctx.setSelectedItem }} setTab={ctx.setTab}
     />
   );
 };
@@ -119,6 +122,8 @@ export const AppSelectionPanel = ({ ctx }) => {
       toggleSidebarSubtask={ctx.toggleSidebarSubtask} removeSubtaskFromSession={ctx.removeSubtaskFromSession}
       tasks={ctx.tasks} quickPanelDate={ctx.quickPanelDate} quickPanelDateLabel={ctx.quickPanelDateLabel}
       quickUpcomingTasks={ctx.quickUpcomingTasks} quickRecentTasks={ctx.quickRecentTasks}
+      habitDefs={ctx.habitDefs} todayH={ctx.todayH} pomodoroCore={ctx.pomodoroCore}
+      visibleCoursesForFolder={ctx.visibleCoursesForFolder} progress={ctx.progress}
     />
   );
 };

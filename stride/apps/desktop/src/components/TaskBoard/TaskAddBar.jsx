@@ -77,31 +77,6 @@ export default function TaskAddBar({
         )}
       </div>
 
-      {/* Floating Add Task */}
-      <button
-        onClick={() => setQuickAddOpen(true)}
-        title={t.addTask}
-        style={{
-          position: "fixed",
-          bottom: 82,
-          [isRTL ? "left" : "right"]: 18,
-          width: 56,
-          height: 56,
-          borderRadius: "50%",
-          border: "none",
-          background: `linear-gradient(135deg,${accent},${accent}cc)`,
-          color: "#fff",
-          cursor: "pointer",
-          boxShadow: `0 10px 24px ${accent}66, 0 0 0 1px ${accent}88 inset`,
-          zIndex: 160,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center"
-        }}
-      >
-        <LucideIcon name="plus" size={28} color="#fff" strokeWidth={3} />
-      </button>
-
       {/* Quick Add Modal */}
       {quickAddOpen && (
         <div onClick={() => setQuickAddOpen(false)} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 220, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "78px 16px 16px" }}>

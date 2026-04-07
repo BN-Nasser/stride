@@ -52,10 +52,14 @@ export const ATMOSPHERE_BACKGROUNDS = {
 };
 
 export const DEFAULT_SOUNDS = [
-  { id: "tick", label: "TickTick", labelAr: "تيكتيك", src: "/sounds/tick.mp3" },
-  { id: "soft", label: "Soft Bell", labelAr: "جرس ناعم", src: "/sounds/soft.mp3" },
-  { id: "focus", label: "Focus Ping", labelAr: "قطرة ماء", src: "/sounds/focus.mp3" },
-  { id: "urgent", label: "Urgent Beep", labelAr: "تنبيه سريع", src: "/sounds/urgent.mp3" }
+  { id: "tick", label: "Modern Pulse", labelAr: "نبض عصري", src: "/sounds/tick.mp3" },
+  { id: "soft", label: "Crystal Chime", labelAr: "جرس كريستالي", src: "/sounds/soft.mp3" },
+  { id: "focus", label: "Professional Flow", labelAr: "انسياب احترافي", src: "/sounds/focus.mp3" },
+  { id: "urgent", label: "Emergency Alert", labelAr: "تنبيه طوارئ", src: "/sounds/urgent.mp3" },
+  { id: "harmony", label: "Zen Harmony", labelAr: "تناغم هادئ", src: "https://actions.google.com/sounds/v1/alarms/beep_short.ogg" },
+  { id: "digital", label: "Digital Echo", labelAr: "صدى رقمي", src: "https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" },
+  { id: "gong", label: "Executive Gong", labelAr: "ناقوس تنفيذي", src: "https://actions.google.com/sounds/v1/alarms/bugle_tune.ogg" },
+  { id: "piano", label: "Piano Note", labelAr: "نوتة بيانو", src: "https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" }
 ];
 
 export const SOUND_ASSET_MAP = Object.fromEntries(DEFAULT_SOUNDS.map(s => [s.id, s.src]));

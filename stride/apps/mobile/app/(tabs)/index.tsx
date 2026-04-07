@@ -1,23 +1,23 @@
 import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useStatsStore } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
 
 const ACTIONS: {
   href: "/tasks" | "/habits" | "/notes" | "/stats" | "/explore";
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: string;
   desc: string;
 }[] = [
-  { href: "/explore", label: "Explore", icon: "apps", desc: "Today, graph, courses, Pomodoro" },
+  { href: "/explore", label: "Explore", icon: "layout-grid", desc: "Today, graph, courses, Pomodoro" },
   { href: "/tasks", label: "Tasks", icon: "list", desc: "Folders, tags, subtasks" },
   { href: "/habits", label: "Habits", icon: "flame", desc: "Streaks & archive (long press)" },
-  { href: "/notes", label: "Notes", icon: "document-text", desc: "Folders v2 + search" },
-  { href: "/stats", label: "Stats", icon: "stats-chart", desc: "Productivity snapshot" },
+  { href: "/notes", label: "Notes", icon: "file-text", desc: "Folders v2 + search" },
+  { href: "/stats", label: "Stats", icon: "bar-chart-2", desc: "Productivity snapshot" },
 ];
 
 export default function HomeScreen() {
@@ -68,13 +68,13 @@ export default function HomeScreen() {
           style={({ pressed }) => [styles.actionRow, pressed && { opacity: 0.92 }]}
         >
           <LinearGradient colors={[colors.primaryMuted, "transparent"]} style={styles.actionIcon}>
-            <Ionicons name={a.icon} size={22} color={colors.text} />
+            <LucideIcon name={a.icon} size={22} color={colors.text} />
           </LinearGradient>
           <View style={styles.actionBody}>
             <Text style={styles.actionTitle}>{a.label}</Text>
             <Text style={styles.actionDesc}>{a.desc}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.mutedDark} />
+          <LucideIcon name="chevron-right" size={20} color={colors.mutedDark} />
         </Pressable>
       ))}
 
@@ -85,7 +85,7 @@ export default function HomeScreen() {
         }}
         style={styles.settingsLink}
       >
-        <Ionicons name="settings-outline" size={18} color={colors.primary} />
+        <LucideIcon name="settings" size={18} color={colors.primary} />
         <Text style={styles.settingsTxt}>Settings & developer</Text>
       </Pressable>
     </ScrollView>

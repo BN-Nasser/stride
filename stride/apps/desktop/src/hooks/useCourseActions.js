@@ -1,4 +1,4 @@
-import { flattenSubtasks, toggleSubDeep, removeSubDeep, addSubDeep, patchSubDeep, calculateProgressDeep, toggleCollapseDeep } from "../utils/subtasks";
+import { flattenSubtasks, toggleSubDeep, removeSubDeep, addSubDeep, calculateProgressDeep, toggleCollapseDeep } from "../utils/subtasks";
 import { makeSubId } from "../utils/helpers";
 import { ICON_POOL } from "../config/appData";
 
@@ -182,15 +182,12 @@ export function useCourseActions(S) {
       let leafCounter = -1;
       const visit = (arr) => {
         return (arr || []).map((item) => {
-          const node = typeof item === "string"
-            ? { title: item, children: [] }
-            : { title: typeof item?.title === "string" ? item.title : "Untitled", children: Array.isArray(item?.children) ? item.children : [] };
-          if (node.children.length) {
-            return { title: node.title, children: visit(node.children) };
+          if (item.subtasks && item.subtasks.length) {
+            return { ...item, subtasks: visit(item.subtasks) };
           }
           leafCounter += 1;
-          if (leafCounter === targetLeafIndex) return { title: newTitle, children: [] };
-          return { title: node.title, children: [] };
+          if (leafCounter === targetLeafIndex) return { ...item, title: newTitle };
+          return item;
         });
       };
       return visit(items || []);
@@ -200,7 +197,7 @@ export function useCourseActions(S) {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, si) => {
         if (si !== sessionIndex) return s;
-        return { ...s, subtasks: patchSubDeep(s.subtasks || s.subs || [], leafIndex, { title: clean }) };
+        return { ...s, subtasks: renameLeaf(s.subtasks || s.subs || [], leafIndex, clean) };
       });
       return { ...c, sessions };
     }));
@@ -315,11 +312,22 @@ export function useCourseActions(S) {
   };
 
   const patchSubtaskInSession = (cid, sessionIndex, subId, patch) => {
+    const _patchSubDeep = (subs, sId, p) => {
+      return (subs || []).map(s => {
+        if (s.id === sId) return { ...s, ...p };
+        if (s.subtasks && s.subtasks.length) {
+          const next = _patchSubDeep(s.subtasks, sId, p);
+          if (next !== s.subtasks) return { ...s, subtasks: next };
+        }
+        return s;
+      });
+    };
+
     setCourseDefs(prev => (prev || []).map(c => {
       if (c.id !== cid) return c;
       const sessions = (c.sessions || []).map((s, si) => {
         if (si !== sessionIndex) return s;
-        return { ...s, subtasks: patchSubDeep(s.subtasks || s.subs || [], subId, patch) };
+        return { ...s, subtasks: _patchSubDeep(s.subtasks || s.subs || [], subId, patch) };
       });
       return { ...c, sessions };
     }));

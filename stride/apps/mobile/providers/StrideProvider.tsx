@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
+import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
 import { MMKV } from "react-native-mmkv";
 
@@ -38,6 +38,12 @@ function cloudSetters() {
     setFolders: (v: StrideSyncPayload["folders"] | ((p: StrideSyncPayload["folders"]) => StrideSyncPayload["folders"])) =>
       useStrideStore.setState((s) => ({
         folders: typeof v === "function" ? (v as (p: StrideSyncPayload["folders"]) => StrideSyncPayload["folders"])(s.folders) : v,
+      })),
+    setFolderPages: (
+      v: StrideSyncPayload["folderPages"] | ((p: StrideSyncPayload["folderPages"]) => StrideSyncPayload["folderPages"])
+    ) =>
+      useStrideStore.setState((s) => ({
+        folderPages: typeof v === "function" ? (v as (p: StrideSyncPayload["folderPages"]) => StrideSyncPayload["folderPages"])(s.folderPages) : v,
       })),
     setTasks: (v: StrideSyncPayload["tasks"] | ((p: StrideSyncPayload["tasks"]) => StrideSyncPayload["tasks"])) =>
       useStrideStore.setState((s) => ({
@@ -78,17 +84,20 @@ function cloudSetters() {
   };
 }
 
-// Inline cloud sync to avoid importing useStrideCloudSync which causes React duplication
-function useSimpleCloudSync(db: any, user: any, ready: boolean, enabled: boolean) {
-  // Cloud sync disabled for now to fix crash - will re-enable after React dedup is resolved
-  return { status: "idle", lastSync: "", error: "" };
-}
-
 export function StrideProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
-  useSimpleCloudSync(db, user, ready, Boolean(user) && Boolean(auth && db));
+  const payload = useStrideStore((s) => selectSyncPayload(s));
+  const setters = useMemo(() => cloudSetters(), []);
+  useStrideCloudSync({
+    db,
+    user,
+    ready,
+    enabled: Boolean(user) && Boolean(auth && db),
+    payload,
+    setters,
+  });
 
   useEffect(() => {
     try {
