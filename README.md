@@ -290,13 +290,3 @@ Typical required GitHub secrets/variables:
 ---
 
 ## ملخص عربي سريع
-
-Stride مشروع إنتاجية متعدد المنصات داخل Monorepo واحد.
-
-- Desktop: Electron + Vite.
-- Web: Next.js 14.
-- Mobile: Expo/React Native.
-- Shared domain logic: `@stride/shared`.
-- Cloud sync: Firebase Auth + Firestore.
-
-تم تصميم البنية بحيث تكون منطق الأعمال والـ data model مشتركة بين كل المنصات، مع واجهات مخصصة لكل منصة.
