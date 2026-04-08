@@ -287,6 +287,3 @@ Typical required GitHub secrets/variables:
 | GitHub | https://github.com/MO-NASSER9 |
 | LinkedIn | https://linkedin.com/in/mohamed-nasser-7857702b2/ |
 
----
-
-## ملخص عربي سريع
