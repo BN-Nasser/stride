@@ -1,7 +1,7 @@
 import React from "react";
 import { EditIcon, TrashIcon, LucideIcon } from "../icons/Icons";
 
-export const FolderSidebarPanel = ({
+export const FolderSidebarPanel = React.memo(({
   folderSidebarOpen,
   setFolderSidebarOpen,
   isRTL,
@@ -100,4 +100,4 @@ export const FolderSidebarPanel = ({
       </div>
     </div>
   );
-};
+});

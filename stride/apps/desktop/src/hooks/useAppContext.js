@@ -78,6 +78,7 @@ export function useAppContext() {
     ...FA,
     ...TA,
     ...AA,
+    pomodoroCore: PomodoroCore,
     ...PomodoroCore,
     PAGE_TYPES,
     GRAPH_SETTINGS_DEFAULT,

@@ -10,9 +10,11 @@ import {
   type HabitDefinition,
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
+import { NOTE_COLORS } from "@/constants/iconPool";
+import { GlassCard } from "@/components/ui/GlassCard";
 
 function currentStreak(doneByDay: Record<string, boolean>): number {
   const d = new Date();
@@ -72,16 +74,17 @@ export default function HabitsScreen() {
     const cur = currentStreak(byDay);
 
     return (
-      <Pressable
+      <GlassCard
         style={styles.card}
         onPress={() => {
           setEditing(h);
           setEditName(h.nameEn || h.name || "");
         }}
         onLongPress={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
           Alert.alert("Archive habit", `Hide "${h.nameEn || h.name}" from the list?`, [
             { text: "Cancel", style: "cancel" },
-            { text: "Archive", onPress: () => updateHabit(h.id, { archived: true }) },
+            { text: "Archive", style: "destructive", onPress: () => updateHabit(h.id, { archived: true }) },
           ]);
         }}
       >
@@ -92,14 +95,15 @@ export default function HabitsScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <LucideIcon name={h.iconKey || "flame"} size={20} color="#fff" />
+            <LucideIcon name={h.iconKey || "flame"} size={22} color="#fff" />
           </LinearGradient>
           <View style={styles.cardInfo}>
-            <Text style={styles.habitName}>{h.nameEn || h.name}</Text>
-            <Text style={styles.streak}>
-              🔥 {cur} day streak · best {best}
-            </Text>
-            <Last7 habitId={h.id} map={habitMap} />
+            <Text style={styles.habitName} numberOfLines={1}>{h.nameEn || h.name}</Text>
+            <View style={styles.streakBadge}>
+              <Text style={styles.streakTxt}>🔥 {cur} Day Streak</Text>
+              <View style={styles.dotSeparator} />
+              <Text style={styles.bestTxt}>Best {best}</Text>
+            </View>
           </View>
           <Pressable
             onPress={() => {
@@ -110,10 +114,14 @@ export default function HabitsScreen() {
             }}
             style={[styles.checkOuter, done && styles.checkOuterOn]}
           >
-            {done ? <LucideIcon name="check" size={22} color="#fff" strokeWidth={3} /> : null}
+            {done ? <LucideIcon name="check" size={20} color="#fff" strokeWidth={4} /> : <View style={styles.checkInner} />}
           </Pressable>
         </View>
-      </Pressable>
+        <View style={styles.cardBottom}>
+          <Text style={styles.historyLbl}>Last 7 Days</Text>
+          <Last7 habitId={h.id} map={habitMap} />
+        </View>
+      </GlassCard>
     );
   };
 
@@ -168,9 +176,26 @@ export default function HabitsScreen() {
             />
             <View style={styles.modalRow}>
               <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
-                <LucideIcon name={editing?.iconKey || "flame"} size={18} color={colors.text} />
+                <LucideIcon name={editing?.iconKey || "flame"} size={18} color={editing?.color || colors.text} />
                 <Text style={styles.iconPickTxt}>Change icon</Text>
               </Pressable>
+              
+              <View style={styles.modalSwatches}>
+                {NOTE_COLORS.filter(c => c !== 'transparent').slice(0, 5).map(c => (
+                  <Pressable
+                    key={c}
+                    onPress={() => {
+                      if (editing) setEditing({ ...editing, color: c });
+                      void Haptics.selectionAsync();
+                    }}
+                    style={[
+                      styles.modalSwatch,
+                      { backgroundColor: c },
+                      editing?.color === c && styles.modalSwatchOn
+                    ]}
+                  />
+                ))}
+              </View>
               <Pressable
                 style={styles.archiveBtn}
                 onPress={() => {
@@ -187,7 +212,12 @@ export default function HabitsScreen() {
               onPress={() => {
                 if (!editing) return;
                 const nameNext = editName.trim() || editing.nameEn || editing.name || "Habit";
-                updateHabit(editing.id, { nameEn: nameNext, name: nameNext });
+                updateHabit(editing.id, { 
+                  nameEn: nameNext, 
+                  name: nameNext, 
+                  color: editing.color,
+                  iconKey: editing.iconKey
+                });
                 setEditing(null);
               }}
             >
@@ -233,47 +263,55 @@ const styles = StyleSheet.create({
   addTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 15 },
   listPad: { paddingHorizontal: space.lg, paddingBottom: 100 },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: space.md,
-    marginBottom: 12,
+    marginBottom: 16,
   },
-  cardTop: { flexDirection: "row", alignItems: "flex-start" },
+  cardTop: { flexDirection: "row", alignItems: "center" },
   iconBlob: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  cardInfo: { flex: 1, marginLeft: 12 },
-  habitName: { fontFamily: fontFamily.bold, fontSize: 17, color: colors.text },
-  streak: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.muted, marginTop: 4 },
-  heatRow: { flexDirection: "row", gap: 4, marginTop: 10 },
-  heatCell: {
-    flex: 1,
-    height: 10,
-    borderRadius: 3,
-    backgroundColor: colors.white10,
-    maxWidth: 32,
-  },
-  heatCellOn: { backgroundColor: colors.accent },
+  cardInfo: { flex: 1, marginLeft: 16 },
+  habitName: { fontFamily: fontFamily.bold, fontSize: 18, color: colors.text },
+  streakBadge: { flexDirection: "row", alignItems: "center", marginTop: 4 },
+  streakTxt: { fontFamily: fontFamily.bold, fontSize: 11, color: colors.warning, textTransform: "uppercase", letterSpacing: 0.5 },
+  bestTxt: { fontFamily: fontFamily.medium, fontSize: 11, color: colors.muted, textTransform: "uppercase" },
+  dotSeparator: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.mutedDark, marginHorizontal: 8 },
   checkOuter: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     borderWidth: 2,
     borderColor: colors.white10,
     alignItems: "center",
     justifyContent: "center",
     marginLeft: 8,
+    backgroundColor: colors.white05,
   },
+  checkInner: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.mutedDark },
   checkOuterOn: {
     backgroundColor: colors.accent,
     borderColor: colors.accent,
+    ...shadows.md,
   },
+  cardBottom: {
+    marginTop: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.white05
+  },
+  historyLbl: { fontFamily: fontFamily.semibold, fontSize: 10, color: colors.mutedDark, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
+  heatRow: { flexDirection: "row", gap: 6 },
+  heatCell: {
+    flex: 1,
+    height: 6,
+    borderRadius: 2,
+    backgroundColor: colors.white10,
+  },
+  heatCellOn: { backgroundColor: colors.accent },
   empty: { alignItems: "center", paddingVertical: 40 },
   emptyEmoji: { fontSize: 40, marginBottom: 8 },
   emptyTitle: { fontFamily: fontFamily.bold, fontSize: 18, color: colors.text },
@@ -313,6 +351,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   iconPickTxt: { color: colors.text, fontFamily: fontFamily.medium, fontSize: 13 },
+  modalSwatch: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: "transparent" },
+  modalSwatchOn: { borderColor: "#fff" },
+  modalSwatches: { flexDirection: "row", gap: 8, alignItems: "center" },
   archiveBtn: { justifyContent: "center", paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: "rgba(239,68,68,0.16)" },
   archiveTxt: { color: colors.danger, fontFamily: fontFamily.bold, fontSize: 12 },
   saveBtn: { marginTop: 12, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },

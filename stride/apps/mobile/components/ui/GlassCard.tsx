@@ -1,44 +1,67 @@
-import { View, type ViewProps, StyleSheet, Platform } from "react-native";
+import { View, type ViewProps, StyleSheet, Platform, Pressable } from "react-native";
 import { BlurView } from "expo-blur";
-import { colors, radius } from "@/constants/theme";
+import { colors, radius, shadows } from "@/constants/theme";
 
-type Props = ViewProps & { children: React.ReactNode; elevated?: boolean };
+type Props = ViewProps & { 
+  children: React.ReactNode; 
+  elevated?: boolean;
+  onPress?: () => void;
+  onLongPress?: () => void;
+};
 
-/** Frosted surface on iOS; solid premium card on Android. */
-export function GlassCard({ children, style, elevated, ...rest }: Props) {
-  if (Platform.OS === "ios") {
-    return (
-      <BlurView intensity={28} tint="dark" style={[styles.blur, elevated && styles.shadow, style]} {...rest}>
-        <View style={styles.tint}>{children}</View>
-      </BlurView>
-    );
-  }
-  return (
-    <View style={[styles.android, elevated && styles.shadow, style]} {...rest}>
+export function GlassCard({ children, style, elevated, onPress, onLongPress, ...rest }: Props) {
+  const Container: any = onPress || onLongPress ? Pressable : View;
+
+  const content = (
+    <View style={[styles.inner, style]} {...(Container === View ? rest : {})}>
       {children}
     </View>
+  );
+
+  if (Platform.OS === "ios") {
+    return (
+      <Container 
+        onPress={onPress} 
+        onLongPress={onLongPress} 
+        style={[styles.blurContainer, elevated && styles.shadow]}
+        {...(Container === Pressable ? rest : {})}
+      >
+        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
+        {content}
+      </Container>
+    );
+  }
+
+  return (
+    <Container 
+      onPress={onPress} 
+      onLongPress={onLongPress} 
+      style={[styles.android, elevated && styles.shadow]}
+      {...(Container === Pressable ? rest : {})}
+    >
+      {content}
+    </Container>
   );
 }
 
 const styles = StyleSheet.create({
-  blur: {
+  blurContainer: {
     borderRadius: radius.lg,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(20,20,32,0.4)",
   },
-  tint: { backgroundColor: "rgba(20,20,32,0.55)" },
+  inner: { 
+    padding: 16,
+  },
   android: {
     borderRadius: radius.lg,
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
   shadow: {
-    shadowColor: "#6366f1",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 6,
+    ...shadows.md,
   },
 });

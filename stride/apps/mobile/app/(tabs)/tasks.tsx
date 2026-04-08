@@ -29,8 +29,11 @@ import {
   type CourseDefinition,
   type FolderPage,
 } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
+import IconPickerSheet from "@/components/common/IconPickerSheet";
+import { NOTE_COLORS } from "@/constants/iconPool";
+import { GlassCard } from "@/components/ui/GlassCard";
 
 type FilterKey = "all" | "open" | "today" | "next7" | "inbox" | "done" | "summary" | string; // string is for folderId or tag:*
 type PillKey = "open" | "today" | "next7";
@@ -164,6 +167,7 @@ export default function TasksScreen() {
   const [fabOpen, setFabOpen] = useState(false);
   const [inlineSubfolderOpen, setInlineSubfolderOpen] = useState(false);
   const [inlineSubfolderName, setInlineSubfolderName] = useState("");
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
 
   // Modal editor (keep existing full editor for parity)
   const [modalTask, setModalTask] = useState<StrideTask | null>(null);
@@ -211,7 +215,7 @@ export default function TasksScreen() {
       .map((x) => x.trim())
       .filter(Boolean);
     updateTask(modalTask.id, {
-      title: draftTitle.trim() || modalTask.title,
+      title: modalTask.title,
       note: draftNote,
       tags,
       startDate: draftStart.trim() || undefined,
@@ -219,6 +223,8 @@ export default function TasksScreen() {
       priority: draftPriority,
       folderId: draftFolderId,
       pinned: draftPinned,
+      color: (modalTask as any).color,
+      iconKey: (modalTask as any).iconKey,
     });
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setModalTask(null);
@@ -363,17 +369,19 @@ export default function TasksScreen() {
     });
   };
 
-  const renderTaskTree = (items: StrideTask[], depth: number): React.ReactNode => {
-    return items.map((t) => {
+  const renderTaskTree = (items: any[], depth: number): React.ReactNode => {
+    return items.map((t: any) => {
       const hasChildren = (t.subtasks || []).length > 0;
       const open = expandedTasks.has(t.id);
       const prog = taskProgressPct(t);
+      const taskColor = t.color || colors.primary;
 
       return (
-        <View key={t.id}>
+        <View key={t.id} style={styles.taskNodeContainer}>
           <Pressable
             onPress={() => openModal(t)}
             onLongPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               Alert.alert(t.title, "Quick actions", [
                 { text: t.done ? "Mark as open" : "Mark as done", onPress: () => toggleDone(t) },
                 {
@@ -387,7 +395,11 @@ export default function TasksScreen() {
                 { text: "Cancel", style: "cancel" },
               ]);
             }}
-            style={[styles.treeRow, { paddingLeft: space.lg + depth * 20 }]}
+            style={[
+              styles.treeRow, 
+              { paddingLeft: space.lg + depth * 16 },
+              t.pinned && styles.pinnedRow
+            ]}
           >
             {hasChildren ? (
               <Pressable
@@ -398,42 +410,58 @@ export default function TasksScreen() {
                 hitSlop={8}
                 style={styles.treeArrowBtn}
               >
-                <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                <LucideIcon 
+                  name={open ? "chevron-down" : "chevron-right"} 
+                  size={14} 
+                  color={colors.muted} 
+                />
               </Pressable>
             ) : (
               <View style={styles.treeArrowSpacer} />
             )}
 
-            <CircularProgress
-              size={30}
-              progress={t.done ? 100 : prog.pct}
-              color={t.done ? colors.accent : colors.primary}
-              strokeWidth={3}
-            />
-
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={[styles.treeTitle, t.done && styles.rowDone]} numberOfLines={2}>
-                {t.title}
-              </Text>
-              <Text style={styles.treeMeta} numberOfLines={1}>
-                {prog.total > 0 ? `${prog.done}/${prog.total} • ${prog.pct}%` : t.done ? "Completed" : "No subtasks"}
-                {(t.tags || []).length ? ` • ${(t.tags || []).slice(0, 3).join(" · ")}` : ""}
-              </Text>
+            <View style={[styles.taskIconWrapper, { backgroundColor: taskColor + "15" }]}>
+               <LucideIcon 
+                 name={t.iconKey || (hasChildren ? "folder" : "circle")} 
+                 size={18} 
+                 color={t.done ? colors.muted : taskColor} 
+               />
             </View>
 
-            <LucideIcon name="chevron-right" size={16} color={colors.mutedDark} />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <View style={styles.titleRow}>
+                {t.pinned && <LucideIcon name="pin" size={10} color={colors.primary} style={{ marginRight: 4 }} />}
+                <Text style={[styles.treeTitle, t.done && styles.rowDone]} numberOfLines={1}>
+                  {t.title}
+                </Text>
+              </View>
+              <View style={styles.metaRow}>
+                {prog.total > 0 && (
+                   <View style={styles.miniProgContainer}>
+                      <View style={[styles.miniProgBar, { width: `${prog.pct}%`, backgroundColor: taskColor }]} />
+                   </View>
+                )}
+                <Text style={styles.treeMeta} numberOfLines={1}>
+                  {prog.total > 0 ? `${prog.done}/${prog.total}` : t.done ? "Completed" : "Task"}
+                  {t.dueDate && ` • ${t.dueDate === today ? "Today" : t.dueDate}`}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable 
+              onPress={(e) => {
+                e.stopPropagation();
+                toggleDone(t);
+              }}
+              style={[styles.taskCheck, t.done && { backgroundColor: colors.accent, borderColor: colors.accent }]}
+            >
+              {t.done && <LucideIcon name="check" size={12} color="#fff" strokeWidth={4} />}
+            </Pressable>
           </Pressable>
 
           {hasChildren && open ? (
-            <View style={{ paddingLeft: space.lg + (depth + 1) * 20 }}>
-              {(t.subtasks || []).map((s) => (
-                <View key={s.id} style={styles.subPreviewRow}>
-                  <LucideIcon name={s.done ? "check-square" : "square"} size={18} color={s.done ? colors.accent : colors.muted} />
-                  <Text style={[styles.subPreviewTxt, s.done && styles.subDone]} numberOfLines={1}>
-                    {s.title}
-                  </Text>
-                </View>
-              ))}
+            <View style={styles.childrenContainer}>
+              {renderTaskTree(t.subtasks as any, depth + 1)}
             </View>
           ) : null}
         </View>
@@ -797,7 +825,11 @@ export default function TasksScreen() {
                         hitSlop={8}
                         style={styles.treeArrowBtn}
                       >
-                        <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                        <LucideIcon 
+                          name={open ? "chevron-down" : "chevron-right"} 
+                          size={14} 
+                          color={colors.muted} 
+                        />
                       </Pressable>
                       <CircularProgress size={30} progress={p.pct} color={colors.accent} strokeWidth={3} />
                       <View style={{ flex: 1, marginLeft: 10 }}>
@@ -810,7 +842,11 @@ export default function TasksScreen() {
                       </View>
                       {isCurrent ? (
                         <View style={styles.currentBadge}>
-                          <Text style={styles.currentBadgeTxt}>CURRENT</Text>
+                            <LucideIcon 
+                              name={open ? "chevron-down" : "chevron-right"} 
+                              size={14} 
+                              color={colors.muted} 
+                            />
                         </View>
                       ) : null}
                     </Pressable>
@@ -918,7 +954,11 @@ export default function TasksScreen() {
                             hitSlop={8}
                             style={styles.treeArrowBtn}
                           >
-                            <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                            <LucideIcon 
+                          name={open ? "chevron-down" : "chevron-right"} 
+                          size={14} 
+                          color={colors.muted} 
+                        />
                           </Pressable>
                           <CircularProgress size={30} progress={p.pct} color={colors.accent} strokeWidth={3} />
                           <View style={{ flex: 1, marginLeft: 10 }}>
@@ -964,7 +1004,11 @@ export default function TasksScreen() {
                             hitSlop={8}
                             style={styles.treeArrowBtn}
                           >
-                            <Text style={styles.treeArrow}>{open ? "▼" : "▶"}</Text>
+                            <LucideIcon 
+                          name={open ? "chevron-down" : "chevron-right"} 
+                          size={14} 
+                          color={colors.muted} 
+                        />
                           </Pressable>
                           <CircularProgress size={30} progress={p.pct} color={colors.accent} strokeWidth={3} />
                           <View style={{ flex: 1, marginLeft: 10 }}>
@@ -993,14 +1037,50 @@ export default function TasksScreen() {
       <Modal visible={modalTask !== null} animationType="slide" transparent>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalOverlay}>
           <Pressable style={styles.modalBackdrop} onPress={() => setModalTask(null)} />
-          <View style={styles.sheet}>
+          <View style={styles.modalBox}>
             <View style={styles.sheetHandle} />
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Text style={styles.sheetTitle}>Task detail</Text>
+              <TextInput
+                style={styles.modalTitle}
+                value={modalTask?.title}
+                onChangeText={(t) => setModalTask({ ...modalTask!, title: t })}
+                placeholder="Task title"
+                placeholderTextColor={colors.mutedDark}
+              />
+
+              <View style={styles.editorActionRow}>
+                <Pressable 
+                  onPress={() => setIconPickerOpen(true)} 
+                  style={styles.editorIconBtn}
+                >
+                  <LucideIcon 
+                    name={((modalTask as any)?.iconKey as string) || "check-square"} 
+                    size={20} 
+                    color={(modalTask as any)?.color || colors.primary} 
+                  />
+                </Pressable>
+                
+                <View style={styles.editorSwatches}>
+                  {NOTE_COLORS.filter(c => c !== 'transparent').slice(0, 6).map(c => (
+                    <Pressable
+                      key={c}
+                      onPress={() => {
+                        setModalTask({ ...modalTask!, color: c } as any);
+                        void Haptics.selectionAsync();
+                      }}
+                      style={[
+                        styles.editorSwatch, 
+                        { backgroundColor: c },
+                        (modalTask as any)?.color === c && styles.editorSwatchOn
+                      ]}
+                    />
+                  ))}
+                </View>
+              </View>
+
               <Text style={styles.progressLbl}>
                 Subtasks {subProgress.done}/{subProgress.total} ({subProgress.pct}%)
               </Text>
-              <TextInput style={styles.sheetInp} value={draftTitle} onChangeText={setDraftTitle} placeholder="Title" />
               <TextInput
                 style={[styles.sheetInp, styles.sheetMulti]}
                 value={draftNote}
@@ -1120,7 +1200,17 @@ export default function TasksScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={newPageOpen} transparent animationType="fade">
+      <IconPickerSheet
+        visible={iconPickerOpen}
+        current={((modalTask as any)?.iconKey as string) || "check-square"}
+        onClose={() => setIconPickerOpen(false)}
+        onSelect={(icon) => {
+          if (modalTask) setModalTask({ ...modalTask, iconKey: icon } as any);
+          setIconPickerOpen(false);
+        }}
+      />
+
+      <Modal visible={newPageOpen} animationType="slide" transparent>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalOverlay}>
           <Pressable style={styles.modalBackdrop} onPress={() => setNewPageOpen(false)} />
           <View style={styles.sheet}>
@@ -1359,15 +1449,66 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingRight: space.lg,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.06)",
+    borderRadius: radius.md,
   },
-  treeArrowBtn: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
-  treeArrowSpacer: { width: 20, height: 20 },
-  treeArrow: { color: colors.muted, fontSize: 11, marginTop: 1 },
-  treeTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: colors.text },
-  treeMeta: { fontFamily: fontFamily.regular, fontSize: 11, color: colors.mutedDark, marginTop: 2 },
-  rowDone: { textDecorationLine: "line-through", color: colors.mutedDark },
+  pinnedRow: {
+    backgroundColor: "rgba(99, 102, 241, 0.05)",
+  },
+  treeArrowBtn: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  treeArrowSpacer: { width: 24 },
+  taskIconWrapper: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titleRow: { flexDirection: "row", alignItems: "center" },
+  treeTitle: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: colors.text,
+  },
+  rowDone: {
+    color: colors.mutedDark,
+    textDecorationLine: "line-through",
+  },
+  taskNodeContainer: { marginBottom: 2 },
+  metaRow: { flexDirection: "row", alignItems: "center", marginTop: 2 },
+  treeMeta: {
+    fontFamily: fontFamily.medium,
+    fontSize: 11,
+    color: colors.muted,
+  },
+  miniProgContainer: {
+    width: 32,
+    height: 3,
+    backgroundColor: colors.white10,
+    borderRadius: 2,
+    marginRight: 8,
+    overflow: "hidden",
+  },
+  miniProgBar: { height: "100%", borderRadius: 2 },
+  taskCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.white10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 12,
+  },
+  childrenContainer: {
+    borderLeftWidth: 1,
+    borderLeftColor: colors.white05,
+    marginLeft: space.lg + 12,
+  },
 
   subPreviewRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
   subPreviewTxt: { flex: 1, fontFamily: fontFamily.regular, color: colors.text, fontSize: 13 },
@@ -1417,7 +1558,34 @@ const styles = StyleSheet.create({
 
   // Modal styles (kept)
   modalOverlay: { flex: 1, justifyContent: "flex-end" },
-  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.55)" },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.6)" },
+  modalBox: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: space.lg,
+    maxHeight: "90%",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  modalTitle: { fontFamily: fontFamily.bold, fontSize: 22, color: colors.text, marginBottom: 12 },
+  
+  editorActionRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 },
+  editorIconBtn: { 
+    width: 44, 
+    height: 44, 
+    borderRadius: 12, 
+    backgroundColor: colors.card, 
+    alignItems: "center", 
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border
+  },
+  editorSwatches: { flexDirection: "row", gap: 8 },
+  editorSwatch: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: "transparent" },
+  editorSwatchOn: { borderColor: "#fff" },
+
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.xl,

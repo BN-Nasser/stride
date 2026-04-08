@@ -4,6 +4,16 @@ import { toDateKey } from "../utils/helpers";
 import { calculateProgressDeep } from "../utils/subtasks";
 import { ACCENTS } from "../config/appData";
 
+const parseSessionDragKey = (key) => {
+  if (!key || typeof key !== "string") return null;
+  const lastUnderscore = key.lastIndexOf("_");
+  if (lastUnderscore <= 0) return null;
+  const cid = key.slice(0, lastUnderscore);
+  const si = Number.parseInt(key.slice(lastUnderscore + 1), 10);
+  if (!Number.isInteger(si)) return null;
+  return { cid, si };
+};
+
 function SubtaskTreeItem({
   sub, depth, cid, si, cs, accent, isMobile,
   isDoneS, doSub, addSubtaskToSession, removeSubtaskFromSession, patchSubtaskInSession,
@@ -176,7 +186,7 @@ function SubtaskTreeItem({
 
       {hasChildren && !isCollapsed && (
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {sub.subtasks.map(child => (
+          {sub.subtasks.filter(Boolean).map(child => (
             <SubtaskTreeItem 
               key={child.id} sub={child} depth={depth + 1} cid={cid} si={si} cs={cs} accent={accent} isMobile={isMobile}
               isDoneS={isDoneS} doSub={doSub} addSubtaskToSession={addSubtaskToSession} 
@@ -210,20 +220,22 @@ export function CourseCard({
   markSessionDone,
   toggleSubCollapse, toggleSessionCollapse, setViewingCourseSubKey
 }) {
-  const sessions = course.sessions || [];
-  const doneS = progress[course.id] || 0;
+  const sessions = (course.sessions || []).filter(Boolean);
   
   // Professional Progress Calculation
   let totalPct = 0;
+  const pData = progress[course.id];
   sessions.forEach((s, idx) => {
     if (!s) return;
-    if (idx < doneS) totalPct += 100;
-    else if (idx === doneS) {
-      const res = calculateProgressDeep(s.subtasks || s.subs || []);
+    const isSessDone = Array.isArray(pData) ? pData.includes(idx) : (pData || 0) > idx;
+    if (isSessDone) totalPct += 100;
+    else {
+      const res = calculateProgressDeep((s.subtasks || s.subs || []).filter(Boolean));
       totalPct += res.pct;
     }
   });
   const pct = sessions.length > 0 ? Math.round(totalPct / sessions.length) : 0;
+  const doneS = Array.isArray(pData) ? pData.length : (pData || 0);
 
   const isExp = expC === course.id;
 
@@ -231,7 +243,18 @@ export function CourseCard({
     <div 
       key={course.id} 
       onPointerEnter={() => { if (dragCourseId && dragCourseId !== course.id) reorderCourses?.(dragCourseId, course.id); }}
-      style={{ background: course.locked ? cs.surface : "var(--bg-card)", border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, borderRadius: 14, marginBottom: 9, overflow: "hidden", opacity: course.locked ? 0.55 : (dragCourseId === course.id ? 0.7 : 1), transform: dragCourseId === course.id ? "scale(1.01)" : "scale(1)", transition: "all 0.1s ease" }}
+      style={{ 
+        background: course.locked ? cs.surface : "var(--bg-card)", 
+        border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, 
+        borderRadius: 14, marginBottom: 12, overflow: "hidden", 
+        opacity: course.locked ? 0.55 : (dragCourseId === course.id ? 0.5 : 1), 
+        transform: dragCourseId === course.id ? "scale(0.98)" : "scale(1)", 
+        transition: "all 0.15s ease", 
+        zIndex: dragCourseId === course.id ? 100 : 1,
+        boxShadow: dragCourseId === course.id ? `0 8px 24px ${accent}44` : "none",
+        pointerEvents: dragCourseId === course.id ? "none" : "auto",
+        userSelect: (dragCourseId || dragSessionKey) ? "none" : "auto"
+      }}
     >
       <div onClick={() => { setSidebarSelection({ type: "course", courseId: course.id, sessionIndex: null, subId: null, leafIndex: null }); setSidebarCourseExpSession(null); if(setViewingCourseSubKey) setViewingCourseSubKey(null); }} style={{ padding: isMobile ? "var(--mob-p)" : "14px 16px", display: "flex", alignItems: "center", gap: 11, cursor: "pointer" }}>
         {sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }}>
@@ -256,13 +279,19 @@ export function CourseCard({
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: 17, fontWeight: 700, color: course.locked ? cs.muted : course.color }}>{pct}%</div>
-          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{doneS}/{sessions.length}</div>
+          <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, display: "flex", alignItems: "center", gap: 3 }}>
+             <LucideIcon name="layers" size={12} />
+             <span>{doneS}/{sessions.length}</span>
+          </div>
         </div>
         <div 
-           onPointerDown={(e) => { e.stopPropagation(); setDragCourseId?.(course.id); }}
-           style={{ cursor: "grab", color: cs.muted, display: "flex", alignItems: "center", padding: "0 2px" }}
+           onPointerDown={(e) => { 
+             e.stopPropagation(); 
+             setDragCourseId?.(course.id); 
+           }}
+           style={{ cursor: "grab", color: cs.muted, display: "flex", alignItems: "center", padding: "0 6px", touchAction: "none" }}
         >
-          <LucideIcon name="grip-vertical" size={16} />
+          <LucideIcon name="grip-vertical" size={18} />
         </div>
         <button onClick={e => openCourseCtxMenu(e, course.id)} style={{ background: "transparent", border: `1px solid ${cs.border}`, borderRadius: 8, color: cs.muted, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <LucideIcon name="more-vertical" size={18} />
@@ -273,25 +302,39 @@ export function CourseCard({
         <div style={{ borderTop: `1px solid ${cs.border}` }}>
           {sessions.map((sess, si) => {
             if (!sess) return null;
-            const isDone = (progress[course.id] || 0) > si, isCurS = (progress[course.id] || 0) === si;
+            const pData = progress[course.id];
+            const isDone = Array.isArray(pData) ? pData.includes(si) : (pData || 0) > si;
+            const isCurS = Array.isArray(pData) ? (pData.length === si) : (pData || 0) === si; // Fallback for "current"
             const isExpS = !sess.collapsed;
             const isEditingSession = editingSessionRef?.cid === course.id && editingSessionRef?.sessionIndex === si;
-            const subTasks = sess.subtasks || sess.subs || [];
+            const subTasks = (sess.subtasks || sess.subs || []).filter(Boolean);
             const sessProgress = calculateProgressDeep(subTasks);
             const sessionColor = ACCENTS[si % ACCENTS.length].color;
 
             return (
               <div 
                 key={si} 
-                onPointerEnter={() => { 
-                  if (dragSessionKey && dragSessionKey !== `${course.id}_${si}` && dragSessionKey.startsWith(`${course.id}_`)) {
-                    reorderSessionsInCourse?.(course.id, parseInt(dragSessionKey.split("_")[1]), si);
-                    setDragSessionKey?.(`${course.id}_${si}`); // Update key to prevent flutter
-                  } 
+                onPointerEnter={() => {
+                  const dragSession = parseSessionDragKey(dragSessionKey);
+                  if (!dragSession) return;
+                  if (dragSession.cid === course.id && dragSession.si !== si) {
+                    reorderSessionsInCourse?.(course.id, dragSession.si, si);
+                    setDragSessionKey?.(`${course.id}_${si}`);
+                  }
                 }}
-                style={{ borderBottom: `1px solid ${cs.bg}`, opacity: dragSessionKey === `${course.id}_${si}` ? 0.7 : 1, background: `${sessionColor}0a` }}
+                style={{ 
+                  borderBottom: `1px solid ${cs.bg}`, 
+                  opacity: dragSessionKey === `${course.id}_${si}` ? 0.7 : 1, 
+                  background: `${sessionColor}0a`,
+                  pointerEvents: dragSessionKey === `${course.id}_${si}` ? "none" : "auto"
+                }}
               >
-                <div onClick={() => toggleSessionCollapse(course.id, si)} style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 15px", cursor: "pointer", background: `${sessionColor}14` }}>
+                <div onClick={() => {
+                  setSidebarSelection({ type: "course", courseId: course.id, sessionIndex: si, subId: null, leafIndex: null });
+                  if (setSidebarCourseExpSession) setSidebarCourseExpSession(si);
+                  if (setViewingCourseSubKey) setViewingCourseSubKey(null);
+                  toggleSessionCollapse(course.id, si);
+                }} style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 15px", cursor: "pointer", background: `${sessionColor}14` }}>
                   <div style={{ width: 14, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                     <LucideIcon name="chevron-right" size={14} strokeWidth={3} style={{ transform: !isExpS ? "none" : "rotate(90deg)", transition: "transform 0.2s" }} />
                   </div>
@@ -329,8 +372,11 @@ export function CourseCard({
                   {isCurS && <span style={{ fontSize: 9, background: sessionColor, color: "#fff", padding: "3px 8px", borderRadius: 99, fontWeight: 700, flexShrink: 0 }}>{t.current}</span>}
                   
                   <div 
-                     onPointerDown={(e) => { e.stopPropagation(); setDragSessionKey?.(`${course.id}_${si}`); }}
-                     style={{ cursor: "grab", color: cs.muted, display: "flex", alignItems: "center" }}
+                     onPointerDown={(e) => { 
+                       e.stopPropagation(); 
+                       setDragSessionKey?.(`${course.id}_${si}`); 
+                     }}
+                     style={{ cursor: "grab", color: cs.muted, display: "flex", alignItems: "center", padding: "8px 10px", touchAction: "none", margin: "-8px 0" }}
                   >
                     <LucideIcon name="grip-vertical" size={14} />
                   </div>
@@ -345,7 +391,7 @@ export function CourseCard({
                            No tasks. <span onClick={(e) => { e.stopPropagation(); addSubtaskToSession(course.id, si, "New Task"); }} style={{ color: accent, cursor: "pointer", textDecoration: "underline" }}>Add Task</span>
                         </div>
                     )}
-                    {subTasks.map((sub, xi) => (
+                    {subTasks.filter(Boolean).map((sub, xi) => (
                       <SubtaskTreeItem 
                         key={sub.id || xi} sub={sub} depth={0} cid={course.id} si={si} cs={cs} accent={accent} isMobile={isMobile}
                         isDoneS={isDone} doSub={doSub} addSubtaskToSession={addSubtaskToSession} 

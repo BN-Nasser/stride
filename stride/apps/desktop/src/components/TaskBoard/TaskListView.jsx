@@ -55,6 +55,7 @@ export default function TaskListView({
           <div key={task.id} style={{ background: bg.card, border: `1px solid ${done ? bg.border : priorityColor[task.priority] + "44"}`, borderRadius: 12, overflow: "hidden", opacity: nonOpen ? 0.65 : 1, boxShadow: `0 2px 10px ${done ? "#0000" : priorityColor[task.priority] + "12"}` }}>
             {/* Task Header */}
             <div
+              onClick={() => onSelectTask && onSelectTask(task.id)}
               onPointerDown={() => startListPress(task.id)}
               onPointerUp={() => { endListPress(); setListDragTaskId(null); }}
               onPointerCancel={() => { endListPress(); setListDragTaskId(null); }}

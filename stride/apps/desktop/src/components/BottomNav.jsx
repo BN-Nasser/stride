@@ -1,10 +1,10 @@
 import React from "react";
 import { TabIcon } from "./icons/Icons";
 
-export function BottomNav({
+export const BottomNav = React.memo(({
   isMobile, sideNavPosition, cs, accent, PRIMARY_TABS, tab, setTab, setSidebarSelection, icons,
   handleStartNavPress, handleEndNavPress
-}) {
+}) => {
   return (
     <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "var(--nav-bg)", borderTop: `1px solid ${cs.border}44`, display: "flex", zIndex: 100, backdropFilter: "var(--bg-blur)", WebkitBackdropFilter: "var(--bg-blur)", transition: "background 0.3s", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       {(PRIMARY_TABS || []).map(tb => {
@@ -26,4 +26,4 @@ export function BottomNav({
       })}
     </div>
   );
-}
+});

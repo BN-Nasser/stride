@@ -20,7 +20,7 @@ export function CourseSidebar({
   let tU = 0, dU = 0;
   (c.sessions || []).forEach((s, idx) => {
     const isSessDone = isCourse ? isDoneS(c.id, idx) : s.done;
-    const subFlat = flattenSubtasks(s.subtasks || s.subs);
+    const subFlat = flattenSubtasks((s?.subtasks || s?.subs || []).filter(Boolean));
     if (subFlat.length > 0) { tU += subFlat.length; dU += subFlat.filter(x => x.done).length; } else { tU += 1; if (isSessDone) dU += 1; }
   });
   const pct = tU ? Math.round((dU / tU) * 100) : 0;
@@ -33,6 +33,8 @@ export function CourseSidebar({
 
   const activeSubIndex = viewingCourseSubKey ? viewingCourseSubKey.split("_").map(Number)[1] : (leafIndex ?? null);
   const activeSessIndex = viewingCourseSubKey ? viewingCourseSubKey.split("_").map(Number)[0] : (sessionIndex ?? null);
+  const hasPinnedSessionView = Number.isInteger(sessionIndex) && leafIndex == null && !viewingCourseSubKey;
+  const visibleSessionEntries = (c.sessions || []).map((sess, si) => ({ sess, si })).filter(({ si }) => !hasPinnedSessionView || si === sessionIndex);
 
   // ─── Subtask Detail View ───
   if (activeSubIndex !== null && activeSessIndex !== null) {
@@ -173,14 +175,14 @@ export function CourseSidebar({
 
       {/* Sessions List */}
       <div style={{ flex: 1, overflowY: "auto", paddingRight: 4 }}>
-        {(c.sessions || []).map((sess, si) => {
+        {visibleSessionEntries.map(({ sess, si }) => {
           const sessDone = isCourse ? isDoneS(c.id, si) : sess.done;
           const isCurS = isCourse && (c.sessions || []).findIndex((_, idx) => !isDoneS(c.id, idx)) === si;
-          const subLeaves = flattenSubtasks(sess.subtasks || sess.subs);
-          const subTasks = sess.subtasks || sess.subs || [];
+          const subLeaves = flattenSubtasks((sess?.subtasks || sess?.subs || []).filter(Boolean));
+          const subTasks = (sess?.subtasks || sess?.subs || []).filter(Boolean);
           const sessProgress = calculateProgressDeep(subTasks);
           const sessPct = subLeaves.length ? Math.round(subLeaves.filter(x => x.done).length / subLeaves.length * 100) : (sessDone ? 100 : 0);
-          const isExpanded = sidebarCourseExpSession === si;
+          const isExpanded = hasPinnedSessionView ? true : sidebarCourseExpSession === si;
           const sessionColor = ACCENTS[si % ACCENTS.length].color;
 
           return (

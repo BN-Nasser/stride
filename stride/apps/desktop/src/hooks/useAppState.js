@@ -119,13 +119,22 @@ export function useAppState({
       localStorage.setItem(importFlagV22, "true");
     }
 
-    // v23: Unlock all courses
-    const importFlagV23 = "courses_unlocked_v23";
-    if (!localStorage.getItem(importFlagV23)) {
-      setCourseDefs(prev => (prev || []).map(c => ({ ...c, locked: false })));
-      localStorage.setItem(importFlagV23, "true");
+    // v24: Independent progress migration (number -> array)
+    const importFlagV24 = "independent_progress_v24";
+    if (!localStorage.getItem(importFlagV24)) {
+      setProgress(prev => {
+        const next = { ...prev };
+        Object.keys(next).forEach(cid => {
+          if (typeof next[cid] === "number") {
+            const val = next[cid];
+            next[cid] = Array.from({ length: val }, (_, i) => i);
+          }
+        });
+        return next;
+      });
+      localStorage.setItem(importFlagV24, "true");
     }
-  }, [folders, fdL, cdL, hdL, fpL, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME]);
+  }, [folders, fdL, cdL, hdL, fpL, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, setProgress]);
   const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
   const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
@@ -527,14 +536,19 @@ export function useAppState({
     if (!item) return null;
 
     const cid = item.id;
-    const rawIdx = Number.isInteger(sidebarSelection.sessionIndex) ? sidebarSelection.sessionIndex : (isCourse ? (progress[cid] || 0) : 0);
+    const hasExplicitSessionSelection = Number.isInteger(sidebarSelection.sessionIndex);
+    const rawIdx = hasExplicitSessionSelection
+      ? sidebarSelection.sessionIndex
+      : (isCourse ? null : 0);
     const sessions = item.sessions || [];
-    const sessionIndex = Math.max(0, Math.min(rawIdx, Math.max(sessions.length - 1, 0)));
-    const session = sessions[sessionIndex] || null;
+    const sessionIndex = Number.isInteger(rawIdx)
+      ? Math.max(0, Math.min(rawIdx, Math.max(sessions.length - 1, 0)))
+      : null;
+    const session = Number.isInteger(sessionIndex) ? (sessions[sessionIndex] || null) : null;
     const leavesFlat = session ? flattenSubtasks(session.subtasks || session.subs) : [];
 
     let doneCount = 0;
-    if (isCourse) {
+    if (isCourse && Number.isInteger(sessionIndex)) {
       doneCount = subProg[`${cid}_${sessionIndex}`] || 0;
     } else {
       doneCount = leavesFlat.filter(l => l.done).length;

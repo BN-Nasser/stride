@@ -19,8 +19,9 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview, useStrideStore } from "@stride/shared";
 import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
+import { GlassCard } from "@/components/ui/GlassCard";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { COVER_TEMPLATES, NOTE_COLORS, FOLDER_COLORS } from "@/constants/iconPool";
 
@@ -266,7 +267,11 @@ export default function NotesScreen() {
                 hitSlop={8}
                 style={styles.sbChevBtn}
               >
-                <Text style={[styles.sbChev, activeF && { color: colors.primary }]}>{open ? "▼" : "▶"}</Text>
+                <LucideIcon 
+                  name={open ? "chevron-down" : "chevron-right"} 
+                  size={14} 
+                  color={activeF ? colors.primary : colors.muted} 
+                />
               </Pressable>
             ) : (
               <View style={styles.sbChevSpacer} />
@@ -525,27 +530,41 @@ export default function NotesScreen() {
                     const noteIcon = ((n as any).icon as string) || "file-text";
                     const noteColor = ((n as any).color as string) || colors.primary;
                     return (
-                      <Pressable key={n.id} onPress={() => selectNoteFromSidebar(n.id)} style={[styles.noteRow, on && styles.noteRowOn]}>
-                        <View
-                          style={[
-                            styles.noteCoverMini,
-                            {
-                              backgroundColor: String((n as any).cover || "").startsWith("linear-gradient") ? "rgba(99,102,241,0.16)" : "transparent",
-                            },
-                          ]}
-                        />
-                        <LucideIcon name={noteIcon} size={18} color={on ? colors.primary : colors.muted} style={{ marginRight: 10 }} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.noteRowTitle, on && { color: colors.primary, fontFamily: fontFamily.bold }]} numberOfLines={1}>
-                            {n.title || "Untitled"}
-                          </Text>
-                          <Text style={styles.noteRowSub} numberOfLines={1}>
-                            {notePreview(stripHtml(String((n as any)?.html || (n as any)?.body || "")), 64)}
-                          </Text>
+                      <GlassCard 
+                        key={n.id} 
+                        onPress={() => selectNoteFromSidebar(n.id)} 
+                        style={[styles.noteRowCard, on && styles.noteRowOn]}
+                        elevated={on}
+                      >
+                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                          <View
+                            style={[
+                              styles.noteCoverMini,
+                              {
+                                backgroundColor: String((n as any).cover || "").startsWith("linear-gradient") ? "rgba(99,102,241,0.16)" : "transparent",
+                              },
+                            ]}
+                          >
+                             {String((n as any).cover || "").startsWith("linear-gradient") && (
+                               <LinearGradient 
+                                 colors={gradientColors(String((n as any).cover)) || ["#4f46e5", "#0ea5e9"]} 
+                                 style={StyleSheet.absoluteFillObject} 
+                               />
+                             )}
+                          </View>
+                          <LucideIcon name={noteIcon} size={18} color={on ? colors.primary : colors.muted} style={{ marginRight: 10 }} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.noteRowTitle, on && { color: colors.primary, fontFamily: fontFamily.bold }]} numberOfLines={1}>
+                              {n.title || "Untitled"}
+                            </Text>
+                            <Text style={styles.noteRowSub} numberOfLines={1}>
+                              {notePreview(stripHtml(String((n as any)?.html || (n as any)?.body || "")), 64)}
+                            </Text>
+                          </View>
+                          {(n as any).pinned ? <LucideIcon name="pin" size={13} color={colors.accent} style={{ marginRight: 6 }} /> : null}
+                          <View style={[styles.noteColorMini, { backgroundColor: noteColor }]} />
                         </View>
-                        {(n as any).pinned ? <LucideIcon name="pin" size={13} color={colors.accent} style={{ marginRight: 6 }} /> : null}
-                        <View style={[styles.noteColorMini, { backgroundColor: noteColor }]} />
-                      </Pressable>
+                      </GlassCard>
                     );
                   })
                 ) : (
@@ -935,18 +954,24 @@ const styles = StyleSheet.create({
   drawerSectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, marginBottom: 6, paddingHorizontal: 6 },
   drawerSection: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.mutedDark, textTransform: "uppercase", letterSpacing: 0.6 },
 
-  sbRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+  noteRowCard: {
+    marginHorizontal: 8,
+    marginBottom: 8,
+    padding: 12,
     borderRadius: radius.md,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: "transparent",
   },
-  sbRowOn: { backgroundColor: colors.primaryMuted, borderColor: "rgba(99,102,241,0.55)" },
-  sbRowTxt: { flex: 1, fontFamily: fontFamily.medium, color: colors.text, fontSize: 14 },
+  noteRowOn: {
+    borderColor: colors.primary,
+    backgroundColor: "rgba(99, 102, 241, 0.08)",
+  },
+  noteRowTitle: { fontSize: 13, fontFamily: fontFamily.semibold, color: colors.text },
+  noteRowSub: { fontSize: 11, fontFamily: fontFamily.regular, color: colors.muted, marginTop: 2 },
+  noteCoverMini: { width: 4, height: 24, borderRadius: 2, marginRight: 8, overflow: "hidden" },
+  noteColorMini: { width: 6, height: 6, borderRadius: 3, marginLeft: 4 },
+  
+  sbRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, paddingRight: 16 },
+  sbRowOn: { backgroundColor: "rgba(255,255,255,0.03)" },
+  sbRowTxt: { flex: 1, color: colors.text, fontFamily: fontFamily.medium, fontSize: 14 },
   sbCount: {
     fontFamily: fontFamily.semibold,
     fontSize: 11,
@@ -957,25 +982,9 @@ const styles = StyleSheet.create({
     borderRadius: 99,
     marginLeft: 8,
   },
-  sbChevBtn: { width: 20, height: 20, alignItems: "center", justifyContent: "center", marginRight: 6 },
-  sbChevSpacer: { width: 20, height: 20, marginRight: 6 },
+  sbChevBtn: { width: 24, height: 24, alignItems: "center", justifyContent: "center", marginRight: 4 },
+  sbChevSpacer: { width: 28 },
   sbChev: { color: colors.muted, fontSize: 11, marginTop: 1 },
-
-  noteRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  noteCoverMini: { width: 4, alignSelf: "stretch", borderRadius: 999, marginRight: 10 },
-  noteColorMini: { width: 8, height: 8, borderRadius: 99, marginLeft: 8 },
-  noteRowOn: { backgroundColor: colors.primaryMuted, borderColor: "rgba(99,102,241,0.55)" },
-  noteRowTitle: { fontFamily: fontFamily.medium, color: colors.text, fontSize: 14 },
-  noteRowSub: { fontFamily: fontFamily.regular, color: colors.muted, fontSize: 11, marginTop: 1 },
 
   modalWrap: { flex: 1, justifyContent: "center", padding: 24 },
   modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.6)" },

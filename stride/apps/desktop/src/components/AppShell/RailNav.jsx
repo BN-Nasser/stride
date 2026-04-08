@@ -1,7 +1,7 @@
 import React from "react";
 import { TabIcon } from "../icons/Icons";
 
-export const RailNav = ({
+export const RailNav = React.memo(({
   isMobile,
   sideNavPosition,
   cs,
@@ -31,7 +31,7 @@ export const RailNav = ({
     <div style={{ position: "fixed", [sideNavPosition]: 0, top: 0, bottom: 0, width: 62, background: "var(--bg-secondary)", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 5px", gap: 10, paddingTop: 42 }}>
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
-        title={settings.lang === "ar" ? "إعدادات الحساب" : "Account settings"}
+        title={settings?.lang === "ar" ? "إعدادات الحساب" : "Account settings"}
         style={{ width: 46, height: 46, borderRadius: 11, border: `1px solid ${tab === "settings" && settingsPreferredTab === "account" ? accent : cs.border}`, background: tab === "settings" && settingsPreferredTab === "account" ? accent + "22" : "#111", color: cs.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 2, overflow: "hidden" }}
       >
         {userPhoto ? (
@@ -81,7 +81,7 @@ export const RailNav = ({
       })}
 
       {railDragId && (
-        <div style={{ position: "fixed", left: railGhostPos.x + 14, top: railGhostPos.y + 14, pointerEvents: "none", zIndex: 260, background: accent, border: `1px solid ${accent}`, borderRadius: 10, color: "#fff", padding: "6px 9px", display: "flex", alignItems: "center", gap: 6, boxShadow: `0 10px 24px ${accent}66` }}>
+        <div style={{ position: "fixed", left: railGhostPos?.x + 14, top: railGhostPos?.y + 14, pointerEvents: "none", zIndex: 260, background: accent, border: `1px solid ${accent}`, borderRadius: 10, color: "#fff", padding: "6px 9px", display: "flex", alignItems: "center", gap: 6, boxShadow: `0 10px 24px ${accent}66` }}>
           <TabIcon id={railDragId} size={13} icons={icons} />
           <span style={{ fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>{desktopRailTabs.find(x => x.id === railDragId)?.label || railDragId}</span>
         </div>
@@ -89,4 +89,4 @@ export const RailNav = ({
 
     </div>
   );
-};
+});

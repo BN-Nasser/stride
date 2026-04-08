@@ -29,19 +29,26 @@ export function useCourseActions(S) {
     const c = COURSES.find(x => x.id === cid);
     if (!c) return null;
     const key = `${cid}_${si}`;
-    const leaves = flattenSubtasks(c.sessions[si].subs);
+    const sess = c?.sessions?.[si];
+    if (!sess) return null;
+    const leaves = flattenSubtasks(sess.subtasks || sess.subs || []);
     const d = subProg[key] || 0;
     if (d >= leaves.length) return null;
     return { index: d, name: leaves[d].title };
   };
 
-  const isDoneS = (cid, si) => (progress[cid] || 0) > si;
+  const isDoneS = (cid, si) => {
+    const p = progress[cid];
+    if (Array.isArray(p)) return p.includes(si);
+    return (p || 0) > si;
+  };
   const isDoneSub = (cid, si, xi) => (subProg[`${cid}_${si}`] || 0) > xi;
 
-  const checkCourseCompletion = (cid, nextProgress) => {
+  const checkCourseCompletion = (cid, doneList) => {
     const c = COURSES.find(x => x.id === cid);
-    if (!c) return;
-    if (nextProgress >= c.sessions.length && !c.done) {
+    if (!c || !c.sessions) return;
+    const sLen = (c.sessions || []).filter(Boolean).length;
+    if (Array.isArray(doneList) && doneList.length >= sLen && sLen > 0 && !c.done) {
       const todayStr = TODAY || new Date().toISOString().slice(0, 10);
       setCourseDefs(prev => (prev || []).map(cd => 
         cd.id === cid ? { ...cd, done: true, completedOn: todayStr, completedAt: Date.now() } : cd
@@ -80,19 +87,29 @@ export function useCourseActions(S) {
   };
 
   const markSessionDone = (cid, si) => {
-    const cur = progress[cid] || 0;
-    if (si < cur) {
-      setProgress(p => ({ ...p, [cid]: si }));
-    } else if (si === cur) {
-      const nextProg = si + 1;
-      setProgress(p => ({ ...p, [cid]: nextProg }));
-      checkCourseCompletion(cid, nextProg);
-    }
+    setSubProg(prev => ({ ...prev, [`${cid}_${si}`]: 0 }));
+    setProgress(prev => {
+      const cur = prev[cid] || [];
+      let nextArr = [];
+      if (!Array.isArray(cur)) {
+        const num = typeof cur === "number" ? cur : 0;
+        const base = Array.from({ length: num }, (_, i) => i);
+        if (base.includes(si)) nextArr = base.filter(x => x !== si);
+        else nextArr = [...base, si];
+      } else {
+        if (cur.includes(si)) nextArr = cur.filter(x => x !== si);
+        else nextArr = [...cur, si];
+      }
+      
+      // Check completion with the new state
+      setTimeout(() => checkCourseCompletion(cid, nextArr), 50);
+      return { ...prev, [cid]: nextArr };
+    });
   };
 
   const undo = cid => {
     const c = COURSES.find(x => x.id === cid);
-    if (!c) return;
+    if (!c || !c.sessions) return;
 
     // If course was marked done, unmark it
     if (c.done) {
@@ -102,7 +119,10 @@ export function useCourseActions(S) {
     }
 
     const sessionIdx = progress[cid] || 0;
-    const activeIdx = Math.min(sessionIdx, c.sessions.length - 1);
+    const activeIdx = Math.min(sessionIdx, (c.sessions.length || 1) - 1);
+    const sess = c.sessions[activeIdx];
+    if (!sess) return;
+    
     const activeKey = `${cid}_${activeIdx}`;
     const activeSub = subProg[activeKey] || 0;
 
@@ -113,7 +133,9 @@ export function useCourseActions(S) {
 
     if (sessionIdx > 0) {
       const prevIdx = sessionIdx - 1;
-      const prevLeaves = flattenSubtasks(c.sessions[prevIdx].subtasks || c.sessions[prevIdx].subs).length;
+      const prevSess = c.sessions[prevIdx];
+      if (!prevSess) return;
+      const prevLeaves = flattenSubtasks(prevSess.subtasks || prevSess.subs || []).length;
       setProgress(p => ({ ...p, [cid]: prevIdx }));
       setSubProg(p => ({ ...p, [`${cid}_${prevIdx}`]: Math.max(prevLeaves - 1, 0) }));
     }
@@ -346,7 +368,12 @@ export function useCourseActions(S) {
     if (from === to) return;
     setCourseDefs(prev => (prev || []).map(c => {
       if (c.id !== cid) return c;
-      const s = [...c.sessions]; const [m] = s.splice(from, 1); s.splice(to, 0, m);
+      const s = (c.sessions || []).filter(Boolean); // Clean nulls
+      if (!Number.isInteger(from) || !Number.isInteger(to)) return c;
+      if (from < 0 || to < 0 || from >= s.length || to >= s.length) return c;
+      const [m] = s.splice(from, 1);
+      if (!m) return c;
+      s.splice(to, 0, m);
       return { ...c, sessions: s };
     }));
     setSubProg(p => {
@@ -360,6 +387,17 @@ export function useCourseActions(S) {
         n[pf + w] = v;
       }
       return n;
+    });
+    setProgress(prev => {
+      const cur = prev[cid] || [];
+      if (!Array.isArray(cur)) return prev;
+      const next = cur.map(idx => {
+        if (idx === from) return to;
+        if (from < to && idx > from && idx <= to) return idx - 1;
+        if (from > to && idx >= to && idx < from) return idx + 1;
+        return idx;
+      });
+      return { ...prev, [cid]: next };
     });
   };
 

@@ -1,76 +1,232 @@
-import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import React, { useState, useMemo } from "react";
+import { View, Text, Pressable, StyleSheet, ScrollView, TextInput, FlatList } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { 
+  useTaskStore, 
+  useStrideStore, 
+  useHabitStore, 
+  useNotesStore,
+  getNotes
+} from "@stride/shared";
+import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
+import { GlassCard } from "@/components/ui/GlassCard";
 
 const LINKS: {
-  href: "/explore/today" | "/explore/graph" | "/explore/pomodoro" | "/explore/folders";
+  href: any;
   title: string;
   desc: string;
   icon: string;
   grad: [string, string];
 }[] = [
-  { href: "/explore/today", title: "Today", desc: "Due today & habits", icon: "sun", grad: ["#f59e0b", "#ea580c"] },
-  { href: "/explore/graph", title: "Graph", desc: "Tasks · habits · courses map", icon: "network", grad: ["#6366f1", "#7c3aed"] },
-  { href: "/explore/pomodoro", title: "Pomodoro", desc: "Focus timer", icon: "timer", grad: ["#10b981", "#059669"] },
-  { href: "/explore/folders", title: "Life folders", desc: "Organize areas of life", icon: "folder-open", grad: ["#38bdf8", "#0ea5e9"] },
+  { href: "/(tabs)/index", title: "Dashboard", desc: "Your productivity hub", icon: "layout-dashboard", grad: ["#6366f1", "#4f46e5"] },
+  { href: "/explore/pomodoro", title: "Pomodoro", desc: "Deep work timer", icon: "timer", grad: ["#ef4444", "#dc2626"] },
+  { href: "/(tabs)/tasks", title: "Task Board", desc: "Nested subtasks", icon: "clipboard-list", grad: ["#10b981", "#059669"] },
+  { href: "/(tabs)/notes", title: "Note Books", desc: "Folders & pages", icon: "book-open", grad: ["#8b5cf6", "#7c3aed"] },
 ];
 
 export default function ExploreHomeScreen() {
   const router = useRouter();
+  const [q, setQ] = useState("");
+  
+  const { tasks } = useTaskStore();
+  const { notes: notesBlob } = useNotesStore();
+  const { habitDefs: habits } = useHabitStore();
+  const { folders } = useStrideStore();
+
+  const notes = useMemo(() => getNotes(notesBlob), [notesBlob]);
+
+  const results = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return [];
+
+    const out: any[] = [];
+
+    // Search Folders
+    folders.forEach((f: any) => {
+      if (f.name.toLowerCase().includes(needle)) {
+        out.push({ id: f.id, type: "Folder", title: f.name, icon: "folder", color: f.color || colors.primary, href: "/(tabs)/tasks" });
+      }
+    });
+
+    // Search Tasks
+    tasks.forEach((t: any) => {
+      if (t.title.toLowerCase().includes(needle)) {
+        out.push({ id: t.id, type: "Task", title: t.title, desc: t.note, icon: "check-circle", color: colors.accent, href: "/(tabs)/tasks" });
+      }
+    });
+
+    // Search Notes
+    notes.forEach((n: any) => {
+      if ((n.title || "").toLowerCase().includes(needle)) {
+        out.push({ id: n.id, type: "Note", title: n.title, icon: "file-text", color: colors.secondary, href: "/(tabs)/notes" });
+      }
+    });
+
+    return out.slice(0, 10);
+  }, [q, tasks, notes, folders]);
+
+  const renderResult = ({ item }: { item: any }) => (
+    <GlassCard 
+      style={styles.resCard} 
+      onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (item.href) router.push(item.href);
+      }}
+    >
+      <View style={[styles.resIcon, { backgroundColor: item.color + "20" }]}>
+        <LucideIcon name={item.icon} size={18} color={item.color} />
+      </View>
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <Text style={styles.resType}>{item.type}</Text>
+        <Text style={styles.resTitle} numberOfLines={1}>{item.title}</Text>
+      </View>
+      <LucideIcon name="arrow-up-right" size={16} color={colors.mutedDark} />
+    </GlassCard>
+  );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
-      <Text style={styles.head}>Workspace</Text>
-      <Text style={styles.sub}>Everything from Stride desktop — adapted for phone.</Text>
-      {LINKS.map((item) => (
-        <Pressable
-          key={item.href}
-          onPress={() => {
-            void Haptics.selectionAsync();
-            router.push(item.href);
-          }}
-          style={({ pressed }) => [styles.card, pressed && { opacity: 0.94 }]}
-        >
-          <LinearGradient colors={item.grad} style={styles.iconWrap}>
-            <LucideIcon name={item.icon} size={24} color="#fff" />
-          </LinearGradient>
-          <View style={styles.body}>
-            <Text style={styles.title}>{item.title}</Text>
-            <Text style={styles.desc}>{item.desc}</Text>
+    <View style={styles.screen}>
+      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
+        <Text style={styles.head}>Command Hub</Text>
+        <View style={styles.searchBox}>
+          <LucideIcon name="search" size={20} color={colors.muted} style={{ marginLeft: 12 }} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Search tasks, notes, folders..."
+            placeholderTextColor={colors.mutedDark}
+            style={styles.input}
+            autoFocus={false}
+          />
+          {q.length > 0 && (
+            <Pressable onPress={() => setQ("")} hitSlop={10} style={{ marginRight: 12 }}>
+              <LucideIcon name="x-circle" size={18} color={colors.mutedDark} />
+            </Pressable>
+          )}
+        </View>
+      </LinearGradient>
+
+      {q.length > 0 ? (
+        <FlatList
+          data={results}
+          renderItem={renderResult}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listPad}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={styles.emptyTxt}>No results found for "{q}"</Text>
+            </View>
+          }
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.pad}>
+          <Text style={styles.sectionTitle}>QUICK NAVIGATION</Text>
+          <View style={styles.grid}>
+            {LINKS.map((item) => (
+              <Pressable
+                key={item.href}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  router.push(item.href);
+                }}
+                style={styles.gridCard}
+              >
+                <LinearGradient colors={item.grad} style={styles.iconWrap}>
+                  <LucideIcon name={item.icon} size={24} color="#fff" />
+                </LinearGradient>
+                <Text style={styles.gridTitle}>{item.title}</Text>
+                <Text style={styles.gridDesc} numberOfLines={1}>{item.desc}</Text>
+              </Pressable>
+            ))}
           </View>
-          <LucideIcon name="chevron-right" size={20} color={colors.mutedDark} />
-        </Pressable>
-      ))}
-    </ScrollView>
+          
+          <Text style={styles.sectionTitle}>TIPS</Text>
+          <GlassCard style={styles.tipCard}>
+             <LucideIcon name="sparkles" size={20} color={colors.warning} />
+             <Text style={styles.tipTxt}>Long-press any task to archive it or move it to a different folder.</Text>
+          </GlassCard>
+        </ScrollView>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  pad: { padding: space.lg, paddingBottom: 100 },
-  head: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
-  sub: { fontFamily: fontFamily.regular, fontSize: 14, color: colors.muted, marginTop: 6, marginBottom: 20 },
-  card: {
+  hero: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: space.lg },
+  head: { fontFamily: fontFamily.extrabold, fontSize: 32, color: colors.text, marginBottom: 16 },
+  searchBox: {
     flexDirection: "row",
     alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.white10,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    color: colors.text,
+    fontFamily: fontFamily.medium,
+    fontSize: 16,
+  },
+  pad: { padding: space.lg, paddingBottom: 100 },
+  listPad: { padding: space.lg, paddingBottom: 100 },
+  sectionTitle: { 
+    fontFamily: fontFamily.bold, 
+    fontSize: 12, 
+    color: colors.mutedDark, 
+    letterSpacing: 1, 
+    marginBottom: 16,
+    marginTop: 8
+  },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  gridCard: {
+    width: "48%",
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: 16,
-    marginBottom: 12,
     borderWidth: 1,
     borderColor: colors.border,
   },
   iconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 12,
   },
-  body: { flex: 1, marginLeft: 14 },
-  title: { fontFamily: fontFamily.bold, fontSize: 17, color: colors.text },
-  desc: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginTop: 2 },
+  gridTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: colors.text },
+  gridDesc: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.muted, marginTop: 4 },
+  
+  resCard: { 
+    flexDirection: "row", 
+    alignItems: "center", 
+    marginBottom: 10,
+    padding: 12
+  },
+  resIcon: { 
+    width: 38, 
+    height: 38, 
+    borderRadius: 10, 
+    alignItems: "center", 
+    justifyContent: "center" 
+  },
+  resType: { 
+    fontFamily: fontFamily.bold, 
+    fontSize: 10, 
+    color: colors.mutedDark, 
+    textTransform: "uppercase" 
+  },
+  resTitle: { fontFamily: fontFamily.semibold, fontSize: 15, color: colors.text, marginTop: 1 },
+  
+  tipCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
+  tipTxt: { flex: 1, fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted, lineHeight: 18 },
+  empty: { alignItems: "center", marginTop: 60 },
+  emptyTxt: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 14 },
 });

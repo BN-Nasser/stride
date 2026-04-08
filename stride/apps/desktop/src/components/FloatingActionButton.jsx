@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from "react";
 import { LucideIcon } from "./icons/Icons";
 
-export function FloatingActionButton({
+export const FloatingActionButton = React.memo(({
   cs, accent, isRTL, settings,
   sidebarTaskTitle, setSidebarTaskTitle,
   addSidebarTask, activeFolderPageId, activePageType,
   newCourseInlineName, setNewCourseInlineName,
   addInlineCourse, isMobile
-}) {
+}) => {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState(null); // null | 'task' | 'course'
   const inputRef = useRef(null);
@@ -243,4 +243,4 @@ export function FloatingActionButton({
       `}</style>
     </div>
   );
-}
+});

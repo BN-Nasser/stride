@@ -25,7 +25,7 @@ export function CoursesView({
             const isExp = expSubtaskTaskId === task.id;
             const flatList = flatSubsDeep(task.subtasks);
             return (
-              <div key={`subhub_${task.id}`} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 9, padding: "9px 11px" }}>
+              <div key={`subhub_${task.id}`} onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: "task", id: task.id }); }} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 9, padding: "9px 11px", cursor: "pointer" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, padding: 0, width: "100%" }}>
                   <button
                     onClick={e => {
@@ -45,7 +45,7 @@ export function CoursesView({
                   >
                     {task.done ? "✓" : ""}
                   </button>
-                  <button onClick={() => setExpSubtaskTaskId(isExp ? null : task.id)} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
+                  <button onClick={(e) => { e.stopPropagation(); setOpenSubtaskId(null); setSidebarSelection({ type: "task", id: task.id }); setExpSubtaskTaskId(isExp ? null : task.id); }} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
                     <div style={{ flex: 1, textAlign: "left" }}>
                       <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, textDecoration: task.done ? "line-through" : "none" }}>{task.title}</div>
                       <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted }}>{done}/{total} • {pct}%</div>

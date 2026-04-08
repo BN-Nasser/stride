@@ -38,6 +38,7 @@ export interface StrideTask {
   createdAt?: number;
   order?: number;
   iconKey?: string;
+  color?: string;
 }
 
 export interface StrideFolder {
@@ -166,6 +167,9 @@ export interface StrideNote {
   pinned?: boolean;
   updatedAt?: number;
   createdAt?: number;
+  icon?: string;
+  cover?: string;
+  color?: string;
 }
 
 export type NotesBlob = StrideNote[] | NotesStateV2;

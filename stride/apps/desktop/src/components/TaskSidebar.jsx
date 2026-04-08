@@ -1,5 +1,5 @@
 import React from "react";
-import { findSubDeep } from "../utils/subtasks";
+import { findSubDeep, flatSubsDeep } from "../utils/subtasks";
 import { NoteEditorToolbar } from "./NoteEditorToolbar";
 import { RenderedNote } from "./RenderedNote";
 
@@ -10,10 +10,46 @@ export function TaskSidebar({
   pomodoroActive, setPomodoroActive, pomodoroSec, setPomodoroSec,
   pomodoroTaskId, setPomodoroTaskId, setPomodoroEnd, t
 }) {
+  const [newSubTitle, setNewSubTitle] = React.useState("");
+  const [editingSubId, setEditingSubId] = React.useState(null);
+  const [editingSubTitle, setEditingSubTitle] = React.useState("");
   const isAr = lang === "ar";
   const priorityColorMap = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
   const pColor = priorityColorMap[task.priority] || accent;
   const openSub = openSubtaskId ? findSubDeep(task.subtasks, openSubtaskId) : null;
+  const allSubs = flatSubsDeep(task.subtasks || []);
+  const orderedSubs = [...allSubs].sort((a, b) => Number(a.done) - Number(b.done));
+  const doneSubsCount = allSubs.filter(s => s.done).length;
+  const subsPct = allSubs.length ? Math.round((doneSubsCount / allSubs.length) * 100) : 0;
+
+  const addQuickSubtask = () => {
+    const clean = (newSubTitle || "").trim();
+    if (!clean) return;
+    const nextSub = {
+      id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: clean,
+      done: false,
+      subtasks: [],
+      note: "",
+      dueDate: "",
+      priority: "none"
+    };
+    patchSidebarTask({ subtasks: [...(task.subtasks || []), nextSub] });
+    setNewSubTitle("");
+  };
+
+  const startInlineRename = (sub) => {
+    setEditingSubId(sub.id);
+    setEditingSubTitle(sub.title || "");
+  };
+
+  const commitInlineRename = () => {
+    const clean = (editingSubTitle || "").trim();
+    if (!editingSubId) return;
+    if (clean) patchSidebarSubtask(editingSubId, { title: clean });
+    setEditingSubId(null);
+    setEditingSubTitle("");
+  };
   
   React.useEffect(() => {
     if (!openSubtaskId) return;
@@ -96,6 +132,175 @@ export function TaskSidebar({
           </div>
         )}
       </div>
+
+      {/* Subtasks card (kept at top for immediate visibility) */}
+      <div style={{
+        flexShrink: 0,
+        marginBottom: 12,
+        borderRadius: 12,
+        border: `1px solid ${accent}33`,
+        background: `linear-gradient(180deg, ${accent}14 0%, ${cs.surface} 58%)`,
+        padding: "10px 10px 8px"
+      }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+          <div style={{ fontSize: 12, color: accent, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+            {isAr ? "المهام الداخلية" : "Subtasks"}
+          </div>
+          <div style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>
+            {doneSubsCount}/{allSubs.length} · {subsPct}%
+          </div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+          <input
+            value={newSubTitle}
+            onChange={(e) => setNewSubTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") addQuickSubtask();
+              if (e.key === "Escape") setNewSubTitle("");
+            }}
+            placeholder={isAr ? "إضافة مهمة داخلية..." : "Add subtask..."}
+            style={{
+              flex: 1,
+              background: `${cs.bg}cc`,
+              border: `1px solid ${cs.border}66`,
+              borderRadius: 9,
+              padding: "8px 10px",
+              color: cs.text,
+              fontSize: 12,
+              outline: "none"
+            }}
+          />
+          <button
+            onClick={addQuickSubtask}
+            style={{
+              background: accent,
+              border: "none",
+              borderRadius: 9,
+              color: "#fff",
+              padding: "8px 10px",
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
+            {isAr ? "إضافة" : "Add"}
+          </button>
+        </div>
+
+        <div style={{ height: 4, background: `${cs.border}88`, borderRadius: 99, overflow: "hidden", marginBottom: 8 }}>
+          <div style={{ height: "100%", width: `${subsPct}%`, background: accent, borderRadius: 99, transition: "width 0.25s ease" }} />
+        </div>
+        {allSubs.length === 0 ? (
+          <div style={{ color: cs.muted + "88", fontSize: 12, fontStyle: "italic", padding: "4px 2px 2px" }}>
+            {isAr ? "لا توجد مهام داخلية" : "No subtasks yet"}
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 210, overflowY: "auto", paddingRight: 2 }}>
+            {orderedSubs.map((sub) => (
+              <button
+                key={sub.id}
+                onClick={() => setOpenSubtaskId(sub.id)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  width: "100%",
+                  background: `${cs.bg}b3`,
+                  border: `1px solid ${cs.border}55`,
+                  borderRadius: 9,
+                  padding: "8px 10px",
+                  cursor: "pointer",
+                  color: cs.text,
+                  textAlign: "left"
+                }}
+              >
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleSidebarSubtask(sub.id);
+                  }}
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: 6,
+                    border: `2px solid ${sub.done ? "#10b981" : cs.border}`,
+                    background: sub.done ? "#10b981" : "transparent",
+                    color: "#fff",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 10,
+                    flexShrink: 0
+                  }}
+                >
+                  {sub.done ? "✓" : ""}
+                </span>
+                {editingSubId === sub.id ? (
+                  <input
+                    autoFocus
+                    value={editingSubTitle}
+                    onChange={(e) => setEditingSubTitle(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    onBlur={commitInlineRename}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitInlineRename();
+                      if (e.key === "Escape") {
+                        setEditingSubId(null);
+                        setEditingSubTitle("");
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      marginLeft: (sub._depth || 0) * 12,
+                      background: `${cs.bg}e6`,
+                      border: `1px solid ${accent}66`,
+                      borderRadius: 7,
+                      padding: "5px 8px",
+                      color: cs.text,
+                      fontSize: 12,
+                      outline: "none"
+                    }}
+                  />
+                ) : (
+                  <span style={{
+                    flex: 1,
+                    fontSize: 13,
+                    color: sub.done ? cs.muted : cs.text,
+                    textDecoration: sub.done ? "line-through" : "none",
+                    marginLeft: (sub._depth || 0) * 12
+                  }}>
+                    {sub.title || (isAr ? "(بدون عنوان)" : "(Untitled)")}
+                  </span>
+                )}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startInlineRename(sub);
+                  }}
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 6,
+                    border: "none",
+                    background: "transparent",
+                    color: cs.muted,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0
+                  }}
+                  title={isAr ? "إعادة تسمية" : "Rename"}
+                >
+                  ✎
+                </button>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto", position: "relative" }}>
         <div style={{ position: "sticky", top: 0, zIndex: 10, marginBottom: 8 }}>
           <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`task-note-${task.id}`} />
@@ -147,6 +352,7 @@ export function TaskSidebar({
             )}
           </div>
         </div>
+
       </div>
       <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 4, padding: "6px 0 2px", borderTop: `1px solid ${cs.border}22` }}>
         <span style={{ fontSize: 12, color: cs.muted, display: "flex", alignItems: "center", gap: 4 }}>{folder?.name || "Inbox"}</span>

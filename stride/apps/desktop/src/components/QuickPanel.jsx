@@ -9,20 +9,54 @@ export function QuickPanel({
 }) {
   const isAr = lang === "ar";
 
-  const openTasksCount = (tasks || []).filter(x => !x.done).length;
   const todayDateKey = new Date().toISOString().slice(0, 10);
-  const todayTasksCount = (tasks || []).filter(x => !x.done && x.dueDate === todayDateKey).length;
+  
+  // Combine standalone tasks and current course sessions
+  let openTasksCount = (tasks || []).filter(x => !x.done).length;
+  let todayTasksCount = (tasks || []).filter(x => !x.done && x.dueDate === todayDateKey).length;
 
-  const todayHabits = (habitDefs || []).filter(h => true);
+  (visibleCoursesForFolder || []).forEach(c => {
+    if (!c || c.locked) return;
+    const curIdx = progress[c.id] || 0;
+    const sessions = (c.sessions || []).filter(Boolean);
+    
+    // Total open sessions for "Open Tasks"
+    const openSess = sessions.filter((_, idx) => idx >= curIdx).length;
+    openTasksCount += openSess;
+
+    // Sessions for today
+    sessions.forEach((s, idx) => {
+      if (!s) return;
+      const p = progress[c.id];
+      const isDone = Array.isArray(p) ? p.includes(idx) : (p || 0) > idx;
+      if (isDone) return;
+      
+      const sessDue = s.dueDate === todayDateKey;
+      const subDue = (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
+      const courseDue = c.dueDate === todayDateKey;
+      
+      const hasAnyDates = !!c.dueDate || sessions.some(ss => ss && !!ss.dueDate);
+      
+      // If the course or any session is explicitly for today, OR if the course has no dates and it's active
+      const isCourseForToday = courseDue || sessDue || subDue || !hasAnyDates;
+      
+      if (isCourseForToday) todayTasksCount++;
+    });
+  });
+
+  const todayHabits = habitDefs || [];
 
   const todayCourses = (visibleCoursesForFolder || []).filter(c => {
     if (!c || c.locked) return false;
+    const curIdx = progress[c.id] || 0;
+    const sessions = (c.sessions || []).filter(Boolean);
+    const hasAnyDates = !!c.dueDate || sessions.some(s => !!s.dueDate);
+    if (!hasAnyDates) return true; // Default to today if no dates
+
     const courseMatches = c.dueDate === todayDateKey;
-    const sessionMatches = (c.sessions || []).some(s => s && s.dueDate === todayDateKey);
-    const subtaskMatches = (c.sessions || []).some(s => s && (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
-    const hasAnyDates = !!c.dueDate || (c.sessions || []).some(s => s && !!s.dueDate);
-    if (hasAnyDates) return courseMatches || sessionMatches || subtaskMatches;
-    return true;
+    const sessionMatches = sessions.some((s, idx) => idx >= curIdx && s.dueDate === todayDateKey);
+    const subtaskMatches = sessions.some((s, idx) => idx >= curIdx && (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
+    return courseMatches || sessionMatches || subtaskMatches;
   });
 
   const handleStartFocus = () => {

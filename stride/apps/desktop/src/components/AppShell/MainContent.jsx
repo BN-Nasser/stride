@@ -17,7 +17,7 @@ import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
 import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
 import { CalendarView } from "../../views/CalendarView";
 
-export const MainContent = (P) => {
+export const MainContent = React.memo((P) => {
   const {
     isMobile, sideNavPosition, tab, leftSidebarW, rightSidebarW, isResizing, mobileDrawerOpen, setMobileDrawerOpen, sidebarSelection,
     cs, accent, settings, allOpenTasks, todayOpenCount, next7OpenCount, inboxOpenCount, summaryCount,
@@ -295,7 +295,7 @@ export const MainContent = (P) => {
             <TaskBoard 
               tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} 
               activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} 
-              onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); if (subId) setOpenSubtaskId(subId); }} 
+              onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); setOpenSubtaskId(subId || null); }} 
               externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} 
               defaultNotifyChannel={settings.notifyChannel || "notification"} defaultNotifySound={settings.notifySound || "tick"} 
               courses={courseDefs || []} renderCourseCard={renderCourseCard} settings={settings}
@@ -428,7 +428,7 @@ export const MainContent = (P) => {
 
           {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} />}
 
-          {tab === "pomodoro" && <Pomodoro ctx={P} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} />}
+          {tab === "pomodoro" && <Pomodoro ctx={P} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
 
           {tab === "calendar" && (
             <CalendarView
@@ -574,4 +574,4 @@ export const MainContent = (P) => {
       )}
     </div>
   );
-};
+});

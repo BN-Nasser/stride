@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -18,6 +19,9 @@ import type { CourseDefinition, CourseSession } from "@stride/shared";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
+import { GlassCard } from "@/components/ui/GlassCard";
+
+const ACCENTS = ["#6366F1", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444"];
 
 function sessionTree(sess: CourseSession) {
   return normalizeSubtasks((sess.subtasks ?? sess.subs ?? []) as unknown[]);
@@ -31,6 +35,7 @@ export default function CoursesScreen() {
   const [editColor, setEditColor] = useState<string>(colors.primary);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [sessExpanded, setSessExpanded] = useState<Record<string, boolean>>({});
   const [newCourseName, setNewCourseName] = useState("");
   const [newSubByKey, setNewSubByKey] = useState<Record<string, string>>({});
   const [sessionModalCourseId, setSessionModalCourseId] = useState<string | null>(null);
@@ -44,18 +49,19 @@ export default function CoursesScreen() {
   };
 
   const toggleExp = (id: string) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  const toggleSessExp = (id: string) => setSessExpanded((e) => ({ ...e, [id]: !e[id] }));
 
   const advanceSession = (cid: string) => {
     const c = courseDefs.find((x) => x.id === cid);
     if (!c) return;
-    const cur = progress[cid] ?? 0;
-    if (cur >= c.sessions.length) return;
-    if (!isCourseSessionFullyDone(courseDefs, cid, cur)) {
-      Alert.alert("Session open", "Check off every item in the current session before advancing.");
+    const curIdx = typeof progress[cid] === 'number' ? progress[cid] : (progress[cid] as any)?.percent || 0;
+    
+    if (!isCourseSessionFullyDone(courseDefs, cid, curIdx)) {
+      Alert.alert("Session in progress", "Please finish all tasks in the current session before advancing.");
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const nextIdx = cur + 1;
+    const nextIdx = curIdx + 1;
     setProgress((p) => ({ ...p, [cid]: nextIdx }));
     if (nextIdx >= c.sessions.length) {
       patchCourses((prev) =>
@@ -83,9 +89,23 @@ export default function CoursesScreen() {
 
   const renderCourse = ({ item: c }: { item: CourseDefinition }) => {
     const open = expanded[c.id];
-    const curIdx = Math.min(progress[c.id] ?? 0, Math.max(0, c.sessions.length - 1));
+    const curIdx = Math.min(
+      typeof progress[c.id] === 'number' ? (progress[c.id] as number) : ((progress[c.id] as any)?.percent || 0), 
+      Math.max(0, c.sessions.length - 1)
+    );
+    
+    let totalItems = 0;
+    let doneItems = 0;
+    c.sessions.forEach(s => {
+      const tree = sessionTree(s);
+      const flat = flatSubsDeep(tree);
+      totalItems += flat.length || 1;
+      doneItems += flat.filter((x: any) => x.done).length || ((s as any).done ? 1 : 0);
+    });
+    const totalPct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+
     return (
-      <View style={styles.card}>
+      <GlassCard elevated style={styles.card}>
         <Pressable
           onPress={() => toggleExp(c.id)}
           onLongPress={() => {
@@ -95,134 +115,182 @@ export default function CoursesScreen() {
           }}
           style={styles.cardHead}
         >
-          <LinearGradient colors={[c.color || "#8b5cf6", "#4f46e5"]} style={styles.courseIcon}>
-            <LucideIcon name={c.iconKey || "graduation-cap"} size={18} color="#fff" />
+          <LinearGradient colors={[c.color || colors.primary, colors.secondary]} style={styles.courseIcon}>
+            <LucideIcon name={c.iconKey || "graduation-cap"} size={22} color="#fff" />
           </LinearGradient>
           <View style={styles.cardTitle}>
             <Text style={styles.courseName}>{c.name}</Text>
-            <Text style={styles.meta}>
-              {c.sessions.length} sessions · at session {curIdx + 1}
-              {c.done ? " · completed" : ""}
-            </Text>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaText}>{totalPct}% complete</Text>
+              <Text style={styles.metaDot}>•</Text>
+              <Text style={styles.metaText}>{c.sessions.length} sessions</Text>
+            </View>
           </View>
           <LucideIcon name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
         </Pressable>
+
+        <View style={styles.outerProgressContainer}>
+            <View style={[styles.outerProgressBar, { width: `${totalPct}%`, backgroundColor: c.color || colors.primary }]} />
+        </View>
+
         {open && (
           <View style={styles.body}>
             {c.sessions.map((sess, si) => {
               const tree = sessionTree(sess);
               const flat = flatSubsDeep(tree);
-              const isCurrent = si === (progress[c.id] ?? 0);
-              const keyBase = `${c.id}_${si}`;
+              const isCurrent = si === curIdx;
+              const sessId = `${c.id}_${si}`;
+              const sessOpen = sessExpanded[sessId] || isCurrent;
+              const sessionColor = ACCENTS[si % ACCENTS.length];
+              
+              const sessDone = flat.length > 0 ? flat.every((f: any) => f.done) : (sess as any).done;
+
               return (
-                <View key={si} style={[styles.sess, isCurrent && styles.sessActive]}>
-                  <Text style={styles.sessName}>{sess.name}</Text>
-                  {flat.length === 0 ? (
-                    <Text style={styles.emptySess}>No items — add below.</Text>
-                  ) : (
-                    flat.map((sub) => (
-                      <Pressable
-                        key={sub.id}
-                        onPress={() => {
-                          void Haptics.selectionAsync();
-                          toggleSessionSub(c.id, si, sub.id);
-                        }}
-                        style={[styles.subRow, { paddingLeft: 12 + sub._depth * 14 }]}
-                      >
-                        <LucideIcon name={sub.done ? "check-square" : "square"} size={20} color={sub.done ? colors.accent : colors.muted} />
-                        <Text style={[styles.subTxt, sub.done && styles.subDone]}>{sub.title}</Text>
-                      </Pressable>
-                    ))
+                <View key={si} style={[styles.sessContainer, isCurrent && { borderColor: sessionColor + "44", borderWidth: 1 }]}>
+                  <Pressable style={styles.sessHeader} onPress={() => toggleSessExp(sessId)}>
+                    <View style={[styles.sessIndicator, { backgroundColor: sessDone ? colors.accent : sessionColor }]}>
+                      {sessDone ? <LucideIcon name="check" size={12} color="#fff" /> : <Text style={styles.sessNum}>{si + 1}</Text>}
+                    </View>
+                    <Text style={[styles.sessName, sessDone && styles.textMuted]}>{sess.name}</Text>
+                    {isCurrent && <View style={[styles.currBadge, { backgroundColor: sessionColor }]}><Text style={styles.currBadgeTxt}>CURRENT</Text></View>}
+                    <LucideIcon name={sessOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedDark} />
+                  </Pressable>
+
+                  {sessOpen && (
+                    <View style={styles.sessBody}>
+                      {flat.length === 0 ? (
+                        <Text style={styles.emptySess}>No items in this session.</Text>
+                      ) : (
+                        flat.map((sub) => (
+                          <Pressable
+                            key={sub.id}
+                            onPress={() => {
+                              void Haptics.selectionAsync();
+                              toggleSessionSub(c.id, si, sub.id);
+                            }}
+                            style={[styles.subRow, { paddingLeft: 8 + sub._depth * 14 }]}
+                          >
+                            <LucideIcon 
+                                name={sub.done ? "check-circle-2" : "circle"} 
+                                size={20} 
+                                color={sub.done ? colors.accent : colors.muted} 
+                            />
+                            <Text style={[styles.subTxt, sub.done && styles.subDone]}>{sub.title}</Text>
+                          </Pressable>
+                        ))
+                      )}
+                      
+                      {isCurrent && (
+                        <View style={styles.addRow}>
+                            <TextInput
+                            placeholder="Add task to session..."
+                            placeholderTextColor={colors.mutedDark}
+                            style={styles.addInp}
+                            value={newSubByKey[sessId] ?? ""}
+                            onChangeText={(t) => setNewSubByKey((m) => ({ ...m, [sessId]: t }))}
+                            />
+                            <Pressable
+                            onPress={() => {
+                                const t = (newSubByKey[sessId] || "").trim();
+                                if (!t) return;
+                                addSessionSub(c.id, si, t, null);
+                                setNewSubByKey((m) => ({ ...m, [sessId]: "" }));
+                                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            }}
+                            style={[styles.addBtn, { backgroundColor: sessionColor }]}
+                            >
+                            <LucideIcon name="plus" size={18} color="#fff" />
+                            </Pressable>
+                        </View>
+                      )}
+                    </View>
                   )}
-                  <View style={styles.addRow}>
-                    <TextInput
-                      placeholder="Add item…"
-                      placeholderTextColor={colors.mutedDark}
-                      style={styles.addInp}
-                      value={newSubByKey[keyBase] ?? ""}
-                      onChangeText={(t) => setNewSubByKey((m) => ({ ...m, [keyBase]: t }))}
-                    />
-                    <Pressable
-                      onPress={() => {
-                        const t = (newSubByKey[keyBase] || "").trim();
-                        if (!t) return;
-                        addSessionSub(c.id, si, t, null);
-                        setNewSubByKey((m) => ({ ...m, [keyBase]: "" }));
-                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      }}
-                      style={styles.addBtn}
-                    >
-                      <Text style={styles.addBtnTxt}>Add</Text>
-                    </Pressable>
-                  </View>
                 </View>
               );
             })}
-            <Pressable
-              onPress={() => {
-                setSessionModalCourseId(c.id);
-                setSessionModalName("");
-              }}
-              style={styles.secondary}
-            >
-              <Text style={styles.secondaryTxt}>+ Add session</Text>
-            </Pressable>
-            <Pressable onPress={() => advanceSession(c.id)} style={styles.primary}>
-              <Text style={styles.primaryTxt}>Complete current session & advance</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                Alert.alert("Delete course", `Remove "${c.name}"?`, [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Delete", style: "destructive", onPress: () => deleteCourse(c.id) },
-                ]);
-              }}
-              style={styles.danger}
-            >
-              <Text style={styles.dangerTxt}>Delete course</Text>
-            </Pressable>
+
+            <View style={styles.courseActions}>
+                <Pressable
+                onPress={() => {
+                    setSessionModalCourseId(c.id);
+                    setSessionModalName("");
+                }}
+                style={styles.actionBtnSecondary}
+                >
+                <LucideIcon name="plus-circle" size={16} color={colors.secondary} />
+                <Text style={styles.secondaryTxt}>Add Session</Text>
+                </Pressable>
+
+                <Pressable onPress={() => advanceSession(c.id)} style={styles.actionBtnPrimary}>
+                    <LucideIcon name="arrow-right-circle" size={18} color="#fff" />
+                    <Text style={styles.primaryTxt}>Advance Session</Text>
+                </Pressable>
+
+                <Pressable
+                onPress={() => {
+                    Alert.alert("Delete Course", `Are you sure you want to remove "${c.name}"?`, [
+                    { text: "Cancel", style: "cancel" },
+                    { text: "Delete", style: "destructive", onPress: () => deleteCourse(c.id) },
+                    ]);
+                }}
+                style={styles.actionBtnDanger}
+                >
+                    <LucideIcon name="trash-2" size={16} color={colors.danger} />
+                </Pressable>
+            </View>
           </View>
         )}
-      </View>
+      </GlassCard>
     );
   };
 
   return (
     <View style={styles.screen}>
-      <View style={styles.compose}>
-        <TextInput
-          style={styles.inp}
-          placeholder="New course name…"
-          placeholderTextColor={colors.mutedDark}
-          value={newCourseName}
-          onChangeText={setNewCourseName}
-        />
-        <Pressable onPress={addRootCourse} style={styles.go}>
-          <Text style={styles.goTxt}>Create</Text>
-        </Pressable>
-      </View>
+      <LinearGradient colors={["#08080F", "#10101A"]} style={styles.topSection}>
+        <Text style={styles.headerTitle}>Academic Tracking</Text>
+        <Text style={styles.headerSub}>Deep session & subtask management</Text>
+        <View style={styles.compose}>
+            <TextInput
+            style={styles.inp}
+            placeholder="e.g. Computer Science 101"
+            placeholderTextColor={colors.mutedDark}
+            value={newCourseName}
+            onChangeText={setNewCourseName}
+            />
+            <Pressable onPress={addRootCourse} style={styles.go}>
+                <LucideIcon name="plus" size={24} color="#fff" />
+            </Pressable>
+        </View>
+      </LinearGradient>
+
       <FlatList
         data={courseDefs}
         keyExtractor={(c) => c.id}
         renderItem={renderCourse}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No courses yet — same data as desktop / web.</Text>}
+        ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+                <LucideIcon name="book-open" size={48} color={colors.mutedDark} />
+                <Text style={styles.empty}>Start your academic journey by creating a course above.</Text>
+            </View>
+        }
       />
 
       <Modal visible={sessionModalCourseId !== null} transparent animationType="fade">
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setSessionModalCourseId(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>New session</Text>
+            <Text style={styles.modalTitle}>New Session</Text>
             <TextInput
               style={styles.modalInp}
-              placeholder="Session name"
+              placeholder="Session Title (e.g. Week 1)"
               placeholderTextColor={colors.mutedDark}
               value={sessionModalName}
               onChangeText={setSessionModalName}
+              autoFocus
             />
             <Pressable onPress={commitSession} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Add</Text>
+              <Text style={styles.modalOkTxt}>Create Session</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -232,7 +300,7 @@ export default function CoursesScreen() {
         <View style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setEditing(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Course editor</Text>
+            <Text style={styles.modalTitle}>Course Settings</Text>
             <TextInput
               style={styles.modalInp}
               placeholder="Course name"
@@ -243,10 +311,10 @@ export default function CoursesScreen() {
             <View style={styles.editorRow}>
               <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
                 <LucideIcon name={editing?.iconKey || "graduation-cap"} size={17} color={colors.text} />
-                <Text style={styles.iconPickTxt}>Icon</Text>
+                <Text style={styles.iconPickTxt}>Change Icon</Text>
               </Pressable>
               <View style={styles.colorRow}>
-                {["#3b82f6", "#8b5cf6", "#10b981", "#f97316", "#ef4444"].map((c) => (
+                {ACCENTS.map((c) => (
                   <Pressable key={c} onPress={() => setEditColor(c)} style={[styles.colorDot, { backgroundColor: c, borderColor: editColor === c ? "#fff" : "transparent" }]} />
                 ))}
               </View>
@@ -262,7 +330,7 @@ export default function CoursesScreen() {
               }}
               style={styles.modalOk}
             >
-              <Text style={styles.modalOkTxt}>Save</Text>
+              <Text style={styles.modalOkTxt}>Save Changes</Text>
             </Pressable>
           </View>
         </View>
@@ -286,103 +354,112 @@ export default function CoursesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  compose: { flexDirection: "row", gap: 10, padding: space.lg, paddingBottom: 8 },
+  topSection: { padding: space.lg, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: colors.border },
+  headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text, letterSpacing: -1 },
+  headerSub: { fontFamily: fontFamily.medium, fontSize: 14, color: colors.muted, marginTop: 4 },
+  compose: { flexDirection: "row", gap: 10, marginTop: 24, marginBottom: 10 },
   inp: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: "rgba(255,255,255,0.05)",
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.white10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     color: colors.text,
     fontFamily: fontFamily.regular,
+    fontSize: 16,
   },
-  go: { backgroundColor: colors.primary, borderRadius: radius.md, paddingHorizontal: 18, justifyContent: "center" },
-  goTxt: { fontFamily: fontFamily.bold, color: "#fff" },
-  list: { paddingHorizontal: space.lg, paddingBottom: 100 },
+  go: { backgroundColor: colors.primary, width: 54, height: 54, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  list: { padding: space.lg, paddingBottom: 120 },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 12,
+    marginBottom: 16,
     overflow: "hidden",
   },
-  cardHead: { flexDirection: "row", alignItems: "center", padding: 14 },
-  courseIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  cardTitle: { flex: 1, marginLeft: 12 },
-  courseName: { fontFamily: fontFamily.bold, fontSize: 17, color: colors.text },
-  meta: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.muted, marginTop: 2 },
-  body: { paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: colors.white10 },
-  sess: { marginTop: 12, padding: 10, borderRadius: radius.md, backgroundColor: colors.surface },
-  sessActive: { borderWidth: 1, borderColor: colors.primaryMuted },
-  sessName: { fontFamily: fontFamily.semibold, color: colors.text, marginBottom: 8 },
-  emptySess: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.muted, marginBottom: 8 },
-  subRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
-  subTxt: { flex: 1, fontFamily: fontFamily.regular, color: colors.text, fontSize: 14 },
+  cardHead: { flexDirection: "row", alignItems: "center", padding: 16 },
+  courseIcon: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  cardTitle: { flex: 1, marginLeft: 16 },
+  courseName: { fontFamily: fontFamily.bold, fontSize: 18, color: colors.text },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  metaText: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.muted },
+  metaDot: { color: colors.mutedDark, fontSize: 10 },
+  outerProgressContainer: { height: 4, backgroundColor: "rgba(255,255,255,0.05)", width: "100%" },
+  outerProgressBar: { height: "100%" },
+  body: { padding: 12 },
+  sessContainer: { 
+    backgroundColor: "rgba(255,255,255,0.03)", 
+    borderRadius: radius.md, 
+    marginBottom: 8,
+    overflow: "hidden"
+  },
+  sessHeader: { flexDirection: "row", alignItems: "center", padding: 12, gap: 12 },
+  sessIndicator: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  sessNum: { color: "#fff", fontFamily: fontFamily.bold, fontSize: 11 },
+  sessName: { flex: 1, fontFamily: fontFamily.bold, fontSize: 15, color: colors.text },
+  currBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 8 },
+  currBadgeTxt: { color: "#fff", fontFamily: fontFamily.extrabold, fontSize: 9 },
+  sessBody: { paddingHorizontal: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.05)", paddingTop: 8 },
+  subRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
+  subTxt: { flex: 1, fontFamily: fontFamily.medium, color: colors.text, fontSize: 14 },
   subDone: { textDecorationLine: "line-through", color: colors.mutedDark },
-  addRow: { flexDirection: "row", gap: 8, marginTop: 8 },
+  addRow: { flexDirection: "row", gap: 8, marginTop: 10, paddingHorizontal: 4 },
   addInp: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: colors.white10,
+    backgroundColor: "rgba(255,255,255,0.03)",
     borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     color: colors.text,
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: fontFamily.regular,
   },
-  addBtn: { justifyContent: "center", paddingHorizontal: 12, backgroundColor: colors.primaryMuted, borderRadius: radius.sm },
-  addBtnTxt: { fontFamily: fontFamily.semibold, color: colors.text, fontSize: 13 },
-  secondary: { marginTop: 12, paddingVertical: 10, alignItems: "center" },
-  secondaryTxt: { fontFamily: fontFamily.semibold, color: colors.secondary },
-  primary: {
-    marginTop: 8,
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  primaryTxt: { fontFamily: fontFamily.bold, color: "#fff" },
-  danger: { marginTop: 10, alignItems: "center", paddingVertical: 8 },
-  dangerTxt: { fontFamily: fontFamily.semibold, color: colors.danger },
-  empty: { textAlign: "center", color: colors.muted, fontFamily: fontFamily.regular, marginTop: 24 },
+  addBtn: { width: 40, height: 40, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
+  courseActions: { flexDirection: "row", gap: 8, marginTop: 12, paddingHorizontal: 4 },
+  actionBtnPrimary: { flex: 1, height: 44, borderRadius: radius.md, backgroundColor: colors.accent, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  actionBtnSecondary: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: 16, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  actionBtnDanger: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: "rgba(239, 68, 68, 0.1)", alignItems: "center", justifyContent: "center" },
+  primaryTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 14 },
+  secondaryTxt: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 14 },
+  textMuted: { color: colors.mutedDark },
+  emptyContainer: { alignItems: "center", justifyContent: "center", marginTop: 60, paddingHorizontal: 40 },
+  empty: { textAlign: "center", color: colors.muted, fontFamily: fontFamily.medium, marginTop: 16, lineHeight: 22 },
   modalWrap: { flex: 1, justifyContent: "center", padding: 24 },
-  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.6)" },
+  modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.8)" },
   modalBox: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: space.lg,
+    borderRadius: radius.xl,
+    padding: space.xl,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  modalTitle: { fontFamily: fontFamily.bold, fontSize: 18, color: colors.text, marginBottom: 12 },
+  modalTitle: { fontFamily: fontFamily.extrabold, fontSize: 22, color: colors.text, marginBottom: 16 },
   modalInp: {
-    borderWidth: 1,
-    borderColor: colors.white10,
+    backgroundColor: "rgba(255,255,255,0.05)",
     borderRadius: radius.md,
-    padding: 12,
+    padding: 16,
     color: colors.text,
     fontFamily: fontFamily.regular,
-    marginBottom: 14,
+    fontSize: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: colors.white10
   },
-  editorRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 },
+  editorRow: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 20 },
   iconPickBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: 10,
     backgroundColor: colors.card,
     borderRadius: radius.md,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.border
   },
-  iconPickTxt: { color: colors.text, fontFamily: fontFamily.medium, fontSize: 12 },
-  colorRow: { flexDirection: "row", gap: 8, flex: 1, justifyContent: "flex-end" },
-  colorDot: { width: 20, height: 20, borderRadius: 99, borderWidth: 2 },
-  modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
-  modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff" },
+  iconPickTxt: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 14 },
+  colorRow: { flexDirection: "row", gap: 10, flex: 1, justifyContent: "flex-end" },
+  colorDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 3 },
+  modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, alignItems: "center" },
+  modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
+  emptySess: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.mutedDark, textAlign: "center", marginVertical: 10 }
 });

@@ -105,6 +105,17 @@ export function SubtaskContextMenu({
           </div>
 
           {divider()}
+          <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { patchSubtaskInSession(cid, si, subId, { done: !subtask?.done }); close(); }} style={itemStyle}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={subtask?.done ? cs.muted : (course?.color || accent)} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+            <span style={{ color: subtask?.done ? cs.muted : (course?.color || accent), fontWeight: 600 }}>
+              {subtask?.done ? (isAr ? "إلغاء الإنجاز" : "Mark as Pending") : (isAr ? "إنجاز المهمة" : "Mark as Done")}
+            </span>
+          </button>
+
+          {divider()}
           <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { addSubtaskToSession(cid, si, isAr ? "مهمة فرعية جديدة" : "New Subtask", subId); close(); }} style={itemStyle}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>{isAr ? "إضافة فرعية" : "Add Subtask"}</span>

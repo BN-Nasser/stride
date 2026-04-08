@@ -136,7 +136,17 @@ export function SessionContextMenu({
 
       {divider2()}
       <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { startSessionRename(course.id, si, sess.name); closeSM(); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg><span>{isAr ? "إعادة تسمية" : "Rename"}</span></button>
-      {!sD && isCurS && <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { doSess ? doSess(course.id) : markSessionDone?.(course.id, si); closeSM(); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={course.color || accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg><span style={{ color: course.color || accent, fontWeight: 600 }}>{isAr ? "إنهاء القسم" : "Complete Section"}</span></button>}
+      
+      <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { markSessionDone?.(course.id, si, !sD); closeSM(); }} style={itemStyle}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={sD ? cs.muted : (course.color || accent)} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+          <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        <span style={{ color: sD ? cs.muted : (course.color || accent), fontWeight: 600 }}>
+          {sD ? (isAr ? "إلغاء الإنجاز" : "Mark as Pending") : (isAr ? "إنهاء القسم" : "Complete Section")}
+        </span>
+      </button>
+
       <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { addSubtaskToSession(course.id, si, "New Task"); closeSM(); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg><span>{isAr ? "إضافة مهمة" : "Add Task"}</span></button>
       <button onMouseEnter={hoverIn} onMouseLeave={hoverOut} onClick={() => { setCourseDefs(p => (p || []).map(c => { if (c.id !== course.id) return c; const dup = { ...sess, name: sess.name + " (copy)", subtasks: JSON.parse(JSON.stringify(sess.subtasks || sess.subs || [])) }; const sessions = [...c.sessions]; sessions.splice(si + 1, 0, dup); return { ...c, sessions }; })); closeSM(); }} style={itemStyle}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg><span>{isAr ? "تكرار" : "Duplicate"}</span></button>
       {divider2()}

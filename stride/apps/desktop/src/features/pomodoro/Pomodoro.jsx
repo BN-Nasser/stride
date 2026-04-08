@@ -3,7 +3,7 @@ import { LucideIcon } from "../../components/common/LucideIcon";
 import { FocusStatistics } from "./FocusStatistics";
 import { DEFAULT_SOUNDS } from "../../config/backgrounds";
 
-export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon }) {
+export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon, pomodoroCore }) {
   const {
     viewMode, setViewMode, sessionMode, setSessionMode,
     workMinutes, setWorkMinutes, workSeconds, setWorkSeconds,
@@ -17,7 +17,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
     adjustAmount, setAdjustAmount, pomoSoundId, setPomoSoundId,
     pomoVolume, setPomoVolume, pomoRepeatAlert, setPomoRepeatAlert,
     playTone, stopAlert
-  } = ctx;
+  } = pomodoroCore || ctx;
 
   const isAr = settings.lang === "ar";
 

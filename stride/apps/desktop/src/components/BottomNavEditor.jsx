@@ -1,13 +1,13 @@
 import React from "react";
 import { TabIcon } from "./icons/Icons";
 
-export function BottomNavEditor({
+export const BottomNavEditor = React.memo(({
   isNavEditMode, setIsNavEditMode,
   settings, setSettings,
   cs, accent, icons,
   APP_ORDERED_BOTTOM, bottomNavVisible,
   toggleBottomNavItem, moveBottomNavItem
-}) {
+}) => {
   if (!isNavEditMode) return null;
 
   const ALL_NAV_ITEMS = APP_ORDERED_BOTTOM || [];
@@ -291,4 +291,4 @@ export function BottomNavEditor({
       </div>
     </>
   );
-}
+});

@@ -1,5 +1,5 @@
 import React from "react";
-import { countSubDeep, findNextUndoneDeep, flatSubsDeep } from "../utils/subtasks";
+import { countSubDeep, findNextUndoneDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { MoreIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
 import { DailyFocusOrbit } from "../components/DailyFocusOrbit";
@@ -31,6 +31,12 @@ export function TodayView({
   reorderSubtasksInTask
 }) {
   const updateTask = (id, patch) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, ...patch } : x));
+  const patchSubtaskInTask = (taskId, subId, patch) => {
+    setTasks(prev => (prev || []).map(task => {
+      if (task.id !== taskId) return task;
+      return { ...task, subtasks: patchSubDeep(task.subtasks || [], subId, patch) };
+    }));
+  };
   const isAr = settings.lang === "ar";
 
   const formatShortDateDetailed = (dateStr) => {
@@ -176,7 +182,7 @@ export function TodayView({
               return (
                 <div
                   key={task.id}
-                  onClick={() => setSidebarSelection({ type: "task", id: task.id })}
+                  onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: "task", id: task.id }); }}
                   onPointerDown={() => startTodayTaskPress(task.id)}
                   onPointerUp={() => { endTodayTaskPress(); setDragTodayTaskId(null); }}
                   onPointerCancel={() => { endTodayTaskPress(); setDragTodayTaskId(null); }}
@@ -196,7 +202,7 @@ export function TodayView({
                       <LucideIcon name="grip-vertical" size={14} />
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: 8, border: `2px solid ${task.done ? "#10b981" : accent}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: task.done ? "0 0 8px #10b98144" : "none" }}>{task.done ? "✓" : ""}</button>
-                    <div onClick={(e) => { e.stopPropagation(); setExpandedTodayTaskId(x => x === task.id ? null : task.id); }} style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <div style={{ fontSize: 13, fontWeight: "var(--font-weight-semibold)", color: "var(--text-primary)" }}>{task.title}</div>
                         {task.subtasks?.length > 0 && (
@@ -239,7 +245,7 @@ export function TodayView({
                       {(task.note || "").trim() && <div style={{ fontSize: 13, color: cs.muted, marginBottom: 12, lineHeight: 1.5, padding: "0 4px" }}>{task.note}</div>}
                       
                       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                        {flatSubsDeep(task.subtasks || []).map((sub, i) => {
+                        {[...flatSubsDeep(task.subtasks || [])].sort((a, b) => Number(a.done) - Number(b.done)).map((sub, i) => {
                           const depth = sub._depth || 0;
                           return (
                             <div key={sub.id || i} style={{ 
@@ -389,14 +395,16 @@ export function TodayView({
         });
 
         const activeCourses = todayCourses.filter(c => {
-          const totalSessions = (c.sessions || []).length;
-          const doneSessions = progress[c.id] || 0;
+          const totalSessions = (c.sessions || []).filter(Boolean).length;
+          const p = progress[c.id];
+          const doneSessions = Array.isArray(p) ? p.length : (p || 0);
           return totalSessions === 0 || doneSessions < totalSessions;
         });
 
         const completedCourses = todayCourses.filter(c => {
-          const totalSessions = (c.sessions || []).length;
-          const doneSessions = progress[c.id] || 0;
+          const totalSessions = (c.sessions || []).filter(Boolean).length;
+          const p = progress[c.id];
+          const doneSessions = Array.isArray(p) ? p.length : (p || 0);
           return totalSessions > 0 && doneSessions >= totalSessions;
         });
 

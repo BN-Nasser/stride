@@ -1,10 +1,11 @@
+import React from "react";
 import { LucideIcon } from "./icons/Icons";
 
-export function AppHeader({
+export const AppHeader = React.memo(({
   isMobile, sideNavPosition, cs, setMobileDrawerOpen, settings,
   tasksToday, ovPct, t, cloudSync, syncIcon, isDemoMode, logout,
   appIconBtnBase, accent, setSettings
-}) {
+}) => {
   return (
     <div style={{ background: "var(--header-bg)", padding: isMobile ? "12px 16px 0" : "32px 14px 0", borderBottom: `1px solid ${cs.border}22`, backdropFilter: "var(--bg-blur)", WebkitBackdropFilter: "var(--bg-blur)", transition: "background 0.3s", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined }}>
       <div style={{ maxWidth: "100%", margin: "0 auto", paddingInline: isMobile ? 0 : 8 }}>
@@ -17,7 +18,7 @@ export function AppHeader({
             )}
             <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
               <span style={{ fontSize: "var(--font-size-lg)", fontWeight: "var(--font-weight-bold)", letterSpacing: "-0.02em", whiteSpace: "nowrap", color: "var(--text-primary)" }}>
-                {new Date().toLocaleDateString(settings.lang === "ar" ? "ar-EG" : "en-US", { weekday: "short", month: "short", day: "numeric" })}
+                {new Date().toLocaleDateString(settings?.lang === "ar" ? "ar-EG" : "en-US", { weekday: "short", month: "short", day: "numeric" })}
               </span>
               <span style={{ fontSize: "var(--font-size-sm)", color: "var(--text-secondary)", fontWeight: "var(--font-weight-medium)" }}>{tasksToday} {t.tasks}</span>
             </div>
@@ -27,4 +28,4 @@ export function AppHeader({
       </div>
     </div>
   );
-}
+});

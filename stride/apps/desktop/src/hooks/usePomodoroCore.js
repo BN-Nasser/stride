@@ -95,17 +95,35 @@ export function usePomodoroCore({ settings }) {
     setRemainingSecs(currentTargetSecs);
   }, [viewMode, sessionMode, workMinutes, workSeconds, breakMinutes, breakSeconds]);
 
+  const targetEndTimeRef = useRef(null);
+  const startTimeRef = useRef(null);
+
   useEffect(() => {
-    if (!isRunning) return undefined;
+    if (!isRunning) {
+      targetEndTimeRef.current = null;
+      startTimeRef.current = null;
+      return undefined;
+    }
+
+    if (viewMode === "pomo") {
+      targetEndTimeRef.current = Date.now() + remainingSecs * 1000;
+    } else {
+      startTimeRef.current = Date.now() - stopwatchSecs * 1000;
+    }
+
     timerRef.current = setInterval(() => {
       if (viewMode === "stopwatch") {
-        setStopwatchSecs((s) => s + 1);
+        const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        setStopwatchSecs(elapsed);
         return;
       }
 
-      setRemainingSecs((prev) => {
-        if (prev > 1) return prev - 1;
+      const now = Date.now();
+      const remaining = Math.ceil((targetEndTimeRef.current - now) / 1000);
 
+      if (remaining > 0) {
+        setRemainingSecs(remaining);
+      } else {
         const finishedMode = sessionMode;
         emitPomodoroAlert(finishedMode);
         setIsRunning(false);
@@ -123,7 +141,6 @@ export function usePomodoroCore({ settings }) {
             [dKey]: (prev[dKey] || 0) + focusSec
           }));
 
-          // Only save to records if duration is 5 minutes (300s) or more
           if (focusSec >= 300) {
             setRecords((prevRecords) => {
                const label = selectedItem ? `${selectedItem.icon || "✓"} ${selectedItem.label}` : (isRTL ? "جلسة تركيز" : "Focus session");
@@ -148,11 +165,11 @@ export function usePomodoroCore({ settings }) {
            ? (workMinutes * 60 + workSeconds) 
            : (breakMinutes * 60 + breakSeconds);
            
+        setRemainingSecs(nextSeconds);
+
         const shouldAutoStart = (finishedMode === "work" && autoStartBreak) || (finishedMode === "break" && autoStartWork);
         if (shouldAutoStart) setTimeout(() => setIsRunning(true), 120);
-        
-        return nextSeconds;
-      });
+      }
     }, 1000);
     return () => clearInterval(timerRef.current);
   }, [isRunning, viewMode, sessionMode, workMinutes, workSeconds, breakMinutes, breakSeconds, autoStartBreak, autoStartWork, pomoSoundId, channel, isRTL, selectedItem]);

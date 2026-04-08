@@ -36,6 +36,19 @@ export default function App() {
   // Click-Outside Reset for Right Panel
   React.useEffect(() => {
     if (isMobile) return;
+    const selectionSignature = (sel) => {
+      if (!sel?.type) return "";
+      return [
+        sel.type,
+        sel.id ?? "",
+        sel.courseId ?? "",
+        sel.itemId ?? "",
+        sel.sessionIndex ?? "",
+        sel.subId ?? "",
+        sel.leafIndex ?? "",
+      ].join("|");
+    };
+
     const handleClickOutside = (e) => {
       // Only trigger if a specific item is selected (not in default dashboard mode)
       if (!sidebarSelection?.type) return;
@@ -43,15 +56,14 @@ export default function App() {
       const rightPanel = document.getElementById("right-panel-root");
       // If click target is NOT in right panel AND NOT in a context menu/modal
       if (rightPanel && !rightPanel.contains(e.target)) {
-        // Also check if it's a click on something that *should* open the sidebar (like a task)
-        // Usually those elements have specific handlers, but we can check if it's a "dashboard click"
-        // For simplicity, we reset if it's a click in the main content area that didn't trigger a new selection.
-        // We'll use a small timeout to let any specific item click handlers run first.
+        const prevSignature = selectionSignature(sidebarSelection);
         setTimeout(() => {
-           // We check if the selection changed in that time. If not, and we clicked outside, reset.
-           // Actually, a simpler approach is often better: setTab or other navigation resets it.
-           // But here we specifically want "click outside details to go back to dashboard".
-           setSidebarSelection({ type: null, id: null });
+           // If selection changed due to this click (e.g., user clicked another task), keep it.
+           setSidebarSelection((current) => {
+             const currentSignature = selectionSignature(current);
+             if (currentSignature !== prevSignature) return current;
+             return { type: null, id: null };
+           });
         }, 50);
       }
     };
@@ -116,13 +128,134 @@ export default function App() {
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
   const mainContentProps = {
-    ...ctx,
+    isMobile, sideNavPosition, tab, leftSidebarW: ctx.leftSidebarW, rightSidebarW: ctx.rightSidebarW,
+    isResizing: ctx.isResizing, mobileDrawerOpen: ctx.mobileDrawerOpen,
+    setMobileDrawerOpen: ctx.setMobileDrawerOpen, sidebarSelection,
+    cs, accent, settings, allOpenTasks: ctx.allOpenTasks, todayOpenCount: ctx.todayOpenCount,
+    next7OpenCount: ctx.next7OpenCount, inboxOpenCount: ctx.inboxOpenCount, summaryCount: ctx.summaryCount,
+    activeFolderId, setActiveFolderId: ctx.setActiveFolderId, taskBoardPreset: ctx.taskBoardPreset,
+    applyTaskPreset: ctx.applyTaskPreset, ROOT_MY_LIFE_ID,
+    sidebarAddingFolder: ctx.sidebarAddingFolder, setSidebarAddingFolder: ctx.setSidebarAddingFolder,
+    sidebarNewFolderName: ctx.sidebarNewFolderName, setSidebarNewFolderName: ctx.setSidebarNewFolderName,
+    addFolder, folderChildrenMap: ctx.folderChildrenMap,
+    sidebarFolderCollapsed: ctx.sidebarFolderCollapsed, setSidebarFolderCollapsed: ctx.setSidebarFolderCollapsed,
+    editingFolderId, editingFolderName, setEditingFolderName,
+    commitFolderRename, cancelFolderRename,
+    setTab, openByFolder: ctx.openByFolder, beginFolderRename,
+    beginRenameFolderPage: ctx.beginRenameFolderPage, deleteFolder,
+    customFilters: ctx.customFilters, setCustomFilters: ctx.setCustomFilters,
+    addingFilter: ctx.addingFilter, setAddingFilter: ctx.setAddingFilter,
+    newFilterName: ctx.newFilterName, setNewFilterName: ctx.setNewFilterName,
+    newFilterPreset: ctx.newFilterPreset, setNewFilterPreset: ctx.setNewFilterPreset,
+    editingFilterId: ctx.editingFilterId, setEditingFilterId: ctx.setEditingFilterId,
+    editingFilterName: ctx.editingFilterName, setEditingFilterName: ctx.setEditingFilterName,
+    setTaskBoardPreset: ctx.setTaskBoardPreset, customTags: ctx.customTags,
+    setCustomTags: ctx.setCustomTags, addingTag: ctx.addingTag,
+    setAddingTag: ctx.setAddingTag, newTagName: ctx.newTagName,
+    setNewTagName: ctx.setNewTagName, editingTagId: ctx.editingTagId,
+    setEditingTagId: ctx.setEditingTagId, editingTagName: ctx.editingTagName,
+    setEditingTagName: ctx.setEditingTagName, topTaskTags: ctx.topTaskTags,
+    tasks: ctx.tasks, statusOf: ctx.statusOf,
     renderCourseCard: course => <AppCourseCard ctx={ctx} course={course} />,
     renderFolderTree: (p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />,
     renderQuickOrSelectionPanel: () => <AppSelectionPanel ctx={ctx} />,
+    onResizeLeftStart: ctx.onResizeLeftStart, gentleTaskNotice: ctx.gentleTaskNotice,
+    setGentleTaskNotice: ctx.setGentleTaskNotice, t, isRTL,
+    visibleTodayHabits: ctx.visibleTodayHabits, focusDayHabits: ctx.focusDayHabits,
+    todayH: ctx.todayH, todayPendingTasks: ctx.todayPendingTasks,
+    todayCompletedTasks: ctx.todayCompletedTasks, setTasks: ctx.setTasks,
+    folders: ctx.folders, collectFolderScopeIds: ctx.collectFolderScopeIds,
+    todayOpen: ctx.todayOpen, setTodayOpen: ctx.setTodayOpen, selectedFolder,
+    focusMonthLabel: ctx.focusMonthLabel, todayFocusDate: ctx.todayFocusDate,
+    setTodayFocusDate: ctx.setTodayFocusDate, todayDateKey: ctx.todayDateKey,
+    dayCenterTick: ctx.dayCenterTick, setDayCenterTick: ctx.setDayCenterTick,
+    dayStripRef: ctx.dayStripRef, onDayStripMouseDown: ctx.onDayStripMouseDown,
+    onDayStripMouseMove: ctx.onDayStripMouseMove, onDayStripMouseUp: ctx.onDayStripMouseUp,
+    onDayStripTouchStart: ctx.onDayStripTouchStart, onDayStripTouchMove: ctx.onDayStripTouchMove,
+    onDayStripTouchEnd: ctx.onDayStripTouchEnd, dayDragRef: ctx.dayDragRef,
+    suppressDayClickRef: ctx.suppressDayClickRef, dayStrip: ctx.dayStrip,
+    setSidebarSelection, dragTodayTaskId: ctx.dragTodayTaskId,
+    setDragTodayTaskId: ctx.setDragTodayTaskId, startTodayTaskPress: ctx.startTodayTaskPress,
+    endTodayTaskPress: ctx.endTodayTaskPress, reorderTodayTasks: ctx.reorderTodayTasks,
+    toggleTaskDone: ctx.toggleTaskDone, expandedTodayTaskId: ctx.expandedTodayTaskId,
+    setExpandedTodayTaskId: ctx.setExpandedTodayTaskId, openTaskCtxMenu: ctx.openTaskCtxMenu,
+    icons, habDone: ctx.habDone, toggleHab: ctx.toggleHab, getHabitIcon: ctx.getHabitIcon,
+    todaySubtaskTasks: ctx.todaySubtaskTasks, completeNextSubtaskForTask: ctx.completeNextSubtaskForTask,
+    visibleCoursesForFolder: ctx.visibleCoursesForFolder, appIconBtnBase,
+    tasksWithSubtasks: ctx.tasksWithSubtasks, expSubtaskTaskId: ctx.expSubtaskTaskId,
+    setExpSubtaskTaskId: ctx.setExpSubtaskTaskId, newCourseInlineName,
+    setNewCourseInlineName, addInlineCourse, pushNotificationEntry: ctx.pushNotificationEntry,
+    newHabitInlineName: ctx.newHabitInlineName, setNewHabitInlineName: ctx.setNewHabitInlineName,
+    addInlineHabit: ctx.addInlineHabit, streakFn: ctx.streakFn,
+    getHabitWeekDone: ctx.getHabitWeekDone, habHist: ctx.habHist,
+    setHabitMenuId: ctx.setHabitMenuId, habitMenuId: ctx.habitMenuId,
+    openHabitEditor: ctx.openHabitEditor, deleteHabit: ctx.deleteHabit,
+    onHabitsTouchStart: ctx.onHabitsTouchStart, onHabitsTouchEnd: ctx.onHabitsTouchEnd,
+    PAGE_TYPES: ctx.PAGE_TYPES, courseDefs: ctx.courseDefs, setCourseDefs: ctx.setCourseDefs,
+    habitDefs: ctx.habitDefs, setHabitDefs: ctx.setHabitDefs,
+    folderViewPages: ctx.folderViewPages, currentFolderPage: ctx.currentFolderPage,
+    activeFolderPageId, setActiveFolderPageId: ctx.setActiveFolderPageId,
+    editingPageId: ctx.editingPageId, setEditingPageId: ctx.setEditingPageId,
+    editingPageName: ctx.editingPageName, setEditingPageName: ctx.setEditingPageName,
+    commitRenameFolderPage: ctx.commitRenameFolderPage, cancelRenameFolderPage: ctx.cancelRenameFolderPage,
+    addFolderCustomPage: ctx.addFolderCustomPage, deleteFolderCustomPage: ctx.deleteFolderCustomPage,
+    sidebarAddingPage: ctx.sidebarAddingPage, setSidebarAddingPage: ctx.setSidebarAddingPage,
+    newFolderPageName: ctx.newFolderPageName, setNewFolderPageName: ctx.setNewFolderPageName,
+    folderPageNotebooks: ctx.folderPageNotebooks, setFolderPageNotebooks: ctx.setFolderPageNotebooks,
+    folderPageItemInput: ctx.folderPageItemInput, setFolderPageItemInput: ctx.setFolderPageItemInput,
+    addFolderPageItem: ctx.addFolderPageItem, folderPageList: ctx.folderPageList,
+    openSubtaskId: ctx.openSubtaskId, setOpenSubtaskId: ctx.setOpenSubtaskId,
+    deleteFolderPageItem: ctx.deleteFolderPageItem, setIconTarget, sidebarTaskTitle,
+    setSidebarTaskTitle, addSidebarTask, TODAY: ctx.TODAY, progress: ctx.progress,
+    subProg: ctx.subProg, iconMode: ctx.iconMode, graphSettings: ctx.graphSettings,
+    setGraphSettings: ctx.setGraphSettings, GRAPH_SETTINGS_DEFAULT: ctx.GRAPH_SETTINGS_DEFAULT,
+    graphPrefs: ctx.graphPrefs, visibleHabitsForFolder: ctx.visibleHabitsForFolder,
+    selectedFolderTasks: ctx.selectedFolderTasks, coreFolderPages: ctx.coreFolderPages,
+    notes: ctx.notes, setNotes: ctx.setNotes, habits: ctx.habits, COURSES: ctx.COURSES,
+    HABITS: ctx.HABITS, getCourseIcon: ctx.getCourseIcon, last7: ctx.last7,
+    donS: ctx.donS, totS: ctx.totS, recDays: ctx.recDays, noteCount: ctx.noteCount,
+    cloudSync, isDemoMode, handleExportBackup: ctx.handleExportBackup,
+    handleImportBackup: ctx.handleImportBackup, setSettings, iconLibrary: ctx.iconLibrary,
+    setIconLibrary: ctx.setIconLibrary, renameFolder: ctx.renameFolder, user: ctx.user,
+    configured: ctx.configured, authError: ctx.authError, signIn: ctx.signIn, logout,
+    NAV_CATALOG: ctx.NAV_CATALOG, bottomNavOrder: ctx.bottomNavOrder,
+    bottomNavVisible: ctx.bottomNavVisible, sideNavOrder: ctx.sideNavOrder,
+    sideNavVisible: ctx.sideNavVisible, RAIL_CATALOG: ctx.RAIL_CATALOG,
+    railOrder: ctx.railOrder, railVisible: ctx.railVisible,
+    notificationLog, setNotificationLog: ctx.setNotificationLog,
+    markNotificationsRead: ctx.markNotificationsRead, settingsPreferredTab: ctx.settingsPreferredTab,
+    iconTarget: ctx.iconTarget, onResizeRightStart: ctx.onResizeRightStart,
+    desktopSideTabs: ctx.desktopSideTabs, activeHabitEditor: ctx.activeHabitEditor,
+    closeHabitEditor: ctx.closeHabitEditor, habitEditorDraft: ctx.habitEditorDraft,
+    setHabitEditorDraft: ctx.setHabitEditorDraft, saveHabitEditor: ctx.saveHabitEditor,
+    activeHabitWeekDone: ctx.activeHabitWeekDone, renderTaskCtxMenu: ctx.renderTaskCtxMenu,
+    renderCourseCtxMenu: ctx.renderCourseCtxMenu, renderSessionCtxMenu: ctx.renderSessionCtxMenu,
+    setIcons: ctx.setIcons, setFolderPageItems: ctx.setFolderPageItems,
+    setFolderPages: ctx.setFolderPages, ACCENTS, editingFolderColor,
+    setEditingFolderColor, editingFolderIcon, setEditingFolderIcon,
+    setFolderCollapsed: ctx.setFolderCollapsed, startAddChildFolder: ctx.startAddChildFolder,
+    addingChildForId: ctx.addingChildForId, newChildFolderName: ctx.newChildFolderName,
+    setNewChildFolderName: ctx.setNewChildFolderName, commitAddChildFolder: ctx.commitAddChildFolder,
+    cancelAddChildFolder: ctx.cancelAddChildFolder, toggleSubtask: ctx.toggleSubtask,
+    addSubtaskToTask: ctx.addSubtaskToTask, removeSubtaskFromTask: ctx.removeSubtaskFromTask,
+    patchSubtaskInTask: ctx.patchSubtaskInTask, updateTask: ctx.updateTask,
+    dailyFocusCount: ctx.dailyFocusCount, overdueOpenCount,
+    taskCtxMenu: ctx.taskCtxMenu, setTaskCtxMenu: ctx.setTaskCtxMenu,
+    taskCtxCal: ctx.taskCtxCal, setTaskCtxCal: ctx.setTaskCtxCal,
+    taskCtxCalMonth: ctx.taskCtxCalMonth, setTaskCtxCalMonth: ctx.setTaskCtxCalMonth,
+    taskCtxCalMode: ctx.taskCtxCalMode, setTaskCtxCalMode: ctx.setTaskCtxCalMode,
+    taskCtxConfirm: ctx.taskCtxConfirm, setTaskCtxConfirm: ctx.setTaskCtxConfirm,
+    taskCtxSubMenu: ctx.taskCtxSubMenu, setTaskCtxSubMenu: ctx.setTaskCtxSubMenu,
+    allTagEntries: ctx.allTagEntries, pomodoroCore: ctx.pomodoroCore,
+    records: ctx.records, todayPomo: ctx.todayPomo, todayFocusSecs: ctx.todayFocusSecs,
+    totalPomo: ctx.totalPomo, totalFocusSecs: ctx.totalFocusSecs,
+    subtaskCtxMenu: ctx.subtaskCtxMenu, setSubtaskCtxMenu: ctx.setSubtaskCtxMenu,
+    subtaskCtxCal: ctx.subtaskCtxCal, setSubtaskCtxCal: ctx.setSubtaskCtxCal,
+    subtaskCtxCalMonth: ctx.subtaskCtxCalMonth, setSubtaskCtxCalMonth: ctx.setSubtaskCtxCalMonth,
+    subtaskCtxConfirm: ctx.subtaskCtxConfirm, setSubtaskCtxConfirm: ctx.setSubtaskCtxConfirm,
+    dragSubTaskKey: ctx.dragSubTaskKey, setDragSubTaskKey: ctx.setDragSubTaskKey,
+    reorderSubtasksInTask: ctx.reorderSubtasksInTask
   };
-
-
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
@@ -165,7 +298,7 @@ export default function App() {
       <AppHeader
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setMobileDrawerOpen={ctx.setMobileDrawerOpen} settings={settings}
         tasksToday={tasksToday} ovPct={ovPct} t={t} cloudSync={cloudSync} syncIcon={syncIcon} isDemoMode={isDemoMode}
-        logout={logout} appIconBtnBase={appIconBtnBase} accent={accent} setSettings={setSettings} sidebarSelection={sidebarSelection}
+        logout={logout} appIconBtnBase={appIconBtnBase} accent={accent} setSettings={setSettings}
       />
 
       <MainContent {...mainContentProps} />
