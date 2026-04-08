@@ -58,7 +58,7 @@ export function CalendarView({
           ensure(sess.dueDate).sessions.push({ ...sess, courseName: course.name, courseColor: course.color, courseId: course.id, si });
         }
         // 5. Subtasks with dueDate
-        (sess.subtasks || sess.subs || []).forEach(sub => {
+        (sess?.subtasks || sess?.subs || []).forEach(sub => {
           if (!sub) return;
           if (sub.dueDate) {
             ensure(sub.dueDate).subtasks.push({ ...sub, courseName: course.name, sessionName: sess.name, courseColor: course.color });

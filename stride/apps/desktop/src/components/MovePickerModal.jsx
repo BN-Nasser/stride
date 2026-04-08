@@ -379,7 +379,7 @@ export function MovePickerModal({
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</div>
                 <div style={{ fontSize: 11, color: cs.muted, marginTop: 1 }}>
-                  {(s.subtasks || s.subs || []).length} {isAr ? "مهمة" : "tasks"}
+                  {(s?.subtasks || s?.subs || []).length} {isAr ? "مهمة" : "tasks"}
                 </div>
               </div>
               <LucideIcon name="check" size={16} color={accent} />

@@ -230,7 +230,7 @@ export function CourseCard({
     const isSessDone = Array.isArray(pData) ? pData.includes(idx) : (pData || 0) > idx;
     if (isSessDone) totalPct += 100;
     else {
-      const res = calculateProgressDeep((s.subtasks || s.subs || []).filter(Boolean));
+      const res = calculateProgressDeep((s?.subtasks || s?.subs || []).filter(Boolean));
       totalPct += res.pct;
     }
   });
@@ -307,7 +307,7 @@ export function CourseCard({
             const isCurS = Array.isArray(pData) ? (pData.length === si) : (pData || 0) === si; // Fallback for "current"
             const isExpS = !sess.collapsed;
             const isEditingSession = editingSessionRef?.cid === course.id && editingSessionRef?.sessionIndex === si;
-            const subTasks = (sess.subtasks || sess.subs || []).filter(Boolean);
+            const subTasks = (sess?.subtasks || sess?.subs || []).filter(Boolean);
             const sessProgress = calculateProgressDeep(subTasks);
             const sessionColor = ACCENTS[si % ACCENTS.length].color;
 

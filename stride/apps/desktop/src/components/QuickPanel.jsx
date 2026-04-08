@@ -32,7 +32,7 @@ export function QuickPanel({
       if (isDone) return;
       
       const sessDue = s.dueDate === todayDateKey;
-      const subDue = (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
+      const subDue = (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
       const courseDue = c.dueDate === todayDateKey;
       
       const hasAnyDates = !!c.dueDate || sessions.some(ss => ss && !!ss.dueDate);
@@ -55,7 +55,7 @@ export function QuickPanel({
 
     const courseMatches = c.dueDate === todayDateKey;
     const sessionMatches = sessions.some((s, idx) => idx >= curIdx && s.dueDate === todayDateKey);
-    const subtaskMatches = sessions.some((s, idx) => idx >= curIdx && (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
+    const subtaskMatches = sessions.some((s, idx) => idx >= curIdx && (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
     return courseMatches || sessionMatches || subtaskMatches;
   });
 

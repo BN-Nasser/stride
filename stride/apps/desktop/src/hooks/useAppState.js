@@ -139,6 +139,26 @@ export function useAppState({
   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
   const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 900 : false);
+
+  useEffect(() => {
+    if (!cdL) return;
+    const current = Array.isArray(courseDefs) ? courseDefs : [];
+    const sanitized = current
+      .filter(Boolean)
+      .map((course) => ({
+        ...course,
+        sessions: (Array.isArray(course.sessions) ? course.sessions : [])
+          .filter(Boolean)
+          .map((session) => ({
+            ...session,
+            subtasks: normalizeSubtasks((session?.subtasks || session?.subs || []).filter(Boolean)),
+          })),
+      }));
+
+    if (JSON.stringify(sanitized) !== JSON.stringify(current)) {
+      setCourseDefs(sanitized);
+    }
+  }, [cdL, courseDefs, setCourseDefs]);
   const [leftSidebarW, setLeftSidebarW] = useStorage("mlpv4_left_sidebar_w", 220);
   const [rightSidebarW, setRightSidebarW] = useStorage("mlpv4_right_sidebar_w", 320);
   const resizeLRef = useRef(null);
@@ -545,7 +565,7 @@ export function useAppState({
       ? Math.max(0, Math.min(rawIdx, Math.max(sessions.length - 1, 0)))
       : null;
     const session = Number.isInteger(sessionIndex) ? (sessions[sessionIndex] || null) : null;
-    const leavesFlat = session ? flattenSubtasks(session.subtasks || session.subs) : [];
+    const leavesFlat = session ? flattenSubtasks(session?.subtasks || session?.subs || []) : [];
 
     let doneCount = 0;
     if (isCourse && Number.isInteger(sessionIndex)) {

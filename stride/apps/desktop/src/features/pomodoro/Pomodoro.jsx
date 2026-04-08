@@ -111,7 +111,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       const course = allCourses.find(c => c.id === drillPath[1]);
       if (course) {
         crumbs.push({ id:course.id, label:course.name, path:["courses",course.id] });
-        items = (course.sessions||[]).map((s,idx) => ({ id:`${course.id}_${idx}`, label:s.name, icon:"layers", color:course.color, type:"session", sessionIdx:idx, isDir:true, count:(s.subtasks||s.subs||[]).length }));
+        items = (course.sessions||[]).filter(Boolean).map((s,idx) => ({ id:`${course.id}_${idx}`, label:s.name, icon:"layers", color:course.color, type:"session", sessionIdx:idx, isDir:true, count:(s?.subtasks||s?.subs||[]).length }));
       }
     } else if (drillPath.length === 3) {
       const course = allCourses.find(c => c.id === drillPath[1]);
@@ -120,7 +120,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         const sess = (course.sessions||[])[drillPath[2]];
         if (sess) {
           crumbs.push({ id:drillPath[2], label:sess.name, path:["courses",course.id,drillPath[2]] });
-          const st = sess.subtasks||sess.subs||[];
+          const st = sess?.subtasks||sess?.subs||[];
           items = st.map((t,idx) => ({ id:`${course.id}_${drillPath[2]}_${idx}`, label:typeof t==='string'?t:(t.text||t.title||"Task"), icon:"check-circle", type:"task", isLeaf:true }));
         }
       }

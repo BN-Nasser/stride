@@ -21,7 +21,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, acc
     sess.forEach((s, sIdx) => {
       if (!s) return;
       const sessDue = s.dueDate === todayDateKey;
-      const subDue = (s.subtasks || s.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
+      const subDue = (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
       const courseDue = c.dueDate === todayDateKey;
       
       const isCourseForToday = sessDue || subDue || courseDue || !hasAnyDates;
@@ -32,7 +32,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, acc
           doneTodaySess++;
           sessProgressSum += 100;
         } else {
-          const res = calculateProgressDeep((s.subtasks || s.subs || []).filter(Boolean));
+          const res = calculateProgressDeep((s?.subtasks || s?.subs || []).filter(Boolean));
           sessProgressSum += res.pct;
         }
       }
