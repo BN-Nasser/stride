@@ -14,9 +14,14 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
     todayFocusSecs, setTodayFocusSecs, totalPomo, setTotalPomo,
     totalFocusSecs, setTotalFocusSecs, records, setRecords,
     selectedItem, setSelectedItem, currentTargetSecs, courseDefs,
-    adjustAmount, setAdjustAmount, pomoSoundId, setPomoSoundId,
+    adjustAmount, setAdjustAmount, pomodoroSkin, setPomodoroSkin,
+    stopwatchSkin, setStopwatchSkin,
+    stopwatchSkinPrimary, setStopwatchSkinPrimary,
+    stopwatchSkinSecondary, setStopwatchSkinSecondary,
+    stopwatchAnimated, setStopwatchAnimated,
+    pomoSoundId, setPomoSoundId,
     pomoVolume, setPomoVolume, pomoRepeatAlert, setPomoRepeatAlert,
-    playTone, stopAlert
+    playTone, stopAlert, finalizeCurrentSession, updateRecordNote
   } = pomodoroCore || ctx;
 
   const isAr = settings.lang === "ar";
@@ -29,6 +34,9 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   const [drillPath, setDrillPath] = useState([]);
   const [pickerSearch, setPickerSearch] = useState("");
   const [timerHover, setTimerHover] = useState(false);
+  const [recordsFilter, setRecordsFilter] = useState("all");
+  const [recordsDate, setRecordsDate] = useState("");
+  const [noteDrafts, setNoteDrafts] = useState({});
 
   // ─── Settings (local, extend later) ───
   const [shortBreak, setShortBreak] = useState(5);
@@ -52,10 +60,229 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   // ═══ Helpers ═══
   const fmt = (s) => { const safe=Math.max(0,Math.floor(Number(s)||0)); const h=Math.floor(safe/3600),m=Math.floor((safe%3600)/60),sec=safe%60; return h>0?`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`:`${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`; };
   const fmtF = (s) => { const safe=Math.max(0,Math.floor(Number(s)||0)); const h=Math.floor(safe/3600),m=Math.floor((safe%3600)/60); return h>0?`${h}h${m}m`:`${m}m`; };
+  const dateKey = (ts) => new Date(ts || Date.now()).toISOString().slice(0, 10);
+  const todayKey = dateKey(Date.now());
+
+  const filteredRecords = (records || []).filter((rec) => {
+    const recKey = dateKey(rec?.startedAt);
+    if (recordsFilter === "today") return recKey === todayKey;
+    if (recordsFilter === "selected") return !!recordsDate && recKey === recordsDate;
+    return true;
+  });
 
   const elapsed = Math.max(0, currentTargetSecs - remainingSecs);
   const progress = currentTargetSecs > 0 ? Math.min(1, elapsed / currentTargetSecs) : 0;
-  const R = 170, sw = 5, r = R - sw - 6, C = 2 * Math.PI * r;
+  const timerDiameter = isMobile ? 420 : 560;
+  const R = Math.floor(timerDiameter / 2);
+  const sw = viewMode === "stopwatch" ? 6 : 5;
+  const r = R - sw - (viewMode === "stopwatch" ? 10 : 6);
+  const C = 2 * Math.PI * r;
+
+  const pomodoroSkins = [
+    {
+      id: "midnight_ring",
+      label: "Midnight Ring",
+      labelAr: "حلقة منتصف الليل",
+      mode: "ring",
+      workColor: accent,
+      breakColor: "#22c55e",
+      track: `${bg.border}55`,
+      glow: `${accent}2f`,
+      center: `radial-gradient(circle at 35% 30%, ${accent}1c 0%, transparent 62%)`
+    },
+    {
+      id: "glass_card",
+      label: "Glass Card",
+      labelAr: "بطاقة زجاجية",
+      mode: "card",
+      workColor: "#7c3aed",
+      breakColor: "#06b6d4",
+      track: "rgba(124,58,237,0.16)",
+      glow: "rgba(124,58,237,0.28)",
+      center: "linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))"
+    },
+    {
+      id: "prism",
+      label: "Prism",
+      labelAr: "منشور",
+      mode: "prism",
+      workColor: "#f59e0b",
+      breakColor: "#ec4899",
+      track: "rgba(245,158,11,0.16)",
+      glow: "rgba(245,158,11,0.34)",
+      center: "radial-gradient(circle at 40% 25%, rgba(236,72,153,0.18) 0%, transparent 65%)"
+    },
+    {
+      id: "hex_core",
+      label: "Hex Core",
+      labelAr: "نواة سداسية",
+      mode: "hex",
+      workColor: "#10b981",
+      breakColor: "#14b8a6",
+      track: "rgba(16,185,129,0.16)",
+      glow: "rgba(16,185,129,0.34)",
+      center: "radial-gradient(circle at 32% 26%, rgba(16,185,129,0.22) 0%, transparent 65%)"
+    },
+    {
+      id: "split_dial",
+      label: "Split Dial",
+      labelAr: "قرص مقسوم",
+      mode: "split",
+      workColor: "#38bdf8",
+      breakColor: "#f43f5e",
+      track: "rgba(56,189,248,0.18)",
+      glow: "rgba(56,189,248,0.30)",
+      center: "linear-gradient(90deg, rgba(56,189,248,0.12) 0 50%, rgba(244,63,94,0.12) 50% 100%)"
+    },
+    {
+      id: "minimal_luxury",
+      label: "Minimal Luxury",
+      labelAr: "فخامة بسيطة",
+      mode: "minimal",
+      workColor: "#e5e7eb",
+      breakColor: "#94a3b8",
+      track: "rgba(148,163,184,0.18)",
+      glow: "rgba(229,231,235,0.18)",
+      center: "radial-gradient(circle at 35% 28%, rgba(255,255,255,0.10) 0%, transparent 62%)"
+    },
+  ];
+  const activePomodoroSkin = pomodoroSkins.find((s) => s.id === pomodoroSkin) || pomodoroSkins[0];
+
+  const hexToRgba = (hex, alpha) => {
+    if (!hex || typeof hex !== "string") return `rgba(59,130,246,${alpha})`;
+    const clean = hex.replace("#", "");
+    const full = clean.length === 3 ? clean.split("").map((ch) => ch + ch).join("") : clean;
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return `rgba(59,130,246,${alpha})`;
+    const r8 = (n >> 16) & 255;
+    const g8 = (n >> 8) & 255;
+    const b8 = n & 255;
+    return `rgba(${r8},${g8},${b8},${alpha})`;
+  };
+
+  const stopwatchSkins = [
+    { id: "nebula", label: "Nebula Ring", labelAr: "حلقة نيبولا", mode: "ring", primary: "#3b82f6", secondary: "#8b5cf6", radius: 22 },
+    { id: "obsidian", label: "Obsidian Edge", labelAr: "أوبسيديان", mode: "card", primary: "#64748b", secondary: "#0f172a", radius: 18 },
+    { id: "sunset", label: "Sunset Luxe", labelAr: "غروب لوكس", mode: "prism", primary: "#f59e0b", secondary: "#ec4899", radius: 32 },
+    { id: "emerald", label: "Emerald Pro", labelAr: "زمرد برو", mode: "hex", primary: "#10b981", secondary: "#14b8a6", radius: 20 },
+    { id: "diamond", label: "Diamond Cut", labelAr: "دايموند كت", mode: "diamond", primary: "#22d3ee", secondary: "#60a5fa", radius: 0, clipPath: "polygon(50% 0%, 90% 15%, 100% 50%, 90% 85%, 50% 100%, 10% 85%, 0% 50%, 10% 15%)" },
+    { id: "minimal", label: "Minimal Mono", labelAr: "مينيمال", mode: "split", primary: "#e5e7eb", secondary: "#94a3b8", radius: 14 },
+  ];
+  const activeStopwatchSkin = stopwatchSkins.find((s) => s.id === stopwatchSkin) || stopwatchSkins[0];
+  const skinPrimary = stopwatchSkinPrimary || activeStopwatchSkin.primary;
+  const skinSecondary = stopwatchSkinSecondary || activeStopwatchSkin.secondary;
+  const skinChip = `linear-gradient(135deg, ${skinPrimary} 0%, ${skinSecondary} 100%)`;
+  const skinShellBg = `linear-gradient(145deg, ${hexToRgba(skinPrimary, 0.22)}, ${hexToRgba(skinSecondary, 0.14)})`;
+  const skinShellBorder = hexToRgba(skinPrimary, 0.48);
+  const skinShellShadow = `0 22px 56px ${hexToRgba(skinSecondary, 0.32)}`;
+  const skinOuterGlow = `radial-gradient(circle at 34% 24%, ${hexToRgba(skinPrimary, 0.32)} 0%, transparent 60%)`;
+  const skinOuterBorder = hexToRgba(skinPrimary, 0.42);
+  const stopwatchAnimating = viewMode === "stopwatch" && isRunning && stopwatchAnimated;
+
+  const applyRandomSkin = () => {
+    const randomSkin = stopwatchSkins[Math.floor(Math.random() * stopwatchSkins.length)];
+    if (!randomSkin) return;
+    setStopwatchSkin(randomSkin.id);
+    setStopwatchSkinPrimary("");
+    setStopwatchSkinSecondary("");
+  };
+
+  const ringMode = viewMode === "pomo" ? (activePomodoroSkin.mode || "ring") : (activeStopwatchSkin.mode || "ring");
+  const ringAccent = viewMode === "pomo" ? activePomodoroSkin.workColor : skinPrimary;
+  const ringAccent2 = viewMode === "pomo" ? activePomodoroSkin.breakColor : skinSecondary;
+  const pomodoroShellStyle = ringMode === "card"
+    ? {
+        inset: 26,
+        borderRadius: 34,
+        clipPath: "none",
+        background: `linear-gradient(145deg, ${hexToRgba(activePomodoroSkin.workColor, 0.18)}, ${hexToRgba(activePomodoroSkin.breakColor, 0.10)})`,
+        boxShadow: `0 26px 72px ${hexToRgba(activePomodoroSkin.workColor, 0.22)}, inset 0 1px 0 ${hexToRgba("#ffffff", 0.10)}`
+      }
+    : ringMode === "prism"
+      ? {
+          inset: 24,
+          borderRadius: 28,
+          clipPath: "polygon(14% 0%, 86% 0%, 100% 22%, 100% 78%, 86% 100%, 14% 100%, 0% 78%, 0% 22%)",
+          background: `linear-gradient(135deg, ${hexToRgba(activePomodoroSkin.workColor, 0.24)}, ${hexToRgba(activePomodoroSkin.breakColor, 0.12)})`,
+          boxShadow: `0 30px 64px ${hexToRgba(activePomodoroSkin.breakColor, 0.20)}, inset 0 0 42px ${hexToRgba(activePomodoroSkin.workColor, 0.18)}`
+        }
+      : ringMode === "hex"
+        ? {
+            inset: 22,
+            borderRadius: 0,
+            clipPath: "polygon(25% 4%, 75% 4%, 96% 50%, 75% 96%, 25% 96%, 4% 50%)",
+            background: `linear-gradient(145deg, ${hexToRgba(activePomodoroSkin.workColor, 0.20)}, ${hexToRgba(activePomodoroSkin.breakColor, 0.12)})`,
+            boxShadow: `0 24px 56px ${hexToRgba(activePomodoroSkin.workColor, 0.20)}, inset 0 0 38px ${hexToRgba(activePomodoroSkin.breakColor, 0.16)}`
+          }
+        : ringMode === "split"
+          ? {
+              inset: 22,
+              borderRadius: 34,
+              clipPath: "none",
+              background: `linear-gradient(90deg, ${hexToRgba(activePomodoroSkin.workColor, 0.18)} 0 50%, ${hexToRgba(activePomodoroSkin.breakColor, 0.18)} 50% 100%)`,
+              boxShadow: `0 24px 58px ${hexToRgba(activePomodoroSkin.breakColor, 0.18)}, inset 0 0 44px ${hexToRgba(activePomodoroSkin.workColor, 0.14)}`
+            }
+          : ringMode === "minimal"
+            ? {
+                inset: 30,
+                borderRadius: 28,
+                clipPath: "none",
+                background: `linear-gradient(180deg, ${hexToRgba("#ffffff", 0.04)}, ${hexToRgba(activePomodoroSkin.breakColor, 0.08)})`,
+                boxShadow: `0 18px 42px ${hexToRgba("#000000", 0.18)}, inset 0 0 0 1px ${hexToRgba("#ffffff", 0.06)}`
+              }
+            : {
+                inset: 14,
+                borderRadius: "50%",
+                clipPath: "none",
+                background: activePomodoroSkin.center,
+                boxShadow: `inset 0 0 70px ${hexToRgba(activePomodoroSkin.workColor, 0.18)}`
+              };
+  const stopwatchFrameStyle = activeStopwatchSkin.mode === "ring"
+    ? {
+        borderRadius: 40,
+        background: `linear-gradient(145deg, ${hexToRgba(skinPrimary, 0.22)}, ${hexToRgba(skinSecondary, 0.14)})`,
+        clipPath: "none",
+        boxShadow: skinShellShadow
+      }
+    : activeStopwatchSkin.mode === "prism"
+      ? {
+          borderRadius: 26,
+          background: `linear-gradient(135deg, ${hexToRgba(skinPrimary, 0.24)}, ${hexToRgba(skinSecondary, 0.12)})`,
+          clipPath: "polygon(12% 0%, 88% 0%, 100% 18%, 100% 82%, 88% 100%, 12% 100%, 0% 82%, 0% 18%)",
+          boxShadow: skinShellShadow,
+          transform: "skewY(-1.5deg)"
+        }
+      : activeStopwatchSkin.mode === "hex"
+        ? {
+            borderRadius: 0,
+            background: `linear-gradient(145deg, ${hexToRgba(skinPrimary, 0.20)}, ${hexToRgba(skinSecondary, 0.12)})`,
+            clipPath: "polygon(24% 5%, 76% 5%, 96% 50%, 76% 95%, 24% 95%, 4% 50%)",
+            boxShadow: skinShellShadow
+          }
+        : activeStopwatchSkin.mode === "diamond"
+          ? {
+              borderRadius: 0,
+              background: `linear-gradient(145deg, ${hexToRgba(skinPrimary, 0.20)}, ${hexToRgba(skinSecondary, 0.12)})`,
+              clipPath: activeStopwatchSkin.clipPath,
+              boxShadow: skinShellShadow
+            }
+          : activeStopwatchSkin.mode === "split"
+            ? {
+                borderRadius: 22,
+                background: `linear-gradient(90deg, ${hexToRgba(skinPrimary, 0.22)} 0 50%, ${hexToRgba(skinSecondary, 0.18)} 50% 100%)`,
+                clipPath: "none",
+                boxShadow: skinShellShadow
+              }
+            : {
+                borderRadius: activeStopwatchSkin.radius,
+                background: skinShellBg,
+                clipPath: activeStopwatchSkin.clipPath || "none",
+                boxShadow: skinShellShadow
+              };
+  const stopwatchInnerBorder = activeStopwatchSkin.mode === "split"
+    ? `linear-gradient(90deg, ${hexToRgba(skinPrimary, 0.65)}, ${hexToRgba(skinSecondary, 0.65)})`
+    : skinShellBorder;
+  const stopwatchProgressBar = `linear-gradient(90deg, ${skinPrimary} 0%, ${skinSecondary} 100%)`;
 
   // ─── Timer Edit ───
   const onTimerClick = () => {
@@ -139,8 +366,8 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
 
   // ═══ Shared Styles ═══
   const glass = { background:`${bg.surface}dd`, backdropFilter:"blur(16px)", WebkitBackdropFilter:"blur(16px)", border:`1px solid ${bg.border}55` };
-  const modalOverlay = { position:"fixed", inset:0, background:"rgba(0,0,0,0.55)", backdropFilter:"blur(4px)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center" };
-  const modalBox = { ...glass, borderRadius:16, width:420, maxHeight:"80vh", overflowY:"auto", padding:0, boxShadow:"0 24px 80px rgba(0,0,0,0.5)" };
+  const modalOverlay = { position:"fixed", inset:0, background:"rgba(0,0,0,0.55)", backdropFilter:"blur(4px)", zIndex:550, display:"flex", alignItems:"center", justifyContent:"center", padding:"20px 20px calc(112px + env(safe-area-inset-bottom, 0px))" };
+  const modalBox = { ...glass, borderRadius:16, width:420, maxHeight:"calc(100vh - 160px)", overflowY:"auto", padding:0, boxShadow:"0 24px 80px rgba(0,0,0,0.5)" };
 
   // ═══ Toggle Component ═══
   const Toggle = ({ on, set }) => (
@@ -171,6 +398,18 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
 
   return (
     <div ref={containerRef} style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":`minmax(0,${leftFlex}fr) 6px minmax(280px,0.85fr)`, gap:0, alignItems:"stretch", flex:1, minHeight:0 }}>
+      <style>{`
+        @keyframes swGlowPulse {
+          0% { transform: scale(1); filter: saturate(1); }
+          50% { transform: scale(1.022); filter: saturate(1.2); }
+          100% { transform: scale(1); filter: saturate(1); }
+        }
+        @keyframes swCoreFloat {
+          0% { transform: translateY(0px); }
+          50% { transform: translateY(-3px); }
+          100% { transform: translateY(0px); }
+        }
+      `}</style>
 
       {/* ═══════════ LEFT PANEL ═══════════ */}
       <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:16, display:"flex", flexDirection:"column", height:"100%", position:"relative" }}>
@@ -271,40 +510,84 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Timer Area ── */}
-        <div 
-          style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}
-          onMouseEnter={()=>setTimerHover(true)}
-          onMouseLeave={()=>setTimerHover(false)}
-        >
-          <div style={{ position:"relative", width:R*2, height:R*2 }}>
-            <svg width={R*2} height={R*2} style={{ transform:"rotate(-90deg)", filter:isRunning?`drop-shadow(0 0 12px ${accent}33)`:"none", transition:"filter .3s" }}>
-              <circle cx={R} cy={R} r={r} fill="none" stroke={bg.border+"44"} strokeWidth={sw} />
-              <circle cx={R} cy={R} r={r} fill="none" stroke={sessionMode==="work"?accent:"#22c55e"} strokeWidth={sw} strokeDasharray={C} strokeDashoffset={C*(1-progress)} strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.5s linear" }} />
-            </svg>
+        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+          <div
+            style={{ position:"relative", width:R*2, height:R*2 }}
+            onMouseEnter={() => setTimerHover(true)}
+            onMouseLeave={() => setTimerHover(false)}
+          >
+            {viewMode === "pomo" ? (
+              <>
+                {ringMode === "ring" ? (
+                  <svg width={R*2} height={R*2} style={{ transform:"rotate(-90deg)", filter:isRunning?`drop-shadow(0 0 14px ${activePomodoroSkin.glow})`:"none", transition:"filter .3s" }}>
+                    <circle cx={R} cy={R} r={r} fill="none" stroke={activePomodoroSkin.track} strokeWidth={sw} />
+                    <circle cx={R} cy={R} r={r} fill="none" stroke={sessionMode==="work" ? activePomodoroSkin.workColor : activePomodoroSkin.breakColor} strokeWidth={sw} strokeDasharray={C} strokeDashoffset={C*(1-progress)} strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.5s linear" }} />
+                  </svg>
+                ) : (
+                  <div
+                    style={{
+                      position:"absolute",
+                      ...pomodoroShellStyle,
+                      border:`1px solid ${activePomodoroSkin.track}`,
+                      backdropFilter:"blur(12px)",
+                      WebkitBackdropFilter:"blur(12px)",
+                      animation: isRunning ? "swGlowPulse 2.8s ease-in-out infinite" : "none"
+                    }}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <div style={{ position:"absolute", inset:14, borderRadius:activeStopwatchSkin.mode === "ring" ? "50%" : stopwatchFrameStyle.borderRadius, border:`1px solid ${skinOuterBorder}`, background:skinOuterGlow, boxShadow:`inset 0 0 70px ${skinShellBorder}`, animation: stopwatchAnimating ? "swGlowPulse 2.6s ease-in-out infinite" : "none", clipPath: activeStopwatchSkin.mode === "diamond" ? activeStopwatchSkin.clipPath : activeStopwatchSkin.mode === "hex" ? "polygon(24% 5%, 76% 5%, 96% 50%, 76% 95%, 24% 95%, 4% 50%)" : "none" }} />
+                <div style={{ position:"absolute", inset:0, borderRadius:activeStopwatchSkin.mode === "ring" ? "50%" : stopwatchFrameStyle.borderRadius, border:`1px solid ${bg.border}44`, boxShadow:`0 0 42px ${skinShellBorder}`, clipPath: activeStopwatchSkin.mode === "diamond" ? activeStopwatchSkin.clipPath : stopwatchFrameStyle.clipPath || "none", opacity: activeStopwatchSkin.mode === "minimal" ? 0.65 : 1 }} />
+              </>
+            )}
+            {viewMode === "pomo" && (
+              <div style={{ position:"absolute", inset: pomodoroShellStyle.inset || 14, borderRadius: ringMode === "ring" ? "50%" : pomodoroShellStyle.borderRadius, border:`1px solid ${activePomodoroSkin.track}`, background: ringMode === "split" ? activePomodoroSkin.center : activePomodoroSkin.center, pointerEvents:"none", clipPath: pomodoroShellStyle.clipPath || "none", boxShadow: `inset 0 0 0 1px ${hexToRgba("#ffffff", 0.05)}` }} />
+            )}
             <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", flexDirection:"column" }}>
               <div style={{ display:"flex", alignItems:"center", gap:20, position: "relative" }}>
                 {/* Adjust Buttons (Hover only) */}
-                <button 
-                  onClick={() => { if(viewMode==='pomo') setRemainingSecs(s => Math.max(adjustAmount, s - adjustAmount)); }}
-                  style={{ background:"transparent", border:"none", color:accent, fontSize:28, fontWeight:300, cursor:"pointer", padding:10, opacity:timerHover?0.8:0, transition:"all .3s", transform:timerHover?"none":"translateX(10px)", pointerEvents:timerHover?"auto":"none" }}
-                >
-                  -
-                </button>
+                {viewMode === "pomo" && (
+                  <button 
+                    onClick={() => { setRemainingSecs(s => Math.max(adjustAmount, s - adjustAmount)); }}
+                    style={{ background:"transparent", border:"none", color:activePomodoroSkin.workColor, fontSize:28, fontWeight:300, cursor:"pointer", padding:10, opacity:timerHover?0.9:0, transition:"all .2s", transform:timerHover?"none":"translateX(10px)", pointerEvents:timerHover?"auto":"none" }}
+                  >
+                    -
+                  </button>
+                )}
 
                 {editingTimer ? (
                   <input ref={editRef} type="text" value={editVal} onChange={e=>setEditVal(e.target.value)} onBlur={onTimerDone} onKeyDown={e=>{if(e.key==="Enter")onTimerDone();if(e.key==="Escape")setEditingTimer(false);}} style={{ fontSize:52, fontWeight:300, fontVariantNumeric:"tabular-nums", textAlign:"center", background:"transparent", border:`2px solid ${accent}`, borderRadius:12, color:bg.text, width:160, outline:"none", letterSpacing:2 }} />
                 ) : (
-                  <div onClick={onTimerClick} title={isAr?"اضغط لتعديل":"Click to edit"} style={{ fontSize:64, fontWeight:300, fontVariantNumeric:"tabular-nums", letterSpacing:2, cursor:isRunning?"default":"pointer", userSelect:"none", lineHeight:1 }}>
-                    {viewMode === "pomo" ? fmt(remainingSecs) : fmt(stopwatchSecs)}
-                  </div>
+                  viewMode === "pomo" ? (
+                    <div onClick={onTimerClick} title={isAr?"اضغط لتعديل":"Click to edit"} style={{ fontSize:64, fontWeight:300, fontVariantNumeric:"tabular-nums", letterSpacing:2, cursor:isRunning?"default":"pointer", userSelect:"none", lineHeight:1 }}>
+                      {fmt(remainingSecs)}
+                    </div>
+                  ) : (
+                    <div style={{ minWidth:isMobile?240:320, padding:isMobile?"18px 18px":"24px 30px", borderRadius:stopwatchFrameStyle.borderRadius, border:`1px solid ${stopwatchInnerBorder}`, background:stopwatchFrameStyle.background, boxShadow:stopwatchFrameStyle.boxShadow, textAlign:"center", backdropFilter:"blur(8px)", WebkitBackdropFilter:"blur(8px)", clipPath: stopwatchFrameStyle.clipPath || "none", animation: stopwatchAnimating ? "swCoreFloat 2.1s ease-in-out infinite" : "none", transform: stopwatchFrameStyle.transform || "none" }}>
+                      <div style={{ fontSize:11, letterSpacing:2, textTransform:"uppercase", color:bg.muted, fontWeight:800, marginBottom:6 }}>{isAr ? "ستوب واتش" : "Stopwatch"}</div>
+                      <div style={{ fontSize:isMobile?58:78, fontWeight:300, fontVariantNumeric:"tabular-nums", letterSpacing:2, color:bg.text, lineHeight:1 }}>
+                        {fmt(stopwatchSecs)}
+                      </div>
+                      <div style={{ marginTop:10, height:4, width:"100%", borderRadius:999, background:`${hexToRgba("#ffffff", 0.07)}`, overflow:"hidden" }}>
+                        <div style={{ width:`${Math.max(8, Math.min(100, Math.round((stopwatchSecs % 60) / 60 * 100)))}%`, height:"100%", borderRadius:999, background:stopwatchProgressBar, boxShadow:`0 0 14px ${hexToRgba(skinPrimary, 0.32)}` }} />
+                      </div>
+                      <div style={{ marginTop:8, fontSize:12, color:bg.muted, fontWeight:700 }}>
+                        {isRunning ? (isAr ? "جارٍ التشغيل" : "Running") : (stopwatchSecs > 0 ? (isAr ? "موقوف" : "Paused") : (isAr ? "جاهز" : "Ready"))}
+                      </div>
+                    </div>
+                  )
                 )}
 
-                <button 
-                  onClick={() => { if(viewMode==='pomo') setRemainingSecs(s => s + adjustAmount); }}
-                  style={{ background:"transparent", border:"none", color:accent, fontSize:28, fontWeight:300, cursor:"pointer", padding:10, opacity:timerHover?0.8:0, transition:"all .3s", transform:timerHover?"none":"translateX(-10px)", pointerEvents:timerHover?"auto":"none" }}
-                >
-                  +
-                </button>
+                {viewMode === "pomo" && (
+                  <button 
+                    onClick={() => { setRemainingSecs(s => s + adjustAmount); }}
+                    style={{ background:"transparent", border:"none", color:activePomodoroSkin.workColor, fontSize:28, fontWeight:300, cursor:"pointer", padding:10, opacity:timerHover?0.9:0, transition:"all .2s", transform:timerHover?"none":"translateX(-10px)", pointerEvents:timerHover?"auto":"none" }}
+                  >
+                    +
+                  </button>
+                )}
               </div>
 
               {/* Time Range (Hover only) */}
@@ -348,13 +631,16 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                   onClick={() => { setIsRunning(true); stopAlert(); }} 
                   style={{ minWidth:200, background:accent, border:"none", borderRadius:999, color:"#fff", padding:"12px 32px", fontSize:15, fontWeight:800, cursor:"pointer", transition:"all .2s", boxShadow: `0 4px 12px ${accent}44` }}
                 >
-                  {isAr ? "استمرار" : "Continue"}
+                  {isAr ? "استمرار" : (viewMode === "stopwatch" ? "Resume Stopwatch" : "Continue")}
                 </button>
                 <button 
-                  onClick={() => { setIsRunning(false); setRemainingSecs(currentTargetSecs); setStopwatchSecs(0); stopAlert(); }} 
+                  onClick={() => {
+                    finalizeCurrentSession({ reset: true });
+                    stopAlert();
+                  }} 
                   style={{ minWidth:200, background:"transparent", border:`1px solid ${bg.border}`, borderRadius:999, color:bg.muted, padding:"12px 32px", fontSize:14, fontWeight:700, cursor:"pointer", transition:"all .2s" }}
                 >
-                  {isAr ? "إنهاء الجلسة" : "End Session"}
+                  {isAr ? "حفظ وإنهاء الجلسة" : "Save & End Session"}
                 </button>
              </div>
           ) : (
@@ -362,7 +648,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
               onClick={() => { setIsRunning(true); stopAlert(); }} 
               style={{ minWidth:200, background:accent, border:"none", borderRadius:999, color:"#fff", padding:"12px 32px", fontSize:16, fontWeight:900, cursor:"pointer", transition:"all .2s", boxShadow: `0 6px 20px ${accent}44` }}
             >
-              {isAr ? "ابدأ التركيز" : "Start Focus"}
+              {isAr ? (viewMode === "stopwatch" ? "ابدأ ستوب واتش" : "ابدأ التركيز") : (viewMode === "stopwatch" ? "Start Stopwatch" : "Start Focus")}
             </button>
           )}
         </div>
@@ -405,34 +691,97 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, gap: 16 }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
             <div style={{ fontSize:15, fontWeight:900, letterSpacing: "-0.2px" }}>{isAr?"سجل الجلسات":"Session Records"}</div>
-            <button onClick={()=>setRecords([])} style={{ background:"transparent", border:`1px solid ${bg.border}44`, borderRadius:10, color:bg.muted, padding:"6px 14px", fontSize:11, fontWeight:800, cursor:"pointer", transition: "all 0.2s" }} onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent; }} onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border + "44"; e.currentTarget.style.color = bg.muted; }}>
+            <button onClick={()=>{setRecords([]);setNoteDrafts({});}} style={{ background:"transparent", border:`1px solid ${bg.border}44`, borderRadius:10, color:bg.muted, padding:"6px 14px", fontSize:11, fontWeight:800, cursor:"pointer", transition: "all 0.2s" }} onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent; }} onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border + "44"; e.currentTarget.style.color = bg.muted; }}>
               {isAr?"مسح الكل":"Clear All"}
             </button>
           </div>
+
+          <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+            {[{k:"all",l:isAr?"الكل":"All"},{k:"today",l:isAr?"اليوم":"Today"},{k:"selected",l:isAr?"تاريخ محدد":"By Date"}].map((f) => (
+              <button
+                key={f.k}
+                onClick={() => setRecordsFilter(f.k)}
+                style={{
+                  border: `1px solid ${recordsFilter === f.k ? accent : `${bg.border}55`}`,
+                  background: recordsFilter === f.k ? `${accent}22` : "transparent",
+                  color: recordsFilter === f.k ? accent : bg.muted,
+                  borderRadius: 999,
+                  padding: "5px 11px",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  cursor: "pointer"
+                }}
+              >
+                {f.l}
+              </button>
+            ))}
+            {recordsFilter === "selected" && (
+              <input
+                type="date"
+                value={recordsDate}
+                onChange={(e) => setRecordsDate(e.target.value)}
+                style={{ background:bg.surface, border:`1px solid ${bg.border}`, borderRadius:10, color:bg.text, padding:"4px 8px", fontSize:12 }}
+              />
+            )}
+          </div>
           
           <div className="stats-scroll-smooth" style={{ display:"flex", flexDirection:"column", gap:10, overflowY:"auto", paddingRight:6 }}>
-            {records.map(rec => (
+            {filteredRecords.map(rec => (
               <div key={rec.id} style={{ display:"flex", alignItems:"center", gap:14, background:"rgba(255,255,255,0.02)", border:`1px solid ${bg.border}15`, borderRadius:18, padding:"14px", transition: "all 0.2s" }} onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"} onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.02)"}>
                 <div style={{ width:40, height:40, borderRadius:14, background:accent + "11", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, border: `1px solid ${accent}25` }}>
                    <LucideIcon name="check-circle-2" size={18} color={accent} />
                 </div>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontSize:14, fontWeight:800, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", color: bg.text }}>{rec.label}</div>
-                  <div style={{ fontSize:11, color:bg.muted, fontWeight:600, marginTop: 2 }}>{new Date(rec.startedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</div>
+                  <div style={{ fontSize:11, color:bg.muted, fontWeight:600, marginTop: 2 }}>
+                    {new Date(rec.startedAt).toLocaleDateString([], { year:"numeric", month:"short", day:"numeric" })} • {new Date(rec.startedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+                  </div>
+                  <div style={{ marginTop: 8, display:"flex", gap:6, alignItems:"center" }}>
+                    <input
+                      type="text"
+                      placeholder={isAr ? "أضف ملاحظة للجلسة" : "Add session note"}
+                      value={noteDrafts[rec.id] ?? rec.note ?? ""}
+                      onChange={(e) => setNoteDrafts((prev) => ({ ...prev, [rec.id]: e.target.value }))}
+                      style={{ flex:1, minWidth:0, background:bg.surface, border:`1px solid ${bg.border}`, borderRadius:9, color:bg.text, padding:"6px 8px", fontSize:11 }}
+                    />
+                    <button
+                      onClick={() => {
+                        const nextNote = noteDrafts[rec.id] ?? rec.note ?? "";
+                        updateRecordNote?.(rec.id, nextNote);
+                      }}
+                      style={{ border:`1px solid ${accent}77`, background:`${accent}22`, color:accent, borderRadius:9, padding:"6px 10px", fontSize:10, fontWeight:800, cursor:"pointer" }}
+                    >
+                      {isAr ? "حفظ" : "Save"}
+                    </button>
+                  </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                  <button
+                    onClick={() => {
+                      setRecords((prev) => (Array.isArray(prev) ? prev.filter((item) => item.id !== rec.id) : prev));
+                      setNoteDrafts((prev) => {
+                        const next = { ...prev };
+                        delete next[rec.id];
+                        return next;
+                      });
+                    }}
+                    title={isAr ? "مسح الجلسة" : "Delete session"}
+                    style={{ background:"transparent", border:`1px solid ${bg.border}66`, color:bg.muted, borderRadius:8, width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer" }}
+                  >
+                    <LucideIcon name="trash-2" size={12} />
+                  </button>
                   <div style={{ fontSize:14, color:accent, fontWeight:900 }}>{fmtF(rec.durationSec)}</div>
-                  <div style={{ fontSize:9, color:bg.muted, fontWeight:700, textTransform: "uppercase" }}>{isAr ? "دقيقة" : "mins"}</div>
+                  <div style={{ fontSize:9, color:bg.muted, fontWeight:700, textTransform: "uppercase" }}>{rec.mode === "stopwatch" ? "STOPWATCH" : (isAr ? "بومودورو" : "POMO")}</div>
                 </div>
               </div>
             ))}
-            {!records.length && (
+            {!filteredRecords.length && (
               <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:60, color:bg.muted, opacity: 0.6 }}>
                   <div style={{ width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.02)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
                   <LucideIcon name="coffee" size={40} strokeWidth={1} />
                 </div>
-                <div style={{ fontSize:15, fontWeight:800, color: bg.text }}>{isAr?"لا توجد سجلات بعد":"No records yet"}</div>
-                <div style={{ fontSize:12, marginTop:6, fontWeight:500, textAlign: "center" }}>{isAr?"أكمل 5 دقائق لحفظ الجلسة":"Focus for 5+ mins to save"}</div>
+                <div style={{ fontSize:15, fontWeight:800, color: bg.text }}>{isAr?"لا توجد سجلات لهذا الفلتر":"No records for this filter"}</div>
+                <div style={{ fontSize:12, marginTop:6, fontWeight:500, textAlign: "center" }}>{isAr?"غيّر التاريخ أو ابدأ جلسة جديدة":"Try another date or start a new session"}</div>
               </div>
             )}
           </div>
@@ -476,6 +825,34 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
+              <SettingsSection title={isAr ? "تصاميم تايمر البومودورو" : "Pomodoro Premium Skins"} />
+              <div style={{ margin: "0 12px", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+                {pomodoroSkins.map((skin) => {
+                  const active = activePomodoroSkin.id === skin.id;
+                  return (
+                    <button
+                      key={skin.id}
+                      onClick={() => setPomodoroSkin(skin.id)}
+                      style={{
+                        border:`1px solid ${active ? skin.workColor : `${bg.border}55`}`,
+                        background: active ? `${skin.workColor}18` : `${bg.surface}99`,
+                        color:bg.text,
+                        borderRadius:14,
+                        padding:"10px 11px",
+                        cursor:"pointer",
+                        textAlign:"left",
+                        display:"flex",
+                        flexDirection:"column",
+                        gap:7
+                      }}
+                    >
+                      <div style={{ height:26, borderRadius:8, background:`linear-gradient(135deg, ${skin.workColor} 0%, ${skin.breakColor} 100%)`, border:`1px solid ${bg.border}44` }} />
+                      <div style={{ fontSize:11, fontWeight:800, color: active ? skin.workColor : bg.text }}>{isAr ? skin.labelAr : skin.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Section: Interaction & Hover */}
               <SettingsSection title={isAr ? "التفاعل والتعديل" : "Interaction & Adjustments"} />
               <div style={{ background: bg.surface + "55", borderRadius: 18, margin: "0 12px", border: `1px solid ${bg.border}15` }}>
@@ -496,6 +873,64 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
+              <SettingsSection title={isAr ? "ستايل الستوب واتش" : "Stopwatch Premium Skins"} />
+              <div style={{ background: bg.surface + "55", borderRadius: 18, margin: "0 12px", border: `1px solid ${bg.border}15`, padding: "8px 0" }}>
+                <SettingsRow label={isAr ? "تغيير عشوائي للشكل" : "Random Skin"}>
+                  <button
+                    onClick={applyRandomSkin}
+                    style={{ border:`1px solid ${accent}88`, background:`${accent}22`, color:accent, borderRadius:10, padding:"7px 12px", fontSize:11, fontWeight:800, cursor:"pointer" }}
+                  >
+                    {isAr ? "Random" : "Random"}
+                  </button>
+                </SettingsRow>
+                <SettingsRow label={isAr ? "الحركة أثناء التشغيل" : "Animated while running"}>
+                  <Toggle on={stopwatchAnimated} set={setStopwatchAnimated} />
+                </SettingsRow>
+                <SettingsRow label={isAr ? "اللون الأساسي" : "Primary color"}>
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <input type="color" value={skinPrimary} onChange={(e) => setStopwatchSkinPrimary(e.target.value)} style={{ width:34, height:28, border:"none", background:"transparent", cursor:"pointer" }} />
+                    <button onClick={() => setStopwatchSkinPrimary("")} style={{ border:`1px solid ${bg.border}`, background:"transparent", color:bg.muted, borderRadius:8, padding:"5px 9px", fontSize:10, fontWeight:700, cursor:"pointer" }}>{isAr ? "افتراضي" : "Default"}</button>
+                  </div>
+                </SettingsRow>
+                <SettingsRow label={isAr ? "اللون الثانوي" : "Secondary color"} noBorder>
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <input type="color" value={skinSecondary} onChange={(e) => setStopwatchSkinSecondary(e.target.value)} style={{ width:34, height:28, border:"none", background:"transparent", cursor:"pointer" }} />
+                    <button onClick={() => setStopwatchSkinSecondary("")} style={{ border:`1px solid ${bg.border}`, background:"transparent", color:bg.muted, borderRadius:8, padding:"5px 9px", fontSize:10, fontWeight:700, cursor:"pointer" }}>{isAr ? "افتراضي" : "Default"}</button>
+                  </div>
+                </SettingsRow>
+              </div>
+
+              <div style={{ margin: "10px 12px 0", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+                {stopwatchSkins.map((skin) => {
+                  const active = (activeStopwatchSkin.id === skin.id);
+                  return (
+                    <button
+                      key={skin.id}
+                      onClick={() => {
+                        setStopwatchSkin(skin.id);
+                        setStopwatchSkinPrimary("");
+                        setStopwatchSkinSecondary("");
+                      }}
+                      style={{
+                        border:`1px solid ${active ? accent : `${bg.border}55`}`,
+                        background: active ? `${accent}16` : `${bg.surface}99`,
+                        color:bg.text,
+                        borderRadius:14,
+                        padding:"10px 11px",
+                        cursor:"pointer",
+                        textAlign:"left",
+                        display:"flex",
+                        flexDirection:"column",
+                        gap:7
+                      }}
+                    >
+                      <div style={{ height:26, borderRadius:8, background:`linear-gradient(135deg, ${skin.primary} 0%, ${skin.secondary} 100%)`, border:`1px solid ${bg.border}44` }} />
+                      <div style={{ fontSize:11, fontWeight:800, color: active ? accent : bg.text }}>{isAr ? skin.labelAr : skin.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Section: Professional Sounds */}
               <SettingsSection title={isAr ? "الأصوات والتنبيهات" : "Notification Sounds"} />
               <div style={{ background: bg.surface + "55", borderRadius: 18, margin: "0 12px", border: `1px solid ${bg.border}15`, padding: "4px 0" }}>
@@ -510,11 +945,12 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
-              <div style={{ margin: "12px 12px 0", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, maxHeight: 180, overflowY: "auto", paddingRight: 4 }}>
+              <div style={{ margin: "12px 12px 0", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, maxHeight: 240, overflowY: "auto", paddingRight: 4 }}>
                 {DEFAULT_SOUNDS.map(s => {
                   const isActive = pomoSoundId === s.id;
                   return (
-                    <div key={s.id} onClick={() => { setPomoSoundId(s.id); playTone(s.id); }} style={{ padding: "12px", background: isActive ? accent + "15" : bg.surface + "77", borderRadius: 16, border: `1px solid ${isActive ? accent : bg.border + "33"}`, cursor: "pointer", position: "relative", transition: "all .2s" }}>
+                    <div key={s.id} onClick={() => { setPomoSoundId(s.id); playTone(s.id); }} style={{ padding: "12px", background: isActive ? accent + "15" : bg.surface + "77", borderRadius: 16, border: `1px solid ${isActive ? accent : bg.border + "33"}`, cursor: "pointer", position: "relative", transition: "all .2s", minHeight: 62 }}>
+                      <div style={{ fontSize: 9, color: isActive ? accent : bg.muted, fontWeight: 900, letterSpacing: 1.2, marginBottom: 4 }}>PRO SOUND</div>
                       <div style={{ fontSize: 11, fontWeight: 800, color: isActive ? accent : bg.text }}>{isAr ? s.labelAr : s.label}</div>
                       <div style={{ position: "absolute", right: 10, bottom: 10, opacity: isActive ? 1 : 0.4 }}>
                         <LucideIcon name={isActive ? "check-circle-2" : "play"} size={14} color={isActive ? accent : bg.muted} />

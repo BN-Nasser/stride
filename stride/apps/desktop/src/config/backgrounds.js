@@ -59,7 +59,17 @@ export const DEFAULT_SOUNDS = [
   { id: "harmony", label: "Zen Harmony", labelAr: "تناغم هادئ", src: "https://actions.google.com/sounds/v1/alarms/beep_short.ogg" },
   { id: "digital", label: "Digital Echo", labelAr: "صدى رقمي", src: "https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg" },
   { id: "gong", label: "Executive Gong", labelAr: "ناقوس تنفيذي", src: "https://actions.google.com/sounds/v1/alarms/bugle_tune.ogg" },
-  { id: "piano", label: "Piano Note", labelAr: "نوتة بيانو", src: "https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" }
+  { id: "piano", label: "Piano Note", labelAr: "نوتة بيانو", src: "https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" },
+  { id: "clean_bell", label: "Clean Bell", labelAr: "جرس نقي", src: "https://actions.google.com/sounds/v1/alarms/medium_bell_ringing_near.ogg" },
+  { id: "tech_ping", label: "Tech Ping", labelAr: "تنبيه تقني", src: "https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" },
+  { id: "studio_pop", label: "Studio Pop", labelAr: "بوب ستوديو", src: "https://actions.google.com/sounds/v1/cartoon/pop.ogg" },
+  { id: "glass_drop", label: "Glass Drop", labelAr: "سقوط زجاجي", src: "https://actions.google.com/sounds/v1/cartoon/glass_ping.ogg" },
+  { id: "soft_marimba", label: "Soft Marimba", labelAr: "ماريمبا ناعمة", src: "https://actions.google.com/sounds/v1/cartoon/marimba_ascending.ogg" },
+  { id: "precision_click", label: "Precision Click", labelAr: "نقرة دقيقة", src: "https://actions.google.com/sounds/v1/foley/click_wood_plastic.ogg" },
+  { id: "deep_notify", label: "Deep Notify", labelAr: "تنبيه عميق", src: "https://actions.google.com/sounds/v1/alarms/analog_watch_alarm_long.ogg" },
+  { id: "uplift", label: "Uplift Rise", labelAr: "صعود محفز", src: "https://actions.google.com/sounds/v1/cartoon/concussive_drum_hit.ogg" },
+  { id: "bright_tone", label: "Bright Tone", labelAr: "نغمة ساطعة", src: "https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" },
+  { id: "night_signal", label: "Night Signal", labelAr: "إشارة ليلية", src: "https://actions.google.com/sounds/v1/alarms/dinner_bell_triangle.ogg" }
 ];
 
 export const SOUND_ASSET_MAP = Object.fromEntries(DEFAULT_SOUNDS.map(s => [s.id, s.src]));

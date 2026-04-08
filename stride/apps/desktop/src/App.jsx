@@ -14,7 +14,6 @@ import { IconPicker } from "./components/IconPicker";
 import { useAppContext } from "./hooks/useAppContext";
 import { useHabitNotifications } from "./hooks/useHabitNotifications";
 import { AppFolderTree, AppTaskCtxMenu, AppSelectionPanel, AppCourseCard, AppMovePickerOrchestrator } from "./components/AppUIParts";
-import { FloatingActionButton } from "./components/FloatingActionButton";
 import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
 
@@ -298,7 +297,7 @@ export default function App() {
       <AppHeader
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setMobileDrawerOpen={ctx.setMobileDrawerOpen} settings={settings}
         tasksToday={tasksToday} ovPct={ovPct} t={t} cloudSync={cloudSync} syncIcon={syncIcon} isDemoMode={isDemoMode}
-        logout={logout} appIconBtnBase={appIconBtnBase} accent={accent} setSettings={setSettings}
+        logout={logout} appIconBtnBase={appIconBtnBase} accent={accent} setSettings={setSettings} tab={tab}
       />
 
       <MainContent {...mainContentProps} />
@@ -371,22 +370,6 @@ export default function App() {
           to { transform: translateX(-50%) translateY(0); opacity: 1; }
         }
       `}</style>
-
-    {(tab === "tasks" || tab === "folder") && (() => {
-        const isCoursesPage = currentFolderPage?.pageType === "courses" || currentFolderPage?.id === "courses_v21" || currentFolderPage?.name?.toLowerCase()?.includes("course") || currentFolderPage?.name?.includes("كورس") || currentFolderPage?.name?.includes("كورسات");
-        const computedPageType = isCoursesPage ? "courses" : (currentFolderPage?.pageType || tab);
-
-        return (
-          <FloatingActionButton
-            cs={cs} accent={accent} isRTL={isRTL} settings={settings}
-            sidebarTaskTitle={sidebarTaskTitle} setSidebarTaskTitle={setSidebarTaskTitle}
-            addSidebarTask={addSidebarTask} activeFolderPageId={currentFolderPage?.id || activeFolderPageId}
-            activePageType={computedPageType}
-            newCourseInlineName={newCourseInlineName} setNewCourseInlineName={setNewCourseInlineName}
-            addInlineCourse={(pageId) => addInlineCourse(pageId, tab === "tasks" ? null : undefined)} isMobile={isMobile}
-          />
-        );
-      })()}
 
       {iconTarget && (
         <IconPicker

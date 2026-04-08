@@ -6,7 +6,7 @@ export const FloatingActionButton = React.memo(({
   sidebarTaskTitle, setSidebarTaskTitle,
   addSidebarTask, activeFolderPageId, activePageType,
   newCourseInlineName, setNewCourseInlineName,
-  addInlineCourse, isMobile
+  addInlineCourse, isMobile, placement = "fixed"
 }) => {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState(null); // null | 'task' | 'course'
@@ -51,18 +51,21 @@ export const FloatingActionButton = React.memo(({
 
   const fabSize = isMobile ? 56 : 52;
   const bottomOffset = isMobile ? 80 : 28;
+  const isInline = placement === "inline";
 
   return (
     <div ref={containerRef} style={{
-      position: "fixed",
-      bottom: bottomOffset,
-      right: isRTL ? "auto" : 24,
-      left: isRTL ? 24 : "auto",
+      position: isInline ? "relative" : "fixed",
+      bottom: isInline ? "auto" : bottomOffset,
+      right: isInline ? "auto" : (isRTL ? "auto" : 24),
+      left: isInline ? "auto" : (isRTL ? 24 : "auto"),
       zIndex: 9990,
       display: "flex",
       flexDirection: "column",
       alignItems: isRTL ? "flex-start" : "flex-end",
       gap: 8,
+      width: isInline ? "100%" : "auto",
+      marginTop: isInline ? 18 : 0,
     }}>
 
       {/* Popup menu / input */}

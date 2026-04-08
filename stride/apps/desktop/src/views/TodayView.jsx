@@ -1,8 +1,14 @@
-import React from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { countSubDeep, findNextUndoneDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { MoreIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
 import { DailyFocusOrbit } from "../components/DailyFocusOrbit";
+import { useStorage } from "../hooks/useStorage";
+import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
+
+const LazyQuoteSettingsPanel = lazy(() =>
+  import("../components/common/QuoteSettingsPanel").then((module) => ({ default: module.QuoteSettingsPanel }))
+);
 
 export function TodayView({
   gentleTaskNotice, setGentleTaskNotice,
@@ -39,6 +45,482 @@ export function TodayView({
   };
   const isAr = settings.lang === "ar";
 
+  const [quotesLibrary, setQuotesLibrary] = useStorage("mlpv4_quotes_library", DEFAULT_QUOTES_LIBRARY);
+  const [quotePrefs, setQuotePrefs] = useStorage("mlpv4_quotes_prefs", {
+    enabled: true,
+    mode: "mixed", // mixed | en | ar | islamic | quran
+    categories: { motivational: true, islamic: true, quran: true },
+    animationsEnabled: true,
+    maxShowsPerQuote: 5,
+    cooldownDays: 7,
+    autoFetch: true,
+    autoFetchEveryDays: 3,
+    rotateEveryMinutes: 180,
+    fontFamily: "ui",
+    fontSize: 14,
+    animationStyle: "aurora",
+    animationSpeed: 1,
+    animationOpacity: 1,
+  });
+  const [quoteState, setQuoteState] = useStorage("mlpv4_quotes_state", {
+    todayKey: "",
+    currentId: "",
+    blockedIds: [],
+    showCounts: {},
+    lastShownAt: {},
+    lastFetchAt: "",
+  });
+  const [quotePanelOpen, setQuotePanelOpen] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [manualQuoteDraft, setManualQuoteDraft] = useState({
+    text: "",
+    author: "",
+    lang: isAr ? "ar" : "en",
+    category: "motivational",
+  });
+
+  const quoteMap = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(quotesLibrary) ? quotesLibrary : []).forEach((q) => {
+      if (q?.id) map.set(q.id, q);
+    });
+    return map;
+  }, [quotesLibrary]);
+
+  const safeQuotesLibrary = useMemo(() => {
+    const local = Array.isArray(quotesLibrary) ? quotesLibrary : [];
+    const missingDefaults = DEFAULT_QUOTES_LIBRARY.filter((q) => !local.some((x) => x.id === q.id));
+    return [...local, ...missingDefaults];
+  }, [quotesLibrary]);
+
+  useEffect(() => {
+    if (!Array.isArray(quotesLibrary)) {
+      setQuotesLibrary(DEFAULT_QUOTES_LIBRARY);
+      return;
+    }
+    if (safeQuotesLibrary.length !== quotesLibrary.length) {
+      setQuotesLibrary(safeQuotesLibrary);
+    }
+  }, [quotesLibrary, safeQuotesLibrary, setQuotesLibrary]);
+
+  const daysDiff = (fromKey, toKey) => {
+    if (!fromKey || !toKey) return 999;
+    const a = new Date(`${fromKey}T00:00:00`);
+    const b = new Date(`${toKey}T00:00:00`);
+    const diff = Math.floor((b.getTime() - a.getTime()) / 86400000);
+    return Number.isFinite(diff) ? diff : 999;
+  };
+
+  const matchQuoteMode = (q) => {
+    if (!q) return false;
+    if (!quotePrefs?.categories?.[q.category]) return false;
+    const mode = quotePrefs?.mode || "mixed";
+    if (mode === "mixed") return true;
+    if (mode === "en") return q.lang === "en" && q.category === "motivational";
+    if (mode === "ar") return q.lang === "ar" && q.category === "motivational";
+    if (mode === "islamic") return q.category === "islamic";
+    if (mode === "quran") return q.category === "quran";
+    return true;
+  };
+
+  const getEligibleQuotes = (state, force = false) => {
+    const blocked = new Set((state?.blockedIds || []).map(String));
+    const maxShows = Math.max(1, Number(quotePrefs?.maxShowsPerQuote) || 5);
+    const cooldown = Math.max(0, Number(quotePrefs?.cooldownDays) || 0);
+
+    const pool = safeQuotesLibrary.filter((q) => matchQuoteMode(q) && !blocked.has(String(q.id)));
+    const relaxed = pool.filter((q) => (state?.showCounts?.[q.id] || 0) < maxShows);
+    const strict = relaxed.filter((q) => force || daysDiff(state?.lastShownAt?.[q.id], todayFocusDate) >= cooldown);
+
+    if (strict.length) return strict;
+    if (relaxed.length) return relaxed;
+    if (pool.length) return pool;
+    return safeQuotesLibrary.filter((q) => matchQuoteMode(q));
+  };
+
+  const pickDailyQuote = (force = false) => {
+    if (!quotePrefs?.enabled) return;
+    setQuoteState((prev) => {
+      const state = prev || {};
+      const current = quoteMap.get(state.currentId) || safeQuotesLibrary.find((q) => String(q.id) === String(state.currentId));
+      const currentBlocked = new Set((state?.blockedIds || []).map(String)).has(String(state.currentId || ""));
+      const currentValid = !!current && matchQuoteMode(current) && !currentBlocked;
+      if (!force && state.todayKey === todayFocusDate && currentValid) return state;
+
+      const candidates = getEligibleQuotes(state, force);
+      if (!candidates.length) return state;
+
+      const currentId = String(state.currentId || "");
+      const finalCandidates = candidates.length > 1
+        ? candidates.filter((q) => String(q.id) !== currentId)
+        : candidates;
+      const chosen = finalCandidates[Math.floor(Math.random() * finalCandidates.length)] || finalCandidates[0];
+      if (!chosen?.id) return state;
+
+      const nextShowCounts = { ...(state.showCounts || {}) };
+      const nextLastShown = { ...(state.lastShownAt || {}) };
+      nextShowCounts[chosen.id] = (nextShowCounts[chosen.id] || 0) + 1;
+      nextLastShown[chosen.id] = todayFocusDate;
+
+      return {
+        ...state,
+        todayKey: todayFocusDate,
+        currentId: chosen.id,
+        showCounts: nextShowCounts,
+        lastShownAt: nextLastShown,
+      };
+    });
+  };
+
+  useEffect(() => {
+    pickDailyQuote(false);
+  }, [todayFocusDate, quotePrefs?.enabled, quotePrefs?.mode, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, safeQuotesLibrary.length]);
+
+  useEffect(() => {
+    if (!quotePrefs?.enabled) return;
+    const minutes = Math.max(1, Number(quotePrefs?.rotateEveryMinutes) || 0);
+    if (!minutes) return;
+    const timer = setInterval(() => {
+      pickDailyQuote(true);
+    }, minutes * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [quotePrefs?.enabled, quotePrefs?.rotateEveryMinutes, quotePrefs?.mode, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, safeQuotesLibrary.length]);
+
+  const mergeQuotes = (incoming) => {
+    if (!Array.isArray(incoming) || !incoming.length) return 0;
+    const normalize = (x) => String(x || "").trim().replace(/\s+/g, " ").toLowerCase();
+    setQuotesLibrary((prev) => {
+      const base = Array.isArray(prev) ? [...prev] : [...DEFAULT_QUOTES_LIBRARY];
+      const known = new Set(base.map((q) => normalize(q.text)));
+      let added = 0;
+      incoming.forEach((q, idx) => {
+        const text = String(q?.text || "").trim();
+        if (!text) return;
+        const key = normalize(text);
+        if (known.has(key)) return;
+        known.add(key);
+        added += 1;
+        base.push({
+          id: q.id || `ext_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          text,
+          author: String(q?.author || "Unknown"),
+          lang: q?.lang || "en",
+          category: q?.category || "motivational",
+        });
+      });
+      return base;
+    });
+    return incoming.length;
+  };
+
+  const fetchExternalQuotes = async () => {
+    const out = [];
+
+    try {
+      const r1 = await fetch("https://dummyjson.com/quotes?limit=60");
+      if (r1.ok) {
+        const j = await r1.json();
+        const arr = Array.isArray(j?.quotes) ? j.quotes : [];
+        arr.forEach((q) => out.push({
+          id: `dq_${q.id}`,
+          text: q.quote,
+          author: q.author || "Unknown",
+          lang: "en",
+          category: "motivational",
+        }));
+      }
+    } catch {}
+
+    try {
+      const r2 = await fetch("https://api.quotable.io/quotes?limit=30");
+      if (r2.ok) {
+        const j = await r2.json();
+        const arr = Array.isArray(j?.results) ? j.results : [];
+        arr.forEach((q, idx) => out.push({
+          id: `qt_${q._id || idx}`,
+          text: q.content,
+          author: q.author || "Unknown",
+          lang: "en",
+          category: "motivational",
+        }));
+      }
+    } catch {}
+
+    mergeQuotes(out);
+    setQuoteState((prev) => ({ ...(prev || {}), lastFetchAt: todayFocusDate }));
+    return out.length;
+  };
+
+  useEffect(() => {
+    if (!quotePrefs?.autoFetch) return;
+    const every = Math.max(1, Number(quotePrefs?.autoFetchEveryDays) || 3);
+    if (daysDiff(quoteState?.lastFetchAt, todayFocusDate) < every) return;
+    let dead = false;
+    (async () => {
+      if (dead) return;
+      setQuoteLoading(true);
+      try { await fetchExternalQuotes(); } finally { if (!dead) setQuoteLoading(false); }
+    })();
+    return () => { dead = true; };
+  }, [quotePrefs?.autoFetch, quotePrefs?.autoFetchEveryDays, quoteState?.lastFetchAt, todayFocusDate]);
+
+  const activeQuote = useMemo(() => {
+    const blocked = new Set((quoteState?.blockedIds || []).map(String));
+    const current = quoteMap.get(quoteState?.currentId) || safeQuotesLibrary.find((q) => String(q.id) === String(quoteState?.currentId));
+    if (current && matchQuoteMode(current) && !blocked.has(String(current.id))) return current;
+    const eligible = getEligibleQuotes(quoteState || {}, true);
+    return eligible[0] || null;
+  }, [quoteState, quoteMap, safeQuotesLibrary, quotePrefs?.mode, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, todayFocusDate]);
+
+  const displayQuoteText = useMemo(() => {
+    const raw = String(activeQuote?.text || "").trim();
+    if (!raw) return "";
+    const leadingPunct = raw.match(/^[\s]*([،,.·•۔]+)/u)?.[1] || "";
+    const withoutPrefix = raw.replace(/^[\s•·●◦▪▸›»"'()\[\]{}\-–—،,.۔]+/u, "").trim();
+    const trailingPunct = withoutPrefix.match(/[،,.·•۔]+$/u)?.[0] || "";
+    const core = withoutPrefix.replace(/[،,.·•۔]+$/u, "").trim();
+    if (!core) return "";
+    if (isAr && leadingPunct) {
+      const terminalPunct = trailingPunct || leadingPunct;
+      return `${core}${terminalPunct}`;
+    }
+    return trailingPunct ? `${core}${trailingPunct}` : core;
+  }, [activeQuote?.text, isAr]);
+
+  const quoteFontFamily = useMemo(() => {
+    const key = quotePrefs?.fontFamily || "ui";
+    if (key === "serif") return "Georgia, 'Times New Roman', serif";
+    if (key === "mono") return "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace";
+    if (key === "display") return "'Trebuchet MS', 'Segoe UI', Tahoma, Arial, sans-serif";
+    if (key === "arabic") return "'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', serif";
+    return "'Segoe UI', Tahoma, Arial, sans-serif";
+  }, [quotePrefs?.fontFamily]);
+
+  const quoteFontSize = Math.max(11, Math.min(50, Number(quotePrefs?.fontSize) || 14));
+  const quoteAnimationStyle = quotePrefs?.animationStyle || "aurora";
+  const quoteAnimationSpeed = Math.max(0.5, Math.min(3, Number(quotePrefs?.animationSpeed) || 1));
+  const quoteAnimationOpacity = Math.max(0.15, Math.min(1, Number(quotePrefs?.animationOpacity) || 1));
+  const quoteAnimationsEnabled = false;
+
+  const quoteAnimationConfig = useMemo(() => {
+    const variants = {
+      aurora: {
+        label: isAr ? "أورورا" : "Aurora",
+        background: `
+          radial-gradient(circle at 12% 22%, ${accent}34 0%, transparent 30%),
+          radial-gradient(circle at 88% 18%, rgba(168, 85, 247, 0.26) 0%, transparent 24%),
+          radial-gradient(circle at 50% 120%, rgba(59, 130, 246, 0.16) 0%, transparent 42%),
+          linear-gradient(130deg, rgba(255,255,255,0.04), rgba(255,255,255,0.012))
+        `,
+        before: {
+          background: `linear-gradient(120deg, transparent 0%, ${accent}00 30%, ${accent}55 50%, ${accent}00 70%, transparent 100%)`,
+          animationName: "quoteGlowSweep",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${5.2 / quoteAnimationSpeed}s`,
+          opacity: 0.9 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `radial-gradient(circle, ${accent}20 0%, transparent 70%)`,
+          animationName: "quotePulseBlob",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${4.4 / quoteAnimationSpeed}s`,
+          mixBlendMode: "screen",
+          opacity: 0.95 * quoteAnimationOpacity,
+        },
+      },
+      glow: {
+        label: isAr ? "توهج" : "Glow",
+        background: `
+          radial-gradient(circle at 50% 50%, ${accent}26 0%, transparent 36%),
+          radial-gradient(circle at 15% 85%, rgba(14, 165, 233, 0.16) 0%, transparent 28%),
+          linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))
+        `,
+        before: {
+          background: `radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 62%)`,
+          animationName: "quoteGlowBreathe",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${3.8 / quoteAnimationSpeed}s`,
+          opacity: 0.8 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `linear-gradient(135deg, transparent 0%, ${accent}44 50%, transparent 100%)`,
+          animationName: "quoteGlowSweep",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${4.8 / quoteAnimationSpeed}s`,
+          opacity: 0.9 * quoteAnimationOpacity,
+        },
+      },
+      prism: {
+        label: isAr ? "بريزم" : "Prism",
+        background: `
+          linear-gradient(120deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)),
+          linear-gradient(90deg, ${accent}22 0%, rgba(168,85,247,0.18) 35%, rgba(14,165,233,0.16) 70%, ${accent}22 100%)
+        `,
+        before: {
+          background: `linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.18) 20%, ${accent}66 50%, rgba(255,255,255,0.18) 80%, transparent 100%)`,
+          animationName: "quotePrismScan",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${4.6 / quoteAnimationSpeed}s`,
+          opacity: 0.85 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `conic-gradient(from 180deg at 50% 50%, ${accent}00, ${accent}22, rgba(168,85,247,0.22), rgba(14,165,233,0.2), ${accent}00)`,
+          animationName: "quotePrismRotate",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${9 / quoteAnimationSpeed}s`,
+          opacity: 0.75 * quoteAnimationOpacity,
+        },
+      },
+      midnight: {
+        label: isAr ? "منتصف الليل" : "Midnight",
+        background: `
+          radial-gradient(circle at 18% 18%, rgba(255,255,255,0.08) 0%, transparent 20%),
+          radial-gradient(circle at 82% 76%, rgba(59,130,246,0.16) 0%, transparent 26%),
+          linear-gradient(135deg, rgba(12,18,38,0.92), rgba(22,27,44,0.82))
+        `,
+        before: {
+          background: `linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 20%, rgba(96,165,250,0.34) 50%, rgba(255,255,255,0.1) 80%, transparent 100%)`,
+          animationName: "quoteWaveSweep",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${6.5 / quoteAnimationSpeed}s`,
+          opacity: 0.7 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `radial-gradient(circle, rgba(96,165,250,0.24) 0%, transparent 68%)`,
+          animationName: "quoteGlowBreathe",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${4.4 / quoteAnimationSpeed}s`,
+          opacity: 0.9 * quoteAnimationOpacity,
+        },
+      },
+      nebula: {
+        label: isAr ? "سديم" : "Nebula",
+        background: `
+          radial-gradient(circle at 22% 22%, rgba(168,85,247,0.24) 0%, transparent 20%),
+          radial-gradient(circle at 78% 28%, rgba(14,165,233,0.22) 0%, transparent 18%),
+          radial-gradient(circle at 62% 86%, rgba(255,255,255,0.06) 0%, transparent 24%),
+          linear-gradient(135deg, rgba(18,12,32,0.92), rgba(10,16,28,0.86))
+        `,
+        before: {
+          background: `conic-gradient(from 90deg, transparent, rgba(168,85,247,0.18), rgba(14,165,233,0.26), transparent)`,
+          animationName: "quotePrismRotate",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${11 / quoteAnimationSpeed}s`,
+          opacity: 0.75 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 100%)`,
+          animationName: "quotePulseBlob",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${5.2 / quoteAnimationSpeed}s`,
+          opacity: 0.7 * quoteAnimationOpacity,
+        },
+      },
+      pulse: {
+        label: isAr ? "نبض" : "Pulse",
+        background: `
+          radial-gradient(circle at 50% 50%, rgba(255,255,255,0.08) 0%, transparent 36%),
+          linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)),
+          linear-gradient(90deg, ${accent}18 0%, rgba(255,255,255,0.02) 50%, ${accent}18 100%)
+        `,
+        before: {
+          background: `linear-gradient(90deg, transparent 0%, ${accent}33 50%, transparent 100%)`,
+          animationName: "quoteFlowLine",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${4.2 / quoteAnimationSpeed}s`,
+          opacity: 0.8 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `radial-gradient(circle, ${accent}22 0%, transparent 70%)`,
+          animationName: "quotePulseBlob",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${3.6 / quoteAnimationSpeed}s`,
+          opacity: 0.9 * quoteAnimationOpacity,
+        },
+      },
+      glass: {
+        label: isAr ? "زجاج" : "Glass",
+        background: `
+          linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015)),
+          radial-gradient(circle at 18% 18%, rgba(255,255,255,0.12) 0%, transparent 18%),
+          radial-gradient(circle at 82% 82%, ${accent}18 0%, transparent 22%)
+        `,
+        before: {
+          background: `linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.18) 18%, rgba(255,255,255,0.06) 55%, transparent 100%)`,
+          animationName: "quoteGlowSweep",
+          animationTimingFunction: "linear",
+          animationIterationCount: "infinite",
+          animationDuration: `${5.4 / quoteAnimationSpeed}s`,
+          opacity: 0.65 * quoteAnimationOpacity,
+        },
+        after: {
+          background: `radial-gradient(circle, rgba(255,255,255,0.14) 0%, transparent 66%)`,
+          animationName: "quoteGlowBreathe",
+          animationTimingFunction: "ease-in-out",
+          animationIterationCount: "infinite",
+          animationDuration: `${4.2 / quoteAnimationSpeed}s`,
+          opacity: 0.75 * quoteAnimationOpacity,
+        },
+      },
+    };
+    return variants[quoteAnimationStyle] || variants.aurora;
+  }, [quoteAnimationStyle, accent, isAr, quoteAnimationSpeed, quoteAnimationOpacity]);
+
+  const quoteTextMotion = useMemo(() => {
+    const variants = {
+      aurora: { name: "aurora", reveal: 0.76, sweep: 4.2, glow: 1, lift: 12, blur: 8, skew: 0 },
+      waves: { name: "waves", reveal: 0.68, sweep: 3.8, glow: 0.9, lift: 8, blur: 6, skew: -6 },
+      glow: { name: "glow", reveal: 0.84, sweep: 5.0, glow: 1.15, lift: 10, blur: 7, skew: 0 },
+      prism: { name: "prism", reveal: 0.58, sweep: 3.4, glow: 0.95, lift: 6, blur: 5, skew: 8 },
+      midnight: { name: "midnight", reveal: 0.86, sweep: 4.9, glow: 1.05, lift: 11, blur: 7, skew: 0 },
+      nebula: { name: "nebula", reveal: 0.64, sweep: 5.4, glow: 1.2, lift: 9, blur: 8, skew: -5 },
+      pulse: { name: "pulse", reveal: 0.72, sweep: 3.2, glow: 1.08, lift: 7, blur: 6, skew: 4 },
+      glass: { name: "glass", reveal: 0.8, sweep: 4.6, glow: 0.98, lift: 10, blur: 6, skew: 0 },
+    };
+    return variants[quoteAnimationStyle] || variants.aurora;
+  }, [quoteAnimationStyle]);
+
+  const addManualQuote = () => {
+    const text = String(manualQuoteDraft.text || "").trim();
+    if (!text) return;
+    const author = String(manualQuoteDraft.author || (isAr ? "مستخدم" : "User")).trim();
+    const lang = manualQuoteDraft.lang || "en";
+    const category = manualQuoteDraft.category || "motivational";
+    const id = `manual_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    mergeQuotes([{ id, text, author, lang, category }]);
+    setManualQuoteDraft((p) => ({ ...p, text: "", author: "" }));
+    setTimeout(() => pickDailyQuote(true), 0);
+  };
+
+  const blockCurrentQuote = () => {
+    if (!activeQuote?.id) return;
+    setQuoteState((prev) => {
+      const state = prev || {};
+      const blocked = new Set((state.blockedIds || []).map(String));
+      blocked.add(String(activeQuote.id));
+      return {
+        ...state,
+        blockedIds: Array.from(blocked),
+        currentId: "",
+        todayKey: "",
+      };
+    });
+    setTimeout(() => pickDailyQuote(true), 0);
+  };
+
   const formatShortDateDetailed = (dateStr) => {
     if (!dateStr) return isAr ? "بدون تاريخ" : "No Date";
     const date = new Date(dateStr);
@@ -50,18 +532,232 @@ export function TodayView({
     "--strip-accent-rgb": rgb,
   });
 
-  const todayFocusTasks = (tasks || [])
-    .filter((task) => task.dueDate === todayFocusDate)
-    .filter((task) => !collectFolderScopeIds || !activeFolderId || collectFolderScopeIds(activeFolderId)?.has(task.folderId))
-    .sort((a, b) => {
-      if ((a.done ? 1 : 0) !== (b.done ? 1 : 0)) return (a.done ? 1 : 0) - (b.done ? 1 : 0);
-      const ao = a.order ?? a.createdAt ?? 0;
-      const bo = b.order ?? b.createdAt ?? 0;
-      return ao - bo;
+  const pendingSubtaskStats = useMemo(() => {
+    const stats = new Map();
+    (todayPendingTasks || []).forEach((task) => {
+      if (Array.isArray(task?.subtasks) && task.subtasks.length) {
+        stats.set(task.id, countSubDeep(task.subtasks));
+      }
     });
+    return stats;
+  }, [todayPendingTasks]);
+
+  const continueTaskSuggestion = useMemo(() => {
+    if ((todayPendingTasks || []).length) return null;
+    const coursesFolderId = (folders || []).find((f) =>
+      ["OOP Python", "Mini RAG", "Gen AI"].some((name) =>
+        (folders || []).some((ch) => ch.name === name && ch.parentId === f.id)
+      )
+    )?.id;
+    if (!coursesFolderId || !collectFolderScopeIds) return null;
+    const scope = collectFolderScopeIds(coursesFolderId);
+    if (!scope) return null;
+    const nextTask = (tasks || []).find((task) => !task.done && scope.has(task.folderId));
+    if (!nextTask) return null;
+    const taskFolder = (folders || []).find((f) => f.id === nextTask.folderId) || null;
+    return { nextTask, taskFolder };
+  }, [todayPendingTasks, folders, collectFolderScopeIds, tasks]);
 
   return (
     <div style={{ paddingBottom: isMobile ? 80 : 20 }}>
+      <style>{`
+        @keyframes quoteFlowLine {
+          0% { transform: translateX(-40%); }
+          100% { transform: translateX(10%); }
+        }
+        @keyframes quoteSoftPulse {
+          0%, 100% { opacity: 0.55; }
+          50% { opacity: 0.9; }
+        }
+        @keyframes quoteTextReveal {
+          0% {
+            opacity: 0;
+            transform: translateY(12px) scale(0.985);
+            filter: blur(8px);
+            clip-path: inset(0 0 100% 0);
+          }
+          45% { opacity: 0.92; clip-path: inset(0 0 18% 0); }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            filter: blur(0px);
+            clip-path: inset(0 0 0 0);
+          }
+        }
+        @keyframes quoteGlowSweep {
+          0% { transform: translateX(-35%); opacity: 0.2; }
+          50% { opacity: 1; }
+          100% { transform: translateX(35%); opacity: 0.2; }
+        }
+        @keyframes quotePulseBlob {
+          0%, 100% { transform: scale(0.95); opacity: 0.45; }
+          50% { transform: scale(1.12); opacity: 0.95; }
+        }
+        @keyframes quoteWaveSweep {
+          0% { transform: translateX(-28%) skewX(-12deg); opacity: 0.2; }
+          50% { opacity: 0.9; }
+          100% { transform: translateX(28%) skewX(-12deg); opacity: 0.2; }
+        }
+        @keyframes quoteWaveRise {
+          0%, 100% { transform: translateY(6px) scaleY(0.92); opacity: 0.45; }
+          50% { transform: translateY(0) scaleY(1); opacity: 0.95; }
+        }
+        @keyframes quoteGlowBreathe {
+          0%, 100% { transform: scale(0.9); opacity: 0.35; }
+          50% { transform: scale(1.08); opacity: 0.9; }
+        }
+        @keyframes quotePrismScan {
+          0% { transform: translateX(-30%) scaleX(0.95); opacity: 0.15; }
+          50% { opacity: 0.95; }
+          100% { transform: translateX(30%) scaleX(1.02); opacity: 0.15; }
+        }
+        @keyframes quotePrismRotate {
+          0% { transform: rotate(0deg) scale(0.9); opacity: 0.35; }
+          50% { opacity: 0.8; }
+          100% { transform: rotate(360deg) scale(1.02); opacity: 0.35; }
+        }
+        @keyframes quoteTextSweep {
+          0% { transform: translateX(-120%) skewX(-10deg); opacity: 0; }
+          18% { opacity: 0.8; }
+          50% { opacity: 1; }
+          100% { transform: translateX(220%) skewX(-10deg); opacity: 0; }
+        }
+        @keyframes quoteTextFloat {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-1px); }
+        }
+        @keyframes quoteCaretBlink {
+          0%, 49% { opacity: 1; }
+          50%, 100% { opacity: 0; }
+        }
+      `}</style>
+
+      {/* Daily Quote Premium */}
+      {quotePrefs?.enabled && (
+        <div style={{
+          marginBottom: 2,
+          background: quoteAnimationConfig.background,
+          border: `1px solid ${accent}30`,
+          borderRadius: 11,
+          padding: isMobile ? "6px 9px" : "7px 10px",
+          boxShadow: `0 10px 24px ${accent}14`,
+          position: "relative",
+          overflow: "hidden"
+        }}>
+          <div
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "170%",
+              height: 2,
+              background: `linear-gradient(90deg, transparent 0%, ${accent}00 16%, ${accent}aa 46%, ${accent}00 78%, transparent 100%)`,
+              animation: "none",
+              opacity: 0.24,
+              pointerEvents: "none",
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              borderRadius: 11,
+              pointerEvents: "none",
+              overflow: "hidden",
+            }}
+          >
+            <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.before, animationName: "none", animationIterationCount: "1", opacity: 0.1 }} />
+            <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.after, animationName: "none", animationIterationCount: "1", opacity: 0.08 }} />
+          </div>
+          <div style={{ position: "absolute", right: -60, top: -60, width: 180, height: 180, borderRadius: "50%", background: `${accent}1a`, filter: "blur(28px)", pointerEvents: "none" }} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 2, position: "relative" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", color: accent }}>{isAr ? "رسالة اليوم" : "Daily Quote"}</span>
+              <span style={{ fontSize: 10, color: cs.muted, border: `1px solid ${cs.border}66`, borderRadius: 999, padding: "2px 8px" }}>{activeQuote?.category || "motivational"}</span>
+              <span style={{ fontSize: 10, color: cs.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: isMobile ? 160 : 240 }}>
+                {(activeQuote?.author || (isAr ? "غير معروف" : "Unknown"))} · {isAr ? "المخفي" : "Hidden"}: {(quoteState?.blockedIds || []).length} · {isAr ? "المكتبة" : "Library"}: {safeQuotesLibrary.length}
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button onClick={() => pickDailyQuote(true)} title={isAr ? "التالي" : "Next quote"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="shuffle" size={13} color={accent} /></button>
+              <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء هذا الكوت" : "Hide this quote"} style={{ ...appIconBtnBase, width: 28, height: 28, opacity: activeQuote?.id ? 1 : 0.45, cursor: activeQuote?.id ? "pointer" : "not-allowed" }}><LucideIcon name="eye-off" size={13} color="#f59e0b" /></button>
+              <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات الكوتس" : "Quotes settings"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
+            </div>
+          </div>
+          <div
+            key={activeQuote?.id || activeQuote?.text || "quote-shell"}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              textAlign: "center",
+              justifyContent: "center",
+              width: "100%",
+              gap: 4,
+              minHeight: isMobile ? 36 : 40,
+              position: "relative",
+              animation: "none",
+              transformOrigin: "50% 100%",
+              marginTop: -4,
+              transition: "opacity 220ms ease, transform 220ms ease",
+              opacity: activeQuote ? 1 : 0.65,
+              transform: activeQuote ? "translateY(0)" : "translateY(4px)",
+            }}
+          >
+            <div style={{ fontSize: quoteFontSize, fontFamily: quoteFontFamily, fontWeight: 700, lineHeight: 1.32, color: cs.text, maxWidth: isMobile ? "96%" : "92%", textShadow: `0 0 14px ${accent}1f`, marginInline: "auto", transform: `translateY(-3px) skewX(${quoteTextMotion.skew}deg)`, position: "relative" }}>
+              <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", position: "relative", display: "inline-flex", alignItems: "baseline", gap: 2, textShadow: `0 0 ${16 * quoteTextMotion.glow}px ${accent}22` }}>
+                <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", display: "inline-block" }}>
+                  {displayQuoteText || (isAr ? "..." : "...")}
+                </span>
+              </span>
+              <span style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden", borderRadius: 8 }}>
+                <span style={{
+                  position: "absolute",
+                  top: 0,
+                  left: "-40%",
+                  width: "38%",
+                  height: "100%",
+                  background: `linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.16) 24%, ${accent}22 50%, rgba(255,255,255,0.16) 76%, transparent 100%)`,
+                  filter: "blur(1px)",
+                  mixBlendMode: "screen",
+                  animation: "none",
+                  opacity: 0,
+                }} />
+              </span>
+            </div>
+          </div>
+
+          {quotePanelOpen && (
+            <Suspense
+              fallback={
+                <div style={{ marginTop: 12, borderTop: `1px solid ${cs.border}55`, paddingTop: 12, color: cs.muted, fontSize: 12 }}>
+                  {isAr ? "جار تحميل إعدادات الكوتس..." : "Loading quote settings..."}
+                </div>
+              }
+            >
+              <LazyQuoteSettingsPanel
+                isAr={isAr}
+                isMobile={isMobile}
+                cs={cs}
+                accent={accent}
+                quotePrefs={quotePrefs}
+                setQuotePrefs={setQuotePrefs}
+                quoteAnimationConfig={quoteAnimationConfig}
+                quoteAnimationSpeed={quoteAnimationSpeed}
+                quoteAnimationOpacity={quoteAnimationOpacity}
+                quoteFontSize={quoteFontSize}
+                quoteLoading={quoteLoading}
+                setQuoteLoading={setQuoteLoading}
+                fetchExternalQuotes={fetchExternalQuotes}
+                setQuoteState={setQuoteState}
+                manualQuoteDraft={manualQuoteDraft}
+                setManualQuoteDraft={setManualQuoteDraft}
+                addManualQuote={addManualQuote}
+              />
+            </Suspense>
+          )}
+        </div>
+      )}
 
 
       {/* PENDING TASKS SECTION */}
@@ -73,7 +769,6 @@ export function TodayView({
         >
           <div className="strip-title" style={{ color: "#4F8EF7", display: "flex", alignItems: "center", gap: 10 }}>
             <span>{t.today}</span>
-            {selectedFolder && <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.8, background: "rgba(79, 142, 247, 0.1)", border: `1px solid rgba(79, 142, 247, 0.2)`, borderRadius: 6, padding: "2px 8px", textTransform: "uppercase" }}>{selectedFolder.name}</span>}
           </div>
           <div className="strip-count" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span>{todayPendingTasks.length} {isAr ? "نشطة" : "pending"}</span>
@@ -159,26 +854,19 @@ export function TodayView({
               </div>
             </div>
 
-            {!todayPendingTasks.length && (() => {
-              const coursesFolderId = (folders || []).find(f => ["OOP Python", "Mini RAG", "Gen AI"].some(n => (folders || []).some(ch => ch.name === n && ch.parentId === f.id)))?.id;
-              if (coursesFolderId) {
-                const scope = collectFolderScopeIds(coursesFolderId);
-                const nextTask = (tasks || []).find(t => !t.done && scope && scope.has(t.folderId));
-                if (nextTask) {
-                  const taskFolder = (folders || []).find(f => f.id === nextTask.folderId);
-                  return (
-                    <div style={{ background: accent + "08", border: `1px solid ${accent}33`, borderRadius: 14, padding: "20px", textAlign: "center", backdropFilter: "blur(4px)" }}>
-                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 600, color: cs.text, marginBottom: 8 }}>{isAr ? `تابع من حيث توقفت → ${nextTask.title}` : `Continue where you left off → ${nextTask.title}`}</div>
-                      {taskFolder && <div style={{ fontSize: 12, color: cs.muted, marginBottom: 12 }}>{taskFolder.name}</div>}
-                      <button onClick={() => setSidebarSelection({ type: "task", id: nextTask.id })} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "10px 24px", cursor: "pointer", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, boxShadow: `0 4px 15px ${accent}44` }}>{isAr ? "ابدأ الآن" : "Start now"}</button>
-                    </div>
-                  );
-                }
-              }
-              return <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, textAlign: "center", padding: "24px 0" }}>{isAr ? "لا مهام — يوم هادئ" : "No pending tasks for this day"}</div>;
-            })()}
+            {!todayPendingTasks.length && (continueTaskSuggestion ? (
+              <div style={{ background: accent + "08", border: `1px solid ${accent}33`, borderRadius: 14, padding: "20px", textAlign: "center", backdropFilter: "blur(4px)" }}>
+                <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 600, color: cs.text, marginBottom: 8 }}>{isAr ? `تابع من حيث توقفت → ${continueTaskSuggestion.nextTask.title}` : `Continue where you left off → ${continueTaskSuggestion.nextTask.title}`}</div>
+                {continueTaskSuggestion.taskFolder && <div style={{ fontSize: 12, color: cs.muted, marginBottom: 12 }}>{continueTaskSuggestion.taskFolder.name}</div>}
+                <button onClick={() => setSidebarSelection({ type: "task", id: continueTaskSuggestion.nextTask.id })} style={{ background: accent, border: "none", borderRadius: 10, color: "#fff", padding: "10px 24px", cursor: "pointer", fontWeight: 700, fontSize: isMobile ? "var(--mob-font-lg)" : 14, boxShadow: `0 4px 15px ${accent}44` }}>{isAr ? "ابدأ الآن" : "Start now"}</button>
+              </div>
+            ) : (
+              <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, textAlign: "center", padding: "24px 0" }}>{isAr ? "لا مهام — يوم هادئ" : "No pending tasks for this day"}</div>
+            ))}
             {todayPendingTasks.map(task => {
               const folder = (folders || []).find(f => f.id === task.folderId);
+              const subStats = pendingSubtaskStats.get(task.id);
+              const subPercent = subStats ? Math.round((subStats.done / Math.max(subStats.total, 1)) * 100) : 0;
               return (
                 <div
                   key={task.id}
@@ -207,7 +895,7 @@ export function TodayView({
                         <div style={{ fontSize: 13, fontWeight: "var(--font-weight-semibold)", color: "var(--text-primary)" }}>{task.title}</div>
                         {task.subtasks?.length > 0 && (
                           <div style={{ fontSize: 10, fontWeight: 800, color: "var(--accent-green)", background: "var(--accent-green)15", padding: "1px 6px", borderRadius: 4 }}>
-                            {Math.round((countSubDeep(task.subtasks).done / Math.max(countSubDeep(task.subtasks).total, 1)) * 100)}%
+                            {subPercent}%
                           </div>
                         )}
                       </div>
@@ -236,7 +924,7 @@ export function TodayView({
 
                   {task.subtasks?.length > 0 && (
                     <div style={{ height: 4, background: cs.surface, borderRadius: 99, overflow: "hidden", marginTop: 8, border: `1px solid ${cs.border}11` }}>
-                      <div style={{ height: "100%", width: `${Math.round((countSubDeep(task.subtasks).done / Math.max(countSubDeep(task.subtasks).total, 1)) * 100)}%`, background: accent, borderRadius: 99, transition: "width 0.6s ease" }} />
+                      <div style={{ height: "100%", width: `${subPercent}%`, background: accent, borderRadius: 99, transition: "width 0.6s ease" }} />
                     </div>
                   )}
 

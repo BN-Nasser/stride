@@ -13,12 +13,12 @@ import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseK
 export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
   if (settingsTab !== group) return null;
   return (
-    <div className="section-card" style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px", marginBottom: 12 }}>
+    <div className="section-card" style={{ background: `linear-gradient(160deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: isMobile ? "16px" : "18px", marginBottom: 14, boxShadow: "0 10px 30px rgba(0,0,0,0.24)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <span style={{ width: 24, height: 24, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}66`, background: accent + "1a", color: accent }}>
+        <span style={{ width: 26, height: 26, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}88`, background: `linear-gradient(145deg, ${accent}2d, ${accent}12)`, color: accent, boxShadow: `0 0 0 1px ${accent}22 inset` }}>
           <SettingsGlyph icon={icon} size={13} color={accent} />
         </span>
-        <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1 }}>{title}</div>
+        <div style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1.1 }}>{title}</div>
       </div>
       {children}
     </div>
@@ -92,7 +92,9 @@ export function SettingsPanel({
   setIconTarget,
   GRAPH_SETTINGS_DEFAULT,
 }) {
-  const compactSettingsLayout = typeof window !== "undefined" && window.innerWidth < 980;
+  const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const compactSettingsLayout = viewportW < 980;
+  const extraWideSettingsLayout = viewportW >= 1600;
   const [resetConfirm, setResetConfirm] = useState(false);
   const [newIcon, setNewIcon] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
@@ -360,13 +362,44 @@ export function SettingsPanel({
   }).filter(group => group.entries.length > 0);
 
   return (
-    <div style={{ paddingBottom: 20, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : "minmax(170px,230px) 1fr", gap: 12, alignItems: "start" }}>
+    <div className="settings-premium-root" style={{ paddingBottom: 26, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
+      <style>{`
+        .settings-premium-root .section-card {
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          position: relative;
+          overflow: hidden;
+        }
+        .settings-premium-root .section-card::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+          opacity: 0.5;
+        }
+        .settings-premium-root button {
+          transition: all 180ms ease;
+        }
+        .settings-premium-root input,
+        .settings-premium-root select,
+        .settings-premium-root textarea {
+          box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset;
+          border-radius: 10px;
+          min-height: 36px;
+        }
+        .settings-premium-root input[type="checkbox"] {
+          width: 16px;
+          height: 16px;
+          accent-color: ${accent};
+        }
+      `}</style>
       {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
-      <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 10 }}>
+      <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, alignSelf: "start", background: `linear-gradient(180deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderRight: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 16 : "16px 0 0 16px", padding: 12, boxShadow: "0 10px 30px rgba(0,0,0,0.24)", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
         <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8, fontWeight: 700 }}>{settings.lang === "ar" ? "لوحة التحكم" : "Settings Hub"}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "8px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "9px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 12 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
             {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
           </div>
@@ -379,9 +412,9 @@ export function SettingsPanel({
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (
-              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "8px 10px", borderRadius: 10, border: `1px solid ${active ? accent : bg.border}`, background: active ? accent + "22" : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>
+              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "10px 12px", borderRadius: 11, border: `1px solid ${active ? accent : bg.border}`, background: active ? `linear-gradient(135deg, ${accent}35, ${accent}16)` : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, boxShadow: active ? `0 10px 22px ${accent}24, inset 0 0 0 1px ${accent}55` : "none" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "1d" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
+                  <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "24" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
                     <SettingsGlyph icon={tab.icon} size={12} color={active ? accent : bg.muted} />
                   </span>
                   <div style={{ minWidth: 0 }}>
@@ -395,10 +428,21 @@ export function SettingsPanel({
         </div>
       </div>
 
-      <div>
+      <div style={{ background: `linear-gradient(180deg, ${bg.card}f0, ${bg.surface}f0)`, border: `1px solid ${bg.border}cc`, borderLeft: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 16 : "0 16px 16px 0", padding: compactSettingsLayout ? "10px" : "12px 14px", boxShadow: "0 10px 30px rgba(0,0,0,0.22)", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
+
+        <div style={{ background: `linear-gradient(135deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: "14px 16px", marginBottom: 14, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", boxShadow: "0 10px 30px rgba(0,0,0,0.22)" }}>
+          <div>
+            <div style={{ fontSize: 11, color: accent, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "مركز الإعدادات" : "Settings Command Center"}</div>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 14, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "تحكم كامل، أسلوب موحد، وتجربة احترافية" : "Unified controls, polished style, pro-grade experience"}</div>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "الوضع" : "Mode"}: {THEMES[settings.theme]?.name || settings.theme}</span>
+            <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${accent}`, background: `${accent}22`, color: accent }}>{settings.lang === "ar" ? "التمييز" : "Accent"}</span>
+          </div>
+        </div>
 
         {settingsTab === "appearance" && (
-          <div style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "10px 12px", marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ background: `linear-gradient(155deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderRadius: 16, padding: "12px 14px", marginBottom: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", boxShadow: "0 8px 24px rgba(0,0,0,0.2)" }}>
             <div>
               <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "لوحة المظهر" : "Appearance Studio"}</div>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "اختر نمطك البصري" : "Tune your visual identity"}</div>

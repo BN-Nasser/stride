@@ -46,29 +46,29 @@ function SettingsGlyph({ icon, size = 18, color = "currentColor" }) {
   return <ProfessionalIcon icon={mapping[icon] || icon} size={size} color={color} />;
 }
 
-function TabIcon({ id, size = 18, color = "currentColor" }) {
+function TabIcon({ id, size = 18, color = "currentColor", strokeWidth = 2 }) {
   const mapping = {
-    today: "calendar",
-    calendar: "calendar-days",
+    today: "sun",
+    calendar: "calendar-range",
     next7: "calendar-range",
-    tasks: "clipboard-list",
-    habits: "target",
-    courses: "library",
+    tasks: "clipboard-check",
+    habits: "activity",
+    courses: "graduation-cap",
     notes: "file-text",
-    notebook: "book",
-    stats: "bar-chart-2",
+    notebook: "book-open",
+    stats: "bar-chart-3",
     graph: "network",
-    settings: "settings",
+    settings: "settings-2",
     pomodoro: "timer",
     goal: "target",
-    review: "check-square",
+    review: "check-circle-2",
     all: "layout-grid",
     inbox: "inbox",
     summary: "pie-chart",
     more: "more-horizontal"
   };
 
-  return <ProfessionalIcon icon={mapping[id] || id} size={size} color={color} />;
+  return <ProfessionalIcon icon={mapping[id] || id} size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
 export {

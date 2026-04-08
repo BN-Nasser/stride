@@ -31,9 +31,15 @@ export function usePomodoroCore({ settings }) {
   
   const [selectedItem, setSelectedItem] = useState(null);
   const timerRef = useRef(null);
+  const sessionStartRef = useRef(null);
 
   // New Global Timer Settings (Adjust Amount & Custom Sound ID)
   const [adjustAmount, setAdjustAmount] = useStorage("mlpv4_pomo_adj", 60);
+  const [pomodoroSkin, setPomodoroSkin] = useStorage("mlpv4_pomo_skin", "midnight_ring");
+  const [stopwatchSkin, setStopwatchSkin] = useStorage("mlpv4_sw_skin", "nebula");
+  const [stopwatchSkinPrimary, setStopwatchSkinPrimary] = useStorage("mlpv4_sw_skin_primary", "");
+  const [stopwatchSkinSecondary, setStopwatchSkinSecondary] = useStorage("mlpv4_sw_skin_secondary", "");
+  const [stopwatchAnimated, setStopwatchAnimated] = useStorage("mlpv4_sw_animated", true);
   const [pomoSoundId, setPomoSoundId] = useStorage("mlpv4_pomo_sid", "tick");
   const [pomoVolume, setPomoVolume] = useStorage("mlpv4_pomo_v", 0.8);
   const [pomoRepeatAlert, setPomoRepeatAlert] = useStorage("mlpv4_pomo_ra", false);
@@ -98,6 +104,77 @@ export function usePomodoroCore({ settings }) {
   const targetEndTimeRef = useRef(null);
   const startTimeRef = useRef(null);
 
+  const appendRecord = ({ mode = "work", durationSec = 0, startedAt, note = "" }) => {
+    const safeDuration = Math.max(0, Math.floor(Number(durationSec) || 0));
+    if (safeDuration <= 0) return;
+
+    const label = selectedItem
+      ? `${selectedItem.icon || "✓"} ${selectedItem.label}`
+      : (isRTL ? "جلسة تركيز" : "Focus session");
+
+    setRecords((prevRecords) => [
+      {
+        id: `pomo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        mode,
+        label,
+        startedAt: Number(startedAt) || Date.now(),
+        durationSec: safeDuration,
+        note: String(note || "").trim(),
+      },
+      ...(Array.isArray(prevRecords) ? prevRecords : []),
+    ].slice(0, 200));
+  };
+
+  const trackFocusSeconds = (seconds) => {
+    const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+    if (safeSeconds <= 0) return;
+
+    setTodayFocusSecs((v) => v + safeSeconds);
+    setTotalFocusSecs((v) => v + safeSeconds);
+
+    const dKey = new Date().toISOString().slice(0, 10);
+    setDailyFocusLog((prev) => ({
+      ...prev,
+      [dKey]: (prev?.[dKey] || 0) + safeSeconds,
+    }));
+  };
+
+  const finalizeCurrentSession = ({ note = "", reset = true } = {}) => {
+    if (viewMode === "stopwatch") {
+      const safeDuration = Math.max(0, Math.floor(Number(stopwatchSecs) || 0));
+      if (safeDuration > 0) {
+        const startedAt = sessionStartRef.current || (Date.now() - safeDuration * 1000);
+        appendRecord({ mode: "stopwatch", durationSec: safeDuration, startedAt, note });
+        trackFocusSeconds(safeDuration);
+      }
+      setIsRunning(false);
+      if (reset) setStopwatchSecs(0);
+      sessionStartRef.current = null;
+      return safeDuration;
+    }
+
+    const elapsed = Math.max(0, Math.floor(Number(currentTargetSecs) - Number(remainingSecs)));
+    if (elapsed > 0 && sessionMode === "work") {
+      const startedAt = sessionStartRef.current || (Date.now() - elapsed * 1000);
+      appendRecord({ mode: "work", durationSec: elapsed, startedAt, note });
+      trackFocusSeconds(elapsed);
+    }
+
+    setIsRunning(false);
+    if (reset) setRemainingSecs(currentTargetSecs);
+    sessionStartRef.current = null;
+    return elapsed;
+  };
+
+  const updateRecordNote = (recordId, note) => {
+    const safeId = String(recordId || "");
+    if (!safeId) return;
+    setRecords((prevRecords) => {
+      if (!Array.isArray(prevRecords)) return prevRecords;
+      return prevRecords.map((rec) => rec?.id === safeId ? { ...rec, note: String(note || "").trim() } : rec);
+    });
+  };
+
   useEffect(() => {
     if (!isRunning) {
       targetEndTimeRef.current = null;
@@ -107,8 +184,15 @@ export function usePomodoroCore({ settings }) {
 
     if (viewMode === "pomo") {
       targetEndTimeRef.current = Date.now() + remainingSecs * 1000;
+      if (!sessionStartRef.current) {
+        const elapsed = Math.max(0, Math.floor(Number(currentTargetSecs) - Number(remainingSecs)));
+        sessionStartRef.current = Date.now() - elapsed * 1000;
+      }
     } else {
       startTimeRef.current = Date.now() - stopwatchSecs * 1000;
+      if (!sessionStartRef.current) {
+        sessionStartRef.current = Date.now() - (Math.max(0, Math.floor(Number(stopwatchSecs) || 0)) * 1000);
+      }
     }
 
     timerRef.current = setInterval(() => {
@@ -132,31 +216,15 @@ export function usePomodoroCore({ settings }) {
           const focusSec = workMinutes * 60 + workSeconds;
           setTodayPomo((v) => v + 1);
           setTotalPomo((v) => v + 1);
-          setTodayFocusSecs((v) => v + focusSec);
-          setTotalFocusSecs((v) => v + focusSec);
-          
-          const dKey = new Date().toISOString().slice(0, 10);
-          setDailyFocusLog(prev => ({
-            ...prev,
-            [dKey]: (prev[dKey] || 0) + focusSec
-          }));
-
-          if (focusSec >= 300) {
-            setRecords((prevRecords) => {
-               const label = selectedItem ? `${selectedItem.icon || "✓"} ${selectedItem.label}` : (isRTL ? "جلسة تركيز" : "Focus session");
-               return [
-                {
-                  id: `pomo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                  mode: "work",
-                  label,
-                  startedAt: Date.now(),
-                  durationSec: focusSec,
-                },
-                ...prevRecords,
-              ].slice(0, 60);
-            });
-          }
+          trackFocusSeconds(focusSec);
+          appendRecord({
+            mode: "work",
+            durationSec: focusSec,
+            startedAt: sessionStartRef.current || (Date.now() - focusSec * 1000),
+          });
         }
+
+        sessionStartRef.current = null;
 
         const nextMode = finishedMode === "work" ? "break" : "work";
         setSessionMode(nextMode);
@@ -195,9 +263,16 @@ export function usePomodoroCore({ settings }) {
     selectedItem, setSelectedItem,
     currentTargetSecs,
     adjustAmount, setAdjustAmount,
+    pomodoroSkin, setPomodoroSkin,
+    stopwatchSkin, setStopwatchSkin,
+    stopwatchSkinPrimary, setStopwatchSkinPrimary,
+    stopwatchSkinSecondary, setStopwatchSkinSecondary,
+    stopwatchAnimated, setStopwatchAnimated,
     pomoSoundId, setPomoSoundId,
     pomoVolume, setPomoVolume,
     pomoRepeatAlert, setPomoRepeatAlert,
-    playTone, stopAlert
+    playTone, stopAlert,
+    finalizeCurrentSession,
+    updateRecordNote
   };
 }

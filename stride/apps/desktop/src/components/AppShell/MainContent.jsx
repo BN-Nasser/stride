@@ -1,7 +1,6 @@
 import React from "react";
 import { ResizableRightSidebar } from "./ResizableRightSidebar";
 import { Sidebar } from "../../layout/Sidebar/Sidebar";
-import { TodayView } from "../../views/TodayView";
 import { CoursesView } from "../../views/CoursesView";
 import { HabitsView } from "../../views/HabitsView";
 import { FolderView } from "../../views/FolderView";
@@ -11,11 +10,16 @@ import { Pomodoro } from "../../features/pomodoro";
 import { StatsView } from "../../views/StatsView";
 import { SettingsPanel } from "../../views/SettingsView/SettingsPanel";
 import { TaskBoard } from "../TaskBoard";
+import { FloatingActionButton } from "../FloatingActionButton";
 import { HabitEditorModal } from "../HabitEditorModal";
 import { IconPicker } from "../IconPicker";
 import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
 import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
 import { CalendarView } from "../../views/CalendarView";
+
+const LazyTodayView = React.lazy(() =>
+  import("../../views/TodayView").then((module) => ({ default: module.TodayView }))
+);
 
 export const MainContent = React.memo((P) => {
   const {
@@ -80,6 +84,10 @@ export const MainContent = React.memo((P) => {
   const isSettings = tab === "settings";
   const hasLeftSidebar = (!isMobile && showMainSidebar && !isSettings);
   const hasRightSidebar = (!isMobile && showMainSidebar && !isSettings && (settings.rightPanelOpen || !!sidebarSelection));
+  const bottomNavReserve = isMobile
+    ? "calc(78px + env(safe-area-inset-bottom, 0px))"
+    : "72px";
+  const isTaskOrFolder = tab === "tasks" || tab === "folder";
   
   const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
   const rightCol = hasRightSidebar ? ` 10px ${rightSidebarW}px` : '';
@@ -189,84 +197,92 @@ export const MainContent = React.memo((P) => {
           </div>
         )}
 
-        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: isMobile ? 120 : 110, display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
           {tab === "today" && (
-            <TodayView
-              gentleTaskNotice={gentleTaskNotice}
-              setGentleTaskNotice={setGentleTaskNotice}
-              cs={cs}
-              accent={accent}
-              isMobile={isMobile}
-              settings={settings}
-              t={t}
-              isRTL={isRTL}
-              visibleTodayHabits={visibleTodayHabits}
-              focusDayHabits={focusDayHabits}
-              todayH={todayH}
-              todayPendingTasks={todayPendingTasks}
-              todayCompletedTasks={todayCompletedTasks}
-              tasks={tasks}
-              setTasks={setTasks}
-              folders={folders}
-              collectFolderScopeIds={collectFolderScopeIds}
-              todayOpen={todayOpen}
-              setTodayOpen={setTodayOpen}
-              selectedFolder={selectedFolder}
-              openSubtaskId={openSubtaskId}
-              setOpenSubtaskId={setOpenSubtaskId}
-              focusMonthLabel={focusMonthLabel}
-              todayFocusDate={todayFocusDate}
-              setTodayFocusDate={setTodayFocusDate}
-              todayDateKey={todayDateKey}
-              dayCenterTick={dayCenterTick}
-              setDayCenterTick={setDayCenterTick}
-              dayStripRef={dayStripRef}
-              onDayStripMouseDown={onDayStripMouseDown}
-              onDayStripMouseMove={onDayStripMouseMove}
-              onDayStripMouseUp={onDayStripMouseUp}
-              onDayStripTouchStart={onDayStripTouchStart}
-              onDayStripTouchMove={onDayStripTouchMove}
-              onDayStripTouchEnd={onDayStripTouchEnd}
-              dayDragRef={dayDragRef}
-              suppressDayClickRef={suppressDayClickRef}
-              dayStrip={dayStrip}
-              setSidebarSelection={setSidebarSelection}
-              dragTodayTaskId={dragTodayTaskId}
-              setDragTodayTaskId={setDragTodayTaskId}
-              startTodayTaskPress={startTodayTaskPress}
-              endTodayTaskPress={endTodayTaskPress}
-              reorderTodayTasks={reorderTodayTasks}
-              toggleTaskDone={toggleTaskDone}
-              expandedTodayTaskId={expandedTodayTaskId}
-              setExpandedTodayTaskId={setExpandedTodayTaskId}
-              openTaskCtxMenu={openTaskCtxMenu}
-              icons={icons}
-              habDone={habDone}
-              toggleHab={toggleHab}
-              getHabitIcon={getHabitIcon}
-              todaySubtaskTasks={todaySubtaskTasks}
-              completeNextSubtaskForTask={completeNextSubtaskForTask}
-              visibleCoursesForFolder={visibleCoursesForFolder}
-              allCourses={COURSES}
-              renderCourseCard={renderCourseCard}
-              appIconBtnBase={appIconBtnBase}
-              toggleSubtask={toggleSubtask}
-              addSubtaskToTask={addSubtaskToTask}
-              activeFolderId={activeFolderId}
-              progress={progress}
-              subProg={subProg}
-              subtaskCtxMenu={subtaskCtxMenu}
-              setSubtaskCtxMenu={setSubtaskCtxMenu}
-              subtaskCtxCal={subtaskCtxCal}
-              setSubtaskCtxCal={setSubtaskCtxCal}
-              subtaskCtxCalMonth={subtaskCtxCalMonth}
-              setSubtaskCtxCalMonth={setSubtaskCtxCalMonth}
-              subtaskCtxConfirm={subtaskCtxConfirm}
-              setSubtaskCtxConfirm={setSubtaskCtxConfirm}
-              dragSubTaskKey={dragSubTaskKey}
-              setDragSubTaskKey={setDragSubTaskKey}
-              reorderSubtasksInTask={reorderSubtasksInTask}
-            />
+            <React.Suspense
+              fallback={
+                <div style={{ padding: isMobile ? "14px 10px" : "16px 14px", color: cs.muted, fontSize: 13 }}>
+                  {settings?.lang === "ar" ? "جار تحميل اليوم..." : "Loading today..."}
+                </div>
+              }
+            >
+              <LazyTodayView
+                gentleTaskNotice={gentleTaskNotice}
+                setGentleTaskNotice={setGentleTaskNotice}
+                cs={cs}
+                accent={accent}
+                isMobile={isMobile}
+                settings={settings}
+                t={t}
+                isRTL={isRTL}
+                visibleTodayHabits={visibleTodayHabits}
+                focusDayHabits={focusDayHabits}
+                todayH={todayH}
+                todayPendingTasks={todayPendingTasks}
+                todayCompletedTasks={todayCompletedTasks}
+                tasks={tasks}
+                setTasks={setTasks}
+                folders={folders}
+                collectFolderScopeIds={collectFolderScopeIds}
+                todayOpen={todayOpen}
+                setTodayOpen={setTodayOpen}
+                selectedFolder={selectedFolder}
+                openSubtaskId={openSubtaskId}
+                setOpenSubtaskId={setOpenSubtaskId}
+                focusMonthLabel={focusMonthLabel}
+                todayFocusDate={todayFocusDate}
+                setTodayFocusDate={setTodayFocusDate}
+                todayDateKey={todayDateKey}
+                dayCenterTick={dayCenterTick}
+                setDayCenterTick={setDayCenterTick}
+                dayStripRef={dayStripRef}
+                onDayStripMouseDown={onDayStripMouseDown}
+                onDayStripMouseMove={onDayStripMouseMove}
+                onDayStripMouseUp={onDayStripMouseUp}
+                onDayStripTouchStart={onDayStripTouchStart}
+                onDayStripTouchMove={onDayStripTouchMove}
+                onDayStripTouchEnd={onDayStripTouchEnd}
+                dayDragRef={dayDragRef}
+                suppressDayClickRef={suppressDayClickRef}
+                dayStrip={dayStrip}
+                setSidebarSelection={setSidebarSelection}
+                dragTodayTaskId={dragTodayTaskId}
+                setDragTodayTaskId={setDragTodayTaskId}
+                startTodayTaskPress={startTodayTaskPress}
+                endTodayTaskPress={endTodayTaskPress}
+                reorderTodayTasks={reorderTodayTasks}
+                toggleTaskDone={toggleTaskDone}
+                expandedTodayTaskId={expandedTodayTaskId}
+                setExpandedTodayTaskId={setExpandedTodayTaskId}
+                openTaskCtxMenu={openTaskCtxMenu}
+                icons={icons}
+                habDone={habDone}
+                toggleHab={toggleHab}
+                getHabitIcon={getHabitIcon}
+                todaySubtaskTasks={todaySubtaskTasks}
+                completeNextSubtaskForTask={completeNextSubtaskForTask}
+                visibleCoursesForFolder={visibleCoursesForFolder}
+                allCourses={COURSES}
+                renderCourseCard={renderCourseCard}
+                appIconBtnBase={appIconBtnBase}
+                toggleSubtask={toggleSubtask}
+                addSubtaskToTask={addSubtaskToTask}
+                activeFolderId={activeFolderId}
+                progress={progress}
+                subProg={subProg}
+                subtaskCtxMenu={subtaskCtxMenu}
+                setSubtaskCtxMenu={setSubtaskCtxMenu}
+                subtaskCtxCal={subtaskCtxCal}
+                setSubtaskCtxCal={setSubtaskCtxCal}
+                subtaskCtxCalMonth={subtaskCtxCalMonth}
+                setSubtaskCtxCalMonth={setSubtaskCtxCalMonth}
+                subtaskCtxConfirm={subtaskCtxConfirm}
+                setSubtaskCtxConfirm={setSubtaskCtxConfirm}
+                dragSubTaskKey={dragSubTaskKey}
+                setDragSubTaskKey={setDragSubTaskKey}
+                reorderSubtasksInTask={reorderSubtasksInTask}
+              />
+            </React.Suspense>
           )}
 
           {tab === "courses" && (
@@ -451,8 +467,23 @@ export const MainContent = React.memo((P) => {
           )}
 
           {tab === "settings" && (
-            <div style={{ maxWidth: 1200, margin: "0 auto", width: "100%", padding: isMobile ? 0 : "20px 40px" }}>
+            <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: isMobile ? "0" : "12px 0 8px" }}>
               <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
+            </div>
+          )}
+
+          {isTaskOrFolder && (
+            <div style={{ display: "flex", justifyContent: isMobile ? "center" : "flex-end", padding: isMobile ? "14px 0 4px" : "16px 6px 4px" }}>
+              <FloatingActionButton
+                cs={cs} accent={accent} isRTL={isRTL} settings={settings}
+                sidebarTaskTitle={sidebarTaskTitle} setSidebarTaskTitle={setSidebarTaskTitle}
+                addSidebarTask={addSidebarTask} activeFolderPageId={currentFolderPage?.id || activeFolderPageId}
+                activePageType={(currentFolderPage?.pageType === "courses" || currentFolderPage?.id === "courses_v21" || currentFolderPage?.name?.toLowerCase()?.includes("course") || currentFolderPage?.name?.includes("كورس") || currentFolderPage?.name?.includes("كورسات")) ? "courses" : (currentFolderPage?.pageType || tab)}
+                newCourseInlineName={newCourseInlineName} setNewCourseInlineName={setNewCourseInlineName}
+                addInlineCourse={(pageId) => addInlineCourse(pageId, tab === "tasks" ? null : undefined)}
+                isMobile={isMobile}
+                placement="inline"
+              />
             </div>
           )}
         </div>
