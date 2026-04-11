@@ -172,6 +172,7 @@ if (!gotTheLock) {
   });
   ipcMain.on("window:close", () => { if (mainWindow) mainWindow.hide(); });
   ipcMain.on("app:quit", () => { app.isQuiting = true; app.quit(); });
+  ipcMain.handle("app:getVersion", () => app.getVersion());
 
   ipcMain.on("update-recording-status", (event, isRecording) => {
     if (tray && !tray.isDestroyed()) {
@@ -202,7 +203,7 @@ if (!gotTheLock) {
       tray = new Tray(trayImage);
       
       const contextMenu = Menu.buildFromTemplate([
-        { label: "Stride Notes (v1.0.3)", enabled: false },
+        { label: `Stride Notes (v${app.getVersion()})`, enabled: false },
         { type: "separator" },
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
         { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }

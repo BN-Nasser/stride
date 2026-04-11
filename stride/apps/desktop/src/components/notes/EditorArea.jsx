@@ -125,11 +125,29 @@ export default function EditorArea({
     const reader = new FileReader();
     reader.onload = (e) => {
       const src = e.target.result;
+      let x = 40;
+      let y = 40;
+      try {
+        const quill = editorRef.current?.getEditor?.();
+        const range = quill?.getSelection?.(true);
+        if (quill && range) {
+          const b = quill.getBounds(range.index);
+          const scrollTop = scrollRef.current?.scrollTop || 0;
+          x = Math.max(12, Math.round((b?.left || 12) + 8));
+          y = Math.max(12, Math.round((b?.top || 12) + scrollTop + 28));
+        }
+      } catch (err) {
+        console.error("Failed to resolve image paste position:", err);
+      }
       const imgObj = {
-        id: `img_${Date.now()}`,
+        id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         type: "image",
         src,
-        x: 40, y: 40, width: 320, height: "auto"
+        x,
+        y,
+        width: 320,
+        height: "auto",
+        resizeMode: "both"
       };
       updateStore(s => ({
         ...s,
@@ -250,7 +268,30 @@ export default function EditorArea({
     },
     imageDropAndPaste: {
       handler: (dataUrl, type, imageData) => {
-        imageData.toBlob().then(blob => handleImageInsert(blob));
+        try {
+          const maybeBlob = imageData?.toBlob?.();
+          if (maybeBlob && typeof maybeBlob.then === "function") {
+            maybeBlob.then((blob) => {
+              if (blob) handleImageInsert(blob);
+            }).catch((err) => {
+              console.error("Image paste failed (async toBlob):", err);
+            });
+            return false;
+          }
+          if (maybeBlob) {
+            handleImageInsert(maybeBlob);
+            return false;
+          }
+
+          const fallbackFile = imageData?.toFile?.();
+          if (fallbackFile) {
+            handleImageInsert(fallbackFile);
+            return false;
+          }
+        } catch (err) {
+          console.error("Image paste failed:", err);
+        }
+        return false;
       }
     },
     history: { delay: 500, maxStack: 500, userOnly: true }
@@ -1350,26 +1391,6 @@ export default function EditorArea({
       >
         {/* Single scrollable container for both editor and images */}
         <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", position: "relative" }}>
-
-          {/* FLOATING IMAGES LAYER */}
-          {(activeNote.images || []).map(img => (
-            <ResizableImage
-              key={img.id}
-              img={img}
-              onUpdate={(updates) => {
-                patchNote(activeNote.id, {
-                  images: activeNote.images.map(i => i.id === img.id ? { ...i, ...updates } : i)
-                });
-              }}
-              onDelete={() => {
-                patchNote(activeNote.id, {
-                  images: activeNote.images.filter(i => i.id !== img.id)
-                });
-              }}
-              accent={accent}
-              bg={bg}
-            />
-          ))}
 
           {/* WHOLE TABLE RESIZE CORNER (Kept for utility but visually subtle) */}
           {tableContext.visible && (

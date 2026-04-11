@@ -108,10 +108,29 @@ export function SettingsPanel({
   const [bgQuery, setBgQuery] = useState("");
   const [cropSource, setCropSource] = useState("");
   const [bgDragId, setBgDragId] = useState(null);
+  const [appVersion, setAppVersion] = useState("desktop");
   const graphPrefs = { ...GRAPH_SETTINGS_DEFAULT, ...graphSettings };
   const customBackgrounds = Array.isArray(settings.customBackgrounds) ? settings.customBackgrounds.filter(Boolean) : [];
   const customBackgroundMap = new Map(customBackgrounds.map(item => [item.id, item]));
   const backgroundLookup = new Map([...BG_STYLES, ...SCENIC_BACKGROUND_STYLES, ...customBackgrounds].map(s => [s.id, s]));
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadVersion = async () => {
+      try {
+        const v = await window?.strideDesktop?.getVersion?.();
+        if (!cancelled && typeof v === "string" && v.trim()) {
+          setAppVersion(v.trim());
+        }
+      } catch {
+        // Keep fallback value when Electron bridge is unavailable.
+      }
+    };
+    loadVersion();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const moveNavItem = (list, id, dir) => {
     const idx = list.indexOf(id);
@@ -639,8 +658,8 @@ export function SettingsPanel({
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>STRIDE</div>
             </div>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
-              <div style={{ fontSize: 10, color: bg.muted }}>Build</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>2026.03</div>
+              <div style={{ fontSize: 10, color: bg.muted }}>Version</div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{appVersion}</div>
             </div>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Status</div>

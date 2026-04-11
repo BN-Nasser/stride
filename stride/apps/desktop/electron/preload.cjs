@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("strideDesktop", {
   /** True in packaged/dev Electron renderer (not the browser). */
   isDesktopApp: true,
+  getVersion: () => ipcRenderer.invoke("app:getVersion"),
 });
 
 contextBridge.exposeInMainWorld("electron", {

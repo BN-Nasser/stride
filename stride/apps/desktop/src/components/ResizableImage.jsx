@@ -5,10 +5,15 @@ export function ResizableImage({
 }) {
   const [dragging, setDragging] = useState(false);
   const [resizing, setResizing] = useState(false);
+  const [resizeMode, setResizeMode] = useState(img?.resizeMode || "both");
   const [selected, setSelected] = useState(false);
   const dragStart = useRef(null);
   const resizeStart = useRef(null);
   const imgRef = useRef(null);
+
+  useEffect(() => {
+    setResizeMode(img?.resizeMode || "both");
+  }, [img?.resizeMode]);
 
   // Drag
   const onDragStart = (e) => {
@@ -47,10 +52,12 @@ export function ResizableImage({
     e.stopPropagation();
     e.preventDefault();
     setResizing(true);
+    const measuredHeight = Math.round(imgRef.current?.getBoundingClientRect?.().height || 180);
     resizeStart.current = {
       mouseX: e.clientX,
       mouseY: e.clientY,
       width: img.width,
+      height: typeof img.height === "number" ? img.height : measuredHeight,
     };
   };
 
@@ -58,8 +65,21 @@ export function ResizableImage({
     if (!resizing) return;
     const onMove = (e) => {
       const dx = e.clientX - resizeStart.current.mouseX;
+      const dy = e.clientY - resizeStart.current.mouseY;
       const newWidth = Math.max(80, resizeStart.current.width + dx);
-      onUpdate({ width: newWidth });
+      const newHeight = Math.max(60, resizeStart.current.height + dy);
+
+      if (resizeMode === "width") {
+        onUpdate({ width: newWidth, resizeMode: "width", height: "auto" });
+        return;
+      }
+
+      if (resizeMode === "height") {
+        onUpdate({ height: newHeight, resizeMode: "height" });
+        return;
+      }
+
+      onUpdate({ width: newWidth, height: newHeight, resizeMode: "both" });
     };
     const onUp = () => setResizing(false);
     window.addEventListener("mousemove", onMove);
@@ -81,6 +101,22 @@ export function ResizableImage({
     return () => document.removeEventListener("mousedown", close);
   }, [selected]);
 
+  const handleSizeMode = (mode) => {
+    setResizeMode(mode);
+    if (mode === "width") {
+      onUpdate({ resizeMode: "width", height: "auto" });
+      return;
+    }
+    onUpdate({ resizeMode: mode });
+  };
+
+  const activeHandleStyle =
+    resizeMode === "width"
+      ? { top: "50%", right: -7, transform: "translateY(-50%)", cursor: "e-resize" }
+      : resizeMode === "height"
+      ? { left: "50%", bottom: -7, transform: "translateX(-50%)", cursor: "s-resize" }
+      : { right: -6, bottom: -6, cursor: "se-resize" };
+
   return (
     <div
       ref={imgRef}
@@ -91,6 +127,7 @@ export function ResizableImage({
         left: img.x,
         top: img.y,
         width: img.width,
+        height: typeof img.height === "number" ? img.height : "auto",
         cursor: dragging ? "grabbing" : "grab",
         userSelect: "none",
         outline: selected
@@ -105,7 +142,7 @@ export function ResizableImage({
         alt=""
         style={{
           width: "100%",
-          height: "auto",
+          height: typeof img.height === "number" ? "100%" : "auto",
           display: "block",
           borderRadius: 6,
           pointerEvents: "none"
@@ -113,18 +150,89 @@ export function ResizableImage({
         draggable={false}
       />
 
+      {selected && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{
+            position: "absolute",
+            top: -34,
+            left: 0,
+            display: "flex",
+            direction: "ltr",
+            gap: 6,
+            padding: "4px 6px",
+            borderRadius: 8,
+            border: `1px solid ${cs?.border || "#ffffff33"}`,
+            background: cs?.card || "#0b1220",
+            boxShadow: "0 8px 20px #0007",
+            zIndex: 30
+          }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSizeMode("width");
+            }}
+            title="Resize width only"
+            style={{
+              border: "none",
+              borderRadius: 6,
+              padding: "3px 7px",
+              fontSize: 11,
+              color: "#fff",
+              cursor: "pointer",
+              background: resizeMode === "width" ? accent : "#334155"
+            }}
+          >↔</button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSizeMode("height");
+            }}
+            title="Resize height only"
+            style={{
+              border: "none",
+              borderRadius: 6,
+              padding: "3px 7px",
+              fontSize: 11,
+              color: "#fff",
+              cursor: "pointer",
+              background: resizeMode === "height" ? accent : "#334155"
+            }}
+          >↕</button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSizeMode("both");
+            }}
+            title="Resize width and height"
+            style={{
+              border: "none",
+              borderRadius: 6,
+              padding: "3px 7px",
+              fontSize: 11,
+              color: "#fff",
+              cursor: "pointer",
+              background: resizeMode === "both" ? accent : "#334155"
+            }}
+          >⤡</button>
+        </div>
+      )}
+
       {/* Resize handle — زاوية يمنى سفلى */}
       {selected && (
         <div
           onMouseDown={onResizeStart}
           style={{
             position: "absolute",
-            right: -6, bottom: -6,
+            ...activeHandleStyle,
             width: 14, height: 14,
             borderRadius: "50%",
             background: accent,
             border: "2px solid #fff",
-            cursor: "se-resize",
             zIndex: 20,
             boxShadow: "0 2px 6px #0006"
           }}
