@@ -1,5 +1,5 @@
 import React from "react";
-import { TabIcon } from "../icons/Icons";
+import { TabIcon, LucideIcon } from "../icons/Icons";
 
 export const RailNav = React.memo(({
   isMobile,
@@ -23,10 +23,33 @@ export const RailNav = React.memo(({
   reorderRailIcons,
   icons,
   unreadNotices,
-  railGhostPos
+  railGhostPos,
+  notificationCenterOpen,
+  setNotificationCenterOpen,
+  cloudSync,
+  isDirty,
+  manualSync,
 }) => {
   if (isMobile) return null;
   const titleBarOffset = 32;
+  const [aboutOpen, setAboutOpen] = React.useState(false);
+  const [appVersion, setAppVersion] = React.useState("desktop");
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const loadVersion = async () => {
+      try {
+        const v = await window?.strideDesktop?.getVersion?.();
+        if (!cancelled && typeof v === "string" && v.trim()) setAppVersion(v.trim());
+      } catch {
+        // Keep fallback value if desktop bridge is not available.
+      }
+    };
+    loadVersion();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const railTone = (id) => {
     const map = {
@@ -47,6 +70,30 @@ export const RailNav = React.memo(({
     if (id === "notes" || id === "settings") return 16;
     return 14;
   };
+
+  const actionStyle = (active, tone) => ({
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    border: `1px solid ${active ? `${tone.a}88` : cs.border}`,
+    background: active
+      ? `linear-gradient(135deg, ${tone.a}22, ${tone.b}16)`
+      : "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))",
+    color: active ? tone.a : cs.muted,
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+    boxShadow: active ? `0 10px 24px ${tone.glow}` : "0 8px 18px rgba(0,0,0,0.22)",
+    transform: active ? "translateY(-1px)" : "none",
+    transition: "all 0.2s ease",
+  });
+
+  const syncTone = { a: "#f59e0b", b: "#eab308", glow: "rgba(245,158,11,0.30)" };
+  const bellTone = { a: "#ef4444", b: "#f97316", glow: "rgba(239,68,68,0.30)" };
+  const infoTone = { a: "#38bdf8", b: "#6366f1", glow: "rgba(56,189,248,0.30)" };
+  const isSyncing = cloudSync?.status === "saving";
 
   return (
     <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: "linear-gradient(180deg, rgba(10,10,12,0.98), rgba(18,18,20,0.96))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
@@ -105,6 +152,150 @@ export const RailNav = React.memo(({
         <div style={{ position: "fixed", left: railGhostPos?.x + 14, top: railGhostPos?.y + 14, pointerEvents: "none", zIndex: 260, background: accent, border: `1px solid ${accent}`, borderRadius: 10, color: "#fff", padding: "6px 9px", display: "flex", alignItems: "center", gap: 6, boxShadow: `0 10px 24px ${accent}66` }}>
           <TabIcon id={railDragId} size={13} icons={icons} />
           <span style={{ fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>{desktopRailTabs.find(x => x.id === railDragId)?.label || railDragId}</span>
+        </div>
+      )}
+
+      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
+        <button
+          type="button"
+          title="Sync now"
+          onClick={() => {
+            if (!isDirty || isSyncing) return;
+            manualSync?.();
+          }}
+          style={actionStyle(isDirty || isSyncing, syncTone)}
+        >
+          <LucideIcon
+            icon="refresh-cw"
+            size={20}
+            strokeWidth={2.1}
+            style={{ animation: isSyncing ? "spinSync 1.1s linear infinite" : "none" }}
+          />
+          {isDirty && (
+            <span
+              style={{
+                position: "absolute",
+                top: 10,
+                right: 10,
+                width: 7,
+                height: 7,
+                borderRadius: 999,
+                background: "#fbbf24",
+                boxShadow: "0 0 8px #fbbf24",
+              }}
+            />
+          )}
+        </button>
+
+        <button
+          type="button"
+          title={settings?.lang === "ar" ? "الإشعارات" : "Notifications"}
+          onClick={() => setNotificationCenterOpen((prev) => !prev)}
+          style={actionStyle(Boolean(notificationCenterOpen), bellTone)}
+        >
+          <LucideIcon icon="bell" size={20} strokeWidth={2.1} />
+          {unreadNotices > 0 && (
+            <span style={{ position: "absolute", top: 7, right: 6, minWidth: 16, height: 16, borderRadius: 999, background: "#ef4444", color: "#fff", fontSize: 10, fontWeight: 800, lineHeight: "16px", textAlign: "center", padding: "0 4px" }}>
+              {Math.min(unreadNotices, 99)}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          title={settings?.lang === "ar" ? "حول التطبيق" : "About"}
+          onClick={() => setAboutOpen(true)}
+          style={actionStyle(aboutOpen, infoTone)}
+        >
+          <LucideIcon icon="info" size={20} strokeWidth={2.1} />
+        </button>
+      </div>
+
+      {aboutOpen && (
+        <div
+          onClick={() => setAboutOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 280,
+            background: "rgba(3,6,12,0.62)",
+            backdropFilter: "blur(4px)",
+            WebkitBackdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "fixed",
+              bottom: 92,
+              [sideNavPosition === "left" ? "left" : "right"]: 72,
+              width: "min(360px, calc(100vw - 140px))",
+              maxHeight: "calc(100vh - 140px)",
+              background: "linear-gradient(160deg, rgba(14,18,30,0.97), rgba(10,13,22,0.97))",
+              border: `1px solid ${cs.border}cc`,
+              borderRadius: 18,
+              padding: "22px 20px 18px",
+              boxShadow: "0 24px 50px rgba(0,0,0,0.45)",
+              color: cs.text,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+              <div style={{ width: 74, height: 74, borderRadius: 22, background: "linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))", border: `1px solid ${accent}55`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 16px 30px ${accent}20, inset 0 0 0 1px rgba(255,255,255,0.03)` }}>
+                <img src="/icon.svg" alt="Stride app icon" style={{ width: 52, height: 52, objectFit: "contain", filter: "drop-shadow(0 8px 16px rgba(0,0,0,0.28))" }} />
+              </div>
+            </div>
+            <div style={{ textAlign: "center", fontSize: 24, fontWeight: 900, letterSpacing: "-0.02em", color: cs.text }}>Stride</div>
+            <div style={{ textAlign: "center", marginTop: 6, color: cs.muted, fontSize: 13 }}>
+              {settings?.lang === "ar" ? "الإصدار" : "Version"}: {appVersion}
+            </div>
+            <p style={{ margin: "16px auto 14px", color: cs.muted, fontSize: 13, lineHeight: 1.65, textAlign: "center", maxWidth: 320 }}>
+              {settings?.lang === "ar"
+                ? "مجمد ناصر / Mohamed Nasser — مهندس ميكاترونكس يركز على الذكاء الاصطناعي، الرؤية الحاسوبية، والأنظمة الذاتية."
+                : "Mohamed Nasser — Mechatronics Engineer focused on AI, Computer Vision, and Autonomous Systems."}
+            </p>
+            <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+              {[
+                settings?.lang === "ar" ? "Robotics" : "Robotics",
+                settings?.lang === "ar" ? "AI & CV" : "AI & CV",
+                settings?.lang === "ar" ? "Edge Systems" : "Edge Systems",
+              ].map((chip) => (
+                <span key={chip} style={{ fontSize: 11, fontWeight: 800, color: accent, background: `${accent}14`, border: `1px solid ${accent}30`, borderRadius: 999, padding: "5px 10px" }}>
+                  {chip}
+                </span>
+              ))}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+              <div style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px" }}>
+                <div style={{ fontSize: 10, color: cs.muted, marginBottom: 3 }}>{settings?.lang === "ar" ? "الاسم" : "Name"}</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: cs.text }}>Mohamed Nasser</div>
+              </div>
+              <div style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px" }}>
+                <div style={{ fontSize: 10, color: cs.muted, marginBottom: 3 }}>{settings?.lang === "ar" ? "الهوية" : "Role"}</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: cs.text }}>{settings?.lang === "ar" ? "مهندس ميكاترونكس" : "Mechatronics Engineer"}</div>
+              </div>
+            </div>
+            <div style={{ textAlign: "center", fontSize: 13, color: cs.text, marginBottom: 8 }}>
+              {settings?.lang === "ar" ? "Created by" : "Created by"} <span style={{ color: accent, fontWeight: 800 }}>Mohamed Nasser</span>
+            </div>
+            <div style={{ textAlign: "center", marginTop: 6, fontSize: 12, color: cs.muted }}>
+              <a href="https://mo-nasser9.github.io/" target="_blank" rel="noreferrer" style={{ color: accent, textDecoration: "none", fontWeight: 700 }}>
+                mo-nasser9.github.io
+              </a>
+            </div>
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
+              <button
+                type="button"
+                onClick={() => setAboutOpen(false)}
+                style={{ border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, borderRadius: 10, padding: "8px 16px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}
+              >
+                {settings?.lang === "ar" ? "إغلاق" : "Close"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

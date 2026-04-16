@@ -5,6 +5,7 @@ import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
+import { useNotifications } from "./useNotifications";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -48,6 +49,17 @@ export function useAppState({
     notifyChannel: "notification",
     notifySound: "tick",
     pomodoroSound: "focus",
+    enableOsNotifications: true,
+    overdueTaskAlerts: true,
+    morningReminderEnabled: true,
+    morningReminderTime: "09:00",
+    habitReminderEnabled: true,
+    habitReminderTime: "20:00",
+    dailySummaryEnabled: true,
+    dailySummaryTime: "22:00",
+    syncNotificationsEnabled: true,
+    autoSyncEnabled: true,
+    autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
   });
   const [icons, setIcons, iL] = useStorage("mlpv5_icons", DEFAULT_ICONS);
@@ -87,12 +99,37 @@ export function useAppState({
   }, [notes, setNotes, TODAY]);
 
   const [notificationLog, setNotificationLog] = useStorage("mlpv4_notification_log", []);
+  const notifications = notificationLog;
+  const setNotifications = setNotificationLog;
+  const normalizeNotificationEntry = (entry) => {
+    if (!entry || typeof entry !== "object") return null;
+    const type = ["overdue", "reminder", "habit", "sync", "summary"].includes(entry.type) ? entry.type : "reminder";
+    const fallbackIcon = type === "overdue" ? "alert-circle" : type === "habit" ? "flame" : type === "sync" ? "refresh-cw" : type === "summary" ? "bar-chart-3" : "bell";
+    const fallbackColor = type === "overdue" ? "#f97316" : type === "habit" ? "#22c55e" : type === "sync" ? "#38bdf8" : type === "summary" ? "#f59e0b" : "#8b5cf6";
+    return {
+      id: entry.id || `notif_${Date.now()}_${Math.random().toString(16).slice(2)}`,
+      title: String(entry.title || "Notification"),
+      body: String(entry.body || ""),
+      type,
+      timestamp: Number(entry.timestamp || entry.createdAt || Date.now()),
+      read: Boolean(entry.read),
+      readAt: entry.readAt || null,
+      icon: entry.icon || fallbackIcon,
+      accentColor: entry.accentColor || fallbackColor,
+      source: entry.source || "system",
+    };
+  };
   const pushNotificationEntry = (entry) => {
-    if (!entry) return;
-    setNotificationLog(prev => [entry, ...(prev || [])].slice(0, 300));
+    const nextEntry = normalizeNotificationEntry(entry);
+    if (!nextEntry) return;
+    setNotificationLog(prev => [nextEntry, ...(prev || []).slice(0, 49)].slice(0, 50));
   };
   const markNotificationsRead = () => {
-    setNotificationLog(prev => (prev || []).map(item => item.readAt ? item : { ...item, readAt: Date.now() }));
+    setNotificationLog(prev => (prev || []).map(item => item.readAt || item.read ? item : { ...item, read: true, readAt: Date.now() }));
+  };
+  const markNotificationRead = (id) => {
+    if (!id) return;
+    setNotificationLog(prev => (prev || []).map(item => String(item.id) === String(id) ? { ...item, read: true, readAt: item.readAt || Date.now() } : item));
   };
   const [coreFolderPages, setCoreFolderPages, cfpL] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
   const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", [
@@ -164,6 +201,15 @@ export function useAppState({
   const resizeLRef = useRef(null);
   const resizeRRef = useRef(null);
   const [isResizing, setIsResizing] = useState(false);
+
+  // Step 4: Manual sync control — only sync on Ctrl+S
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSyncPending, setIsSyncPending] = useState(false);
+  const autoSyncIntervalRef = useRef(null);
+  const isDirtyRef = useRef(false);
+  const isSyncPendingRef = useRef(false);
+  const manualSyncRef = useRef(() => {});
+  const lastSyncedPayloadHashRef = useRef("");
 
   const [tab, setTab] = useState("today");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -320,13 +366,36 @@ export function useAppState({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let rafId = null;
+    let lastOffset = 0;
+    
     const onScroll = () => {
-      if (tab !== "today") { setBgParallaxOffset(0); return; }
-      setBgParallaxOffset(Math.min(48, window.scrollY * 0.14));
+      if (rafId) return; // RAF already scheduled, batch the scroll event
+      
+      rafId = requestAnimationFrame(() => {
+        if (tab !== "today") {
+          if (lastOffset !== 0) {
+            setBgParallaxOffset(0);
+            lastOffset = 0;
+          }
+        } else {
+          const nextOffset = Math.min(48, window.scrollY * 0.14);
+          // Only update state if value changed by more than 2px to reduce re-renders
+          if (Math.abs(nextOffset - lastOffset) > 2) {
+            setBgParallaxOffset(nextOffset);
+            lastOffset = nextOffset;
+          }
+        }
+        rafId = null;
+      });
     };
+    
     window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
+    onScroll(); // Initial call
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [tab]);
 
   useEffect(() => {
@@ -413,21 +482,21 @@ export function useAppState({
     return seen;
   };
 
-  const activeFolderScope = collectFolderScopeIds(activeFolderId);
+  const activeFolderScope = useMemo(() => collectFolderScopeIds(activeFolderId), [activeFolderId, folderChildrenMap]);
 
-  const HABITS = (habitDefs || [])
+  const HABITS = useMemo(() => (habitDefs || [])
     .filter(h => h.id !== "recovery")
     .map(h => ({
       ...h,
       folderId: h.folderId || ROOT_MY_LIFE_ID,
       name: settings.lang === "ar" ? h.nameAr : h.nameEn,
-    }));
-  const COURSES = (courseDefs || []).map(c => ({
+    })), [habitDefs, settings.lang, ROOT_MY_LIFE_ID]);
+  const COURSES = useMemo(() => (courseDefs || []).map(c => ({
     ...c,
     folderId: (c.folderId === null || c.folderId === "global") ? c.folderId : (c.folderId || ROOT_MY_LIFE_ID),
     name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),
-  }));
-  const visibleCoursesForFolder = COURSES.filter(c => {
+  })), [courseDefs, ROOT_MY_LIFE_ID]);
+  const visibleCoursesForFolder = useMemo(() => COURSES.filter(c => {
     if (taskBoardPreset?.key === "tag" && taskBoardPreset?.value) {
       if (!(c.tags || []).includes(taskBoardPreset.value)) return false;
     }
@@ -439,16 +508,16 @@ export function useAppState({
       return c.folderId === ROOT_MY_LIFE_ID || c.folderId === ROOT_CONTENT_FOLDER_ID;
     }
     return activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID);
-  });
+  }), [COURSES, taskBoardPreset, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
 
-  const visibleHabitsForFolder = HABITS.filter(h => {
+  const visibleHabitsForFolder = useMemo(() => HABITS.filter(h => {
     if (!activeFolderScope) return true;
     if (activeFolderId === "today") return true;
     if (activeFolderId === ROOT_MY_LIFE_ID) {
       return h.folderId === ROOT_MY_LIFE_ID || h.folderId === ROOT_CONTENT_FOLDER_ID;
     }
     return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
-  });
+  }), [HABITS, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
   const iconMode = settings.iconMode || "specific";
   const resolveIcon = (key, genericFallback) => {
     if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
@@ -652,10 +721,10 @@ export function useAppState({
     d.setHours(0, 0, 0, 0);
     return d;
   }, [todayDateKey]);
-  const yesterdayDateKey = toDateKey(new Date(todayStart.getTime() - 86400000));
-  const tomorrowDateKey = toDateKey(new Date(todayStart.getTime() + 86400000));
+  const yesterdayDateKey = useMemo(() => toDateKey(new Date(todayStart.getTime() - 86400000)), [todayStart]);
+  const tomorrowDateKey = useMemo(() => toDateKey(new Date(todayStart.getTime() + 86400000)), [todayStart]);
 
-  const dayStrip = Array.from({ length: 1441 }, (_, i) => {
+  const dayStrip = useMemo(() => Array.from({ length: 1441 }, (_, i) => {
     const d = new Date(todayStart);
     d.setDate(d.getDate() + (i - 720));
     const iso = toDateKey(d);
@@ -673,7 +742,7 @@ export function useAppState({
       if (isTomorrow) label = "Tomorrow";
     }
     return { iso, day: d.getDate(), label, isTodayDay };
-  });
+  }), [todayStart, settings.lang, todayDateKey, yesterdayDateKey, tomorrowDateKey]);
 
   useEffect(() => {
     if (tab !== "today" || !todayOpen.timeline || !dayStripRef.current) return;
@@ -706,7 +775,7 @@ export function useAppState({
     setDayCenterTick(v => v + 1);
   }, [tab, todayDateKey]);
 
-  const todayFocusTasks = (tasks || [])
+  const todayFocusTasks = useMemo(() => (tasks || [])
     .filter((task) => task.dueDate === todayFocusDate)
     .filter((task) => !activeFolderScope || activeFolderScope.has(task.folderId))
     .sort((a, b) => {
@@ -714,18 +783,18 @@ export function useAppState({
       const ao = a.order ?? a.createdAt ?? 0;
       const bo = b.order ?? b.createdAt ?? 0;
       return ao - bo;
-    });
+    }), [tasks, todayFocusDate, activeFolderScope]);
 
   const todayPendingTasks = todayFocusTasks.filter(task => !task.done);
   const todaySubtaskTasks = todayFocusTasks.filter(task => !task.done && (task.subtasks || []).length > 0);
-  const todayCompletedTasks = (tasks || [])
+  const todayCompletedTasks = useMemo(() => (tasks || [])
     .filter(task => task.done)
     .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
     .filter(task => {
       const completedDay = task.completedOn || (task.done ? task.dueDate : null);
       return completedDay === todayFocusDate;
     })
-    .sort((a, b) => (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0));
+    .sort((a, b) => (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0)), [tasks, todayFocusDate, activeFolderScope]);
 
   const safeOpenTasks = allOpenTasks || [];
   const safeCourses = COURSES || [];
@@ -734,10 +803,10 @@ export function useAppState({
     ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
   ];
 
-  const tasksWithSubtasks = (tasks || [])
+  const tasksWithSubtasks = useMemo(() => (tasks || [])
     .filter(task => (task.subtasks || []).length > 0)
     .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [tasks, activeFolderScope]);
 
   function getHabitWeekDone(hid) {
     const base = new Date(`${TODAY}T00:00:00`);
@@ -910,22 +979,22 @@ export function useAppState({
     });
   }, [loaded, setCourseDefs, setHabitDefs]);
 
-  const allActiveCourses = COURSES.filter(c => !c.locked);
-  const todayCourses = allActiveCourses.filter(c => !activeFolderScope || activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID));
-  const totS = allActiveCourses.reduce((a, c) => a + (c.sessions || []).length, 0);
-  const donS = allActiveCourses.reduce((a, c) => a + (progress[c.id] || 0), 0);
-  const ovPct = totS ? Math.round(donS / totS * 100) : 0;
+  const allActiveCourses = useMemo(() => COURSES.filter(c => !c.locked), [COURSES]);
+  const todayCourses = useMemo(() => allActiveCourses.filter(c => !activeFolderScope || activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID)), [allActiveCourses, activeFolderScope, ROOT_MY_LIFE_ID]);
+  const totS = useMemo(() => allActiveCourses.reduce((a, c) => a + (c.sessions || []).length, 0), [allActiveCourses]);
+  const donS = useMemo(() => allActiveCourses.reduce((a, c) => a + (progress[c.id] || 0), 0), [allActiveCourses, progress]);
+  const ovPct = useMemo(() => totS ? Math.round(donS / totS * 100) : 0, [totS, donS]);
   const recDays = Math.max(0, Math.floor((new Date(TODAY) - new Date(recStart || TODAY)) / (864e5)));
-  const last7 = Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5)));
+  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5))), [TODAY]);
 
-  const quickUpcomingTasks = allOpenTasks
+  const quickUpcomingTasks = useMemo(() => allOpenTasks
     .filter(t => t.dueDate && t.dueDate > todayDateKey)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 5);
-  const quickRecentTasks = (tasks || [])
+    .slice(0, 5), [allOpenTasks, todayDateKey]);
+  const quickRecentTasks = useMemo(() => (tasks || [])
     .filter(t => t.done)
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
-    .slice(0, 5);
+    .slice(0, 5), [tasks]);
 
   const syncPayload = useMemo(() => {
     try {
@@ -950,6 +1019,14 @@ export function useAppState({
     }
   }, [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart]);
 
+  const syncPayloadHash = useMemo(() => {
+    try {
+      return JSON.stringify(syncPayload ?? {});
+    } catch {
+      return "";
+    }
+  }, [syncPayload]);
+
   const cloudSetters = useMemo(
     () => ({
       setSettings,
@@ -970,16 +1047,105 @@ export function useAppState({
     [setSettings, setIcons, setIconLibrary, setCourseDefs, setHabitDefs, setFolders, setTasks, setGraphSettings, setProgress, setSubProg, setHabits, setHabHist, setNotes, setRecStart]
   );
 
+  // Step 4: cloudSync only when user explicitly presses Ctrl+S (isSyncPending=true)
   const cloudSync = useStrideCloudSync({
     db,
     user,
     ready: loaded,
-    enabled: Boolean(user) && configured,
+    enabled: Boolean(user) && configured && isSyncPending,
     payload: syncPayload,
+    payloadHash: syncPayloadHash,
     setters: cloudSetters,
   });
 
-  const syncIcon = isDemoMode ? "save" : cloudSync.status === "saving" ? "refresh-cw" : cloudSync.status === "pulling" ? "cloud" : cloudSync.status === "error" ? "alert-triangle" : cloudSync.status === "synced" ? "check" : "cloud";
+  // Step 4: Reset isSyncPending when sync completes
+  useEffect(() => {
+    if (cloudSync.status === "synced" && isSyncPending) {
+      lastSyncedPayloadHashRef.current = syncPayloadHash;
+      setIsDirty(false);
+      setIsSyncPending(false);
+    }
+  }, [cloudSync.status, isSyncPending, syncPayloadHash]);
+
+  // Step 4: Initialize sync baseline when local state is fully loaded
+  useEffect(() => {
+    if (!loaded) return;
+    if (!lastSyncedPayloadHashRef.current) {
+      lastSyncedPayloadHashRef.current = syncPayloadHash;
+      setIsDirty(false);
+    }
+  }, [loaded, syncPayloadHash]);
+
+  // Step 4: Mark as dirty only when payload diverges from last synced baseline
+  useEffect(() => {
+    if (!loaded) return;
+    const nextDirty = Boolean(syncPayloadHash) && syncPayloadHash !== lastSyncedPayloadHashRef.current;
+    if (nextDirty !== isDirty) {
+      setIsDirty(nextDirty);
+    }
+  }, [loaded, syncPayloadHash, isDirty]);
+
+  // Step 4: Show "Unsaved" when dirty or actively syncing
+  const syncIcon = isDemoMode ? "save" : isSyncPending && cloudSync.status === "saving" ? "refresh-cw" : isSyncPending && cloudSync.status === "pulling" ? "cloud" : cloudSync.status === "error" ? "alert-triangle" : isDirty && !isSyncPending ? "save" : cloudSync.status === "synced" || !isSyncPending ? "check" : "cloud";
+  const manualSync = () => {
+    // Step 4: Manual trigger for Ctrl+S — enables sync for one cycle
+    if (!isDirty) return; // Nothing to sync
+    setIsSyncPending(true);
+  };
+
+  useNotifications({
+    settings,
+    tasks,
+    habitDefs,
+    habitCalendar: habits,
+    habHist,
+    todayDateKey,
+    loaded,
+    cloudSync,
+    pushNotificationEntry,
+    notifyNative: (payload) => window?.strideDesktop?.notify?.(payload),
+  });
+
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  useEffect(() => {
+    isSyncPendingRef.current = isSyncPending;
+  }, [isSyncPending]);
+
+  useEffect(() => {
+    manualSyncRef.current = manualSync;
+  }, [manualSync]);
+
+  const autoSyncEnabled = settings.autoSyncEnabled !== false;
+  const autoSyncIntervalMs = [30000, 60000, 300000, 600000].includes(Number(settings.autoSyncIntervalMs))
+    ? Number(settings.autoSyncIntervalMs)
+    : 60000;
+  const canCloudSync = Boolean(user) && configured;
+
+  useEffect(() => {
+    if (autoSyncIntervalRef.current) {
+      clearInterval(autoSyncIntervalRef.current);
+      autoSyncIntervalRef.current = null;
+    }
+
+    if (!autoSyncEnabled || !canCloudSync) return;
+
+    autoSyncIntervalRef.current = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (!isDirtyRef.current) return;
+      if (isSyncPendingRef.current) return;
+      manualSyncRef.current?.();
+    }, autoSyncIntervalMs);
+
+    return () => {
+      if (autoSyncIntervalRef.current) {
+        clearInterval(autoSyncIntervalRef.current);
+        autoSyncIntervalRef.current = null;
+      }
+    };
+  }, [autoSyncEnabled, autoSyncIntervalMs, canCloudSync]);
 
   useEffect(() => {
     if (!taskCtxMenu) return;
@@ -1026,11 +1192,12 @@ export function useAppState({
     tasks, setTasks, tkL, customFilters, setCustomFilters, customTags, setCustomTags,
     graphSettings, setGraphSettings, gsL, progress, setProgress, pL, subProg, setSubProg, spL,
     habits, setHabits, hL, habHist, setHabHist, notes, setNotes, noteCount,
-    notificationLog, setNotificationLog, coreFolderPages, setCoreFolderPages, cfpL,
+    notificationLog, notifications, setNotificationLog, setNotifications, coreFolderPages, setCoreFolderPages, cfpL,
     folderPages, setFolderPages, fpL, folderPageItems, setFolderPageItems, fpiL,
     folderPageNotebooks, setFolderPageNotebooks, recStart, setRecStart, rL,
     isMobile, setIsMobile, leftSidebarW, setLeftSidebarW, rightSidebarW, setRightSidebarW,
     resizeLRef, resizeRRef, isResizing, setIsResizing,
+    isDirty, isSyncPending, manualSync,
     tab, setTab, mobileDrawerOpen, setMobileDrawerOpen,
     todayFocusDate, setTodayFocusDate, liveTodayKey, setLiveTodayKey,
     isNavEditMode, setIsNavEditMode, navLongPressTimerRef,
@@ -1105,7 +1272,7 @@ export function useAppState({
     editingPanelTitle, setEditingPanelTitle, panelTitleDraft, setPanelTitleDraft,
     newSubSubInput, setNewSubSubInput,
     activeHabitWeekDone, getHabitWeekDone,
-    pushNotificationEntry, markNotificationsRead,
+    pushNotificationEntry, markNotificationsRead, markNotificationRead,
     ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID, ROOT_CONTENT_FOLDER_NAME,
     GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY,
     THEMES, ACCENTS, FONTS, toDateKey, reorderByIds,

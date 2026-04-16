@@ -362,6 +362,16 @@ export function SettingsPanel({
     { id: "integrate_ifttt", icon: "integrations", name: "IFTTT" },
   ];
   const connectedServices = settings.connectedServices || {};
+  const syncIntervalOptions = [
+    { value: 30000, label: settings.lang === "ar" ? "30 ثانية" : "30 seconds" },
+    { value: 60000, label: settings.lang === "ar" ? "1 دقيقة" : "1 minute" },
+    { value: 300000, label: settings.lang === "ar" ? "5 دقائق" : "5 minutes" },
+    { value: 600000, label: settings.lang === "ar" ? "10 دقائق" : "10 minutes" },
+  ];
+  const autoSyncEnabled = settings.autoSyncEnabled !== false;
+  const autoSyncIntervalMs = [30000, 60000, 300000, 600000].includes(Number(settings.autoSyncIntervalMs))
+    ? Number(settings.autoSyncIntervalMs)
+    : 60000;
   const activeBgStyle = backgroundLookup.get(settings.bgStyle) || BG_STYLES[0];
   const normalizedBgQuery = bgQuery.trim().toLowerCase();
   const groupedBackgrounds = [
@@ -490,6 +500,52 @@ export function SettingsPanel({
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Notifications" group="notifications" icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+              {[
+                { id: "enableOsNotifications", label: settings.lang === "ar" ? "تفعيل إشعارات النظام" : "Enable OS notifications" },
+                { id: "overdueTaskAlerts", label: settings.lang === "ar" ? "تنبيهات المهام المتأخرة" : "Overdue task alerts" },
+                { id: "syncNotificationsEnabled", label: settings.lang === "ar" ? "إشعارات المزامنة" : "Sync notifications" },
+                { id: "morningReminderEnabled", label: settings.lang === "ar" ? "تذكير الصباح" : "Daily morning reminder" },
+                { id: "habitReminderEnabled", label: settings.lang === "ar" ? "تذكير العادات المسائي" : "Habit evening reminder" },
+                { id: "dailySummaryEnabled", label: settings.lang === "ar" ? "الملخص اليومي" : "Daily summary" },
+              ].map(item => (
+                <label key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer" }}>
+                  <span>{item.label}</span>
+                  <input type="checkbox" checked={Boolean(settings[item.id])} onChange={e => setSettings(p => ({ ...p, [item.id]: e.target.checked }))} />
+                </label>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
+              <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
+                {settings.lang === "ar" ? "وقت التذكير الصباحي" : "Morning reminder time"}
+                <input
+                  type="time"
+                  value={settings.morningReminderTime || "09:00"}
+                  onChange={e => setSettings(p => ({ ...p, morningReminderTime: e.target.value }))}
+                  style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}
+                />
+              </label>
+              <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
+                {settings.lang === "ar" ? "وقت تذكير العادات" : "Habit reminder time"}
+                <input
+                  type="time"
+                  value={settings.habitReminderTime || "20:00"}
+                  onChange={e => setSettings(p => ({ ...p, habitReminderTime: e.target.value }))}
+                  style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}
+                />
+              </label>
+              <label style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted }}>
+                {settings.lang === "ar" ? "وقت الملخص اليومي" : "Daily summary time"}
+                <input
+                  type="time"
+                  value={settings.dailySummaryTime || "22:00"}
+                  onChange={e => setSettings(p => ({ ...p, dailySummaryTime: e.target.value }))}
+                  style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}
+                />
+              </label>
+            </div>
+
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button onClick={onOpenNotificationCenter} style={{ background: accent + "1f", border: `1px solid ${accent}`, borderRadius: 9, color: accent, padding: "9px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "فتح مركز الإشعارات" : "Open notifications center"}</button>
               <button onClick={onClearNotificationLog} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.muted, padding: "9px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700, cursor: "pointer" }}>{settings.lang === "ar" ? "مسح السجل" : "Clear log"}</button>
@@ -924,6 +980,32 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
+          <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "14px 16px", marginBottom: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-lg)" : 13, color: bg.text, fontWeight: 700, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={autoSyncEnabled}
+                  onChange={(e) => setSettings((p) => ({ ...p, autoSyncEnabled: e.target.checked }))}
+                />
+                {settings.lang === "ar" ? "المزامنة التلقائية" : "Auto Sync"}
+              </label>
+
+              <label style={{ minWidth: 170, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted }}>
+                {settings.lang === "ar" ? "فاصل المزامنة" : "Sync interval"}
+                <select
+                  value={autoSyncIntervalMs}
+                  onChange={(e) => setSettings((p) => ({ ...p, autoSyncIntervalMs: Number(e.target.value) }))}
+                  style={{ width: "100%", marginTop: 4, background: bg.bg, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
+                >
+                  {syncIntervalOptions.map((option) => (
+                    <option key={`sync_int_${option.value}`} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+
           {!user ? (
             /* ─── NOT SIGNED IN: Premium Welcome + Sign-in Cards ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

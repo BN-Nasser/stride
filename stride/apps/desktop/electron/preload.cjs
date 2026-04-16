@@ -4,6 +4,14 @@ contextBridge.exposeInMainWorld("strideDesktop", {
   /** True in packaged/dev Electron renderer (not the browser). */
   isDesktopApp: true,
   getVersion: () => ipcRenderer.invoke("app:getVersion"),
+  getFontBase64: (fileName) => ipcRenderer.invoke("app:getFontBase64", fileName),
+  savePdf: (html, suggestedName, options = {}) => ipcRenderer.invoke("app:savePdf", { html, suggestedName, ...options }),
+  notify: (payload) => ipcRenderer.invoke("notify", payload),
+  onNotificationsStop: (cb) => {
+    const listener = () => cb?.();
+    ipcRenderer.on("notifications:stop", listener);
+    return () => ipcRenderer.removeListener("notifications:stop", listener);
+  },
 });
 
 contextBridge.exposeInMainWorld("electron", {

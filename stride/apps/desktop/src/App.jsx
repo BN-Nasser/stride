@@ -3,7 +3,7 @@ import "./App.css";
 import { BgPattern } from "./components/BgPattern";
 import { AppHeader } from "./components/AppHeader";
 import { RailNav } from "./components/AppShell/RailNav";
-import { NotificationPanel } from "./components/AppShell/NotificationPanel";
+import { NotificationPanel } from "./components/NotificationPanel";
 import { FolderSidebarPanel } from "./components/AppShell/FolderSidebarPanel";
 import { MobileDetailsOverlay } from "./components/AppShell/MobileDetailsOverlay";
 import { MainContent } from "./components/AppShell/MainContent";
@@ -12,7 +12,6 @@ import { BottomNavEditor } from "./components/BottomNavEditor";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { IconPicker } from "./components/IconPicker";
 import { useAppContext } from "./hooks/useAppContext";
-import { useHabitNotifications } from "./hooks/useHabitNotifications";
 import { AppFolderTree, AppTaskCtxMenu, AppSelectionPanel, AppCourseCard, AppMovePickerOrchestrator } from "./components/AppUIParts";
 import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
@@ -71,8 +70,6 @@ export default function App() {
     return () => window.removeEventListener("mousedown", handleClickOutside);
   }, [sidebarSelection, isMobile, setSidebarSelection]);
 
-  useHabitNotifications(habitDefs);
-
   // Ctrl+Z Undo Listener
   React.useEffect(() => {
     const handleKeyDown = (e) => {
@@ -84,6 +81,20 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ctx.undoStack?.length, ctx.undo]);
+
+  // Step 4: Manual sync on Ctrl+S / Cmd+S
+  React.useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        if (ctx.isDirty) {
+          ctx.manualSync();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [ctx.isDirty, ctx.manualSync]);
 
   // Notice auto-hide
   React.useEffect(() => {
@@ -258,7 +269,7 @@ export default function App() {
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
-      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} appIconBtnBase={appIconBtnBase} />
+      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} />
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
@@ -271,12 +282,19 @@ export default function App() {
         applyTaskPreset={ctx.applyTaskPreset} beginRailHold={ctx.beginRailHold} endRailHold={ctx.endRailHold}
         railDragId={ctx.railDragId} reorderRailIcons={ctx.reorderRailIcons} icons={icons}
         unreadNotices={ctx.unreadNotices} railGhostPos={ctx.railGhostPos}
+        notificationCenterOpen={notificationCenterOpen}
+        setNotificationCenterOpen={setNotificationCenterOpen}
+        cloudSync={cloudSync}
+        isDirty={ctx.isDirty}
+        manualSync={ctx.manualSync}
       />
 
       <NotificationPanel
         notificationCenterOpen={notificationCenterOpen} sideNavPosition={sideNavPosition} cs={cs} settings={settings}
         setNotificationCenterOpen={setNotificationCenterOpen} overdueOpenCount={overdueOpenCount} isMobile={isMobile}
         notificationLog={notificationLog} setTab={setTab} setSidebarSelection={setSidebarSelection} accent={accent}
+        markNotificationsRead={ctx.markNotificationsRead}
+        markNotificationRead={ctx.markNotificationRead}
       />
 
       <FolderSidebarPanel
@@ -296,7 +314,7 @@ export default function App() {
 
       <AppHeader
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setMobileDrawerOpen={ctx.setMobileDrawerOpen} settings={settings}
-        tasksToday={tasksToday} ovPct={ovPct} t={t} cloudSync={cloudSync} syncIcon={syncIcon} isDemoMode={isDemoMode}
+        tasksToday={tasksToday} ovPct={ovPct} t={t} cloudSync={cloudSync} syncIcon={syncIcon} isDemoMode={isDemoMode} isDirty={ctx.isDirty}
         logout={logout} appIconBtnBase={appIconBtnBase} accent={accent} setSettings={setSettings} tab={tab}
       />
 

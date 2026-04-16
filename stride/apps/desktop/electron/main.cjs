@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage } = require("electron");
+const { app, BrowserWindow, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -6,11 +6,13 @@ const http = require("node:http");
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
 
-app.on('web-contents-created', (e, webContents) => {
-  webContents.on('console-message', (e, level, message, line, sourceId) => {
-    console.log(`[Renderer] ${message}`);
+if (!app.isPackaged) {
+  app.on('web-contents-created', (e, webContents) => {
+    webContents.on('console-message', (e, level, message, line, sourceId) => {
+      console.log(`[Renderer] ${message}`);
+    });
   });
-});
+}
 
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -34,6 +36,9 @@ if (!gotTheLock) {
   // Path for Linux Tray icon (Workaround for ASAR/AppIndicator issues)
   const LINUX_TRAY_PATH = path.join(app.getPath('userData'), "stride_tray.png");
   const STATIC_PNG_PATH = path.join(__dirname, 'assets', 'icon.png');
+  const NOTIFICATION_ICON = fs.existsSync(STATIC_PNG_PATH)
+    ? nativeImage.createFromPath(STATIC_PNG_PATH)
+    : nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
   // High-fidelity Stairs icon fallback (PNG 22x22)
   const STAIRS_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAYAAADEtGw7AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAJTSURBVHgB7VRLaxNRFP7mzkwnmTeNaNpYm6baatW0pS606kJxIbhREf8At+78A7p0I7pSXLpUBN0I6saFC90IunGhaAt9pW36SJvYxDzunY8zez7ujaZpY8NoC09yyZ055/vO+Zp7L0H/q2/VbT6T6fI6/Xm7u+vq40Gg1lfn6ejo+P6ezsjIQQ9Ho9Ojg4oMfHR7q9vaXV1VVaWVmhi4sLUqlU0vX19eL09PTh4OCgC980O9XW19d3u93uUqlUEm9vb/T8/Ezdblf0+/00OztLk5OTNDY2Rvl8XkwkEoyPZf7e3h69vLzQy8sLNRqN2NnZmdfv9zf6G8/3YOfn5y9ardZ9vV4XX7xer9NoNMTKygrDMERmsYyxGGPIMYZiNpsVp6en6eDggG9uburJZPIvC77+C/Z4PM/Ozs5is9mUnp6exIuLC2q1WtRoNCgej9PY2Bjl83mRscXpdFosFApULBam9fV1fnt7m5fL5Y8k+PL9/f3Xer0uNZtNamhokPr9PsXjcSoWi6JarYpCoSDyhXwhX+j9fp/u7+9FEAiK49v2I78TInV7vd7tarX67+vrK72vruj0uZbJby+bxYKBSEfCFfyBf6T6fTokAIiqCH8D8A8O3z+fzvfD4fXFtb86+trTEmBkmXl5diPr9XZ2dnaXV1lbE8iHq9LrAnuL+/F79+I0R7PB7fH5P7Y3Z/vB9zeuG0149p0P7m5sC0Y/owbX/849NPr6LntX5jXqN5jR79/NNDL4v0F5f56/9S/QeG6Tf2R9j/0AAAAABJRU5ErkJggg==";
 
@@ -91,6 +96,27 @@ if (!gotTheLock) {
     return null;
   }
 
+  function sendNotification(title, body, options = {}) {
+    if (!Notification.isSupported()) return { ok: false, error: "Notifications not supported" };
+    const notification = new Notification({
+      title: String(title || "Stride"),
+      body: String(body || ""),
+      icon: NOTIFICATION_ICON,
+      silent: Boolean(options.silent),
+    });
+
+    if (typeof options.subtitle === "string" && options.subtitle.trim()) {
+      notification.subtitle = options.subtitle.trim();
+    }
+
+    if (typeof options.urgency === "string") {
+      notification.urgency = options.urgency;
+    }
+
+    notification.show();
+    return { ok: true };
+  }
+
   function createMainWindow() {
     const win = new BrowserWindow({
       title: "Stride",
@@ -107,6 +133,7 @@ if (!gotTheLock) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: false,
+        backgroundThrottling: true,
         nativeWindowOpen: true,
         preload: PRELOAD_PATH,
       },
@@ -173,6 +200,104 @@ if (!gotTheLock) {
   ipcMain.on("window:close", () => { if (mainWindow) mainWindow.hide(); });
   ipcMain.on("app:quit", () => { app.isQuiting = true; app.quit(); });
   ipcMain.handle("app:getVersion", () => app.getVersion());
+  ipcMain.handle("app:getFontBase64", async (_event, fileName = "") => {
+    try {
+      const safeName = path.basename(String(fileName || ""));
+      if (!safeName.endsWith(".woff2")) {
+        throw new Error("Only .woff2 files are allowed");
+      }
+
+      const candidates = [
+        path.join(app.getAppPath(), "src", "assets", "fonts", safeName),
+        path.join(app.getAppPath(), "dist", "assets", "fonts", safeName),
+        path.join(__dirname, "..", "src", "assets", "fonts", safeName),
+      ];
+
+      const fontPath = candidates.find((p) => fs.existsSync(p));
+      if (!fontPath) {
+        throw new Error(`Font not found: ${safeName}`);
+      }
+
+      return fs.readFileSync(fontPath).toString("base64");
+    } catch (error) {
+      console.error("app:getFontBase64 failed:", error);
+      return "";
+    }
+  });
+  ipcMain.handle("notify", async (_event, payload = {}) => {
+    try {
+      const title = String(payload.title || "Stride");
+      const body = String(payload.body || "");
+      const options = {
+        silent: Boolean(payload.silent),
+        subtitle: payload.subtitle,
+        urgency: payload.urgency,
+      };
+      return sendNotification(title, body, options);
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    }
+  });
+  ipcMain.handle("app:savePdf", async (_event, payload = {}) => {
+    const html = String(payload.html || "").trim();
+    const suggestedName = String(payload.suggestedName || "note.pdf");
+    const pageSize = String(payload.pageSize || "A4").toUpperCase();
+    const orientation = String(payload.orientation || "portrait").toLowerCase();
+    
+    if (!html) return { ok: false, canceled: true };
+
+    const saveResult = await dialog.showSaveDialog(mainWindow || undefined, {
+      title: "Save PDF",
+      defaultPath: path.join(app.getPath("downloads"), suggestedName),
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (saveResult.canceled || !saveResult.filePath) return { ok: false, canceled: true };
+
+    const printWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        webSecurity: false,
+      },
+    });
+
+    try {
+      await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+      
+      // Wait for fonts to load (especially important for Cairo font)
+      try {
+        await printWindow.webContents.executeJavaScript('document.fonts.ready');
+      } catch (fontError) {
+        console.warn('Font loading timeout (continuing anyway):', fontError.message);
+      }
+
+      // Allow a brief moment for CSS/layout to finalize after fonts load
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      const pageConfig = {
+        A3: "A3",
+        A4: "A4", 
+        A5: "A5",
+        LETTER: "Letter",
+        LEGAL: "Legal",
+      };
+
+      const pdf = await printWindow.webContents.printToPDF({
+        printBackground: true,
+        pageSize: pageConfig[pageSize] || "A4",
+        landscape: orientation === "landscape",
+        marginsType: 1,
+        preferCSSPageSize: true,
+      });
+      fs.writeFileSync(saveResult.filePath, pdf);
+      return { ok: true, filePath: saveResult.filePath };
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    } finally {
+      if (!printWindow.isDestroyed()) printWindow.destroy();
+    }
+  });
 
   ipcMain.on("update-recording-status", (event, isRecording) => {
     if (tray && !tray.isDestroyed()) {
@@ -231,4 +356,13 @@ if (!gotTheLock) {
   });
 
   app.on("window-all-closed", () => { /* Stay in tray */ });
+  app.on("before-quit", () => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("notifications:stop");
+      }
+    } catch {
+      // Ignore shutdown race conditions.
+    }
+  });
 }

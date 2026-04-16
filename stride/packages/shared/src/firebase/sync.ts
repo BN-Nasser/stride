@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
-import { doc, onSnapshot, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import type { StrideSyncPayload } from "../types";
 
@@ -64,6 +64,7 @@ export interface UseStrideCloudSyncParams {
   ready: boolean;
   enabled: boolean;
   payload: StrideSyncPayload;
+  payloadHash?: string;
   setters: CloudSyncSetters;
 }
 
@@ -73,6 +74,7 @@ export function useStrideCloudSync({
   ready,
   enabled,
   payload,
+  payloadHash: externalPayloadHash,
   setters,
 }: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string } {
   const [status, setStatus] = useState("idle");
@@ -108,7 +110,10 @@ export function useStrideCloudSync({
     [setters]
   );
 
-  const payloadHash = useMemo(() => stringifySafe(payload), [payload, stringifySafe]);
+  const payloadHash = useMemo(
+    () => (typeof externalPayloadHash === "string" ? externalPayloadHash : stringifySafe(payload)),
+    [externalPayloadHash, payload, stringifySafe]
+  );
 
   useEffect(() => {
     if (enabled) return;
@@ -121,15 +126,19 @@ export function useStrideCloudSync({
     setError("");
   }, [enabled]);
 
+  // Pull once per sync cycle (manual Ctrl+S or auto-sync tick) instead of a continuous listener.
   useEffect(() => {
     if (!enabled || !ready || !docRef || !db) return;
 
     setStatus("pulling");
     setError("");
 
-    const unsubscribe = onSnapshot(
-      docRef,
-      (snap) => {
+    let isMounted = true;
+    (async () => {
+      try {
+        const snap = await getDoc(docRef);
+        if (!isMounted) return;
+
         const data = snap.exists() ? snap.data() : null;
         const remotePayload = data && typeof data === "object" ? { ...data } : {};
         const rec = remotePayload as Record<string, unknown>;
@@ -152,15 +161,15 @@ export function useStrideCloudSync({
         setStatus("synced");
         setLastSync(new Date().toISOString());
         setError("");
-      },
-      (err: Error) => {
+      } catch (err: unknown) {
+        if (!isMounted) return;
         setStatus("error");
-        setError(err?.message || "Cloud pull failed");
+        setError(err instanceof Error ? err.message : "Cloud pull failed");
       }
-    );
+    })();
 
     return () => {
-      unsubscribe();
+      isMounted = false;
     };
   }, [enabled, ready, docRef, db, stringifySafe, applyRemoteDataCb]);
 

@@ -1,16 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import { getTaskStatus, isTaskOpen } from "../utils/taskBoardHelpers";
 
 export function useTaskReminders({
   tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent
 }) {
+  const tasksRef = useRef(tasks);
+  const soundRef = useRef(defaultNotifySound);
+  const reminderToneRef = useRef(playReminderTone);
+  const notificationEventRef = useRef(onNotificationEvent);
+
+  useEffect(() => {
+    tasksRef.current = tasks;
+    soundRef.current = defaultNotifySound;
+    reminderToneRef.current = playReminderTone;
+    notificationEventRef.current = onNotificationEvent;
+  }, [tasks, defaultNotifySound, playReminderTone, onNotificationEvent]);
+
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
     const timer = setInterval(() => {
       if (Notification.permission !== "granted") return;
       const now = Date.now();
-      (tasks || []).forEach(task => {
+      (tasksRef.current || []).forEach(task => {
         const st = getTaskStatus(task);
         const hasAnyReminder = ((task.reminder && task.reminder !== "none") || ((task.reminderList || []).some(code => code && code !== "none")) || task.constantReminder);
         if (st !== "open" || !task.dueDate || !hasAnyReminder) return;
@@ -22,11 +34,11 @@ export function useTaskReminders({
         ].filter(Boolean).filter(code => code !== "none")));
         const emitAlert = (title, body) => {
           const channel = task.reminderChannel || "notification";
-          const sound = task.reminderSound || defaultNotifySound || "tick";
+          const sound = task.reminderSound || soundRef.current || "tick";
           if (channel === "notification") {
             const notif = new Notification(title, { body, icon: "/icon.svg", silent: true });
             notif.onclick = () => window.focus();
-            playReminderTone(sound);
+            reminderToneRef.current?.(sound);
           }
           if (channel === "voice" && typeof window !== "undefined" && "speechSynthesis" in window) {
             const utter = new SpeechSynthesisUtterance(`${title}. ${body}`);
@@ -36,7 +48,7 @@ export function useTaskReminders({
             window.speechSynthesis.speak(utter);
           }
           if (channel === "silent") document.title = `(${title}) Stride`;
-          onNotificationEvent?.({
+          notificationEventRef.current?.({
             id: `notice_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
             title,
             body,
@@ -76,5 +88,5 @@ export function useTaskReminders({
       });
     }, 30000);
     return () => clearInterval(timer);
-  }, [tasks, onNotificationEvent, defaultNotifySound]);
+  }, []);
 }

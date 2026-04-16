@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import ReactQuill, { Quill } from "react-quill-new";
 import Delta from "quill-delta";
 import "react-quill-new/dist/quill.snow.css";
@@ -105,8 +105,8 @@ export default function EditorArea({
   activeNote, localContent, isRecording, recordingTime, showRecordingMenu,
   setShowRecordingMenu, folders, active, editorRef,
   isAr, bg, accent, ROOT_NOTES_FOLDER_ID,
-  patchNote, stopRecording, startRecording, exportToPDF, exportToWord,
-  deleteAttachment, handleEditorChange, updateStore
+  patchNote, stopRecording, startRecording, exportToPDF, exportToPDFDirect, exportToPDFPreview, exportToWord,
+  deleteAttachment, handleEditorChange, updateStore, editorSession
 }) {
 
   const PROFESSIONAL_COLORS = [
@@ -306,6 +306,7 @@ export default function EditorArea({
 
   const [drawingActive, setDrawingActive] = useState(false);
   const [showGridPicker, setShowGridPicker] = useState(false);
+  const [showPdfMenu, setShowPdfMenu] = useState(false);
   const [hoverGrid, setHoverGrid] = useState({ r: 0, c: 0 });
 
   // Word-style Professional Palette
@@ -479,22 +480,28 @@ export default function EditorArea({
     });
   }, []);
 
+  const getWholeNoteFormats = useCallback((val) => {
+    return val === "right" ? { align: "right", direction: "rtl" } :
+      val === "center" ? { align: "center", direction: false } :
+      val === "justify" ? { align: "justify", direction: false } :
+      { align: false, direction: "ltr" };
+  }, []);
+
+  const applyWholeNoteAlignment = useCallback((quill, val, source = "silent") => {
+    if (!quill) return;
+    const docLen = Math.max(1, quill.getLength() - 1);
+    const allLines = quill.getLines(0, docLen);
+    const formats = getWholeNoteFormats(val || "left");
+    allLines.forEach((line) => {
+      const idx = quill.getIndex(line);
+      quill.formatLine(idx, 1, formats, source);
+    });
+  }, [getWholeNoteFormats]);
+
   const applyAlign = useCallback((val) => {
     if (!editorRef.current) return;
     const quill = editorRef.current.getEditor();
-    const docLen = Math.max(1, quill.getLength() - 1);
-    const allLines = quill.getLines(0, docLen);
-
-    // Apply native formats for Delta persistence
-    const formats = val === "right" ? { align: "right", direction: "rtl" } :
-                   val === "center" ? { align: "center", direction: false } :
-                   val === "justify" ? { align: "justify", direction: false } :
-                   { align: false, direction: "ltr" };
-    
-    allLines.forEach((line) => {
-      const idx = quill.getIndex(line);
-      quill.formatLine(idx, 1, formats, "user");
-    });
+    applyWholeNoteAlignment(quill, val, "user");
 
     // Apply the visual "Gemini-style" manual DOM fix
     applyManualDOMAlignment(val, quill);
@@ -508,16 +515,18 @@ export default function EditorArea({
     }
 
     setAlignMenuOpen(false);
-  }, [activeNote, patchNote, handleEditorChange, applyManualDOMAlignment]);
+  }, [activeNote, patchNote, handleEditorChange, applyManualDOMAlignment, applyWholeNoteAlignment]);
 
-  // AUTO-RESTORE: Ensure alignment stays when switching notes
-  useEffect(() => {
+  // Apply note alignment immediately on open to avoid default-then-switch flicker.
+  useLayoutEffect(() => {
     if (!editorRef.current || !activeNote?.id) return;
-    const timer = setTimeout(() => {
-      applyManualDOMAlignment(activeNote.noteAlign || "left");
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [activeNote?.id, activeNote?.noteAlign, applyManualDOMAlignment]);
+    const quill = editorRef.current.getEditor();
+    const alignVal = activeNote.noteAlign || "left";
+    quill.root.style.direction = alignVal === "right" ? "rtl" : "ltr";
+    quill.root.style.textAlign = alignVal === "right" ? "right" : alignVal === "center" ? "center" : alignVal === "justify" ? "justify" : "left";
+    applyWholeNoteAlignment(quill, alignVal, "silent");
+    applyManualDOMAlignment(alignVal, quill);
+  }, [activeNote?.id, activeNote?.noteAlign, applyManualDOMAlignment, applyWholeNoteAlignment]);
 
   const applyToolbarFont = useCallback((value) => {
     if (!editorRef.current || !value) return;
@@ -624,6 +633,9 @@ export default function EditorArea({
 
         if (text.length === 0) return;
 
+        // Whole-note alignment is an explicit user choice; don't auto-flip direction/alignment.
+        if (activeNote?.noteAlign) return;
+
         // Right-aligned blocks are explicit RTL authoring; do not flip to LTR when English is typed.
         if (currentFormats.align === "right") return;
 
@@ -662,7 +674,7 @@ export default function EditorArea({
 
     quill.on('text-change', handleTextChange);
     return () => quill.off('text-change', handleTextChange);
-  }, [activeNote?.id, isAr]);
+  }, [activeNote?.id, activeNote?.noteAlign, isAr]);
 
   useEffect(() => {
     if (!editorRef.current) return;
@@ -897,6 +909,10 @@ export default function EditorArea({
       }
 
       quill.updateContents(new Delta().retain(range.index).delete(range.length).concat(delta), "user");
+      if (activeNote?.noteAlign) {
+        applyWholeNoteAlignment(quill, activeNote.noteAlign, "silent");
+        applyManualDOMAlignment(activeNote.noteAlign, quill);
+      }
       const end = range.index + delta.length();
       quill.setSelection(end, "silent");
       queueMicrotask(() => syncStrideListMarkerFontSizes(quill));
@@ -904,7 +920,7 @@ export default function EditorArea({
 
     quill.root.addEventListener("paste", onPaste, true);
     return () => quill.root.removeEventListener("paste", onPaste, true);
-  }, [activeNote?.id, isAr, active]);
+  }, [activeNote?.id, activeNote?.noteAlign, isAr, active, applyWholeNoteAlignment, applyManualDOMAlignment]);
 
   // --- MOUSE TRACKING FOR TOOLS & RESIZING ---
   const handleEditorMouseMove = (e) => {
@@ -1235,19 +1251,60 @@ export default function EditorArea({
 
           <div style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
 
-          <button
-            onClick={exportToPDF}
-            style={{
-              background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: 10,
-              padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
-              display: "flex", alignItems: "center", gap: 5,
-              boxShadow: "0 2px 10px rgba(16,185,129,0.3)", transition: "all 0.2s"
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
-            onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
-          >
-            <LucideIcon name="file-text" size={14} color="#fff" /> PDF
-          </button>
+          <div style={{ position: "relative" }}>
+            <button
+              onClick={() => setShowPdfMenu((v) => !v)}
+              style={{
+                background: "linear-gradient(135deg, #10b981, #059669)", border: "none", borderRadius: 10,
+                padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: 7,
+                boxShadow: "0 2px 10px rgba(16,185,129,0.3)", transition: "all 0.2s"
+              }}
+              onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
+              onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
+            >
+              <LucideIcon name="file-text" size={14} color="#fff" /> PDF ▾
+            </button>
+
+            {showPdfMenu && (
+              <div style={{
+                position: "absolute", top: "110%", left: 0, minWidth: 220,
+                background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12,
+                boxShadow: "0 12px 36px rgba(0,0,0,0.45)", padding: 8, zIndex: 1500
+              }}>
+                <button
+                  onClick={() => {
+                    setShowPdfMenu(false);
+                    if (typeof exportToPDFDirect === "function") exportToPDFDirect();
+                    else if (typeof exportToPDF === "function") exportToPDF();
+                  }}
+                  style={{
+                    width: "100%", background: "transparent", border: "none", color: bg.text,
+                    padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8,
+                    fontSize: 13, display: "flex", alignItems: "center", gap: 8
+                  }}
+                >
+                  <LucideIcon name="download" size={14} />
+                  {isAr ? "تصدير مباشر PDF" : "Direct PDF Export"}
+                </button>
+                <button
+                  onClick={() => {
+                    setShowPdfMenu(false);
+                    if (typeof exportToPDFPreview === "function") exportToPDFPreview();
+                    else if (typeof exportToPDF === "function") exportToPDF();
+                  }}
+                  style={{
+                    width: "100%", background: "transparent", border: "none", color: bg.text,
+                    padding: "10px 12px", textAlign: "left", cursor: "pointer", borderRadius: 8,
+                    fontSize: 13, display: "flex", alignItems: "center", gap: 8
+                  }}
+                >
+                  <LucideIcon name="eye" size={14} />
+                  {isAr ? "فتح المعاينة المتقدمة" : "Open Advanced Preview"}
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             onClick={exportToWord}
@@ -1383,7 +1440,7 @@ export default function EditorArea({
 
       {/* --- EDITOR AREA --- */}
       <div
-        className="notes-editor-wrap"
+        className="notes-editor-wrap notes-editor"
         onMouseMove={handleEditorMouseMove}
         onMouseUp={handleEditorMouseUp}
         onMouseDown={handleEditorMouseDown}
@@ -1787,7 +1844,7 @@ export default function EditorArea({
             key={activeNote.id}
             value={localContent || ""}
             useSemanticHTML={false}
-            onChange={handleEditorChange}
+            onChange={(content) => handleEditorChange(content, activeNote?.id, editorSession)}
             placeholder={isAr ? "ابدأ الكتابة هنا..." : "Start writing here..."}
             id="notes-quill-editor"
             formats={editorFormats}
@@ -1797,6 +1854,8 @@ export default function EditorArea({
               background: "transparent",
               color: bg.text,
               fontSize: 16,
+              textAlign: activeNote?.noteAlign === "right" ? "right" : activeNote?.noteAlign === "center" ? "center" : activeNote?.noteAlign === "justify" ? "justify" : "left",
+              direction: activeNote?.noteAlign === "right" ? "rtl" : "ltr",
               pointerEvents: "auto",
               cursor: "text"
             }}

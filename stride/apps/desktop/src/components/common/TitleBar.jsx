@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, syncIcon, logout, isDemoMode, appIconBtnBase }) => {
+export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase }) => {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -32,19 +32,30 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, syncIcon, logout, is
     flexShrink: 0
   };
 
-  const syncColor = cloudSync?.status === "error"
+  const syncColor = isDirty
+    ? "#fbbf24"
+    : cloudSync?.status === "error"
     ? "#fca5a5"
     : cloudSync?.status === "synced"
       ? "#34d399"
       : "#94a3b8";
 
-  const syncText = cloudSync?.status === "saving"
+  const syncText = isDirty
+    ? "Unsaved"
+    : cloudSync?.status === "saving"
     ? "Syncing"
     : cloudSync?.status === "synced"
       ? "Synced"
       : cloudSync?.status === "error"
         ? "Error"
         : "Ready";
+
+  const isSyncing = cloudSync?.status === "saving";
+
+  const onSyncClick = () => {
+    if (!isDirty || isSyncing) return;
+    manualSync?.();
+  };
 
   return (
     <nav style={{
@@ -69,7 +80,42 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, syncIcon, logout, is
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, WebkitAppRegion: 'no-drag', marginRight: 10 }}>
         <span style={{ fontSize: 12, color: syncColor, display: "flex", alignItems: "center", gap: 7, whiteSpace: "nowrap", background: "linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))", border: `1px solid ${syncColor}33`, borderRadius: 999, padding: "4px 10px", boxShadow: `0 0 20px ${syncColor}18` }}>
           <span style={{ width: 6, height: 6, borderRadius: 999, background: syncColor, boxShadow: `0 0 10px ${syncColor}` }} />
-          <span style={{ display: "inline-block", animation: cloudSync?.status === "saving" ? "spinSync 1.1s linear infinite" : "none" }}>{syncIcon}</span>
+          <button
+            type="button"
+            onClick={onSyncClick}
+            disabled={!isDirty || isSyncing}
+            title="Sync now"
+            style={{
+              width: 18,
+              height: 18,
+              padding: 0,
+              border: "none",
+              background: "transparent",
+              color: syncColor,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: !isDirty || isSyncing ? "default" : "pointer",
+              opacity: !isDirty && !isSyncing ? 0.75 : 1,
+            }}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{ animation: isSyncing ? "spinSync 1.1s linear infinite" : "none" }}
+            >
+              <path d="M21 2v6h-6" />
+              <path d="M3 22v-6h6" />
+              <path d="M21 8a9 9 0 0 0-15-3l-3 3" />
+              <path d="M3 16a9 9 0 0 0 15 3l3-3" />
+            </svg>
+          </button>
           <span style={{ fontWeight: 700, letterSpacing: 0.2 }}>cloud {syncText}</span>
         </span>
         
