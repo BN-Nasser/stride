@@ -81,12 +81,14 @@ export function useAppState({
   const noteCount = Array.isArray(notes) ? notes.length : Array.isArray(notes?.notes) ? notes.notes.length : 0;
 
   useEffect(() => {
+    // Guard: if notes is already in a valid final format, do nothing
+    if (Array.isArray(notes)) return;
+    if (notes && typeof notes === "object" && Array.isArray(notes.notes) && Array.isArray(notes.folders)) return;
+    // Needs migration or initialization
     if (notes == null) {
       setNotes([]);
       return;
     }
-    if (Array.isArray(notes)) return;
-    if (notes && typeof notes === "object" && Array.isArray(notes.notes) && Array.isArray(notes.folders)) return;
     if (notes && typeof notes === "object" && Array.isArray(notes.notes)) {
       setNotes({
         ...notes,
@@ -853,13 +855,15 @@ export function useAppState({
   useEffect(() => {
     const current = folders || [];
     const byId = new Map(current.map(f => [f.id, f]));
-    const next = [];
+
+    // --- Pass 1: Build filtered folder list (legacy cleanup) ---
+    const filtered = [];
+    const seenIds = new Set();
     const pushIfMissing = (folder) => {
-      if (!next.some(x => x.id === folder.id)) {
-        next.push(folder);
-        return true;
+      if (!seenIds.has(folder.id)) {
+        seenIds.add(folder.id);
+        filtered.push(folder);
       }
-      return false;
     };
     const myLife = byId.get(ROOT_MY_LIFE_ID) || { id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null };
     pushIfMissing({ ...myLife, name: ROOT_MY_LIFE_NAME, parentId: null });
@@ -869,7 +873,35 @@ export function useAppState({
       const parentId = (f.parentId ?? null) === null ? ROOT_MY_LIFE_ID : (f.parentId ?? null);
       pushIfMissing({ ...f, parentId });
     });
-    const changed = JSON.stringify(current) !== JSON.stringify(next);
+
+    // --- Pass 2: Normalize parentId on the filtered result ---
+    const next = filtered.map(f => {
+      const normalized = { ...f };
+      if (typeof normalized.parentId === "undefined") {
+        normalized.parentId = normalized.id === ROOT_MY_LIFE_ID ? null : ROOT_MY_LIFE_ID;
+      }
+      if (normalized.id !== ROOT_MY_LIFE_ID && (normalized.parentId ?? null) === null) {
+        normalized.parentId = ROOT_MY_LIFE_ID;
+      }
+      return normalized;
+    });
+
+    // --- Lightweight structural comparison (id + parentId only) ---
+    if (current.length !== next.length) {
+      setFolders(next);
+      setTasks(prev => (prev || []).map(task => {
+        if (["work", "personal", "folder_courses", "folder_habits", ROOT_CONTENT_FOLDER_ID].includes(task.folderId)) return { ...task, folderId: ROOT_MY_LIFE_ID };
+        return task;
+      }));
+      return;
+    }
+    let changed = false;
+    for (let i = 0; i < current.length; i++) {
+      if (current[i].id !== next[i].id || current[i].parentId !== next[i].parentId || current[i].name !== next[i].name) {
+        changed = true;
+        break;
+      }
+    }
     if (changed) {
       setFolders(next);
       setTasks(prev => (prev || []).map(task => {
@@ -878,23 +910,6 @@ export function useAppState({
       }));
     }
   }, [folders, setFolders, setTasks, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID]);
-
-  useEffect(() => {
-    let changed = false;
-    const next = (folders || []).map(f => {
-      const normalized = { ...f };
-      if (typeof normalized.parentId === "undefined") {
-        normalized.parentId = normalized.id === ROOT_MY_LIFE_ID ? null : ROOT_MY_LIFE_ID;
-        changed = true;
-      }
-      if (normalized.id !== ROOT_MY_LIFE_ID && (normalized.parentId ?? null) === null) {
-        normalized.parentId = ROOT_MY_LIFE_ID;
-        changed = true;
-      }
-      return normalized;
-    });
-    if (changed) setFolders(next);
-  }, [folders, setFolders, ROOT_MY_LIFE_ID]);
 
   useEffect(() => {
     const validFolderIds = new Set((folders || []).map(f => f.id));
