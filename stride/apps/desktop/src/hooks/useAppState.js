@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
@@ -179,25 +179,35 @@ export function useAppState({
   const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 900 : false);
 
+  const courseDefsSanitizedRef = useRef(false);
   useEffect(() => {
-    if (!cdL) return;
+    if (!cdL || courseDefsSanitizedRef.current) return;
+    courseDefsSanitizedRef.current = true;
     const current = Array.isArray(courseDefs) ? courseDefs : [];
+    let needsUpdate = false;
     const sanitized = current
       .filter(Boolean)
-      .map((course) => ({
-        ...course,
-        sessions: (Array.isArray(course.sessions) ? course.sessions : [])
+      .map((course) => {
+        const sessions = (Array.isArray(course.sessions) ? course.sessions : [])
           .filter(Boolean)
-          .map((session) => ({
-            ...session,
-            subtasks: normalizeSubtasks((session?.subtasks || session?.subs || []).filter(Boolean)),
-          })),
-      }));
-
-    if (JSON.stringify(sanitized) !== JSON.stringify(current)) {
+          .map((session) => {
+            const raw = (session?.subtasks || session?.subs || []).filter(Boolean);
+            // Only normalize if there are string items or items missing IDs
+            const needsNorm = raw.some(item => typeof item === 'string' || (item && !item.id));
+            if (!needsNorm && session.subtasks && !session.subs) return session;
+            needsUpdate = true;
+            return {
+              ...session,
+              subtasks: normalizeSubtasks(raw),
+            };
+          });
+        if (sessions === course.sessions && !needsUpdate) return course;
+        return { ...course, sessions };
+      });
+    if (needsUpdate) {
       setCourseDefs(sanitized);
     }
-  }, [cdL, courseDefs, setCourseDefs]);
+  }, [cdL]);
   const [leftSidebarW, setLeftSidebarW] = useStorage("mlpv4_left_sidebar_w", 220);
   const [rightSidebarW, setRightSidebarW] = useStorage("mlpv4_right_sidebar_w", 320);
   const resizeLRef = useRef(null);
@@ -726,9 +736,9 @@ export function useAppState({
   const yesterdayDateKey = useMemo(() => toDateKey(new Date(todayStart.getTime() - 86400000)), [todayStart]);
   const tomorrowDateKey = useMemo(() => toDateKey(new Date(todayStart.getTime() + 86400000)), [todayStart]);
 
-  const dayStrip = useMemo(() => Array.from({ length: 1441 }, (_, i) => {
+  const dayStrip = useMemo(() => Array.from({ length: 91 }, (_, i) => {
     const d = new Date(todayStart);
-    d.setDate(d.getDate() + (i - 720));
+    d.setDate(d.getDate() + (i - 45));
     const iso = toDateKey(d);
     const isTodayDay = iso === todayDateKey;
     const isYesterday = iso === yesterdayDateKey;
@@ -787,8 +797,8 @@ export function useAppState({
       return ao - bo;
     }), [tasks, todayFocusDate, activeFolderScope]);
 
-  const todayPendingTasks = todayFocusTasks.filter(task => !task.done);
-  const todaySubtaskTasks = todayFocusTasks.filter(task => !task.done && (task.subtasks || []).length > 0);
+  const todayPendingTasks = useMemo(() => todayFocusTasks.filter(task => !task.done), [todayFocusTasks]);
+  const todaySubtaskTasks = useMemo(() => todayFocusTasks.filter(task => !task.done && (task.subtasks || []).length > 0), [todayFocusTasks]);
   const todayCompletedTasks = useMemo(() => (tasks || [])
     .filter(task => task.done)
     .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
@@ -798,12 +808,14 @@ export function useAppState({
     })
     .sort((a, b) => (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0)), [tasks, todayFocusDate, activeFolderScope]);
 
-  const safeOpenTasks = allOpenTasks || [];
-  const safeCourses = COURSES || [];
-  const allTagEntries = [
-    ...safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean)),
-    ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
-  ];
+  const allTagEntries = useMemo(() => {
+    const safeOpenTasks = allOpenTasks || [];
+    const safeCourses = COURSES || [];
+    return [
+      ...safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean)),
+      ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
+    ];
+  }, [allOpenTasks, COURSES]);
 
   const tasksWithSubtasks = useMemo(() => (tasks || [])
     .filter(task => (task.subtasks || []).length > 0)
@@ -852,7 +864,9 @@ export function useAppState({
     }
   }, [todayDateKey, loaded, setTasks, settings.lang]);
 
+  const folderNormDoneRef = useRef(false);
   useEffect(() => {
+    if (folderNormDoneRef.current) return;
     const current = folders || [];
     const byId = new Map(current.map(f => [f.id, f]));
 
@@ -888,6 +902,7 @@ export function useAppState({
 
     // --- Lightweight structural comparison (id + parentId only) ---
     if (current.length !== next.length) {
+      folderNormDoneRef.current = true;
       setFolders(next);
       setTasks(prev => (prev || []).map(task => {
         if (["work", "personal", "folder_courses", "folder_habits", ROOT_CONTENT_FOLDER_ID].includes(task.folderId)) return { ...task, folderId: ROOT_MY_LIFE_ID };
@@ -902,6 +917,7 @@ export function useAppState({
         break;
       }
     }
+    folderNormDoneRef.current = true;
     if (changed) {
       setFolders(next);
       setTasks(prev => (prev || []).map(task => {
@@ -911,7 +927,10 @@ export function useAppState({
     }
   }, [folders, setFolders, setTasks, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID]);
 
+  const folderAssignDoneRef = useRef(false);
   useEffect(() => {
+    if (folderAssignDoneRef.current) return;
+    folderAssignDoneRef.current = true;
     const validFolderIds = new Set((folders || []).map(f => f.id));
     const fallback = validFolderIds.has(ROOT_MY_LIFE_ID) ? ROOT_MY_LIFE_ID : (folders || [])[0]?.id;
     if (!fallback) return;
@@ -946,26 +965,7 @@ export function useAppState({
     });
   }, [folders, setTasks, setHabitDefs, setCourseDefs, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
 
-  useEffect(() => {
-    if (activeFolderId !== "all" && !(folders || []).some(f => f.id === activeFolderId)) {
-      setActiveFolderId(ROOT_MY_LIFE_ID);
-    }
-  }, [folders, activeFolderId, ROOT_MY_LIFE_ID]);
-
-  useEffect(() => {
-    const currentFolderId = activeFolderId || ROOT_MY_LIFE_ID;
-    const availableIds = [];
-    if (coreFolderPages?.tasks?.enabled !== false) availableIds.push("tasks");
-    if (coreFolderPages?.habits?.enabled !== false) availableIds.push("habits");
-    if (coreFolderPages?.courses?.enabled !== false) availableIds.push("courses");
-    (folderPages || [])
-      .filter(p => (p.folderId || ROOT_MY_LIFE_ID) === currentFolderId)
-      .forEach(p => availableIds.push(p.id));
-    if (availableIds.includes(activeFolderPageId)) return;
-    const nextId = availableIds[0] || "tasks";
-    setActiveFolderPageId(nextId);
-    if (nextId === "habits" || nextId === "courses") setFolderSwipePage(nextId);
-  }, [activeFolderId, activeFolderPageId, coreFolderPages, folderPages, ROOT_MY_LIFE_ID]);
+  // NOTE: These effects are handled in useAppSync.js — removed from here to avoid duplicate state updates
 
   useEffect(() => {
     if (!loaded || cleanedLegacyDefaultsRef.current) return;
@@ -1012,34 +1012,28 @@ export function useAppState({
     .slice(0, 5), [tasks]);
 
   const syncPayload = useMemo(() => {
-    try {
-      return JSON.parse(JSON.stringify({
-        settings,
-        icons,
-        iconLibrary,
-        courseDefs,
-        habitDefs,
-        folders,
-        tasks,
-        graphSettings,
-        progress,
-        subProg,
-        habits,
-        habHist,
-        notes,
-        recStart,
-      }));
-    } catch {
-      return {};
-    }
+    return {
+      settings,
+      icons,
+      iconLibrary,
+      courseDefs,
+      habitDefs,
+      folders,
+      tasks,
+      graphSettings,
+      progress,
+      subProg,
+      habits,
+      habHist,
+      notes,
+      recStart,
+    };
   }, [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart]);
 
+  const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
-    try {
-      return JSON.stringify(syncPayload ?? {});
-    } catch {
-      return "";
-    }
+    syncPayloadVersionRef.current += 1;
+    return String(syncPayloadVersionRef.current);
   }, [syncPayload]);
 
   const cloudSetters = useMemo(
@@ -1181,24 +1175,24 @@ export function useAppState({
     return () => { clearTimeout(timer); document.removeEventListener("click", close); };
   }, [sessionCtxMenu]);
 
-  const cs = { ...bg };
-  const appIconBtnBase = { width: 38, height: 38, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 18, flexShrink: 0, transition: "all 0.15s" };
-  const graphPrefs = { ...GRAPH_SETTINGS_DEFAULT, ...graphSettings };
+  const cs = useMemo(() => ({ ...bg }), [bg]);
+  const appIconBtnBase = useMemo(() => ({ width: 38, height: 38, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 18, flexShrink: 0, transition: "all 0.15s" }), [cs.muted]);
+  const graphPrefs = useMemo(() => ({ ...GRAPH_SETTINGS_DEFAULT, ...graphSettings }), [graphSettings]);
 
-  const folderChildren = (pid) => folderChildrenMap.get(pid ?? null) || [];
-  const selectedFolder = (folders || []).find(f => f.id === activeFolderId) || (folders || []).find(f => f.id === ROOT_MY_LIFE_ID) || null;
-  const selectedFolderChildren = selectedFolder ? folderChildren(selectedFolder.id) : [];
-  const selectedFolderTaskIds = selectedFolder ? collectFolderScopeIds(selectedFolder.id) : null;
-  const selectedFolderTasks = (tasks || [])
+  const folderChildren = useCallback((pid) => folderChildrenMap.get(pid ?? null) || [], [folderChildrenMap]);
+  const selectedFolder = useMemo(() => (folders || []).find(f => f.id === activeFolderId) || (folders || []).find(f => f.id === ROOT_MY_LIFE_ID) || null, [folders, activeFolderId, ROOT_MY_LIFE_ID]);
+  const selectedFolderChildren = useMemo(() => selectedFolder ? folderChildren(selectedFolder.id) : [], [selectedFolder, folderChildren]);
+  const selectedFolderTaskIds = useMemo(() => selectedFolder ? collectFolderScopeIds(selectedFolder.id) : null, [selectedFolder, collectFolderScopeIds]);
+  const selectedFolderTasks = useMemo(() => (tasks || [])
     .filter(task => !selectedFolderTaskIds || selectedFolderTaskIds.has(task.folderId))
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const selectedFolderHabits = HABITS.filter(h => !selectedFolderTaskIds || selectedFolderTaskIds.has(h.folderId || ROOT_MY_LIFE_ID));
-  const selectedFolderCourses = COURSES.filter(c => !selectedFolderTaskIds || selectedFolderTaskIds.has(c.folderId || ROOT_MY_LIFE_ID));
-  const folderCustomPages = (folderPages || []).filter(p => (p.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID));
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [tasks, selectedFolderTaskIds]);
+  const selectedFolderHabits = useMemo(() => HABITS.filter(h => !selectedFolderTaskIds || selectedFolderTaskIds.has(h.folderId || ROOT_MY_LIFE_ID)), [HABITS, selectedFolderTaskIds, ROOT_MY_LIFE_ID]);
+  const selectedFolderCourses = useMemo(() => COURSES.filter(c => !selectedFolderTaskIds || selectedFolderTaskIds.has(c.folderId || ROOT_MY_LIFE_ID)), [COURSES, selectedFolderTaskIds, ROOT_MY_LIFE_ID]);
+  const folderCustomPages = useMemo(() => (folderPages || []).filter(p => (p.folderId || ROOT_MY_LIFE_ID) === (activeFolderId || ROOT_MY_LIFE_ID)), [folderPages, activeFolderId, ROOT_MY_LIFE_ID]);
   const folderViewPages = folderCustomPages;
-  const currentFolderPage = folderViewPages.find(p => p.id === activeFolderPageId) || folderViewPages[0];
-  const folderPageKey = `${activeFolderId || ROOT_MY_LIFE_ID}__${activeFolderPageId}`;
-  const folderPageList = folderPageItems[folderPageKey] || [];
+  const currentFolderPage = useMemo(() => folderViewPages.find(p => p.id === activeFolderPageId) || folderViewPages[0], [folderViewPages, activeFolderPageId]);
+  const folderPageKey = useMemo(() => `${activeFolderId || ROOT_MY_LIFE_ID}__${activeFolderPageId}`, [activeFolderId, ROOT_MY_LIFE_ID, activeFolderPageId]);
+  const folderPageList = useMemo(() => folderPageItems[folderPageKey] || [], [folderPageItems, folderPageKey]);
 
   return {
     user, authLoading, authError, configured, signIn, logout, isDemoMode, effectiveUser,

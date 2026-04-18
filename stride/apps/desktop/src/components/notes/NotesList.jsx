@@ -7,7 +7,7 @@ export default function NotesList({
   search, setSearch,
   createNote, deleteNote,
   filtered, active, setActive,
-  isAr, accent, bg
+  isAr, accent, bg, activeFolderId
 }) {
   return (
     <GlassPanel style={{ width: 280, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
@@ -35,7 +35,11 @@ export default function NotesList({
       </div>
 
       <div className="custom-scrollbar notes-list-scroll" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
-        {filtered.length === 0 && <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "لا توجد ملاحظات" : "No notes found"}</div>}
+        {activeFolderId === null ? (
+          <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "اختر مجلداً لعرض الملاحظات" : "Select a folder to view notes"}</div>
+        ) : filtered.length === 0 ? (
+          <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "لا توجد ملاحظات" : "No notes found"}</div>
+        ) : null}
         {filtered.map(n => {
           const isSelected = active === n.id;
           const snippet = n.html.replace(/<[^>]+>/g, ' ').slice(0, 60);

@@ -234,6 +234,7 @@ export default function App() {
     railOrder: ctx.railOrder, railVisible: ctx.railVisible,
     notificationLog, setNotificationLog: ctx.setNotificationLog,
     markNotificationsRead: ctx.markNotificationsRead, settingsPreferredTab: ctx.settingsPreferredTab,
+    notificationCenterOpen, setNotificationCenterOpen,
     iconTarget: ctx.iconTarget, onResizeRightStart: ctx.onResizeRightStart,
     desktopSideTabs: ctx.desktopSideTabs, activeHabitEditor: ctx.activeHabitEditor,
     closeHabitEditor: ctx.closeHabitEditor, habitEditorDraft: ctx.habitEditorDraft,

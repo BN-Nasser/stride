@@ -96,11 +96,8 @@ export const RailNav = React.memo(({
   const isSyncing = cloudSync?.status === "saving";
 
   return (
-    <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: "linear-gradient(180deg, rgba(10,10,12,0.98), rgba(18,18,20,0.96))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
-      <style>{`
-        @keyframes railFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-        @keyframes railPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(79,142,247,0); } 50% { box-shadow: 0 0 0 8px rgba(79,142,247,0.08); } }
-      `}</style>
+    <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: "linear-gradient(180deg, rgba(10,10,12,0.99), rgba(18,18,20,0.98))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10 }}>
+
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
         title={settings?.lang === "ar" ? "إعدادات الحساب" : "Account settings"}
@@ -139,8 +136,8 @@ export const RailNav = React.memo(({
             onPointerEnter={() => { if (railDragId && railDragId !== item.id) reorderRailIcons(railDragId, item.id); }}
             style={{ width: 50, height: 50, borderRadius: railShape(item.id), border: `1px solid ${active ? `${railTone(item.id).a}88` : cs.border}`, background: active ? `linear-gradient(135deg, ${railTone(item.id).a}22, ${railTone(item.id).b}16)` : "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))", color: active ? railTone(item.id).a : cs.muted, cursor: railDragId === item.id ? "grabbing" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", opacity: railDragId && railDragId !== item.id ? 0.85 : 1, boxShadow: active ? `0 10px 24px ${railTone(item.id).glow}` : "0 8px 18px rgba(0,0,0,0.22)", transform: active ? "translateY(-1px)" : "none", transition: "all 0.2s ease" }}
           >
-            <span style={{ position: "absolute", inset: 4, borderRadius: railShape(item.id), background: active ? `radial-gradient(circle at 35% 30%, ${railTone(item.id).a}24 0%, transparent 70%)` : "transparent", pointerEvents: "none", animation: active ? "railPulse 2.4s ease-in-out infinite" : "none" }} />
-            <span style={{ width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? "#fff" : cs.muted, filter: active ? `drop-shadow(0 0 10px ${railTone(item.id).glow})` : "none", animation: active ? "railFloat 2.8s ease-in-out infinite" : "none" }}>
+            <span style={{ position: "absolute", inset: 4, borderRadius: railShape(item.id), background: active ? `radial-gradient(circle at 35% 30%, ${railTone(item.id).a}24 0%, transparent 70%)` : "transparent", pointerEvents: "none" }} />
+            <span style={{ width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? "#fff" : cs.muted }}>
               <TabIcon id={item.id} size={22} icons={icons} strokeWidth={2.2} />
             </span>
             {item.id === "settings" && unreadNotices > 0 && <span style={{ position: "absolute", marginTop: -20, marginInlineStart: 18, background: "#ef4444", color: "#fff", borderRadius: 999, fontSize: 11, padding: "0 5px", lineHeight: "16px", minWidth: 16, textAlign: "center" }}>{Math.min(unreadNotices, 9)}</span>}

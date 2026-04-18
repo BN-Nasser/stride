@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { reorderByIds } from "../utils/helpers";
 
 export function useAppActions(S) {
@@ -143,21 +143,24 @@ export function useAppActions(S) {
   };
   const onDayStripTouchEnd = () => onDayStripMouseUp();
 
-  const safeOpenTasks = allOpenTasks || [];
-  const safeCourses = S.courseDefs || [];
-  const allTagEntries = [
-    ...safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean)),
-    ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
-  ];
-  const tagCountMap = allTagEntries.reduce((acc, tag) => {
-    acc[tag] = (acc[tag] || 0) + 1;
-    return acc;
-  }, {});
-  const tickTagColors = ["#8b5cf6", "#94a3b8", "#ec4899", "#fca5a5", "#22c55e", "#3b82f6", "#f59e0b"];
-  const topTaskTags = Object.entries(tagCountMap)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 8)
-    .map(([name, count], idx) => ({ name, count, color: tickTagColors[idx % tickTagColors.length] }));
+  const { allTagEntries, topTaskTags } = useMemo(() => {
+    const safeOpenTasks = allOpenTasks || [];
+    const safeCourses = S.courseDefs || [];
+    const entries = [
+      ...safeOpenTasks.flatMap(task => (task.tags || []).map(tag => String(tag || "").trim()).filter(Boolean)),
+      ...safeCourses.flatMap(course => (course.tags || []).map(tag => String(tag || "").trim()).filter(Boolean))
+    ];
+    const tagCountMap = entries.reduce((acc, tag) => {
+      acc[tag] = (acc[tag] || 0) + 1;
+      return acc;
+    }, {});
+    const tickTagColors = ["#8b5cf6", "#94a3b8", "#ec4899", "#fca5a5", "#22c55e", "#3b82f6", "#f59e0b"];
+    const tags = Object.entries(tagCountMap)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 8)
+      .map(([name, count], idx) => ({ name, count, color: tickTagColors[idx % tickTagColors.length] }));
+    return { allTagEntries: entries, topTaskTags: tags };
+  }, [allOpenTasks, S.courseDefs]);
 
   return {
     onResizeLeftStart, onResizeRightStart, handleStartNavPress, handleEndNavPress,

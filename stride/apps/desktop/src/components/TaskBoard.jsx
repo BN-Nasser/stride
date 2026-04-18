@@ -175,7 +175,7 @@ export function TaskBoard({
   const goToday = () => { const n = new Date(`${TODAY}T00:00:00`); setCalendarMonth(new Date(n.getFullYear(), n.getMonth(), 1)); setSelectedCalendarDate(TODAY); };
   useEffect(() => { if (calendarMode !== "month") return; const a = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); if (!Number.isNaN(a.getTime())) setCalendarMonth(new Date(a.getFullYear(), a.getMonth(), 1)); }, [calendarMode, selectedCalendarDate]);
   const doneCount = (tasks || []).filter(x => isTaskDone(x)).length, openCount = (tasks || []).filter(x => isTaskOpen(x)).length;
-  const requestNotificationPermission = async () => { if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") await Notification.requestPermission(); };
+  const requestNotificationPermission = async () => { /* Electron handles permissions natively */ };
   const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: TODAY, completedAt: Date.now() } : x)); };
   const clearCompleted = () => setTasks(p => (p || []).filter(x => !isTaskDone(x)));
   const timelineMin = timelineItems.length ? Math.min(...timelineItems.map(x => x._startTs)) : Date.now(), timelineMax = timelineItems.length ? Math.max(...timelineItems.map(x => x._endTs)) : Date.now() + 86400000, timelineRange = Math.max(1, timelineMax - timelineMin);

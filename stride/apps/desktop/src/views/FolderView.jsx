@@ -1,6 +1,6 @@
 import React from "react";
 import { TabIcon, MoreIcon, LucideIcon } from "../components/icons/Icons";
-import { countSubDeep, flatSubsDeep, flattenSubtasks } from "../utils/subtasks";
+import { countSubDeep, flatSubsDeep, flattenSubtasks, calculateProgressDeep } from "../utils/subtasks";
 
 export function FolderView({
   cs, accent, isMobile, settings, t, icons, PAGE_TYPES, isRTL,
@@ -255,12 +255,20 @@ export function FolderView({
     let total = 0;
     let done = 0;
     (folderCourses || []).forEach(c => {
+      const pData = progress[c.id];
       (c.sessions || []).forEach((sess, si) => {
-        const leaves = flattenSubtasks((sess?.subtasks || sess?.subs || []).filter(Boolean));
-        total += leaves.length;
-        const key = `${c.id}_${si}`;
-        const sd = subProg[key] || 0;
-        done += Math.min(sd, leaves.length);
+        if (!sess) return;
+        const isSessDone = Array.isArray(pData) ? pData.includes(si) : (pData || 0) > si;
+        const subTasks = (sess?.subtasks || sess?.subs || []).filter(Boolean);
+        const res = calculateProgressDeep(subTasks);
+        
+        if (res.total === 0) {
+          total += 1;
+          if (isSessDone || sess.done) done += 1;
+        } else {
+          total += res.total;
+          done += isSessDone ? res.total : res.done;
+        }
       });
     });
     const pct = total ? Math.round((done / total) * 100) : 0;

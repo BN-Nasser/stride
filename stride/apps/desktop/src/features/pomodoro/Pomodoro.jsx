@@ -72,7 +72,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
 
   const elapsed = Math.max(0, currentTargetSecs - remainingSecs);
   const progress = currentTargetSecs > 0 ? Math.min(1, elapsed / currentTargetSecs) : 0;
-  const timerDiameter = isMobile ? 420 : 560;
+  const timerDiameter = isMobile ? 380 : 500;
   const R = Math.floor(timerDiameter / 2);
   const sw = viewMode === "stopwatch" ? 6 : 5;
   const r = R - sw - (viewMode === "stopwatch" ? 10 : 6);
@@ -510,7 +510,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Timer Area ── */}
-        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:0, paddingBottom: 40 }}>
           <div
             style={{ position:"relative", width:R*2, height:R*2 }}
             onMouseEnter={() => setTimerHover(true)}
@@ -617,7 +617,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Start/Stop Buttons (Context-Aware Visibility) ── */}
-        <div style={{ display:"flex", flexDirection: "column", alignItems: "center", justifyContent:"center", padding:"0 16px 24px", gap: 12 }}>
+        <div style={{ display:"flex", flexDirection: "column", alignItems: "center", justifyContent:"center", padding:"0 16px 130px", gap: 12, flexShrink: 0, marginTop: -40 }}>
           {isRunning ? (
             <button 
               onClick={() => { setIsRunning(false); stopAlert(); }} 

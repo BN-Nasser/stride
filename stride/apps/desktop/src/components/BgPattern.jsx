@@ -72,7 +72,7 @@ export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) 
         <rect width="100%" height="100%" fill="url(#stars)" />
         
         {/* Study Hero Illustration - Bottom Right */}
-        <g transform="translate(100%, 100%) translate(-320, -280)" opacity="0.08" stroke={bg.border} strokeWidth="1.5" fill="none">
+        <g transform="translate(680, 520) translate(-320, -280)" opacity="0.08" stroke={bg.border} strokeWidth="1.5" fill="none">
           {/* Notebook */}
           <rect x="40" y="80" width="180" height="140" rx="8" transform="rotate(-5, 130, 150)" />
           <path d="M60 110h140M60 135h140M60 160h140M60 185h100" transform="rotate(-5, 130, 150)" opacity="0.5" />

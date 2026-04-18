@@ -61,6 +61,7 @@ export const MainContent = React.memo((P) => {
     renameFolder, user, configured, authError, signIn, logout, NAV_CATALOG,
     bottomNavOrder, bottomNavVisible, sideNavOrder, sideNavVisible, RAIL_CATALOG, railOrder, railVisible,
     notificationLog, setNotificationLog, markNotificationsRead, settingsPreferredTab,
+    setNotificationCenterOpen, notificationCenterOpen,
     iconTarget, onResizeRightStart, desktopSideTabs, activeHabitEditor, closeHabitEditor,
     habitEditorDraft, setHabitEditorDraft, saveHabitEditor, activeHabitWeekDone,
     renderTaskCtxMenu, renderCourseCtxMenu, renderSessionCtxMenu, setIcons, setFolderPageItems, setFolderPages, ACCENTS,
@@ -444,7 +445,7 @@ export const MainContent = React.memo((P) => {
 
           {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} />}
 
-          {tab === "pomodoro" && <Pomodoro ctx={P} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
+          {tab === "pomodoro" && <Pomodoro ctx={pomodoroCore} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
 
           {tab === "calendar" && (
             <CalendarView

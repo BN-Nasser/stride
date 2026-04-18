@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
-import { doc, getDoc, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
-import type { User } from "firebase/auth";
-import type { StrideSyncPayload } from "../types";
+import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
+import { User } from "firebase/auth";
+import { setDoc, doc, serverTimestamp, getDoc, Firestore } from "firebase/firestore";
+import { StrideSyncPayload } from "../types";
+import { stableStringify } from "../utils/hash";
 
 function applyIfChanged<T>(setter: ((up: T | ((p: T) => T)) => void) | undefined, newValue: T) {
   if (!setter) return;
@@ -65,7 +66,7 @@ export interface UseStrideCloudSyncParams {
   enabled: boolean;
   payload: StrideSyncPayload;
   payloadHash?: string;
-  setters: CloudSyncSetters;
+  setters: any;
 }
 
 export function useStrideCloudSync({
@@ -80,13 +81,13 @@ export function useStrideCloudSync({
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
-  const hydratedRef = useRef(false);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRemoteHashRef = useRef("");
   const lastWrittenHashRef = useRef("");
   const recentWriteHashesRef = useRef(new Set<string>());
-  const lastLocalWriteTimeRef = useRef(0);
-  const ECHO_SUPPRESS_MS = 5000;
+
+  // Refs to capture current payload for the sync effect without adding them as dependencies
+  const payloadRef = useRef(payload);
+  const payloadHashRef = useRef("");
 
   const docRef = useMemo(() => {
     if (!db || !user?.uid) return null;
@@ -95,7 +96,12 @@ export function useStrideCloudSync({
 
   const stringifySafe = useCallback((value: unknown) => {
     try {
-      return JSON.stringify(value ?? null);
+      if (value && typeof value === 'object') {
+        const copy = { ...value } as any;
+        delete copy.updatedAt;
+        return stableStringify(copy);
+      }
+      return stableStringify(value ?? null);
     } catch {
       return "";
     }
@@ -115,27 +121,60 @@ export function useStrideCloudSync({
     [externalPayloadHash, payload, stringifySafe]
   );
 
+  // Keep refs in sync with latest values
+  useEffect(() => {
+    payloadRef.current = payload;
+    payloadHashRef.current = payloadHash;
+  }, [payload, payloadHash]);
+
+  // Reset state when sync is disabled
   useEffect(() => {
     if (enabled) return;
-    hydratedRef.current = false;
     lastRemoteHashRef.current = "";
     lastWrittenHashRef.current = "";
     recentWriteHashesRef.current.clear();
-    lastLocalWriteTimeRef.current = 0;
     setStatus("idle");
     setError("");
   }, [enabled]);
 
-  // Pull once per sync cycle (manual Ctrl+S or auto-sync tick) instead of a continuous listener.
+  // Combined push-then-pull: push local changes first, then pull remote.
+  // This prevents the old race condition where pull would overwrite local
+  // changes before push could save them.
   useEffect(() => {
     if (!enabled || !ready || !docRef || !db) return;
 
-    setStatus("pulling");
+    let isMounted = true;
+    setStatus("saving");
     setError("");
 
-    let isMounted = true;
     (async () => {
       try {
+        // --- Step 1: PUSH local changes first ---
+        const localPayload = payloadRef.current;
+        const localHash = payloadHashRef.current; // Fast JSON check to see if we have payload
+        const localStableHash = stringifySafe(localPayload);
+
+        if (localHash && localStableHash) {
+          lastWrittenHashRef.current = localStableHash;
+          recentWriteHashesRef.current.add(localStableHash);
+          if (recentWriteHashesRef.current.size > 10) {
+            const iter = recentWriteHashesRef.current.values();
+            recentWriteHashesRef.current.delete(iter.next().value as string);
+          }
+          await setDoc(
+            docRef,
+            {
+              ...localPayload,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+
+        if (!isMounted) return;
+
+        // --- Step 2: PULL remote data (now includes our push + any other device changes) ---
+        setStatus("pulling");
         const snap = await getDoc(docRef);
         if (!isMounted) return;
 
@@ -145,26 +184,31 @@ export function useStrideCloudSync({
         delete rec.updatedAt;
         const remoteHash = stringifySafe(remotePayload);
 
+        // Only apply remote data if it contains changes from OTHER devices
+        // (i.e., it's not just an echo of what we just pushed)
         const isEcho =
           recentWriteHashesRef.current.has(remoteHash) || remoteHash === lastWrittenHashRef.current;
-        const withinGrace = Date.now() - lastLocalWriteTimeRef.current < ECHO_SUPPRESS_MS;
 
-        if (isEcho || withinGrace) {
+        if (isEcho) {
           lastRemoteHashRef.current = remoteHash;
           recentWriteHashesRef.current.delete(remoteHash);
         } else if (remoteHash && remoteHash !== lastRemoteHashRef.current) {
+          // Remote has changes from another device — apply them
           applyRemoteDataCb(rec);
           lastRemoteHashRef.current = remoteHash;
         }
 
-        hydratedRef.current = true;
         setStatus("synced");
         setLastSync(new Date().toISOString());
         setError("");
       } catch (err: unknown) {
         if (!isMounted) return;
+        if (lastWrittenHashRef.current) {
+          recentWriteHashesRef.current.delete(lastWrittenHashRef.current);
+          lastWrittenHashRef.current = "";
+        }
         setStatus("error");
-        setError(err instanceof Error ? err.message : "Cloud pull failed");
+        setError(err instanceof Error ? err.message : "Sync failed");
       }
     })();
 
@@ -172,53 +216,6 @@ export function useStrideCloudSync({
       isMounted = false;
     };
   }, [enabled, ready, docRef, db, stringifySafe, applyRemoteDataCb]);
-
-  useEffect(() => {
-    if (!enabled || !ready || !docRef || !db || !hydratedRef.current) return;
-    if (!payloadHash) return;
-    if (payloadHash === lastRemoteHashRef.current || payloadHash === lastWrittenHashRef.current) {
-      return;
-    }
-
-    setStatus("saving");
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    lastLocalWriteTimeRef.current = Date.now();
-
-    saveTimerRef.current = setTimeout(async () => {
-      const pendingHash = payloadHash;
-      lastWrittenHashRef.current = pendingHash;
-      recentWriteHashesRef.current.add(pendingHash);
-      lastLocalWriteTimeRef.current = Date.now();
-      if (recentWriteHashesRef.current.size > 10) {
-        const iter = recentWriteHashesRef.current.values();
-        recentWriteHashesRef.current.delete(iter.next().value as string);
-      }
-      try {
-        await setDoc(
-          docRef,
-          {
-            ...payload,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-        setStatus("synced");
-        setError("");
-        setLastSync(new Date().toISOString());
-      } catch (err: unknown) {
-        if (lastWrittenHashRef.current === pendingHash) {
-          lastWrittenHashRef.current = "";
-        }
-        recentWriteHashesRef.current.delete(pendingHash);
-        setStatus("error");
-        setError(err instanceof Error ? err.message : "Cloud save failed");
-      }
-    }, 3000);
-
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [enabled, ready, docRef, db, payload, payloadHash]);
 
   return { status, lastSync, error };
 }

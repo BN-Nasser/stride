@@ -48,6 +48,8 @@ export function usePomodoroCore({ settings }) {
 
   const isRTL = settings?.lang === "ar";
   const channel = settings?.notifyChannel || "notification";
+  // TEST: Uncomment to verify Electron notification bridge works:
+  // window.strideDesktop?.notify({ title: "✅ Test", body: "Bridge works!", silent: false });
 
   const stopAlert = () => {
     if (alertIntervalRef.current) {
@@ -70,11 +72,22 @@ export function usePomodoroCore({ settings }) {
     const doneText = mode === "work"
       ? (isRTL ? "انتهت جلسة التركيز" : "Focus session completed")
       : (isRTL ? "انتهت الاستراحة" : "Break completed");
-      
-    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted" && channel === "notification") {
-      const notifTitle = mode === "work" ? (isRTL ? "بومودورو: انتهى التركيز" : "Pomodoro: Focus Done") : (isRTL ? "بومودورو: انتهت الاستراحة" : "Pomodoro: Break Done");
-      const notif = new Notification(notifTitle, { body: doneText, icon: "/icon.svg", silent: true });
-      notif.onclick = () => window.focus();
+    const notifTitle = mode === "work" ? (isRTL ? "بومودورو: انتهى التركيز" : "Pomodoro: Focus Done") : (isRTL ? "بومودورو: انتهت الاستراحة" : "Pomodoro: Break Done");
+
+    if (channel === "notification") {
+      // Use Electron IPC bridge (preferred in desktop app)
+      if (window?.strideDesktop?.notify) {
+        window.strideDesktop.notify({ title: notifTitle, body: doneText, silent: true });
+      }
+      // Fallback: Web Notification API
+      else if (typeof window !== "undefined" && "Notification" in window) {
+        if (Notification.permission === "granted") {
+          const notif = new Notification(notifTitle, { body: doneText, icon: "/icon.svg", silent: true });
+          notif.onclick = () => window.focus();
+        } else if (Notification.permission !== "denied") {
+          Notification.requestPermission();
+        }
+      }
     }
 
     if (channel === "voice" && typeof window !== "undefined" && "speechSynthesis" in window) {

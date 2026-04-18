@@ -35,7 +35,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   // Keep ref synchronized immediately to avoid races with delayed onChange callbacks.
   activeRef.current = active;
   const editorSessionRef = useRef(0);
-  const [activeFolderId, setActiveFolderId] = useState(ROOT_NOTES_FOLDER_ID);
+  const [activeFolderId, setActiveFolderId] = useState(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -227,6 +227,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   const activeScope = useMemo(() => collectFolderIds(activeFolderId), [activeFolderId, folders]);
   
   const filtered = useMemo(() => {
+    if (activeFolderId === null) return [];
     return notesList.filter(n => {
       if (activeFolderId !== ROOT_NOTES_FOLDER_ID) {
         if (!activeScope.has(n.folderId || ROOT_NOTES_FOLDER_ID)) return false;
@@ -1063,7 +1064,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           search={search} setSearch={setSearch}
           createNote={createNote} deleteNote={deleteNote}
           filtered={filtered} active={active} setActive={openNote}
-          isAr={isAr} accent={accent} bg={bg}
+          isAr={isAr} accent={accent} bg={bg} activeFolderId={activeFolderId}
         />
         </div>
 

@@ -679,12 +679,19 @@ export default function EditorArea({
   useEffect(() => {
     if (!editorRef.current) return;
     const quill = editorRef.current.getEditor();
+    let timeoutId = null;
     const onAnyTextChange = () => {
-      queueMicrotask(() => syncStrideListMarkerFontSizes(quill));
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        syncStrideListMarkerFontSizes(quill);
+      }, 300);
     };
     quill.on("text-change", onAnyTextChange);
     queueMicrotask(() => syncStrideListMarkerFontSizes(quill));
-    return () => quill.off("text-change", onAnyTextChange);
+    return () => {
+      quill.off("text-change", onAnyTextChange);
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [activeNote?.id]);
 
   useEffect(() => {
@@ -699,7 +706,6 @@ export default function EditorArea({
         if ((fmt.list === 'checked' || fmt.list === 'unchecked' || fmt.list === 'bullet') && fmt.align !== "right") {
           syncListMarkerSideByText(quill, range.index, isAr);
         }
-        syncStrideListMarkerFontSizes(quill);
       });
       if (fmt.font != null && fmt.font !== "") {
         const resolved = resolveFontValue(fmt.font);

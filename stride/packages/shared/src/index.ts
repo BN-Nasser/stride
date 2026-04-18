@@ -23,3 +23,4 @@ export * from "./store/useNotesStore";
 export * from "./store/useStatsStore";
 export * from "./store/useAuthStore";
 export * from "./store/useCourseStore";
+export * from "./utils/hash";

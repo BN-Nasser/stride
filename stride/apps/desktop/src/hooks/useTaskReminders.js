@@ -18,9 +18,7 @@ export function useTaskReminders({
   }, [tasks, defaultNotifySound, playReminderTone, onNotificationEvent]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
     const timer = setInterval(() => {
-      if (Notification.permission !== "granted") return;
       const now = Date.now();
       (tasksRef.current || []).forEach(task => {
         const st = getTaskStatus(task);
@@ -36,8 +34,12 @@ export function useTaskReminders({
           const channel = task.reminderChannel || "notification";
           const sound = task.reminderSound || soundRef.current || "tick";
           if (channel === "notification") {
-            const notif = new Notification(title, { body, icon: "/icon.svg", silent: true });
-            notif.onclick = () => window.focus();
+            if (window?.strideDesktop?.notify) {
+              window.strideDesktop.notify({ title, body, silent: true });
+            } else if ("Notification" in window && Notification.permission === "granted") {
+              const notif = new Notification(title, { body, icon: "/icon.svg", silent: true });
+              notif.onclick = () => window.focus();
+            }
             reminderToneRef.current?.(sound);
           }
           if (channel === "voice" && typeof window !== "undefined" && "speechSynthesis" in window) {
