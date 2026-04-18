@@ -1,8 +1,130 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
-import { setDoc, doc, serverTimestamp, getDoc, Firestore } from "firebase/firestore";
+import { doc, serverTimestamp, getDoc, Firestore, writeBatch, collection, getDocs } from "firebase/firestore";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
+
+const NOTES_META_DOC_ID = "notes_meta";
+const NOTES_PART_DOC_PREFIX = "notes_part_";
+const MAX_NOTES_PART_BYTES = 700 * 1024;
+const MAX_NOTES_TOTAL_BYTES = 100 * 1024 * 1024;
+const MAX_BATCH_OPS = 450;
+const MAX_BATCH_BYTES_ESTIMATE = 8 * 1024 * 1024;
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+function splitUtf8StringByMaxBytes(value: string, maxBytes: number): string[] {
+  if (!value) return [""];
+  if (utf8ByteLength(value) <= maxBytes) return [value];
+
+  const chunks: string[] = [];
+  let start = 0;
+
+  while (start < value.length) {
+    let low = start + 1;
+    let high = value.length;
+    let best = start + 1;
+
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const slice = value.slice(start, mid);
+      const bytes = utf8ByteLength(slice);
+
+      if (bytes <= maxBytes) {
+        best = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+
+    chunks.push(value.slice(start, best));
+    start = best;
+  }
+
+  return chunks;
+}
+
+function normalizeNotesBlob(notes: unknown): StrideSyncPayload["notes"] {
+  if (Array.isArray(notes)) return notes as StrideSyncPayload["notes"];
+  if (
+    notes &&
+    typeof notes === "object" &&
+    Object.prototype.hasOwnProperty.call(notes, "notes") &&
+    Array.isArray((notes as Record<string, unknown>).notes)
+  ) {
+    return notes as StrideSyncPayload["notes"];
+  }
+  return [] as StrideSyncPayload["notes"];
+}
+
+function isNotesBlobEmpty(notes: StrideSyncPayload["notes"]): boolean {
+  if (Array.isArray(notes)) return notes.length === 0;
+  if (notes && typeof notes === "object" && Array.isArray((notes as any).notes)) {
+    return ((notes as any).notes as unknown[]).length === 0;
+  }
+  return true;
+}
+
+function makeNotesShardDocs(notes: StrideSyncPayload["notes"]): Array<{ id: string; content: Record<string, unknown> }> {
+  const notesNormalized = normalizeNotesBlob(notes);
+  const notesJson = stableStringify(notesNormalized);
+  const totalNotesBytes = utf8ByteLength(notesJson);
+  if (totalNotesBytes > MAX_NOTES_TOTAL_BYTES) {
+    throw new Error(`Notes payload exceeds the 100MB limit (${totalNotesBytes} bytes).`);
+  }
+  const parts = splitUtf8StringByMaxBytes(notesJson, MAX_NOTES_PART_BYTES);
+
+  const docs: Array<{ id: string; content: Record<string, unknown> }> = [
+    {
+      id: NOTES_META_DOC_ID,
+      content: {
+        format: "json-string-v1",
+        parts: parts.length,
+      },
+    },
+  ];
+
+  parts.forEach((chunk, index) => {
+    docs.push({
+      id: `${NOTES_PART_DOC_PREFIX}${String(index).padStart(4, "0")}`,
+      content: {
+        index,
+        data: chunk,
+      },
+    });
+  });
+
+  return docs;
+}
+
+function readChunkedNotesFromShards(shards: Map<string, Record<string, any>>): StrideSyncPayload["notes"] | null {
+  const meta = shards.get(NOTES_META_DOC_ID);
+  const partsCount = Number(meta?.parts);
+
+  if (!meta || meta.format !== "json-string-v1" || !Number.isInteger(partsCount) || partsCount <= 0) {
+    return null;
+  }
+
+  const chunks: string[] = [];
+  for (let i = 0; i < partsCount; i += 1) {
+    const partId = `${NOTES_PART_DOC_PREFIX}${String(i).padStart(4, "0")}`;
+    const partDoc = shards.get(partId);
+    if (!partDoc || typeof partDoc.data !== "string") {
+      return null;
+    }
+    chunks.push(partDoc.data);
+  }
+
+  try {
+    const parsed = JSON.parse(chunks.join(""));
+    return normalizeNotesBlob(parsed);
+  } catch {
+    return null;
+  }
+}
 
 function applyIfChanged<T>(setter: ((up: T | ((p: T) => T)) => void) | undefined, newValue: T) {
   if (!setter) return;
@@ -37,26 +159,54 @@ export interface CloudSyncSetters {
   setRecStart: (v: StrideSyncPayload["recStart"] | ((p: StrideSyncPayload["recStart"]) => StrideSyncPayload["recStart"])) => void;
 }
 
-function applyRemoteData(remote: Record<string, unknown>, setters: CloudSyncSetters): void {
+function applyRemoteData(remote: Record<string, any>, setters: CloudSyncSetters): void {
   if (!remote || typeof remote !== "object") return;
-  const r = remote as Partial<StrideSyncPayload>;
-  if (r.settings) applyIfChanged(setters.setSettings, r.settings);
-  if (r.icons) applyIfChanged(setters.setIcons, r.icons);
+  const r = remote;
+  if (Object.prototype.hasOwnProperty.call(remote, "settings")) {
+    applyIfChanged(setters.setSettings, r.settings || {});
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "icons")) {
+    applyIfChanged(setters.setIcons, r.icons || {});
+  }
   if (Object.prototype.hasOwnProperty.call(remote, "iconLibrary")) {
     applyIfChanged(setters.setIconLibrary, (r.iconLibrary || []) as StrideSyncPayload["iconLibrary"]);
   }
-  if (r.courseDefs) applyIfChanged(setters.setCourseDefs, r.courseDefs);
-  if (r.habitDefs) applyIfChanged(setters.setHabitDefs, r.habitDefs);
-  if (r.folders) applyIfChanged(setters.setFolders, r.folders);
-  if (r.folderPages) applyIfChanged(setters.setFolderPages, r.folderPages);
-  if (r.tasks) applyIfChanged(setters.setTasks, r.tasks);
-  if (r.graphSettings) applyIfChanged(setters.setGraphSettings, r.graphSettings);
-  if (r.progress) applyIfChanged(setters.setProgress, r.progress);
-  if (r.subProg) applyIfChanged(setters.setSubProg, r.subProg);
-  if (r.habits) applyIfChanged(setters.setHabits, r.habits);
-  if (r.habHist) applyIfChanged(setters.setHabHist, r.habHist);
-  if (r.notes) applyIfChanged(setters.setNotes, r.notes);
-  if (r.recStart) applyIfChanged(setters.setRecStart, r.recStart);
+  if (Object.prototype.hasOwnProperty.call(remote, "courseDefs")) {
+    applyIfChanged(setters.setCourseDefs, r.courseDefs || []);
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "habitDefs")) {
+    applyIfChanged(setters.setHabitDefs, r.habitDefs || []);
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "folders")) {
+    applyIfChanged(setters.setFolders, r.folders || []);
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "folderPages")) {
+    applyIfChanged(setters.setFolderPages, r.folderPages || []);
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "tasks")) {
+    applyIfChanged(setters.setTasks, r.tasks || []);
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "graphSettings")) {
+    applyIfChanged(setters.setGraphSettings, r.graphSettings || {});
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "progress")) {
+    applyIfChanged(setters.setProgress, r.progress || {});
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "subProg")) {
+    applyIfChanged(setters.setSubProg, r.subProg || {});
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "habits")) {
+    applyIfChanged(setters.setHabits, r.habits || {});
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "habHist")) {
+    applyIfChanged(setters.setHabHist, r.habHist || {});
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "notes")) {
+    applyIfChanged(setters.setNotes, normalizeNotesBlob(r.notes));
+  }
+  if (Object.prototype.hasOwnProperty.call(remote, "recStart")) {
+    applyIfChanged(setters.setRecStart, r.recStart || "");
+  }
 }
 
 export interface UseStrideCloudSyncParams {
@@ -108,7 +258,7 @@ export function useStrideCloudSync({
   }, []);
 
   const applyRemoteDataCb = useCallback(
-    (remote: Record<string, unknown>) => {
+    (remote: Record<string, any>) => {
       startTransition(() => {
         applyRemoteData(remote, setters);
       });
@@ -149,9 +299,11 @@ export function useStrideCloudSync({
 
     (async () => {
       try {
-        // --- Step 1: PUSH local changes first ---
+        if (!db || !docRef) return;
+        
+        // --- Step 1: PUSH local changes (Sharded) ---
         const localPayload = payloadRef.current;
-        const localHash = payloadHashRef.current; // Fast JSON check to see if we have payload
+        const localHash = payloadHashRef.current;
         const localStableHash = stringifySafe(localPayload);
 
         if (localHash && localStableHash) {
@@ -161,39 +313,139 @@ export function useStrideCloudSync({
             const iter = recentWriteHashesRef.current.values();
             recentWriteHashesRef.current.delete(iter.next().value as string);
           }
-          await setDoc(
-            docRef,
-            {
-              ...localPayload,
-              updatedAt: serverTimestamp(),
+
+          const dataCol = collection(docRef, "data");
+
+          const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
+          
+          // Partition payload into shards
+          const shards = {
+            core: {
+              settings: localPayload.settings || {},
+              icons: localPayload.icons || {},
+              iconLibrary: localPayload.iconLibrary || [],
+              folders: localPayload.folders || [],
+              folderPages: localPayload.folderPages || [],
+              recStart: localPayload.recStart || ""
             },
-            { merge: true }
-          );
+            tasks: {
+              tasks: localPayload.tasks || [],
+            },
+            activities: {
+              courseDefs: localPayload.courseDefs || [],
+              habitDefs: localPayload.habitDefs || [],
+              progress: localPayload.progress || {},
+              subProg: localPayload.subProg || {},
+              habits: localPayload.habits || {},
+              habHist: localPayload.habHist || {},
+              graphSettings: localPayload.graphSettings || {}
+            }
+          };
+
+          Object.entries(shards).forEach(([id, content]) => {
+            writes.push({ id, content });
+          });
+
+          const normalizedLocalNotes = normalizeNotesBlob(localPayload.notes);
+          const skipNotesWriteForRecovery = !lastRemoteHashRef.current && isNotesBlobEmpty(normalizedLocalNotes);
+          if (!skipNotesWriteForRecovery) {
+            makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => {
+              writes.push(entry);
+            });
+          }
+
+          // Firestore allows at most 500 writes in a batch and ~10MB request size.
+          // Commit in chunks by both operation count and estimated request bytes.
+          let batch = writeBatch(db);
+          let opCount = 0;
+          let batchBytesEstimate = 0;
+
+          for (const entry of writes) {
+            const entryBytesEstimate = utf8ByteLength(stableStringify(entry.content)) + utf8ByteLength(entry.id) + 512;
+
+            if (opCount > 0 && (opCount >= MAX_BATCH_OPS || batchBytesEstimate + entryBytesEstimate > MAX_BATCH_BYTES_ESTIMATE)) {
+              await batch.commit();
+              batch = writeBatch(db);
+              opCount = 0;
+              batchBytesEstimate = 0;
+            }
+
+            batch.set(doc(dataCol, entry.id), { ...entry.content, updatedAt: serverTimestamp() }, { merge: true });
+            opCount += 1;
+            batchBytesEstimate += entryBytesEstimate;
+
+            if (opCount >= MAX_BATCH_OPS) {
+              await batch.commit();
+              batch = writeBatch(db);
+              opCount = 0;
+              batchBytesEstimate = 0;
+            }
+          }
+
+          const rootDocBytesEstimate = 1024;
+          if (opCount > 0 && (opCount >= MAX_BATCH_OPS || batchBytesEstimate + rootDocBytesEstimate > MAX_BATCH_BYTES_ESTIMATE)) {
+            await batch.commit();
+            batch = writeBatch(db);
+            opCount = 0;
+            batchBytesEstimate = 0;
+          }
+
+          // Mark migration as complete on the base document
+          batch.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
+          opCount += 1;
+          batchBytesEstimate += rootDocBytesEstimate;
+
+          if (opCount > 0) {
+            await batch.commit();
+          }
         }
 
         if (!isMounted) return;
 
-        // --- Step 2: PULL remote data (now includes our push + any other device changes) ---
+        // --- Step 2: PULL remote data (Sharded) ---
         setStatus("pulling");
-        const snap = await getDoc(docRef);
+        const dataCol = collection(docRef, "data");
+        const shardsSnap = await getDocs(dataCol);
+        
+        let remotePayload: any = {};
+        
+        if (shardsSnap.empty) {
+          // Migration Case: If no shards exist, try pulling from the legacy monolithic doc
+          const legacySnap = await getDoc(docRef);
+          if (legacySnap.exists()) {
+            remotePayload = legacySnap.data() || {};
+          }
+        } else {
+          // Normal Case: Assemble from shards
+          const shardMap = new Map<string, Record<string, any>>();
+          shardsSnap.forEach(s => {
+            shardMap.set(s.id, s.data() as Record<string, any>);
+          });
+
+          shardMap.forEach((d, id) => {
+            if (id === NOTES_META_DOC_ID || id.startsWith(NOTES_PART_DOC_PREFIX)) return;
+            remotePayload = { ...remotePayload, ...d };
+          });
+
+          const chunkedNotes = readChunkedNotesFromShards(shardMap);
+          if (chunkedNotes !== null) {
+            remotePayload.notes = chunkedNotes;
+          }
+        }
+
         if (!isMounted) return;
 
-        const data = snap.exists() ? snap.data() : null;
-        const remotePayload = data && typeof data === "object" ? { ...data } : {};
-        const rec = remotePayload as Record<string, unknown>;
+        const rec = remotePayload as Record<string, any>;
         delete rec.updatedAt;
+        delete rec.migratedToShards;
         const remoteHash = stringifySafe(remotePayload);
 
-        // Only apply remote data if it contains changes from OTHER devices
-        // (i.e., it's not just an echo of what we just pushed)
-        const isEcho =
-          recentWriteHashesRef.current.has(remoteHash) || remoteHash === lastWrittenHashRef.current;
+        const isEcho = recentWriteHashesRef.current.has(remoteHash) || remoteHash === lastWrittenHashRef.current;
 
         if (isEcho) {
           lastRemoteHashRef.current = remoteHash;
           recentWriteHashesRef.current.delete(remoteHash);
         } else if (remoteHash && remoteHash !== lastRemoteHashRef.current) {
-          // Remote has changes from another device — apply them
           applyRemoteDataCb(rec);
           lastRemoteHashRef.current = remoteHash;
         }
@@ -201,7 +453,7 @@ export function useStrideCloudSync({
         setStatus("synced");
         setLastSync(new Date().toISOString());
         setError("");
-      } catch (err: unknown) {
+      } catch (err: any) {
         if (!isMounted) return;
         if (lastWrittenHashRef.current) {
           recentWriteHashesRef.current.delete(lastWrittenHashRef.current);

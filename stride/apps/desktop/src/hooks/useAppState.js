@@ -1027,8 +1027,9 @@ export function useAppState({
       habHist,
       notes,
       recStart,
+      folderPages,
     };
-  }, [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart]);
+  }, [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart, folderPages]);
 
   const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
@@ -1052,8 +1053,9 @@ export function useAppState({
       setHabHist,
       setNotes,
       setRecStart,
+      setFolderPages,
     }),
-    [setSettings, setIcons, setIconLibrary, setCourseDefs, setHabitDefs, setFolders, setTasks, setGraphSettings, setProgress, setSubProg, setHabits, setHabHist, setNotes, setRecStart]
+    [setSettings, setIcons, setIconLibrary, setCourseDefs, setHabitDefs, setFolders, setTasks, setGraphSettings, setProgress, setSubProg, setHabits, setHabHist, setNotes, setRecStart, setFolderPages]
   );
 
   // Step 4: cloudSync only when user explicitly presses Ctrl+S (isSyncPending=true)

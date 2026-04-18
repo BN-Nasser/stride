@@ -51,6 +51,28 @@ if (!gotTheLock) {
   let mainWindow = null;
   let localServer = null;
 
+  const STORAGE_FILE = path.join(app.getPath("userData"), "stride-storage.json");
+
+  function readStorageMap() {
+    try {
+      if (!fs.existsSync(STORAGE_FILE)) return {};
+      const raw = fs.readFileSync(STORAGE_FILE, "utf8");
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeStorageMap(map) {
+    try {
+      fs.writeFileSync(STORAGE_FILE, JSON.stringify(map), "utf8");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // MIME types for the local file server
   const MIME_TYPES = {
     ".html": "text/html", ".js": "application/javascript", ".css": "text/css",
@@ -250,6 +272,26 @@ if (!gotTheLock) {
       return sendNotification(title, body, options);
     } catch (error) {
       return { ok: false, error: String(error?.message || error) };
+    }
+  });
+  ipcMain.handle("storage:get", async (_event, key) => {
+    try {
+      const map = readStorageMap();
+      if (!Object.prototype.hasOwnProperty.call(map, String(key))) {
+        return null;
+      }
+      return { value: String(map[String(key)]) };
+    } catch {
+      return null;
+    }
+  });
+  ipcMain.handle("storage:set", async (_event, key, value) => {
+    try {
+      const map = readStorageMap();
+      map[String(key)] = String(value);
+      return writeStorageMap(map);
+    } catch {
+      return false;
     }
   });
   ipcMain.handle("app:savePdf", async (_event, payload = {}) => {
