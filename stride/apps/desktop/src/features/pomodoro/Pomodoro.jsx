@@ -397,7 +397,17 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   );
 
   return (
-    <div ref={containerRef} style={{ display:"grid", gridTemplateColumns:isMobile?"1fr":`minmax(0,${leftFlex}fr) 6px minmax(280px,0.85fr)`, gap:0, alignItems:"stretch", flex:1, minHeight:0 }}>
+    <div ref={containerRef} style={{ 
+      display:"grid", 
+      gridTemplateColumns:isMobile?"1fr":`minmax(0,${leftFlex}fr) 6px minmax(280px,0.85fr)`, 
+      gap:0, 
+      alignItems:"stretch", 
+      flex:1, 
+      minHeight:0,
+      height: "100%",
+      maxHeight: "calc(100vh - 80px)",
+      overflow: "hidden"
+    }}>
       <style>{`
         @keyframes swGlowPulse {
           0% { transform: scale(1); filter: saturate(1); }
@@ -412,10 +422,10 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       `}</style>
 
       {/* ═══════════ LEFT PANEL ═══════════ */}
-      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:16, display:"flex", flexDirection:"column", height:"100%", position:"relative" }}>
+      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:16, display:"flex", flexDirection:"column", height:"100%", position:"relative", overflow: "hidden" }}>
 
         {/* ── Header ── */}
-        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px 0" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 16px" }}>
           <div style={{ fontSize:17, fontWeight:800, letterSpacing:"-0.3px" }}>{t.pomodoroTitle}</div>
           <div style={{ display:"flex", alignItems:"center", gap:8 }}>
             <div style={{ display:"inline-flex", background:bg.surface, border:`1px solid ${bg.border}`, borderRadius:999, padding:3, gap:2 }}>
@@ -447,7 +457,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Focus Target Link ── */}
-        <div style={{ display:"flex", justifyContent:"center", padding:"16px 0 0" }}>
+        <div style={{ display:"flex", justifyContent:"center", padding: 0 }}>
           <div style={{ position:"relative" }}>
             <button onClick={()=>{setShowPicker(v=>!v);setPickerSearch("");if(!showPicker)setDrillPath([]);}} style={{ display:"flex", alignItems:"center", gap:4, background:"transparent", border:"none", color:selectedItem?accent:bg.muted, cursor:"pointer", fontSize:12, fontWeight:600, padding:"4px 8px", borderRadius:6, transition:"all .15s" }} onMouseEnter={e=>e.currentTarget.style.color=accent} onMouseLeave={e=>{if(!selectedItem)e.currentTarget.style.color=bg.muted;}}>
               <span>{selectedItem ? selectedItem.label : (isRTL?"اختر التركيز":"Focus")}</span>
@@ -510,7 +520,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Timer Area ── */}
-        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:0, paddingBottom: 40 }}>
+        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:0 }}>
           <div
             style={{ position:"relative", width:R*2, height:R*2 }}
             onMouseEnter={() => setTimerHover(true)}
@@ -617,7 +627,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Start/Stop Buttons (Context-Aware Visibility) ── */}
-        <div style={{ display:"flex", flexDirection: "column", alignItems: "center", justifyContent:"center", padding:"0 16px 130px", gap: 12, flexShrink: 0, marginTop: -40 }}>
+        <div style={{ display:"flex", flexDirection: "column", alignItems: "center", justifyContent:"center", padding:"0 16px 45px", gap: 12, flexShrink: 0, marginTop: -15 }}>
           {isRunning ? (
             <button 
               onClick={() => { setIsRunning(false); stopAlert(); }} 
@@ -626,7 +636,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
               {isAr ? "إيقاف مؤقت" : "Pause"}
             </button>
           ) : ((viewMode === 'pomo' && elapsed > 0) || (viewMode === 'stopwatch' && stopwatchSecs > 0)) ? (
-             <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", alignItems: "center" }}>
+             <div style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column", gap:10, width: "100%", alignItems: "center" }}>
                 <button 
                   onClick={() => { setIsRunning(true); stopAlert(); }} 
                   style={{ minWidth:200, background:accent, border:"none", borderRadius:999, color:"#fff", padding:"12px 32px", fontSize:15, fontWeight:800, cursor:"pointer", transition:"all .2s", boxShadow: `0 4px 12px ${accent}44` }}
@@ -658,37 +668,39 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       {!isMobile && <div onMouseDown={onResizeStart} style={{ width:6, cursor:"col-resize", display:"flex", alignItems:"center", justifyContent:"center", userSelect:"none", zIndex:2 }}><div style={{ width:3, height:36, borderRadius:3, background:bg.border }} /></div>}
 
       {/* ═══════════ RIGHT PANEL ═══════════ */}
-      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:20, padding:isMobile?"var(--mob-p)":"24px", display:"flex", flexDirection:"column", height:"100%", gap: 24, boxShadow: "0 8px 32px rgba(0,0,0,0.2)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize:20, fontWeight:900, letterSpacing:"-0.5px", background: `linear-gradient(to right, ${bg.text}, ${bg.muted})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{isAr? "نظرة عامة" : "Overview"}</div>
-          <div style={{ padding: 8, background: accent + "15", borderRadius: 12 }}>
-            <LucideIcon name="bar-chart-3" size={18} color={accent} />
+      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:20, padding:isMobile?"var(--mob-p)":"24px", display:"flex", flexDirection:"column", height:"100%", gap: 24, boxShadow: "0 8px 32px rgba(0,0,0,0.2)", overflow: "hidden" }}>
+        <div style={{ flexShrink: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+            <div style={{ fontSize:20, fontWeight:900, letterSpacing:"-0.5px", background: `linear-gradient(to right, ${bg.text}, ${bg.muted})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{isAr? "نظرة عامة" : "Overview"}</div>
+            <div style={{ padding: 8, background: accent + "15", borderRadius: 12 }}>
+              <LucideIcon name="bar-chart-3" size={18} color={accent} />
+            </div>
+          </div>
+
+          {/* Stats Grid - Premium Cards */}
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+            {[
+              { l:isAr?"بومو اليوم":"Today's Pomo", v:String(todayPomo), icon: "flame", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.05)" },
+              { l:isAr?"التركيز":"Focus", v:fmtF(todayFocusSecs), icon: "timer", color: accent, bg: accent + "08" },
+              { l:isAr?"الإجمالي":"Total Count", v:String(totalPomo), icon: "zap", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.05)" },
+              { l:isAr?"إجمالي التركيز":"Total Focus", v:fmtF(totalFocusSecs), icon: "award", color: "#ec4899", bg: "rgba(236, 72, 153, 0.05)" },
+            ].map(c => (
+              <div key={c.l} style={{ background:c.bg, border:`1px solid ${c.color}22`, borderRadius:20, padding:"18px", display: "flex", flexDirection: "column", gap: 6, position: "relative", overflow: "hidden", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={e => e.currentTarget.style.transform = "none"}>
+                <div style={{ position: "absolute", top: -10, right: -10, opacity: 0.05 }}>
+                  <LucideIcon name={c.icon} size={60} color={c.color} />
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, opacity: 0.8 }}>
+                  <LucideIcon name={c.icon} size={13} color={c.color} />
+                  <span style={{ fontSize:10, fontWeight:800, textTransform: "uppercase", letterSpacing: "0.05em", color: bg.muted }}>{c.l}</span>
+                </div>
+                <div style={{ fontSize:24, fontWeight:900, color: c.color, letterSpacing: "-0.5px" }}>{c.v}</div>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Stats Grid - Premium Cards */}
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
-          {[
-            { l:isAr?"بومو اليوم":"Today's Pomo", v:String(todayPomo), icon: "flame", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.05)" },
-            { l:isAr?"التركيز":"Focus", v:fmtF(todayFocusSecs), icon: "timer", color: accent, bg: accent + "08" },
-            { l:isAr?"الإجمالي":"Total Count", v:String(totalPomo), icon: "zap", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.05)" },
-            { l:isAr?"إجمالي التركيز":"Total Focus", v:fmtF(totalFocusSecs), icon: "award", color: "#ec4899", bg: "rgba(236, 72, 153, 0.05)" },
-          ].map(c => (
-            <div key={c.l} style={{ background:c.bg, border:`1px solid ${c.color}22`, borderRadius:20, padding:"18px", display: "flex", flexDirection: "column", gap: 6, position: "relative", overflow: "hidden", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={e => e.currentTarget.style.transform = "none"}>
-              <div style={{ position: "absolute", top: -10, right: -10, opacity: 0.05 }}>
-                <LucideIcon name={c.icon} size={60} color={c.color} />
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, opacity: 0.8 }}>
-                <LucideIcon name={c.icon} size={13} color={c.color} />
-                <span style={{ fontSize:10, fontWeight:800, textTransform: "uppercase", letterSpacing: "0.05em", color: bg.muted }}>{c.l}</span>
-              </div>
-              <div style={{ fontSize:24, fontWeight:900, color: c.color, letterSpacing: "-0.5px" }}>{c.v}</div>
-            </div>
-          ))}
-        </div>
-
         {/* Focus Record - Premium List */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, gap: 16 }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, gap: 16, overflow: "hidden" }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
             <div style={{ fontSize:15, fontWeight:900, letterSpacing: "-0.2px" }}>{isAr?"سجل الجلسات":"Session Records"}</div>
             <button onClick={()=>{setRecords([]);setNoteDrafts({});}} style={{ background:"transparent", border:`1px solid ${bg.border}44`, borderRadius:10, color:bg.muted, padding:"6px 14px", fontSize:11, fontWeight:800, cursor:"pointer", transition: "all 0.2s" }} onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.color = accent; }} onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border + "44"; e.currentTarget.style.color = bg.muted; }}>
@@ -807,7 +819,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
               </button>
             </div>
 
-            <div style={{ padding: "0 8px 24px", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ padding:"16px 20px", display:"flex", flexDirection:"column", gap:20, minWidth:0, height: "100%", overflow: "hidden" }}>
               {/* Section: Timer Configuration */}
               <SettingsSection title={isAr ? "العداد الفواصل" : "Timer & Cycles"} />
               <div style={{ background: bg.surface + "55", borderRadius: 18, margin: "0 12px", border: `1px solid ${bg.border}15` }}>
