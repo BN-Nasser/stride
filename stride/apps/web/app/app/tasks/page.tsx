@@ -83,6 +83,7 @@ export default function TasksPage() {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); }}
           placeholder={t("newTask")}
           className="flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
         />
