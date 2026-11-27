@@ -43,7 +43,7 @@ export function SortableTaskRow({
         {task.done ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
       </button>
       <span className={`flex-1 text-sm ${task.done ? "text-slate-500 line-through" : "text-slate-100"}`}>{task.title}</span>
-      <span className="text-[10px] uppercase text-slate-600">{task.priority}</span>
+      <span className="text-[10px] uppercase text-slate-600">{t(task.priority === "low" ? "pLow" : task.priority === "high" ? "pHigh" : task.priority === "urgent" ? "pUrgent" : "pMed")}</span>
       <button type="button" onClick={onDelete} className="text-xs text-red-400 hover:underline">
         {t("delete")}
       </button>
