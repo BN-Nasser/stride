@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type QuillType from "quill";
 import { useDebouncedCallback } from "use-debounce";
 import { Check } from "lucide-react";
+import { useT } from "@/lib/i18n";
 import "react-quill-new/dist/quill.snow.css";
 import "./note-editor-quill.css";
 
@@ -108,6 +109,7 @@ type SaveState = "idle" | "pending" | "saved";
 export function NoteEditor({ note }: { note: StrideNote }) {
   const { updateNote } = useNotesStore();
   const [html, setHtml] = useState(() => note.html ?? note.body ?? "");
+  const t = useT();
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const quillModules = useMemo(() => buildNoteEditorModules(), []);
 
@@ -157,18 +159,19 @@ export function NoteEditor({ note }: { note: StrideNote }) {
         onChange={onChange}
         modules={quillModules}
         formats={NOTE_EDITOR_FORMATS}
-        placeholder="Write with headings, lists, code blocks…"
+        placeholder={t("editorPlaceholder")}
         className="stride-note-quill rounded-xl border border-white/10 bg-transparent [&_.ql-container]:min-h-[min(420px,55vh)] [&_.ql-editor]:min-h-[min(400px,52vh)] [&_.ql-editor]:text-[15px] [&_.ql-editor]:leading-relaxed [&_.ql-editor]:text-slate-200 [&_.ql-toolbar]:rounded-t-xl [&_.ql-toolbar]:border-white/10 [&_.ql-toolbar]:bg-[#12121c] [&_.ql-container]:rounded-b-xl [&_.ql-container]:border-white/10 [&_.ql-container]:bg-[#0c0c14]"
       />
       <div className="flex min-h-[1.25rem] justify-end text-xs text-slate-500" aria-live="polite">
-        {saveState === "pending" && <span>Saving…</span>}
+        {saveState === "pending" && <span>{t("saving")}</span>}
         {saveState === "saved" && (
           <span className="inline-flex items-center gap-1 text-emerald-400/90">
             <Check className="h-3.5 w-3.5" aria-hidden />
-            Saved
+            {t("savedState")}
           </span>
         )}
       </div>
     </div>
   );
 }
+
