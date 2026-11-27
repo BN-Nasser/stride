@@ -9,6 +9,7 @@ import { colors, fontFamily, radius } from "@/constants/theme";
 import { MoreBottomSheet } from "./MoreBottomSheet";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useStrideStore } from "@stride/shared";
+import { useAccent, useT } from "@/lib/prefs";
 
 const TAB_ICONS: Record<string, string> = {
   index: "home",
@@ -19,17 +20,19 @@ const TAB_ICONS: Record<string, string> = {
   explore: "layout-grid",
 };
 
-const TAB_LABELS: Record<string, string> = {
-  index: "Home",
-  tasks: "Tasks",
-  habits: "Habits",
-  notes: "Notes",
-  stats: "Stats",
-  explore: "Explore",
-};
+const TAB_LABEL_KEYS = {
+  index: "tabHome",
+  tasks: "tabTasks",
+  habits: "tabHabits",
+  notes: "tabNotes",
+  stats: "tabStats",
+  explore: "tabExplore",
+} as const;
 
 export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const t = useT();
+  const accent = useAccent();
   const bottomSheetRef = React.useRef<BottomSheetModal>(null);
   const settings = useStrideStore((s) => s.settings);
   const routeNames = state.routes.map((r) => r.name);
@@ -69,7 +72,8 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
           const routeIndex = state.routes.findIndex((r) => r.key === route.key);
           const focused = state.index === routeIndex;
           const { options } = descriptors[route.key];
-          const label = TAB_LABELS[route.name] ?? options.title ?? route.name;
+          const labelKey = TAB_LABEL_KEYS[route.name as keyof typeof TAB_LABEL_KEYS];
+          const label = labelKey ? t(labelKey) : options.title ?? route.name;
           const iconName = TAB_ICONS[route.name] ?? "circle";
           
           if ((options as any).href === null) return null; // hide tabs explicitly told to hide
@@ -96,7 +100,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
             >
               {focused && (
                 <LinearGradient
-                  colors={["rgba(99,102,241,0.35)", "rgba(139,92,246,0.12)"]}
+                  colors={[accent + "59", accent + "1F"]}
                   style={styles.activeBg}
                   pointerEvents="none"
                 />
@@ -116,7 +120,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
         >
           <LucideIcon name="more-horizontal" size={24} color={colors.mutedDark} />
           <Text style={styles.label} numberOfLines={1}>
-            More
+            {t("tabMore")}
           </Text>
         </Pressable>
       </View>
@@ -175,3 +179,4 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
 });
+
