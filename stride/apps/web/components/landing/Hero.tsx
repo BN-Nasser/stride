@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 
 export function Hero() {
   const words = ["Your Life.", "Organized.", "Elevated."];
@@ -15,7 +15,7 @@ export function Hero() {
         <div className="mesh-blob absolute bottom-20 left-1/3 h-64 w-64 rounded-full bg-emerald-500/25 blur-3xl [animation-delay:-4s]" />
       </div>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-6 inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-indigo-200 backdrop-blur-xl">
-        <span className="text-indigo-300">✦</span> Now available on all platforms
+        <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" /> Now available on all platforms
       </motion.div>
       <h1 className="max-w-4xl font-display text-5xl font-black leading-tight tracking-tight text-white md:text-7xl">
         {words.map((w, i) => (
@@ -69,3 +69,4 @@ export function Hero() {
     </section>
   );
 }
+
