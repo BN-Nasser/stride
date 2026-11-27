@@ -193,7 +193,7 @@ export default function EditorArea({
       bindings: {
         'table-enter': {
           key: 'Enter',
-          format: ['table-cell'],
+          format: ['table'],
           handler: function (range, context) {
             this.quill.insertText(range.index, '\n', 'user');
             this.quill.setSelection(range.index + 1, 'silent');
@@ -299,8 +299,8 @@ export default function EditorArea({
 
   const editorFormats = [
     'header', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'blockquote',
-    'list', 'bullet', 'indent', 'link', 'image', 'color', 'background', 'align', 'direction', 'code-block',
-    'table', 'table-container', 'table-row', 'table-cell', 'cell-background', 'cell-width', 'cell-border-color', 'cell-border-width',
+    'list', 'indent', 'link', 'image', 'color', 'background', 'align', 'direction', 'code-block',
+    'table', 'table-container', 'table-row', 'cell-background', 'cell-width', 'cell-border-color', 'cell-border-width',
     'list-style', 'note-attachment'
   ];
 
