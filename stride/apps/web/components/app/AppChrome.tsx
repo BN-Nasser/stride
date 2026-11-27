@@ -66,7 +66,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
+      <div className="stride-app flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
         {t("loading")}
       </div>
     );
@@ -74,14 +74,14 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
 
   if (auth && !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
+      <div className="stride-app flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
         {t("redirecting")}
       </div>
     );
   }
 
   const shell = (
-    <div className="flex min-h-screen bg-[#08080f] text-slate-100">
+    <div className="stride-app flex min-h-screen bg-[#08080f] text-slate-100">
       <aside
         className={cn(
           "fixed inset-y-0 start-0 z-40 flex w-60 flex-col border-e border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
