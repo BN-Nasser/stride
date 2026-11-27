@@ -21,9 +21,11 @@ function twemojiAssets() {
     },
     generateBundle() {
       if (!fs.existsSync(dir)) return;
-      for (const name of fs.readdirSync(dir)) {
-        if (name.endsWith(".svg")) this.emitFile({ type: "asset", fileName: `twemoji/${name}`, source: fs.readFileSync(path.join(dir, name)) });
+      const names = fs.readdirSync(dir).filter((n) => n.endsWith(".svg"));
+      for (const name of names) {
+        this.emitFile({ type: "asset", fileName: `twemoji/${name}`, source: fs.readFileSync(path.join(dir, name)) });
       }
+      this.emitFile({ type: "asset", fileName: "twemoji/index.json", source: JSON.stringify(names) });
       const lic = path.resolve(__dirname, "THIRD_PARTY_LICENSES.md");
       if (fs.existsSync(lic)) this.emitFile({ type: "asset", fileName: "THIRD_PARTY_LICENSES.md", source: fs.readFileSync(lic) });
     },
@@ -68,7 +70,7 @@ export default defineConfig({
           {
             urlPattern: /\/twemoji\/.*\.svg$/i,
             handler: 'CacheFirst',
-            options: { cacheName: 'twemoji-cache', expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 365 } }
+            options: { cacheName: 'twemoji-offline' }
           },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -103,6 +105,7 @@ export default defineConfig({
     })
   ],
   build: {
+    reportCompressedSize: false,
     sourcemap: false,
     chunkSizeWarningLimit: 900,
     rollupOptions: {
