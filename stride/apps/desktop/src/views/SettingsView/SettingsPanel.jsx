@@ -391,7 +391,7 @@ export function SettingsPanel({
   }).filter(group => group.entries.length > 0);
 
   return (
-    <div className="settings-premium-root" style={{ paddingBottom: 26, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
+    <div className="settings-premium-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
       <style>{`
         .settings-premium-root .section-card {
           backdrop-filter: blur(10px);
@@ -727,7 +727,7 @@ export function SettingsPanel({
         {/* Language */}
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.language} group="appearance" icon="language">
           <div style={{ display: "flex", background: bg.surface, borderRadius: 12, padding: 4, border: `1px solid ${bg.border}` }}>
-            {[{ id: "en", label: "English 🇬🇧" }, { id: "ar", label: "العربية 🇪🇬" }].map(l => (
+            {[{ id: "en", label: "English" }, { id: "ar", label: "العربية" }].map(l => (
               <button key={l.id} onClick={() => setSettings(p => ({ ...p, lang: l.id }))} style={{
                 flex: 1, padding: "8px 20px", borderRadius: 8, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer",
                 background: settings.lang === l.id ? accent : "transparent",
@@ -1534,3 +1534,4 @@ export function SettingsPanel({
 // ═══════════════════════════════════════════════════════════════
 // GRAPH VIEW
 // ═══════════════════════════════════════════════════════════════
+
