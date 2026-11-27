@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { TODAY } from "../../config/appData";
 import { toDateKey } from "../../utils/helpers";
 import { parseTimeToMinutes } from "../../utils/taskBoardHelpers";
+import { Glyph } from "../common/Glyph";
 
 export default function TaskCalendarView({
   bg, accent, isRTL, t, isMobile, iconBtnBase, priorityColor,
@@ -208,7 +209,7 @@ export default function TaskCalendarView({
                   const done = isTaskDone(task);
                   return (
                     <div key={task.id} onClick={() => onSelectTask?.(task.id)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, cursor: "pointer" }}>
-                      <button onClick={() => toggleTask(task.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? "✓" : ""}</button>
+                      <button onClick={() => toggleTask(task.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? <Glyph name="check" size={11} /> : null}</button>
                       <span style={{ flex: 1, fontSize: 14, textDecoration: done ? "line-through" : "none" }}>{task.title}</span>
                       <span style={{ fontSize: 12, color: bg.muted }}>{folder?.name || "Inbox"}</span>
                       {task.repeat && task.repeat !== "none" && <span style={{ fontSize: 12, color: bg.muted }}>{t[task.repeat] || task.repeat}</span>}
@@ -367,7 +368,7 @@ export default function TaskCalendarView({
                               <div style={{ fontSize: 9, color: bg.muted }}>{task.dueTime || "All day"} · {(task.estimateMin || 30)}m</div>
                               <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
                                 <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, -1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>◀ Day</button>
-                                <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>Day ▶</button>
+                                <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>Day <Glyph name="chevR" size={10} /></button>
                                 <button onClick={(e) => { e.stopPropagation(); resizeTaskDays(task.id, -1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>-Dur</button>
                                 <button onClick={(e) => { e.stopPropagation(); resizeTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>+Dur</button>
                               </div>
@@ -385,3 +386,4 @@ export default function TaskCalendarView({
         </div>
   );
 }
+
