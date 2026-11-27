@@ -209,7 +209,7 @@ export default function TaskCalendarView({
                   const done = isTaskDone(task);
                   return (
                     <div key={task.id} onClick={() => onSelectTask?.(task.id)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, cursor: "pointer" }}>
-                      <button onClick={() => toggleTask(task.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? <Glyph name="check" size={11} /> : null}</button>
+                      <button aria-label="Toggle done" title="Toggle done" onClick={() => toggleTask(task.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? <Glyph name="check" size={11} /> : null}</button>
                       <span style={{ flex: 1, fontSize: 14, textDecoration: done ? "line-through" : "none" }}>{task.title}</span>
                       <span style={{ fontSize: 12, color: bg.muted }}>{folder?.name || "Inbox"}</span>
                       {task.repeat && task.repeat !== "none" && <span style={{ fontSize: 12, color: bg.muted }}>{t[task.repeat] || task.repeat}</span>}
