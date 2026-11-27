@@ -3,7 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { StrideTask } from "@stride/shared";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Check } from "lucide-react";
 
 export function SortableTaskRow({
   task,
@@ -38,7 +38,7 @@ export function SortableTaskRow({
         }`}
         aria-label="Toggle done"
       >
-        {task.done ? "✓" : ""}
+        {task.done ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
       </button>
       <span className={`flex-1 text-sm ${task.done ? "text-slate-500 line-through" : "text-slate-100"}`}>{task.title}</span>
       <span className="text-[10px] uppercase text-slate-600">{task.priority}</span>
@@ -48,3 +48,4 @@ export function SortableTaskRow({
     </li>
   );
 }
+
