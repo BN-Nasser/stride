@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { LinearGradient } from "expo-linear-gradient";
-import { STRIDE_DEVELOPER, useStrideStore, type GraphSettings } from "@stride/shared";
+import { STRIDE_DEVELOPER, useStrideStore, type GraphSettings, type StrideSettings } from "@stride/shared";
+import { useT, useLang, useAccent, ACCENT_PRESETS, type Lang } from "@/lib/prefs";
 import { MMKV } from "react-native-mmkv";
 import { router } from "expo-router";
 import { auth } from "@/lib/firebase";
@@ -23,6 +24,13 @@ const storage = new MMKV({ id: "stride-mobile" });
 
 export default function SettingsScreen() {
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
+  const t = useT();
+  const lang = useLang();
+  const accent = useAccent();
+  const accentId = useStrideStore((s) => s.settings.accent);
+  const patchSettings = (patch: Partial<StrideSettings>) => {
+    useStrideStore.setState((st) => ({ settings: { ...st.settings, ...patch } }));
+  };
   const graphSettings = useStrideStore((s) => s.graphSettings);
   const patchGraph = (patch: Partial<GraphSettings>) => {
     useStrideStore.setState((st) => ({ graphSettings: { ...st.graphSettings, ...patch } }));
@@ -102,8 +110,8 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.content}>
-      <Text style={styles.h1}>Settings</Text>
+    <ScrollView style={[styles.wrap, { direction: lang === "ar" ? "rtl" : "ltr" }]} contentContainerStyle={styles.content}>
+      <Text style={styles.h1}>{t("settings")}</Text>
       <View style={styles.profileRow}>
         <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.avatar}>
           <Text style={styles.avatarTxt}>MNA</Text>
@@ -117,55 +125,90 @@ export default function SettingsScreen() {
       </View>
 
       {accountEmail ? (
-        <Text style={styles.account}>Signed in as {accountEmail}</Text>
+        <Text style={[styles.account, { color: accent }]}>{t("signedInAs")} {accountEmail}</Text>
       ) : (
-        <Text style={styles.accountMuted}>Not signed in — cloud sync is off until you log in.</Text>
+        <Text style={styles.accountMuted}>{t("notSignedIn")}</Text>
       )}
 
       <View style={styles.links}>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(`mailto:${STRIDE_DEVELOPER.email}`)}>
-          <Text style={styles.linkText}>Email</Text>
+          <Text style={[styles.linkText, { color: accent }]}>{t("email")}</Text>
         </Pressable>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(STRIDE_DEVELOPER.github)}>
-          <Text style={styles.linkText}>GitHub</Text>
+          <Text style={[styles.linkText, { color: accent }]}>{t("github")}</Text>
         </Pressable>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(STRIDE_DEVELOPER.linkedin)}>
-          <Text style={styles.linkText}>LinkedIn</Text>
+          <Text style={[styles.linkText, { color: accent }]}>{t("linkedin")}</Text>
         </Pressable>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(STRIDE_DEVELOPER.githubRepo)}>
-          <Text style={styles.linkText}>Repo</Text>
+          <Text style={[styles.linkText, { color: accent }]}>{t("repo")}</Text>
         </Pressable>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Graph (Explore)</Text>
+        <Text style={styles.cardTitle}>{t("language")}</Text>
+        <View style={styles.chipRow} accessibilityRole="radiogroup">
+          {([["en", "English"], ["ar", "العربية"]] as [Lang, string][]).map(([id, name]) => (
+            <Pressable
+              key={id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: lang === id }}
+              style={[styles.chip, lang === id && { backgroundColor: accent, borderColor: accent }]}
+              onPress={() => patchSettings({ lang: id })}
+            >
+              <Text style={[styles.chipTxt, lang === id && { color: "#fff" }]}>{name}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.hint}>{t("languageHint")}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t("accent")}</Text>
+        <View style={styles.chipRow}>
+          {ACCENT_PRESETS.map((a) => (
+            <Pressable
+              key={a.id}
+              accessibilityRole="radio"
+              accessibilityLabel={a.name}
+              accessibilityState={{ selected: accentId === a.id }}
+              style={[styles.swatch, { backgroundColor: a.color }, accentId === a.id && styles.swatchOn]}
+              onPress={() => patchSettings({ accent: a.id })}
+            />
+          ))}
+        </View>
+        <Text style={styles.hint}>{t("accentHint")}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t("graph")}</Text>
         <View style={styles.switchRow}>
-          <Text style={styles.switchLbl}>Show habits</Text>
+          <Text style={styles.switchLbl}>{t("showHabits")}</Text>
           <Switch
             value={graphSettings.showHabits !== false}
             onValueChange={(v) => patchGraph({ showHabits: v })}
-            trackColor={{ true: colors.primaryMuted }}
+            trackColor={{ true: accent }}
           />
         </View>
         <View style={styles.switchRow}>
-          <Text style={styles.switchLbl}>Show courses</Text>
+          <Text style={styles.switchLbl}>{t("showCourses")}</Text>
           <Switch
             value={graphSettings.showCourses !== false}
             onValueChange={(v) => patchGraph({ showCourses: v })}
-            trackColor={{ true: colors.primaryMuted }}
+            trackColor={{ true: accent }}
           />
         </View>
       </View>
 
       <Pressable style={styles.btn} onPress={signOutUser}>
-        <Text style={styles.btnText}>{accountEmail ? "Sign out" : "Go to sign in"}</Text>
+        <Text style={styles.btnText}>{accountEmail ? t("signOut") : t("goToSignIn")}</Text>
       </Pressable>
 
       <Pressable style={styles.btn} onPress={exportJson}>
-        <Text style={styles.btnText}>Export data (share / console)</Text>
+        <Text style={styles.btnText}>{t("exportData")}</Text>
       </Pressable>
       <Pressable style={[styles.btn, styles.danger]} onPress={clear}>
-        <Text style={styles.btnText}>Reset onboarding & cache</Text>
+        <Text style={styles.btnText}>{t("reset")}</Text>
       </Pressable>
     </ScrollView>
   );
@@ -219,6 +262,12 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: "#fff", marginBottom: 12 },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(99,102,241,0.3)", backgroundColor: "#0f0f1a" },
+  chipTxt: { color: "#cbd5e1", fontFamily: fontFamily.semibold, fontSize: 14 },
+  swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: "rgba(255,255,255,0.2)" },
+  swatchOn: { borderColor: "#fff" },
+  hint: { marginTop: 10, color: "#64748b", fontSize: 12, fontFamily: fontFamily.regular },
   switchLbl: { fontFamily: fontFamily.regular, color: "#e2e8f0", fontSize: 14 },
 });
 
