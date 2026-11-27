@@ -3,38 +3,41 @@
 import Link from "next/link";
 import { useStatsStore } from "@stride/shared";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
 
 export default function DashboardPage() {
   const summary = useStatsStore();
+  const t = useT();
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-white">Dashboard</h1>
-        <p className="text-slate-400">Overview of your productivity.</p>
+        <h1 className="text-2xl font-bold text-white">{t("dashboard")}</h1>
+        <p className="text-slate-400">{t("dashSub")}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Productivity", value: `${summary.productivityScore}`, sub: "0–100 score" },
-          { label: "Tasks", value: `${summary.tasksTotal}`, sub: "total" },
-          { label: "Done today", value: `${summary.tasksDoneToday}`, sub: "tasks" },
-          { label: "Notes", value: `${summary.notesCount}`, sub: "saved" },
+          { label: t("productivity"), value: `${summary.productivityScore}`, sub: t("score") },
+          { label: t("tasks"), value: `${summary.tasksTotal}`, sub: t("total") },
+          { label: t("doneToday"), value: `${summary.tasksDoneToday}`, sub: t("unitTasks") },
+          { label: t("notes"), value: `${summary.notesCount}`, sub: t("saved") },
         ].map((x) => (
           <div key={x.label} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
             <div className="text-xs uppercase tracking-wide text-slate-500">{x.label}</div>
-            <div className="mt-2 text-3xl font-black text-indigo-300">{x.value}</div>
+            <div className="mt-2 text-3xl font-black" style={{ color: "var(--stride-accent, #a5b4fc)" }}>{x.value}</div>
             <div className="text-xs text-slate-600">{x.sub}</div>
           </div>
         ))}
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href="/app/tasks">
-          <Button>Go to tasks</Button>
+          <Button variant="accent">{t("goTasks")}</Button>
         </Link>
         <Link href="/app/habits">
-          <Button variant="outline">Habits</Button>
+          <Button variant="outline">{t("habits")}</Button>
         </Link>
       </div>
     </div>
   );
 }
+
