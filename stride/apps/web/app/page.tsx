@@ -4,7 +4,7 @@ import { FeaturesScroll } from "@/components/landing/FeaturesScroll";
 import { StatsBar } from "@/components/landing/StatsBar";
 import { CrossPlatform } from "@/components/landing/CrossPlatform";
 import { Downloads } from "@/components/landing/Downloads";
-import { Testimonials } from "@/components/landing/Testimonials";
+import { Highlights } from "@/components/landing/Testimonials";
 import { Contact } from "@/components/landing/Contact";
 import { FinalCTA } from "@/components/landing/FinalCTA";
 import { Footer } from "@/components/landing/Footer";
@@ -20,7 +20,7 @@ export default function HomePage() {
         <StatsBar />
         <CrossPlatform />
         <Downloads />
-        <Testimonials />
+        <Highlights />
         <Contact />
         <FinalCTA />
         <Footer />
@@ -28,3 +28,4 @@ export default function HomePage() {
     </LenisRoot>
   );
 }
+
