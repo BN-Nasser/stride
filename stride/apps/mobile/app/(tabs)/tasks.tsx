@@ -15,6 +15,7 @@ import {
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useT } from "@/lib/prefs";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -146,6 +147,7 @@ function SubtaskTree({
 }
 
 export default function TasksScreen() {
+  const tr = useT();
   const router = useRouter();
   const folders = useStrideStore((s) => s.folders);
   const courseDefs = useStrideStore((s) => s.courseDefs);
@@ -337,7 +339,7 @@ export default function TasksScreen() {
 
   const currentFilterLabel = useMemo(() => {
     if (activeFolder) return activeFolder.name;
-    if (filter === "all" || filter === "open") return "All Open";
+    if (filter === "all" || filter === "open") return tr("tkAllOpen");
     if (filter === "inbox") return "Inbox";
     if (filter === "today") return "Today";
     if (filter === "next7") return "Next 7 Days";
@@ -348,7 +350,7 @@ export default function TasksScreen() {
     if (String(filter).startsWith("custom:")) return String(filter).slice("custom:".length).replace("_", " ");
     if (String(filter).startsWith("tag:")) return `Tag: ${String(filter).slice("tag:".length)}`;
     return "Tasks";
-  }, [filter, activeFolder]);
+  }, [filter, activeFolder, tr]);
 
   const subProgress = modalTask ? calculateProgressDeep(modalTask.subtasks || []) : { done: 0, total: 0, pct: 0 };
 
@@ -597,7 +599,7 @@ export default function TasksScreen() {
             <LucideIcon name="menu" size={28} color={colors.text} />
           </Pressable>
         </View>
-        <Text style={styles.heroSub}>Folders · courses · nested subtasks (mobile parity)</Text>
+        <Text style={styles.heroSub}>{tr("tkHeroSub")}</Text>
       </LinearGradient>
 
       {activeFolder ? (
@@ -752,7 +754,7 @@ export default function TasksScreen() {
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="Add a task…"
+            placeholder={tr("tkAddTask")}
             placeholderTextColor={colors.mutedDark}
             style={styles.input}
             onSubmitEditing={add}
@@ -768,7 +770,7 @@ export default function TasksScreen() {
       <TextInput
         value={q}
         onChangeText={setQ}
-        placeholder="Search title & notes"
+        placeholder={tr("tkSearch")}
         placeholderTextColor={colors.mutedDark}
         style={styles.search}
       />
@@ -977,7 +979,7 @@ export default function TasksScreen() {
                 return (
                   <View style={styles.empty}>
                     <LucideIcon name="clipboard-list" size={40} color={colors.muted} />
-                    <Text style={styles.emptyTitle}>Nothing here</Text>
+                    <Text style={styles.emptyTitle}>{tr("tkNothing")}</Text>
                   </View>
                 );
               }
@@ -1044,7 +1046,7 @@ export default function TasksScreen() {
                 style={styles.modalTitle}
                 value={modalTask?.title}
                 onChangeText={(t) => setModalTask({ ...modalTask!, title: t })}
-                placeholder="Task title"
+                placeholder={tr("tkTitle")}
                 placeholderTextColor={colors.mutedDark}
               />
 
