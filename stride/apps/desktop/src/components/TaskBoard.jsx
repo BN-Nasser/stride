@@ -185,7 +185,7 @@ export function TaskBoard({
   const filteredCourses = (courses || []).filter(c => c.folderId === null || c.folderId === "global");
 
   return (
-    <div style={{ paddingBottom: isMobile ? 80 : 20 }}>
+    <div style={{ paddingBottom: isMobile ? 80 : 100 }}>
       <TaskAddBar
         bg={bg} bgBorder22={`${bg.border}22`} accent={accent} t={t} isRTL={isRTL} isMobile={isMobile}
         title={title} setTitle={setTitle} addTask={addTask} folderId={folderId} setFolderId={setFolderId} folders={folders}
