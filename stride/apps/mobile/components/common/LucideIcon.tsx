@@ -164,7 +164,8 @@ export default function LucideIcon({
     const pascal = toPascalCase(mapped);
     const actualLucide = (Lucide as any).default || Lucide;
     const comp = actualLucide[pascal] ?? actualLucide[mapped];
-    return typeof comp === "function" ? (comp as React.ComponentType<any>) : null;
+    // lucide-react-native icons are forwardRef objects (typeof "object"), not plain functions
+    return comp && (typeof comp === "function" || typeof comp === "object") ? (comp as React.ComponentType<any>) : null;
   }, [iconName]);
 
   if (!IconComponent) {
@@ -184,4 +185,5 @@ export default function LucideIcon({
 
   return <IconComponent size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
+
 
