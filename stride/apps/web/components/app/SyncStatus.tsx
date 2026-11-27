@@ -17,7 +17,8 @@ export function SyncStatus() {
   return (
     <div className="flex items-center gap-2 text-xs text-slate-500">
       <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-400" : "bg-orange-400"}`} />
-      {online ? "Synced ✓" : "Offline ●"}
+      {online ? "Synced" : "Offline"}
     </div>
   );
 }
+
