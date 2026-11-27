@@ -25,11 +25,11 @@ const FEATURES = [
   },
   {
     title: "Cross-Device Sync",
-    body: "Realtime Firestore sync with offline persistence in the browser.",
+    body: "Optional Firestore sync when you sign in, with offline persistence in the browser.",
   },
   {
     title: "Google Sign-In",
-    body: "One Google account across desktop, web, and mobile.",
+    body: "Sign in with a Google account to sync. Support varies by platform.",
   },
 ];
 
@@ -71,3 +71,4 @@ export function FeaturesScroll() {
     </section>
   );
 }
+

@@ -31,7 +31,7 @@ export function Hero() {
         ))}
       </h1>
       <p className="mt-6 max-w-2xl text-lg text-slate-400 md:text-xl">
-        Stride brings together tasks, habits, notes and insights into one beautiful system that works across every device.
+        Stride brings together tasks, habits, notes and insights into one system, built first for the desktop. Web and mobile versions are still being completed.
       </p>
       <div className="mt-10 flex flex-wrap gap-4">
         <Link href="/app">
@@ -41,22 +41,22 @@ export function Hero() {
         </Link>
         <a href="#downloads">
           <Button size="lg" variant="outline">
-            Download
+            Downloads
           </Button>
         </a>
       </div>
       <div className="mt-10 flex flex-wrap gap-6 text-xs text-slate-500">
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-indigo-500" /> Windows
+          <span className="h-2 w-2 rounded-full bg-indigo-500" /> Windows desktop
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-violet-500" /> Linux
+          <span className="h-2 w-2 rounded-full bg-violet-500" /> Linux desktop
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> Android
+          <span className="h-2 w-2 rounded-full bg-emerald-500" /> Android (in development)
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-sky-500" /> Web
+          <span className="h-2 w-2 rounded-full bg-sky-500" /> Web preview
         </span>
       </div>
       <motion.div

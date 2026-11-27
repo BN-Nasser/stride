@@ -4,25 +4,25 @@ import { Button } from "@/components/ui/button";
 const ITEMS = [
   {
     title: "Stride for Windows",
-    sub: "Windows 10 / 11 · 64-bit",
-    href: "https://github.com/MO-NASSER9/stride/releases/latest/download/STRIDE-Setup.exe",
-    label: "Download .exe",
+    sub: "Windows desktop app · installer not published yet",
+    href: "",
+    label: "Not available yet",
   },
   {
     title: "Stride for Linux",
-    sub: "Ubuntu 20.04+ · Debian package",
-    href: "https://github.com/MO-NASSER9/stride/releases/latest/download/STRIDE-Ubuntu.deb",
-    label: "Download .deb",
+    sub: "Ubuntu / Debian desktop app · package not published yet",
+    href: "",
+    label: "Not available yet",
   },
   {
     title: "Stride for Android",
-    sub: "Android 8.0+ · Direct APK",
-    href: "https://github.com/MO-NASSER9/stride/releases/latest/download/STRIDE-Android.apk",
-    label: "Download .apk",
+    sub: "Android app in development · no build published",
+    href: "",
+    label: "Not available yet",
   },
   {
     title: "Stride for Web",
-    sub: "Any browser · Zero install",
+    sub: "Runs in the browser · preview",
     href: "/app",
     label: "Open Web App →",
     internal: true,
@@ -33,7 +33,7 @@ export function Downloads() {
   return (
     <section id="downloads" className="scroll-mt-24 px-4 py-24 md:px-6">
       <div className="mx-auto max-w-6xl">
-        <h2 className="text-center text-3xl font-bold text-white md:text-4xl">Get Stride. Free. Always.</h2>
+        <h2 className="text-center text-3xl font-bold text-white md:text-4xl">Get Stride</h2>
         <div className="mt-12 grid gap-4 sm:grid-cols-2">
           {ITEMS.map((x) => (
             <div
@@ -48,12 +48,16 @@ export function Downloads() {
                     {x.label}
                   </Button>
                 </Link>
-              ) : (
+              ) : x.href ? (
                 <a href={x.href} target="_blank" rel="noreferrer" className="mt-4 inline-block">
                   <Button variant="outline" className="w-full sm:w-auto">
                     {x.label}
                   </Button>
                 </a>
+              ) : (
+                <Button variant="outline" className="mt-4 w-full sm:w-auto" disabled aria-disabled="true">
+                  {x.label}
+                </Button>
               )}
             </div>
           ))}
@@ -62,3 +66,4 @@ export function Downloads() {
     </section>
   );
 }
+

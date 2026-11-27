@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 const FACTS = [
   { title: "Tasks, notes, habits, courses", body: "One app for the whole day" },
   { title: "English and Arabic", body: "Full right-to-left layout" },
-  { title: "Windows and Linux desktop", body: "Native desktop builds" },
+  { title: "Windows and Linux desktop app", body: "Downloads not published yet" },
   { title: "Local storage first", body: "Your data lives on your device" },
 ];
 
