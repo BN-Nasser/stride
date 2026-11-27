@@ -38,8 +38,10 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
   const routeNames = state.routes.map((r) => r.name);
   const orderRaw = settings?.bottomNavOrder || ["index", "tasks", "habits", "notes", "explore", "stats"];
   const visibleRaw = settings?.bottomNavVisible || ["index", "tasks", "habits", "notes", "explore"];
-  const order = orderRaw.filter((x) => routeNames.includes(x));
-  const visible = visibleRaw.filter((x) => routeNames.includes(x));
+  // The store default uses the desktop key "today" for the Home route ("index").
+  const norm = (k: string) => (k === "today" ? "index" : k);
+  const order = orderRaw.map(norm).filter((x, i, a) => routeNames.includes(x) && a.indexOf(x) === i);
+  const visible = visibleRaw.map(norm).filter((x, i, a) => routeNames.includes(x) && a.indexOf(x) === i);
 
   const orderedRoutes = React.useMemo(() => {
     const map = new Map(state.routes.map((r) => [r.name, r]));
@@ -105,7 +107,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
                   pointerEvents="none"
                 />
               )}
-              <LucideIcon name={iconName} size={22} color={focused ? colors.text : colors.mutedDark} />
+              <LucideIcon name={iconName} size={22} color={focused ? colors.text : colors.muted} />
               <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
                 {label}
               </Text>
@@ -118,7 +120,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
           onPress={handleMorePress}
           style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
         >
-          <LucideIcon name="more-horizontal" size={24} color={colors.mutedDark} />
+          <LucideIcon name="more-horizontal" size={24} color={colors.muted} />
           <Text style={styles.label} numberOfLines={1}>
             {t("tabMore")}
           </Text>
@@ -172,7 +174,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 10,
     fontFamily: fontFamily.semibold,
-    color: colors.mutedDark,
+    color: colors.muted,
     letterSpacing: 0.2,
   },
   labelActive: {
