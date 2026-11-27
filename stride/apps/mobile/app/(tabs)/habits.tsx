@@ -14,6 +14,7 @@ import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
+import { useT, useAccent } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 function currentStreak(doneByDay: Record<string, boolean>): number {
@@ -47,6 +48,8 @@ function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) {
 }
 
 export default function HabitsScreen() {
+  const tr = useT();
+  const accentC = useAccent();
   const { habitDefs, habits, markHabitDone, createHabit, updateHabit } = useHabitStore();
   const [name, setName] = useState("");
   const today = toDateKey();
@@ -128,22 +131,22 @@ export default function HabitsScreen() {
   return (
     <View style={styles.screen}>
       <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
-        <Text style={styles.heroTitle}>Habits</Text>
-        <Text style={styles.heroSub}>Daily check-ins, streaks, 7-day glance · long press to archive</Text>
+        <Text style={styles.heroTitle}>{tr("hbTitle")}</Text>
+        <Text style={styles.heroSub}>{tr("hbSub")}</Text>
       </LinearGradient>
 
       <View style={styles.compose}>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="New habit name…"
+          placeholder={tr("hbNew")}
           placeholderTextColor={colors.mutedDark}
           style={styles.input}
           onSubmitEditing={add}
         />
         <Pressable onPress={add} style={styles.addWrap}>
-          <LinearGradient colors={[colors.accent, "#059669"]} style={styles.addBtn}>
-            <Text style={styles.addTxt}>Add</Text>
+          <LinearGradient colors={[accentC, accentC]} style={styles.addBtn}>
+            <Text style={styles.addTxt}>{tr("hbAdd")}</Text>
           </LinearGradient>
         </Pressable>
       </View>
@@ -155,8 +158,8 @@ export default function HabitsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <LucideIcon name="flame" size={40} color={colors.muted} />
-            <Text style={styles.emptyTitle}>Start a streak</Text>
-            <Text style={styles.emptySub}>Create your first habit — we will track today and the last 7 days.</Text>
+            <Text style={styles.emptyTitle}>{tr("hbEmpty")}</Text>
+            <Text style={styles.emptySub}>{tr("hbEmptySub")}</Text>
           </View>
         }
         renderItem={renderHabit}

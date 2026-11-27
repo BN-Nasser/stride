@@ -357,7 +357,7 @@ export default function NotesScreen() {
           <LucideIcon name="menu" size={20} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Notes</Text>
+          <Text style={styles.headerTitle}>{isAr ? "الملاحظات" : "Notes"}</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
             {selected ? (selected.title || "Untitled") : "Pick a note"}
           </Text>
@@ -373,7 +373,7 @@ export default function NotesScreen() {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Search…"
+          placeholder={isAr ? "بحث…" : "Search…"}
           placeholderTextColor={colors.mutedDark}
           style={styles.search}
         />
@@ -392,7 +392,7 @@ export default function NotesScreen() {
               value={selected.title ?? ""}
               onChangeText={(t) => updateNote(selected.id, { title: t, updatedAt: Date.now() })}
               style={styles.title}
-              placeholder="Title"
+              placeholder={isAr ? "العنوان" : "Title"}
               placeholderTextColor={colors.mutedDark}
             />
 
@@ -448,14 +448,14 @@ export default function NotesScreen() {
               }}
               hitSlop={10}
             >
-              <Text style={styles.del}>Delete</Text>
+              <Text style={styles.del}>{isAr ? "حذف" : "Delete"}</Text>
             </Pressable>
           </View>
         </View>
       ) : (
         <View style={styles.empty}>
           <LucideIcon name="file-text" size={44} color={colors.muted} />
-          <Text style={styles.emptyTitle}>No note selected</Text>
+          <Text style={styles.emptyTitle}>{isAr ? "لم تُختر ملاحظة" : "No note selected"}</Text>
         </View>
       )}
 
