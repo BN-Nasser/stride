@@ -724,6 +724,12 @@ export function SettingsPanel({
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Pro</div>
             </div>
           </div>
+          <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", fontSize: isMobile ? "var(--mob-font-base)" : 11, color: bg.muted, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 10, marginBottom: 2 }}>{settings.lang === "ar" ? "تراخيص الأطراف الثالثة" : "Third-party licences"}</div>
+            {settings.lang === "ar"
+              ? <>رسومات الإيموجي: Twemoji (Twitter وJason Sofonia وJustine De Caires ومساهمون آخرون، مشروع jdecked/twemoji)، ترخيص CC BY 4.0 ‏(creativecommons.org/licenses/by/4.0). الرسومات بدون تعديل. نص الترخيص الكامل في الملف THIRD_PARTY_LICENSES.md.</>
+              : <>Emoji graphics: Twemoji by Twitter, Jason Sofonia, Justine De Caires and other contributors (jdecked/twemoji), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Graphics are used unmodified. Full licence text: THIRD_PARTY_LICENSES.md, included with the app.</>}
+          </div>
         </Section>
 
         {/* Language */}
