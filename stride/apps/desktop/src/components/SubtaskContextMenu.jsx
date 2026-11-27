@@ -1,6 +1,7 @@
 import React from "react";
 import { toDateKey } from "../utils/helpers";
 import { findSubDeep } from "../utils/subtasks";
+import { Glyph } from "./common/Glyph";
 
 export function SubtaskContextMenu({
   subtaskCtxMenu, setSubtaskCtxMenu, 
@@ -175,8 +176,8 @@ export function SubtaskContextMenu({
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                <div style={{ fontSize: 13, fontWeight: 700, color: cs.text }}>{subtaskCtxCalMonth?.toLocaleDateString(isAr? "ar":"en", {month:'long', year:'numeric'})}</div>
                <div style={{ display: "flex", gap: 4 }}>
-                  <button onClick={() => setSubtaskCtxCalMonth(new Date(subtaskCtxCalMonth.getFullYear(), subtaskCtxCalMonth.getMonth() - 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}>❮</button>
-                  <button onClick={() => setSubtaskCtxCalMonth(new Date(subtaskCtxCalMonth.getFullYear(), subtaskCtxCalMonth.getMonth() + 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}>❯</button>
+                  <button onClick={() => setSubtaskCtxCalMonth(new Date(subtaskCtxCalMonth.getFullYear(), subtaskCtxCalMonth.getMonth() - 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}><Glyph name="chevL" size={14} /></button>
+                  <button onClick={() => setSubtaskCtxCalMonth(new Date(subtaskCtxCalMonth.getFullYear(), subtaskCtxCalMonth.getMonth() + 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}><Glyph name="chevR" size={14} /></button>
                </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
@@ -204,3 +205,4 @@ export function SubtaskContextMenu({
     </>
   );
 }
+
