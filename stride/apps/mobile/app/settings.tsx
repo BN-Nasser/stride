@@ -63,8 +63,15 @@ export default function SettingsScreen() {
     const json = JSON.stringify(useStrideStore.getState().exportPayload(), null, 2);
     try {
       if (Platform.OS === "web") {
-        Alert.alert("Export", "Data length: " + json.length + " chars — copy from console if needed.");
-        console.log(json);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "stride-export-" + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
         return;
       }
       await Share.share({ message: json, title: "Stride export" });
@@ -214,3 +221,4 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
   switchLbl: { fontFamily: fontFamily.regular, color: "#e2e8f0", fontSize: 14 },
 });
+
