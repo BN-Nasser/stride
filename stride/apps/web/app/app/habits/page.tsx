@@ -36,6 +36,7 @@ export default function HabitsPage() {
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); }}
           placeholder={t("newHabit")}
           className="flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
         />
