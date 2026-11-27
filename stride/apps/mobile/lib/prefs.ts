@@ -7,17 +7,19 @@ const DICT = {
   en: {
     settings: "Settings", signedInAs: "Signed in as", notSignedIn: "Not signed in — cloud sync is off until you log in.",
     email: "Email", github: "GitHub", linkedin: "LinkedIn", repo: "Repo",
-    language: "Language", languageHint: "Applies to this screen. Other screens are still English.",
-    accent: "Accent color", accentHint: "Applies to this screen for now.",
+    language: "Language", languageHint: "Applies to Settings and the bottom tab bar. Other screens are still English.",
+    accent: "Accent color", accentHint: "Applies to Settings and the bottom tab bar for now.",
     graph: "Graph (Explore)", showHabits: "Show habits", showCourses: "Show courses",
+    tabHome: "Home", tabTasks: "Tasks", tabHabits: "Habits", tabNotes: "Notes", tabStats: "Stats", tabExplore: "Explore", tabMore: "More",
     signOut: "Sign out", goToSignIn: "Go to sign in", exportData: "Export data (share / console)", reset: "Reset onboarding & cache",
   },
   ar: {
     settings: "الإعدادات", signedInAs: "تم تسجيل الدخول بـ", notSignedIn: "لم يتم تسجيل الدخول — المزامنة السحابية متوقفة حتى تسجّل الدخول.",
     email: "البريد", github: "GitHub", linkedin: "لينكدإن", repo: "المستودع",
-    language: "اللغة", languageHint: "يُطبَّق على هذه الشاشة. بقية الشاشات ما زالت بالإنجليزية.",
-    accent: "لون التمييز", accentHint: "يُطبَّق على هذه الشاشة حاليًا.",
+    language: "اللغة", languageHint: "يُطبَّق على الإعدادات وشريط التبويب السفلي. بقية الشاشات ما زالت بالإنجليزية.",
+    accent: "لون التمييز", accentHint: "يُطبَّق على الإعدادات وشريط التبويب السفلي حاليًا.",
     graph: "الرسم البياني (استكشاف)", showHabits: "إظهار العادات", showCourses: "إظهار المقررات",
+    tabHome: "الرئيسية", tabTasks: "المهام", tabHabits: "العادات", tabNotes: "الملاحظات", tabStats: "الإحصائيات", tabExplore: "استكشاف", tabMore: "المزيد",
     signOut: "تسجيل الخروج", goToSignIn: "الذهاب لتسجيل الدخول", exportData: "تصدير البيانات (مشاركة / وحدة التحكم)", reset: "إعادة ضبط التهيئة والذاكرة المؤقتة",
   },
 } as const;
