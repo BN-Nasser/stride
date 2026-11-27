@@ -128,3 +128,16 @@ html.light .stride-note-quill .ql-toolbar .ql-picker-label { color: #334155; }
 html.light .stride-note-quill .ql-toolbar .ql-picker-options { background: #ffffff; color: #1e293b; border-color: rgba(15, 23, 42, 0.14); }
 html.light .stride-note-quill .ql-toolbar button:hover .ql-stroke,
 html.light .stride-note-quill .ql-toolbar button.ql-active .ql-stroke { stroke: var(--stride-accent, #6366f1); }
+
+/* Notes: each block takes its direction from its own text (Arabic right-to-left, English left-to-right) without changing stored content. Explicit alignment classes above still win. */
+.stride-note-quill .ql-editor > p,
+.stride-note-quill .ql-editor > h1,
+.stride-note-quill .ql-editor > h2,
+.stride-note-quill .ql-editor > h3,
+.stride-note-quill .ql-editor > blockquote,
+.stride-note-quill .ql-editor > ul > li,
+.stride-note-quill .ql-editor > ol > li {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+html[dir="rtl"] .stride-note-quill .ql-editor.ql-blank::before { right: 15px; left: auto; text-align: right; direction: rtl; }
