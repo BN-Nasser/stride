@@ -485,7 +485,7 @@ export function SettingsPanel({
           </div>
         )}
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Smart List" group="smartlist" icon="smartlist">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" icon="smartlist">
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
               {["Today", "Next 7 days", "Due soon", "High priority", "Pinned", "Repeating"].map(key => (
@@ -499,7 +499,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Notifications" group="notifications" icon="notifications">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
               {[
@@ -622,7 +622,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Date & Time" group="datetime" icon="datetime">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time"} group="datetime" icon="datetime">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
             <label style={{ fontSize: 11, color: bg.muted }}>
               Week starts on
@@ -646,7 +646,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Integrations & Import" group="integrations" icon="integrations">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import"} group="integrations" icon="integrations">
           <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Calendar</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8, marginBottom: 12 }}>
             {calendarProviders.map(item => {
@@ -679,7 +679,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Collaborate" group="collaborate" icon="collaborate">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التعاون" : "Collaborate"} group="collaborate" icon="collaborate">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
               <div style={{ fontSize: 11, color: bg.muted }}>Max sharing members</div>
@@ -692,7 +692,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Shortcuts" group="shortcuts" icon="shortcuts">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاختصارات" : "Shortcuts"} group="shortcuts" icon="shortcuts">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
             {[
               { k: "A", d: "Quick add task" },
@@ -708,7 +708,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="About" group="about" icon="about">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "حول" : "About"} group="about" icon="about">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Product</div>
@@ -739,7 +739,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Navigation Layout" group="appearance" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "تخطيط التنقل" : "Navigation Layout"} group="appearance" icon="features">
           <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "مكان الشريط الجانبي" : "Side strip position"}</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             {[{ id: "left", label: settings.lang === "ar" ? "يسار" : "Left" }, { id: "right", label: settings.lang === "ar" ? "يمين" : "Right" }].map(pos => (
@@ -1324,7 +1324,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Mode" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "وضع الأيقونات" : "Icon Mode"} group="features" icon="features">
           <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
             {[{ id: "specific", label: "Specific per item" }, { id: "generic", label: "General icons" }].map(m => (
               <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconMode: m.id }))} style={{
@@ -1338,7 +1338,7 @@ export function SettingsPanel({
           <div style={{ fontSize: 11, color: bg.muted }}>Use `General icons` if your courses/habits are different from defaults.</div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Style" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "نمط الأيقونات" : "Icon Style"} group="features" icon="features">
           <div style={{ display: "flex", gap: 8 }}>
             {[{ id: "modern", label: "Modern (TickTick-style)" }, { id: "emoji", label: "Emoji" }].map(m => (
               <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconStyle: m.id }))} style={{
@@ -1427,7 +1427,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Library" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "مكتبة الأيقونات" : "Icon Library"} group="features" icon="features">
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
             <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add icon name or emoji" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
             <button onClick={() => {
@@ -1499,7 +1499,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Danger Zone */}
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Danger Zone" group="more" icon="more">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "منطقة الخطر" : "Danger Zone"} group="more" icon="more">
           {!resetConfirm ? (
             <button onClick={() => setResetConfirm(true)} style={{ width: "100%", background: "#7f1d1d22", border: "1px solid #7f1d1d", borderRadius: 10, color: "#ef4444", padding: "10px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{t.resetData}</button>
           ) : (
