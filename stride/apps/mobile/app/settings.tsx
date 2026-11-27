@@ -187,7 +187,8 @@ export default function SettingsScreen() {
           <Switch
             value={graphSettings.showHabits !== false}
             onValueChange={(v) => patchGraph({ showHabits: v })}
-            trackColor={{ true: accent }}
+            trackColor={{ false: "#334155", true: accent }}
+            thumbColor="#ffffff"
           />
         </View>
         <View style={styles.switchRow}>
@@ -195,7 +196,8 @@ export default function SettingsScreen() {
           <Switch
             value={graphSettings.showCourses !== false}
             onValueChange={(v) => patchGraph({ showCourses: v })}
-            trackColor={{ true: accent }}
+            trackColor={{ false: "#334155", true: accent }}
+            thumbColor="#ffffff"
           />
         </View>
       </View>

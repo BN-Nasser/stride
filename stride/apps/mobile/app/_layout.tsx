@@ -17,6 +17,7 @@ import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import { StrideProvider } from "@/providers/StrideProvider";
+import { useT } from "@/lib/prefs";
 
 export { ErrorBoundary } from "expo-router";
 
@@ -58,6 +59,7 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
+  const t = useT();
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
@@ -73,8 +75,9 @@ function RootLayoutNav() {
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="settings" options={{ title: t("settings") }} />
       </Stack>
     </ThemeProvider>
   );
 }
+
