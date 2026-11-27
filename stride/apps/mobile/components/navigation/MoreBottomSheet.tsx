@@ -85,12 +85,14 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
         ) : null}
 
         <View style={styles.grid}>
+          {hiddenRoutes.includes("stats") ? null : (
           <Pressable style={styles.item} onPress={() => handleNavigate("/stats")}>
             <View style={[styles.iconBox, { backgroundColor: "rgba(59,130,246,0.15)" }]}>
               <LucideIcon name="bar-chart-2" size={24} color="#3b82f6" />
             </View>
             <Text style={styles.itemText}>Stats</Text>
           </Pressable>
+          )}
 
           <Pressable style={styles.item} onPress={() => handleNavigate("/explore")}>
             <View style={[styles.iconBox, { backgroundColor: "rgba(245,158,11,0.15)" }]}>
@@ -266,3 +268,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 });
+
