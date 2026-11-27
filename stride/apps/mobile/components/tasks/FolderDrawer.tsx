@@ -216,7 +216,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
           >
             {hasChildren ? (
               <Pressable onPress={(e) => { e.stopPropagation(); toggleExpanded(f.id); }} hitSlop={8} style={styles.chevBtn}>
-                <Text style={[styles.chev, active && { color: activeColor }]}>{open ? "▼" : "▶"}</Text>
+                <LucideIcon name={open ? "chevron-down" : "chevron-right"} size={14} color={active ? activeColor : colors.muted} />
               </Pressable>
             ) : (
               <View style={styles.chevSpacer} />
@@ -653,3 +653,4 @@ const styles = StyleSheet.create({
   chevSpacer: { width: 20, height: 20, marginRight: 6 },
   chev: { color: colors.muted, fontSize: 11, marginTop: 1 },
 });
+
