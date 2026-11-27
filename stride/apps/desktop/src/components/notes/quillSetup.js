@@ -59,21 +59,8 @@ export function setupQuill() {
           node.style.wordBreak = 'break-word';
           return node;
         }
-        static formats(domNode) {
-          const formats = super.formats(domNode) || {};
-          if (domNode.style.backgroundColor) formats['cell-background'] = domNode.style.backgroundColor;
-          if (domNode.style.width) formats['cell-width'] = domNode.style.width;
-          if (domNode.style.borderColor) formats['cell-border-color'] = domNode.style.borderColor;
-          if (domNode.style.borderWidth) formats['cell-border-width'] = domNode.style.borderWidth;
-          return formats;
-        }
-        format(name, value) {
-          if (name === 'cell-background') this.domNode.style.backgroundColor = value;
-          else if (name === 'cell-width') this.domNode.style.width = value;
-          else if (name === 'cell-border-color') this.domNode.style.borderColor = value;
-          else if (name === 'cell-border-width') this.domNode.style.borderWidth = value;
-          else super.format(name, value);
-        }
+        // formats()/format() intentionally not overridden: Quill 2 cells return the row id string from
+        // formats(); cell-background/width/border are handled by the registered style attributors below.
       }
       RoyalTableCell.blotName = TableCell.blotName;
       RoyalTableCell.tagName = 'TD';
