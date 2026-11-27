@@ -5,6 +5,7 @@ import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS,
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon, LucideIcon } from "../../components/icons/Icons";
 import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseKeys.js";
+import { Glyph } from "../../components/common/Glyph";
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS PANEL
@@ -767,7 +768,7 @@ export function SettingsPanel({
                         opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
                         zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
                       }}>
-                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? <Glyph name="check" size={11} /> : null}</div></button>
                       <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
                       <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
                         <LucideIcon name="grip-vertical" size={14} />
@@ -797,7 +798,7 @@ export function SettingsPanel({
                         opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
                         zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
                       }}>
-                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? <Glyph name="check" size={11} /> : null}</div></button>
                       <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
                       <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
                         <LucideIcon name="grip-vertical" size={14} />
@@ -828,7 +829,7 @@ export function SettingsPanel({
                       opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
                       zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
                     }}>
-                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? <Glyph name="check" size={11} /> : null}</div></button>
                     <span style={{ width: 20, height: 20, borderRadius: 6, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}><SettingsGlyph icon={item.icon || "more"} size={11} color={bg.muted} /></span>
                     <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
                     <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
@@ -879,7 +880,7 @@ export function SettingsPanel({
                     <MiniAppPreview th={th} />
                     {isActive && (
                       <div style={{ position: "absolute", top: 4, right: 4, background: themeAccent, color: "#fff", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 900 }}>
-                        ✓
+                        <Glyph name="check" size={9} />
                       </div>
                     )}
                   </button>
@@ -944,7 +945,7 @@ export function SettingsPanel({
                         style={{ textAlign: "left", padding: 5, borderRadius: 10, cursor: "pointer", background: active ? accent + "22" : "transparent", border: `1px solid ${active ? accent : bg.border}`, color: bg.text, transition: "all 0.2s" }}
                       >
                         <div style={{ height: 52, borderRadius: 8, border: `1px solid ${bg.border}`, ...getBackgroundPreviewStyle(s.id, bg, customBackgroundMap), position: "relative", overflow: "hidden" }}>
-                          {active && <div style={{ position: "absolute", top: 5, right: 5, fontSize: 10, background: accent, color: "#fff", borderRadius: 999, padding: "1px 6px", fontWeight: 800 }}>✓</div>}
+                          {active && <div style={{ position: "absolute", top: 5, right: 5, fontSize: 10, background: accent, color: "#fff", borderRadius: 999, padding: "1px 6px", fontWeight: 800, display: "inline-flex", alignItems: "center" }}><Glyph name="check" size={10} /></div>}
                           {s.isCustom && (
                             <span
                               onClick={(e) => { e.stopPropagation(); removeCustomBackground(s.id); }}
@@ -1128,7 +1129,7 @@ export function SettingsPanel({
                     {settings.lang === "ar" ? "إعداد Firebase" : "Setup Firebase"}
                   </button>
                   <button onClick={handleCopyEnvTemplate} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, cursor: "pointer" }}>
-                    {copiedEnv ? "Copied ✓" : "Copy .env template"}
+                    {copiedEnv ? <>Copied <Glyph name="check" size={12} /></> : "Copy .env template"}
                   </button>
                 </div>
               )}
@@ -1238,7 +1239,7 @@ export function SettingsPanel({
               <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px 18px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 10, background: cloudSync?.status === "error" ? "#7f1d1d22" : `${accent}15`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    {cloudSync?.status === "saving" ? "🔄" : cloudSync?.status === "pulling" ? "☁️" : cloudSync?.status === "error" ? "⚠️" : "✅"}
+                    {cloudSync?.status === "saving" ? <Glyph name="sync" size={16} /> : cloudSync?.status === "pulling" ? <Glyph name="cloud" size={16} /> : cloudSync?.status === "error" ? <Glyph name="warn" size={16} /> : <Glyph name="checkCircle" size={16} />}
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: bg.text }}>
@@ -1389,7 +1390,7 @@ export function SettingsPanel({
                 ) : (
                   <span style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text }}>{f.name}</span>
                 )}
-                <button onClick={() => { if (editingFolderId === f.id) { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } else { setEditingFolderId(f.id); setEditingFolderName(f.name); } }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>{editingFolderId === f.id ? "✓" : "Edit"}</button>
+                <button onClick={() => { if (editingFolderId === f.id) { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } else { setEditingFolderId(f.id); setEditingFolderName(f.name); } }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>{editingFolderId === f.id ? <Glyph name="check" size={12} /> : "Edit"}</button>
                 <button onClick={() => onDeleteFolder(f.id)} style={{ background: "#7f1d1d22", border: "1px solid #7f1d1d", color: "#ef4444", borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>Delete</button>
               </div>
             ))}
