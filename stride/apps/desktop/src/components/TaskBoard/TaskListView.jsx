@@ -246,7 +246,14 @@ export default function TaskListView({
           </div>
         );
       })}
-      {visibleCount < total && <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />}
+      {visibleCount < total && (
+        <div role="group" aria-label={isRTL ? "تحميل المزيد من المهام" : "Load more tasks"} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap", padding: "10px 0", color: bg.muted, fontSize: 12 }}>
+          <span aria-live="polite">{isRTL ? `المعروض ${Math.min(visibleCount, total)} من ${total}` : `Showing ${Math.min(visibleCount, total)} of ${total}`}</span>
+          <button type="button" onClick={() => setVisibleCount(c => Math.min(total, c + PAGE))} style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.card, color: bg.text, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isRTL ? "عرض المزيد" : "Load more"}</button>
+          <button type="button" onClick={() => setVisibleCount(total)} style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${accent}66`, background: "transparent", color: accent, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isRTL ? `عرض الكل (${total})` : `Show all (${total})`}</button>
+          <div ref={sentinelRef} aria-hidden="true" style={{ height: 1, width: 1 }} />
+        </div>
+      )}
     </div>
   );
 
