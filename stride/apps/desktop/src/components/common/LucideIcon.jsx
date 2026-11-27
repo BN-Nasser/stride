@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import * as Icons from 'lucide-react';
+import TwemojiIcon from './TwemojiIcon';
 
 const EMOJI_TO_LUCIDE = {
   // Productivity & Work
@@ -83,11 +84,7 @@ export const LucideIcon = ({
 
   if (!IconComponent) {
     if (typeof iconName === 'string' && iconName.length > 0 && !iconName.match(/^[a-zA-Z0-9_-]+$/)) {
-      return (
-        <span className={`flex items-center justify-center ${className}`} style={{ width: size, height: size, fontSize: size * 0.8, ...style }}>
-          {iconName}
-        </span>
-      );
+      return <TwemojiIcon emoji={iconName} size={size} className={className} style={style} />;
     }
     return <Icons.HelpCircle size={size} color={color} style={{ opacity: 0.5, ...style }} className={className} />;
   }
@@ -102,3 +99,4 @@ export const LucideIcon = ({
     />
   );
 };
+
