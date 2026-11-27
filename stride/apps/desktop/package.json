@@ -35,6 +35,7 @@
       "dist/**/*",
       "electron/**/*",
       "package.json",
+      "src/assets/fonts/**/*",
       "!node_modules/**/*"
     ],
     "linux": {
