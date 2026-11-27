@@ -13,15 +13,15 @@ import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseK
 export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
   if (settingsTab !== group) return null;
   return (
-    <div className="section-card" style={{ background: `linear-gradient(160deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: isMobile ? "16px" : "18px", marginBottom: 14, boxShadow: "0 10px 30px rgba(0,0,0,0.24)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <span style={{ width: 26, height: 26, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}88`, background: `linear-gradient(145deg, ${accent}2d, ${accent}12)`, color: accent, boxShadow: `0 0 0 1px ${accent}22 inset` }}>
-          <SettingsGlyph icon={icon} size={13} color={accent} />
+    <section className="section-card" aria-label={title} style={{ background: `linear-gradient(180deg, ${bg.card}, ${bg.surface}ee)`, border: `1px solid ${bg.border}aa`, borderRadius: 20, padding: isMobile ? "18px" : "22px 24px", marginBottom: 18, boxShadow: "0 1px 0 rgba(255,255,255,0.04) inset, 0 12px 32px rgba(0,0,0,0.22)" }}>
+      <header style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${bg.border}66` }}>
+        <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}55`, background: `linear-gradient(145deg, ${accent}30, ${accent}10)`, color: accent }}>
+          <SettingsGlyph icon={icon} size={16} color={accent} />
         </span>
-        <div style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1.1 }}>{title}</div>
-      </div>
+        <h3 style={{ margin: 0, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 16, color: bg.text, letterSpacing: 0.2 }}>{title}</h3>
+      </header>
       {children}
-    </div>
+    </section>
   );
 };
 
@@ -333,6 +333,7 @@ export function SettingsPanel({
     { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts", desc: settings.lang === "ar" ? "أوامر سريعة" : "Keyboard commands" },
     { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About", desc: settings.lang === "ar" ? "النُسخة والحالة" : "Version and status" },
   ];
+  const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
   const premiumFeatureList = [
     "Subscribe Calendar",
     "Calendar",
@@ -427,7 +428,7 @@ export function SettingsPanel({
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
       <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, alignSelf: "start", background: `linear-gradient(180deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderRight: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 16 : "16px 0 0 16px", padding: 12, boxShadow: "0 10px 30px rgba(0,0,0,0.24)", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
-        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8, fontWeight: 700 }}>{settings.lang === "ar" ? "لوحة التحكم" : "Settings Hub"}</div>
+        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "9px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 12 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
             {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
@@ -441,14 +442,14 @@ export function SettingsPanel({
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (
-              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "10px 12px", borderRadius: 11, border: `1px solid ${active ? accent : bg.border}`, background: active ? `linear-gradient(135deg, ${accent}35, ${accent}16)` : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, boxShadow: active ? `0 10px 22px ${accent}24, inset 0 0 0 1px ${accent}55` : "none" }}>
+              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "11px 14px", borderRadius: 12, minHeight: 48, border: `1px solid ${active ? accent : bg.border}`, background: active ? `linear-gradient(135deg, ${accent}35, ${accent}16)` : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, boxShadow: active ? `0 10px 22px ${accent}24, inset 0 0 0 1px ${accent}55` : "none" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "24" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
                     <SettingsGlyph icon={tab.icon} size={12} color={active ? accent : bg.muted} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{tab.label}</div>
-                    <div style={{ fontSize: 9, color: active ? accent : bg.muted, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tab.desc}</div>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700 }}>{tab.label}</div>
+                    <div style={{ fontSize: 11, color: active ? accent : bg.muted, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tab.desc}</div>
                   </div>
                 </div>
               </button>
@@ -461,8 +462,8 @@ export function SettingsPanel({
 
         <div style={{ background: `linear-gradient(135deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: "14px 16px", marginBottom: 14, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", boxShadow: "0 10px 30px rgba(0,0,0,0.22)" }}>
           <div>
-            <div style={{ fontSize: 11, color: accent, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "مركز الإعدادات" : "Settings Command Center"}</div>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 14, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "تحكم كامل، أسلوب موحد، وتجربة احترافية" : "Unified controls, polished style, pro-grade experience"}</div>
+            <div style={{ fontSize: 11, color: accent, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 18, fontWeight: 800, color: bg.text }}>{tabMeta ? `${tabMeta.label} · ${tabMeta.desc}` : ""}</div>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "الوضع" : "Mode"}: {THEMES[settings.theme]?.name || settings.theme}</span>
