@@ -76,25 +76,25 @@ export function QuickPanel({
         <div style={{ display: "flex", gap: 14 }}>
           <div style={{
             background: "var(--bg-card)", borderRadius: 18,
-            padding: "32px 20px", flex: 1, display: "flex", flexDirection: "column", gap: 14,
+            padding: "32px 16px", flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 14,
             boxShadow: "0 4px 16px rgba(0,0,0,0.12)", border: "1px solid var(--border)", borderLeft: "6px solid #4F8EF7"
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700 }}>
               <LucideIcon name="list-todo" size={16} color="#4F8EF7" />
               {isAr ? "المهام المفتوحة" : "Open Tasks"}
             </div>
-            <div style={{ fontSize: 52, fontWeight: 900, color: "#4F8EF7", lineHeight: 1 }}>{openTasksCount}</div>
+            <div style={{ fontSize: String(openTasksCount).length >= 3 ? 40 : 52, fontWeight: 900, color: "#4F8EF7", lineHeight: 1 }}>{openTasksCount}</div>
           </div>
           <div style={{
             background: "var(--bg-card)", borderRadius: 18,
-            padding: "32px 20px", flex: 1, display: "flex", flexDirection: "column", gap: 14,
+            padding: "32px 16px", flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 14,
             boxShadow: "0 4px 16px rgba(0,0,0,0.12)", border: "1px solid var(--border)", borderLeft: "6px solid #7C6FF7"
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700 }}>
               <LucideIcon name="calendar" size={16} color="#7C6FF7" />
               {isAr ? "اليوم" : "Today"}
             </div>
-            <div style={{ fontSize: 52, fontWeight: 900, color: "#7C6FF7", lineHeight: 1 }}>{todayTasksCount}</div>
+            <div style={{ fontSize: String(todayTasksCount).length >= 3 ? 40 : 52, fontWeight: 900, color: "#7C6FF7", lineHeight: 1 }}>{todayTasksCount}</div>
           </div>
         </div>
 
@@ -180,3 +180,4 @@ export function QuickPanel({
     </div>
   );
 }
+
