@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 // Capability facts only. No usage numbers, uptime or ratings: none are measured.
 const FACTS = [
   { title: "Tasks, notes, habits, courses", body: "One app for the whole day" },
-  { title: "English and Arabic", body: "Full right-to-left layout" },
+  { title: "English and Arabic", body: "Right-to-left support in the desktop app" },
   { title: "Windows and Linux desktop app", body: "Downloads not published yet" },
   { title: "Local storage first", body: "Your data lives on your device" },
 ];
