@@ -5,18 +5,27 @@ import { ACCENT_PRESETS, useStrideStore } from "@stride/shared";
 
 export type Lang = "en" | "ar";
 
-/** Strings for the web app shell and Settings only. Other web pages are still English. */
+/** Strings for the web app (shell, Settings and the six app pages). Quill editor toolbar tooltips and the graph node labels stay as stored. */
 const DICT = {
   en: {
     dashboard: "Dashboard", tasks: "Tasks", habits: "Habits", notes: "Notes", stats: "Stats", graph: "Graph",
     settings: "Settings", signOut: "Sign out", loading: "Loading…", redirecting: "Redirecting…",
     demo: "Demo · add Firebase keys",
     theme: "Theme", light: "Light", dark: "Dark", system: "System",
-    accent: "Accent color", language: "Language", languageHint: "Applies to the app shell and this page. Other pages are still English.",
+    accent: "Accent color", language: "Language", languageHint: "Applies to the app shell and pages. Editor toolbar tooltips are still English.",
     notifications: "Notifications", notificationsHint: "Browser notifications for reminders (request permission).",
     enableNotifications: "Enable notifications", export: "Export", exportBtn: "Download all data as JSON",
     developer: "Developer", repository: "Repository", githubProfile: "GitHub profile", linkedin: "LinkedIn",
     danger: "Danger zone", deleteAll: "Delete all my data",
+    dashSub: "Overview of your productivity.", productivity: "Productivity", score: "0–100 score", total: "total", unitTasks: "tasks", saved: "saved",
+    doneToday: "Done today", goTasks: "Go to tasks",
+    tasksSub: "Create, filter, reorder, and complete tasks.", fAll: "all", fOpen: "open", fDone: "done", newTask: "New task title", add: "Add",
+    noTasks: "No tasks yet — add one above.", delete: "Delete", toggleDone: "Toggle done",
+    habitsSub: "Track streaks and mark today complete.", newHabit: "New habit", markDone: "Mark done", doneBtn: "Done", noHabits: "No habits yet.", daily: "daily",
+    newNote: "New note", untitled: "Untitled", noteTitle: "Note title", deleteNote: "Delete note", selectNote: "Select or create a note.",
+    editorPlaceholder: "Write with headings, lists, code blocks…", saving: "Saving…", savedState: "Saved",
+    statistics: "Statistics", productivityScore: "Productivity score", daysShort: "D", tasksPerDay: "Tasks completed / day", habitTouches: "Habit touches (all-time counts)", byPriority: "Tasks by priority",
+    pLow: "low", pMed: "med", pHigh: "high", pUrgent: "urgent",
     confirm1: "Delete ALL local Stride data in this browser?", confirm2: "This cannot be undone. Continue?",
   },
   ar: {
@@ -24,11 +33,20 @@ const DICT = {
     settings: "الإعدادات", signOut: "تسجيل الخروج", loading: "جارٍ التحميل…", redirecting: "جارٍ إعادة التوجيه…",
     demo: "وضع تجريبي · أضف مفاتيح Firebase",
     theme: "السمة", light: "فاتح", dark: "داكن", system: "النظام",
-    accent: "لون التمييز", language: "اللغة", languageHint: "يُطبَّق على إطار التطبيق وهذه الصفحة. بقية الصفحات ما زالت بالإنجليزية.",
+    accent: "لون التمييز", language: "اللغة", languageHint: "يُطبَّق على إطار التطبيق وصفحاته. تلميحات شريط محرر الملاحظات ما زالت بالإنجليزية.",
     notifications: "الإشعارات", notificationsHint: "إشعارات المتصفح للتذكيرات (يتطلب إذنًا).",
     enableNotifications: "تفعيل الإشعارات", export: "التصدير", exportBtn: "تنزيل كل البيانات بصيغة JSON",
     developer: "المطوّر", repository: "المستودع", githubProfile: "حساب GitHub", linkedin: "لينكدإن",
     danger: "منطقة الخطر", deleteAll: "حذف كل بياناتي",
+    dashSub: "نظرة عامة على إنتاجيتك.", productivity: "الإنتاجية", score: "من 0 إلى 100", total: "الإجمالي", unitTasks: "مهام", saved: "محفوظة",
+    doneToday: "أُنجزت اليوم", goTasks: "اذهب إلى المهام",
+    tasksSub: "أنشئ المهام وصفّها ورتّبها وأكملها.", fAll: "الكل", fOpen: "المفتوحة", fDone: "المنجزة", newTask: "عنوان مهمة جديدة", add: "إضافة",
+    noTasks: "لا توجد مهام بعد — أضف واحدة بالأعلى.", delete: "حذف", toggleDone: "تبديل الإنجاز",
+    habitsSub: "تابع سلاسلك وأكمل عادات اليوم.", newHabit: "عادة جديدة", markDone: "تم", doneBtn: "تم", noHabits: "لا توجد عادات بعد.", daily: "يومي",
+    newNote: "ملاحظة جديدة", untitled: "بدون عنوان", noteTitle: "عنوان الملاحظة", deleteNote: "حذف الملاحظة", selectNote: "اختر ملاحظة أو أنشئ واحدة.",
+    editorPlaceholder: "اكتب بعناوين وقوائم وكتل برمجية…", saving: "جارٍ الحفظ…", savedState: "تم الحفظ",
+    statistics: "الإحصائيات", productivityScore: "درجة الإنتاجية", daysShort: " يوم", tasksPerDay: "المهام المنجزة يوميًا", habitTouches: "مرات تنفيذ العادات (إجمالي)", byPriority: "المهام حسب الأولوية",
+    pLow: "منخفضة", pMed: "متوسطة", pHigh: "عالية", pUrgent: "عاجلة",
     confirm1: "هل تريد حذف كل بيانات Stride المحلية في هذا المتصفح؟", confirm2: "لا يمكن التراجع عن هذا. هل تريد المتابعة؟",
   },
 } as const;
