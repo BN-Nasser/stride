@@ -8,7 +8,7 @@ export const MobileDetailsOverlay = ({
   settings,
   renderQuickOrSelectionPanel
 }) => {
-  if (!isMobile || !sidebarSelection) return null;
+  if (!isMobile || !sidebarSelection || !sidebarSelection.type) return null;
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 300, background: cs.bg, display: "flex", flexDirection: "column", animation: "slideUpPopup 0.3s cubic-bezier(0.16, 1, 0.3, 1)" }}>
@@ -30,3 +30,4 @@ export const MobileDetailsOverlay = ({
     </div>
   );
 };
+
