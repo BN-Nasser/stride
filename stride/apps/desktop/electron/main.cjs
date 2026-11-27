@@ -86,8 +86,28 @@ if (!gotTheLock) {
   function startLocalServer() {
     return new Promise((resolve) => {
       const server = http.createServer((req, res) => {
-        let filePath = path.join(DIST_DIR, req.url === "/" ? "index.html" : req.url.split("?")[0]);
-        if (!fs.existsSync(filePath)) filePath = DIST_INDEX;
+        // Resolve the request inside DIST_DIR only (blocks ../ and encoded traversal).
+        let rel;
+        try {
+          rel = decodeURIComponent(String(req.url || "/").split("?")[0].split("#")[0]);
+        } catch {
+          res.writeHead(400);
+          res.end("Bad request");
+          return;
+        }
+        if (rel.includes("\0")) {
+          res.writeHead(400);
+          res.end("Bad request");
+          return;
+        }
+        const resolved = path.resolve(DIST_DIR, "." + path.sep + (rel === "/" ? "index.html" : rel.replace(/^[\\/]+/, "")));
+        const insideDist = resolved === DIST_DIR || resolved.startsWith(DIST_DIR + path.sep);
+        let filePath = DIST_INDEX;
+        try {
+          if (insideDist && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) filePath = resolved;
+        } catch {
+          filePath = DIST_INDEX;
+        }
         const ext = path.extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || "application/octet-stream";
         try {
@@ -422,3 +442,4 @@ if (!gotTheLock) {
     }
   });
 }
+
