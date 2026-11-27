@@ -71,6 +71,8 @@ export function TodayView({
     lastFetchAt: "",
   });
   const [quotePanelOpen, setQuotePanelOpen] = useState(false);
+  const [pendingLimit, setPendingLimit] = useState(60);
+  const [completedLimit, setCompletedLimit] = useState(40);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [manualQuoteDraft, setManualQuoteDraft] = useState({
     text: "",
@@ -532,6 +534,8 @@ export function TodayView({
     "--strip-accent-rgb": rgb,
   });
 
+  const pendingShown = useMemo(() => (todayPendingTasks || []).slice(0, pendingLimit), [todayPendingTasks, pendingLimit]);
+  const completedShown = useMemo(() => (todayCompletedTasks || []).slice(0, completedLimit), [todayCompletedTasks, completedLimit]);
   const pendingSubtaskStats = useMemo(() => {
     const stats = new Map();
     (todayPendingTasks || []).forEach((task) => {
@@ -863,7 +867,7 @@ export function TodayView({
             ) : (
               <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, textAlign: "center", padding: "24px 0" }}>{isAr ? "لا مهام — يوم هادئ" : "No pending tasks for this day"}</div>
             ))}
-            {todayPendingTasks.map(task => {
+            {pendingShown.map(task => {
               const folder = (folders || []).find(f => f.id === task.folderId);
               const subStats = pendingSubtaskStats.get(task.id);
               const subPercent = subStats ? Math.round((subStats.done / Math.max(subStats.total, 1)) * 100) : 0;
@@ -1028,6 +1032,13 @@ export function TodayView({
                 </div>
               );
             })}
+            {todayPendingTasks.length > pendingShown.length && (
+              <div role="group" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap", padding: "10px 0", color: "var(--text-muted)", fontSize: 12 }}>
+                <span>{isAr ? `عرض ${pendingShown.length} من ${todayPendingTasks.length}` : `Showing ${pendingShown.length} of ${todayPendingTasks.length}`}</span>
+                <button type="button" onClick={() => setPendingLimit(c => Math.min(todayPendingTasks.length, c + 60))} style={{ padding: "6px 14px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg-card)", color: "var(--text-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isAr ? "عرض المزيد" : "Load more"}</button>
+                <button type="button" onClick={() => setPendingLimit(todayPendingTasks.length)} style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${accent}66`, background: "transparent", color: accent, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isAr ? `عرض الكل (${todayPendingTasks.length})` : `Show all (${todayPendingTasks.length})`}</button>
+              </div>
+            )}
           </div>
         </div>}
       </div>
@@ -1159,7 +1170,7 @@ export function TodayView({
           
           {todayOpen.completed && (
             <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
-              {todayCompletedTasks.map(task => {
+              {completedShown.map(task => {
                 const folder = (folders || []).find(f => f.id === task.folderId);
                 return (
                   <div key={`done_${task.id}`} onClick={() => setSidebarSelection({ type: "task", id: task.id })} style={{ 
@@ -1177,6 +1188,13 @@ export function TodayView({
                   </div>
                 );
               })}
+            {todayCompletedTasks.length > completedShown.length && (
+              <div role="group" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap", padding: "10px 0", color: "var(--text-muted)", fontSize: 12 }}>
+                <span>{isAr ? `عرض ${completedShown.length} من ${todayCompletedTasks.length}` : `Showing ${completedShown.length} of ${todayCompletedTasks.length}`}</span>
+                <button type="button" onClick={() => setCompletedLimit(c => Math.min(todayCompletedTasks.length, c + 40))} style={{ padding: "6px 14px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg-card)", color: "var(--text-primary)", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isAr ? "عرض المزيد" : "Load more"}</button>
+                <button type="button" onClick={() => setCompletedLimit(todayCompletedTasks.length)} style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${accent}66`, background: "transparent", color: accent, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{isAr ? `عرض الكل (${todayCompletedTasks.length})` : `Show all (${todayCompletedTasks.length})`}</button>
+              </div>
+            )}
             </div>
           )}
         </div>
@@ -1184,3 +1202,4 @@ export function TodayView({
     </div>
   );
 }
+
