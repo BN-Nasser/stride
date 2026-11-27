@@ -223,8 +223,8 @@ export function CourseContextMenu({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: cs.text }}>{courseCtxCalMonth?.toLocaleDateString(isAr ? "ar" : "en", { month: 'long', year: 'numeric' })}</div>
             <div style={{ display: "flex", gap: 4 }}>
-              <button onClick={() => setCourseCtxCalMonth(new Date(courseCtxCalMonth.getFullYear(), courseCtxCalMonth.getMonth() - 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}><Glyph name="chevL" size={14} /></button>
-              <button onClick={() => setCourseCtxCalMonth(new Date(courseCtxCalMonth.getFullYear(), courseCtxCalMonth.getMonth() + 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}><Glyph name="chevR" size={14} /></button>
+              <button aria-label="Previous month" title="Previous month" onClick={() => setCourseCtxCalMonth(new Date(courseCtxCalMonth.getFullYear(), courseCtxCalMonth.getMonth() - 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}><Glyph name="chevL" size={14} /></button>
+              <button aria-label="Next month" title="Next month" onClick={() => setCourseCtxCalMonth(new Date(courseCtxCalMonth.getFullYear(), courseCtxCalMonth.getMonth() + 1, 1))} style={{ border: "none", background: "transparent", color: cs.muted, cursor: "pointer" }}><Glyph name="chevR" size={14} /></button>
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>

@@ -40,11 +40,11 @@ export function FolderTree({
           <button onClick={() => startAddChildFolder(f.id)} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}>+</button>
           {isEditing ? (
             <>
-              <button onClick={commitFolderRename} style={{ width: 24, height: 22, borderRadius: 6, border: `1px solid ${accent}`, background: accent + "22", color: accent, cursor: "pointer", fontSize: 11 }}><Glyph name="check" size={12} /></button>
-              <button onClick={cancelFolderRename} style={{ width: 24, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11 }}><Glyph name="close" size={12} /></button>
+              <button aria-label="Save name" title="Save name" onClick={commitFolderRename} style={{ width: 24, height: 22, borderRadius: 6, border: `1px solid ${accent}`, background: accent + "22", color: accent, cursor: "pointer", fontSize: 11 }}><Glyph name="check" size={12} /></button>
+              <button aria-label="Cancel rename" title="Cancel rename" onClick={cancelFolderRename} style={{ width: 24, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11 }}><Glyph name="close" size={12} /></button>
             </>
           ) : (
-            <button onClick={() => beginFolderRename(f)} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}><Glyph name="edit" size={12} /></button>
+            <button aria-label="Rename folder" title="Rename folder" onClick={() => beginFolderRename(f)} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}><Glyph name="edit" size={12} /></button>
           )}
           {f.id !== ROOT_MY_LIFE_ID && <button onClick={() => deleteFolder(f.id)} style={{ width: 22, height: 22, borderRadius: 6, border: "1px solid #7f1d1d", background: "#7f1d1d22", color: "#ef4444", cursor: "pointer" }}>×</button>}
         </div>
