@@ -3,10 +3,14 @@
 import { useTheme } from "next-themes";
 import { STRIDE_DEVELOPER, useStrideStore, ACCENT_PRESETS, type StrideSettings } from "@stride/shared";
 import { Button } from "@/components/ui/button";
-import { Mail, ExternalLink } from "lucide-react";
+import { Mail, ExternalLink, Check } from "lucide-react";
+import { useT, useLang, type Lang } from "@/lib/i18n";
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const t = useT();
+  const lang = useLang();
+  const accentId = useStrideStore((st) => st.settings.accent);
   const patchSettings = (patch: Partial<StrideSettings>) =>
     useStrideStore.setState((s) => ({ settings: { ...s.settings, ...patch } }));
 
@@ -19,8 +23,8 @@ export default function SettingsPage() {
   };
 
   const clearAll = () => {
-    if (!window.confirm("Delete ALL local Stride data in this browser?")) return;
-    if (!window.confirm("This cannot be undone. Continue?")) return;
+    if (!window.confirm(t("confirm1"))) return;
+    if (!window.confirm(t("confirm2"))) return;
     localStorage.removeItem("stride-web-hydrated");
     useStrideStore.getState().resetToDefaults();
     window.location.reload();
@@ -28,52 +32,66 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8">
-      <h1 className="text-2xl font-bold text-white">Settings</h1>
+      <h1 className="text-2xl font-bold text-white">{t("settings")}</h1>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <h2 className="font-semibold text-white">Theme</h2>
+        <h2 className="font-semibold text-white">{t("language")}</h2>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("language")}>
+          {([["en", "English"], ["ar", "العربية"]] as [Lang, string][]).map(([id, name]) => (
+            <Button key={id} size="sm" type="button" variant={lang === id ? "accent" : "outline"} aria-pressed={lang === id} onClick={() => patchSettings({ lang: id })}>
+              {name}
+            </Button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{t("languageHint")}</p>
+      </section>
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+        <h2 className="font-semibold text-white">{t("theme")}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
-          {(["light", "dark", "system"] as const).map((t) => (
-            <Button key={t} size="sm" variant={theme === t ? "default" : "outline"} type="button" onClick={() => setTheme(t)}>
-              {t}
+          {(["light", "dark", "system"] as const).map((m) => (
+            <Button key={m} size="sm" variant={theme === m ? "accent" : "outline"} type="button" onClick={() => setTheme(m)}>
+              {t(m)}
             </Button>
           ))}
         </div>
       </section>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <h2 className="font-semibold text-white">Accent (preview)</h2>
+        <h2 className="font-semibold text-white">{t("accent")}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {ACCENT_PRESETS.map((a) => (
             <button
               key={a.id}
               type="button"
-              className="h-10 w-10 rounded-full border-2 border-white/20"
+              className={`flex h-10 w-10 items-center justify-center rounded-full border-2 ${accentId === a.id ? "border-white" : "border-white/20"}`}
               style={{ background: a.color }}
               onClick={() => patchSettings({ accent: a.id })}
               aria-label={a.name}
-            />
+              aria-pressed={accentId === a.id}
+            >
+              {accentId === a.id && <Check className="h-4 w-4 text-white" />}
+            </button>
           ))}
         </div>
       </section>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <h2 className="font-semibold text-white">Notifications</h2>
-        <p className="mt-2 text-sm text-slate-500">Browser notifications for reminders (request permission).</p>
+        <h2 className="font-semibold text-white">{t("notifications")}</h2>
+        <p className="mt-2 text-sm text-slate-500">{t("notificationsHint")}</p>
         <Button
           className="mt-3"
           type="button"
           variant="outline"
           onClick={() => void Notification.requestPermission()}
         >
-          Enable notifications
+          {t("enableNotifications")}
         </Button>
       </section>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <h2 className="font-semibold text-white">Export</h2>
-        <Button className="mt-3" type="button" onClick={exportJson}>
-          Download all data as JSON
+        <h2 className="font-semibold text-white">{t("export")}</h2>
+        <Button className="mt-3" type="button" variant="accent" onClick={exportJson}>
+          {t("exportBtn")}
         </Button>
       </section>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <h2 className="font-semibold text-white">Developer</h2>
+        <h2 className="font-semibold text-white">{t("developer")}</h2>
         <p className="mt-2 text-sm text-slate-400">{STRIDE_DEVELOPER.name}</p>
         <p className="text-xs text-slate-500">
           {STRIDE_DEVELOPER.title} · {STRIDE_DEVELOPER.region}
@@ -85,24 +103,25 @@ export default function SettingsPage() {
           </a>
           <a href={STRIDE_DEVELOPER.githubRepo} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:underline">
             <ExternalLink className="h-4 w-4" />
-            Repository
+            {t("repository")}
           </a>
           <a href={STRIDE_DEVELOPER.github} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:underline">
             <ExternalLink className="h-4 w-4" />
-            GitHub profile
+            {t("githubProfile")}
           </a>
           <a href={STRIDE_DEVELOPER.linkedin} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:underline">
             <ExternalLink className="h-4 w-4" />
-            LinkedIn
+            {t("linkedin")}
           </a>
         </div>
       </section>
       <section className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6">
-        <h2 className="font-semibold text-red-300">Danger zone</h2>
+        <h2 className="font-semibold text-red-300">{t("danger")}</h2>
         <Button className="mt-3" variant="destructive" type="button" onClick={clearAll}>
-          Delete all my data
+          {t("deleteAll")}
         </Button>
       </section>
     </div>
   );
 }
+
