@@ -100,7 +100,7 @@ export default function HabitsScreen() {
           <View style={styles.cardInfo}>
             <Text style={styles.habitName} numberOfLines={1}>{h.nameEn || h.name}</Text>
             <View style={styles.streakBadge}>
-              <Text style={styles.streakTxt}>🔥 {cur} Day Streak</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><LucideIcon name="flame" size={13} color={colors.accent} /><Text style={styles.streakTxt}>{cur} Day Streak</Text></View>
               <View style={styles.dotSeparator} />
               <Text style={styles.bestTxt}>Best {best}</Text>
             </View>
@@ -154,7 +154,7 @@ export default function HabitsScreen() {
         contentContainerStyle={styles.listPad}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>🔥</Text>
+            <LucideIcon name="flame" size={40} color={colors.muted} />
             <Text style={styles.emptyTitle}>Start a streak</Text>
             <Text style={styles.emptySub}>Create your first habit — we will track today and the last 7 days.</Text>
           </View>
@@ -359,3 +359,4 @@ const styles = StyleSheet.create({
   saveBtn: { marginTop: 12, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
   saveTxt: { color: "#fff", fontFamily: fontFamily.bold, fontSize: 14 },
 });
+

@@ -868,7 +868,7 @@ export default function TasksScreen() {
               })
             ) : (
               <View style={styles.empty}>
-                <Text style={styles.emptyEmoji}>🎓</Text>
+                <LucideIcon name="graduation-cap" size={40} color={colors.muted} />
                 <Text style={styles.emptyTitle}>No courses in this folder</Text>
               </View>
             )}
@@ -913,14 +913,14 @@ export default function TasksScreen() {
               })
             ) : (
               <View style={styles.empty}>
-                <Text style={styles.emptyEmoji}>🔥</Text>
+                <LucideIcon name="flame" size={40} color={colors.muted} />
                 <Text style={styles.emptyTitle}>No habits on this page</Text>
               </View>
             )}
           </>
         ) : activeFolder && currentFolderPage?.pageType === "notes" && !isCustomPage ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>📝</Text>
+            <LucideIcon name="file-pen-line" size={40} color={colors.muted} />
             <Text style={styles.emptyTitle}>This page is for notes</Text>
             <Pressable onPress={() => router.push("/notes")} style={styles.secondaryBtn}>
               <Text style={styles.secondaryTxt}>Open Notes</Text>
@@ -976,7 +976,7 @@ export default function TasksScreen() {
                 }
                 return (
                   <View style={styles.empty}>
-                    <Text style={styles.emptyEmoji}>📋</Text>
+                    <LucideIcon name="clipboard-list" size={40} color={colors.muted} />
                     <Text style={styles.emptyTitle}>Nothing here</Text>
                   </View>
                 );
@@ -1710,3 +1710,4 @@ const styles = StyleSheet.create({
   },
   fabActionTxt: { color: colors.text, fontFamily: fontFamily.semibold, fontSize: 13 },
 });
+

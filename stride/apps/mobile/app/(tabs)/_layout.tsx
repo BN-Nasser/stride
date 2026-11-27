@@ -4,6 +4,7 @@ import { Tabs } from "expo-router";
 import { CustomTabBar } from "@/components/navigation/CustomTabBar";
 import { HeaderQuickDrawer } from "@/components/navigation/HeaderQuickDrawer";
 import { colors, fontFamily } from "@/constants/theme";
+import LucideIcon from "@/components/common/LucideIcon";
 
 export default function TabLayout() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -18,8 +19,8 @@ export default function TabLayout() {
           headerTintColor: colors.text,
           headerTitleStyle: { fontFamily: fontFamily.bold, fontSize: 18 },
           headerRight: () => (
-            <Pressable onPress={() => setDrawerOpen(true)} style={{ marginRight: 12, padding: 6 }}>
-              <Text style={{ color: colors.text, fontSize: 20 }}>☰</Text>
+            <Pressable onPress={() => setDrawerOpen(true)} accessibilityRole="button" accessibilityLabel="Open menu" style={{ marginRight: 12, padding: 6 }}>
+              <LucideIcon name="menu" size={22} color={colors.text} />
             </Pressable>
           ),
         }}
@@ -35,3 +36,4 @@ export default function TabLayout() {
     </>
   );
 }
+

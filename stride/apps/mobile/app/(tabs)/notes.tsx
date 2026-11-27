@@ -354,7 +354,7 @@ export default function NotesScreen() {
       {/* Compact header (no bulky top padding) */}
       <LinearGradient colors={["#0f0f1a", "#08080f"]} style={styles.header}>
         <Pressable onPress={openDrawer} style={styles.menuBtn} hitSlop={10}>
-          <Text style={styles.menuTxt}>☰</Text>
+          <LucideIcon name="menu" size={20} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>Notes</Text>
@@ -454,7 +454,7 @@ export default function NotesScreen() {
         </View>
       ) : (
         <View style={styles.empty}>
-          <Text style={styles.emptyEmoji}>📝</Text>
+          <LucideIcon name="file-text" size={44} color={colors.muted} />
           <Text style={styles.emptyTitle}>No note selected</Text>
         </View>
       )}
@@ -478,13 +478,13 @@ export default function NotesScreen() {
                 onPress={() => setSidebarTab("folders")}
                 style={[styles.drawerTab, sidebarTab === "folders" && styles.drawerTabOn]}
               >
-                <Text style={[styles.drawerTabTxt, sidebarTab === "folders" && styles.drawerTabTxtOn]}>📁 Folders</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><LucideIcon name="folder" size={14} color={colors.text} /><Text style={[styles.drawerTabTxt, sidebarTab === "folders" && styles.drawerTabTxtOn]}>Folders</Text></View>
               </Pressable>
               <Pressable
                 onPress={() => setSidebarTab("notes")}
                 style={[styles.drawerTab, sidebarTab === "notes" && styles.drawerTabOn]}
               >
-                <Text style={[styles.drawerTabTxt, sidebarTab === "notes" && styles.drawerTabTxtOn]}>📝 All Notes</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><LucideIcon name="file-text" size={14} color={colors.text} /><Text style={[styles.drawerTabTxt, sidebarTab === "notes" && styles.drawerTabTxtOn]}>All Notes</Text></View>
               </Pressable>
             </View>
 
@@ -1056,3 +1056,4 @@ function stripHtml(s: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
