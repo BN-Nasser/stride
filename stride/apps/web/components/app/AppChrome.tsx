@@ -20,23 +20,30 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SyncStatus } from "@/components/app/SyncStatus";
+import { useApplyPrefs, useT, type Key } from "@/lib/i18n";
 
-const NAV = [
-  { href: "/app", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/app/tasks", label: "Tasks", icon: CheckSquare },
-  { href: "/app/habits", label: "Habits", icon: Flame },
-  { href: "/app/notes", label: "Notes", icon: FileText },
-  { href: "/app/stats", label: "Stats", icon: BarChart2 },
-  { href: "/app/graph", label: "Graph", icon: Share2 },
-  { href: "/app/settings", label: "Settings", icon: Settings },
+const NAV: { href: string; key: Key; icon: typeof LayoutDashboard }[] = [
+  { href: "/app", key: "dashboard", icon: LayoutDashboard },
+  { href: "/app/tasks", key: "tasks", icon: CheckSquare },
+  { href: "/app/habits", key: "habits", icon: Flame },
+  { href: "/app/notes", key: "notes", icon: FileText },
+  { href: "/app/stats", key: "stats", icon: BarChart2 },
+  { href: "/app/graph", key: "graph", icon: Share2 },
+  { href: "/app/settings", key: "settings", icon: Settings },
 ];
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
+  useApplyPrefs();
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 1023px)").matches) setSidebarOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!auth) {
@@ -60,7 +67,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
-        Loading…
+        {t("loading")}
       </div>
     );
   }
@@ -68,7 +75,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   if (auth && !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
-        Redirecting…
+        {t("redirecting")}
       </div>
     );
   }
@@ -77,12 +84,12 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen bg-[#08080f] text-slate-100">
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:w-16 lg:translate-x-0"
+          "fixed inset-y-0 start-0 z-40 flex w-60 flex-col border-e border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full lg:w-16 lg:translate-x-0"
         )}
       >
         <div className="flex items-center justify-between border-b border-white/10 px-3 py-3">
-          <Link href="/app" className="truncate bg-gradient-to-r from-indigo-400 to-violet-500 bg-clip-text font-black text-transparent">
+          <Link href="/app" dir="ltr" className="truncate bg-clip-text font-black text-transparent" style={{ backgroundImage: "linear-gradient(90deg, var(--stride-accent, #6366f1), #8b5cf6)" }}>
             STRIDE
           </Link>
           <Button variant="ghost" size="icon" className="lg:hidden" type="button" onClick={() => setSidebarOpen(false)}>
@@ -99,11 +106,12 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                 href={n.href}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
-                  active ? "bg-indigo-500/20 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"
+                  active ? "text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"
                 )}
+                style={active ? { backgroundColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 22%, transparent)" } : undefined}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="lg:inline">{sidebarOpen ? n.label : ""}</span>
+                <span className="lg:inline">{sidebarOpen ? t(n.key) : ""}</span>
               </Link>
             );
           })}
@@ -111,7 +119,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         <div className="border-t border-white/10 p-3">
           <SyncStatus />
           {user && <div className="mt-2 truncate text-xs text-slate-500">{user.email}</div>}
-          {!isFirebaseConfigured && <div className="mt-2 text-xs text-amber-400">Demo · add Firebase keys</div>}
+          {!isFirebaseConfigured && <div className="mt-2 text-xs text-amber-400">{t("demo")}</div>}
           {auth && user && (
             <Button
               variant="ghost"
@@ -122,7 +130,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
               }}
             >
               <LogOut className="h-4 w-4" />
-              Sign out
+              {t("signOut")}
             </Button>
           )}
         </div>
@@ -135,7 +143,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           <span className="text-sm font-semibold">Stride</span>
         </header>
         <main className="flex-1 overflow-auto p-4 pb-24 lg:pb-6">{children}</main>
-        <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-white/10 bg-[#0a0a12]/95 px-2 py-2 backdrop-blur lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0a0a12]/95 px-2 py-2 backdrop-blur lg:hidden">
           {NAV.slice(0, 5).map((n) => {
             const Icon = n.icon;
             const active = pathname === n.href;
@@ -145,11 +153,12 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                 href={n.href}
                 className={cn(
                   "flex flex-1 flex-col items-center gap-1 rounded-lg py-1 text-[10px]",
-                  active ? "text-indigo-300" : "text-slate-500"
+                  active ? "" : "text-slate-500"
                 )}
+                style={active ? { color: "var(--stride-accent, #818cf8)" } : undefined}
               >
                 <Icon className="h-5 w-5" />
-                {n.label.split(" ")[0]}
+                {t(n.key)}
               </Link>
             );
           })}
@@ -160,3 +169,4 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
 
   return shell;
 }
+
