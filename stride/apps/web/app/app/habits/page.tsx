@@ -4,6 +4,7 @@ import { useHabitStore } from "@stride/shared";
 import { toDateKey } from "@stride/shared";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { Check } from "lucide-react";
 
 export default function HabitsPage() {
   const { habitDefs, habits, markHabitDone, createHabit } = useHabitStore();
@@ -50,7 +51,7 @@ export default function HabitsPage() {
                 <div className="text-xs text-slate-500">{h.frequency ?? "daily"}</div>
               </div>
               <Button type="button" variant={done ? "default" : "outline"} size="sm" onClick={() => markHabitDone(h.id, today, !done)}>
-                {done ? "Done ✓" : "Mark done"}
+                {done ? (<><Check className="mr-1 h-4 w-4" aria-hidden="true" />Done</>) : "Mark done"}
               </Button>
             </li>
           );
@@ -60,3 +61,4 @@ export default function HabitsPage() {
     </div>
   );
 }
+
