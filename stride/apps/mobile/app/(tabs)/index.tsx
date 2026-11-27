@@ -8,18 +8,22 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
+import { useT, useAccent } from "@/lib/prefs";
 
 const { width } = Dimensions.get("window");
 
 const QUICK_ACTIONS = [
-  { id: "today", label: "My Day", icon: "calendar-check", color: colors.primary, path: "/tasks" },
-  { id: "focus", label: "Focus", icon: "timer", color: colors.secondary, path: "/explore/pomodoro" },
-  { id: "notes", label: "Notes", icon: "file-text", color: colors.accent, path: "/notes" },
-  { id: "stats", label: "Stats", icon: "bar-chart-2", color: colors.warning, path: "/stats" },
+  { id: "today", label: "myDay", icon: "calendar-check", color: colors.primary, path: "/tasks" },
+  { id: "focus", label: "focus", icon: "timer", color: colors.secondary, path: "/explore/pomodoro" },
+  { id: "notes", label: "tabNotes", icon: "file-text", color: colors.accent, path: "/notes" },
+  { id: "stats", label: "tabStats", icon: "bar-chart-2", color: colors.warning, path: "/stats" },
 ];
 
 export default function HomeDashboard() {
   const router = useRouter();
+  const t = useT();
+  const accent = useAccent();
+  const profileName = useStrideStore((s) => s.settings.profileDisplayName);
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
   const habits = useStrideStore((s) => s.habits);
@@ -43,14 +47,22 @@ export default function HomeDashboard() {
     return { openTasks, completedToday, habitPct, coursePct, totalHabits, doneHabits };
   }, [tasks, habitDefs, habits, progress, today]);
 
+  const focusTasks = useMemo(() => {
+    const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
+    return tasks
+      .filter((x) => !x.done)
+      .sort((a, b) => (rank[a.priority ?? "medium"] ?? 2) - (rank[b.priority ?? "medium"] ?? 2))
+      .slice(0, 3);
+  }, [tasks]);
+
   const productivityScore = Math.round((stats.habitPct + stats.coursePct) / 2) || 0;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
       <View style={styles.topBar}>
         <View>
-          <Text style={styles.welcome}>Welcome back,</Text>
-          <Text style={styles.userName}>Stride Pro</Text>
+          <Text style={styles.welcome}>{t("welcome")}</Text>
+          <Text style={styles.userName}>{profileName || "Stride"}</Text>
         </View>
         <Pressable onPress={() => router.push("/settings")} style={styles.avatarBtn}>
            <LucideIcon name="user" size={20} color={colors.text} />
@@ -62,18 +74,18 @@ export default function HomeDashboard() {
           size={width * 0.7}
           primaryPct={stats.habitPct}
           secondaryPct={stats.coursePct}
-          accentColor={colors.primary}
+          accentColor={accent}
           label={`${productivityScore}%`}
-          subLabel="Daily Productivity"
+          subLabel={t("dailyProductivity")}
         />
         <View style={styles.floatingStats}>
            <GlassCard style={styles.floatStat}>
               <Text style={styles.floatVal}>{stats.doneHabits}/{stats.totalHabits}</Text>
-              <Text style={styles.floatLab}>Habits</Text>
+              <Text style={styles.floatLab}>{t("habitsLbl")}</Text>
            </GlassCard>
            <GlassCard style={styles.floatStat}>
               <Text style={styles.floatVal}>{stats.completedToday}</Text>
-              <Text style={styles.floatLab}>Done</Text>
+              <Text style={styles.floatLab}>{t("doneLbl")}</Text>
            </GlassCard>
         </View>
       </View>
@@ -91,46 +103,48 @@ export default function HomeDashboard() {
             <View style={[styles.gridIcon, { backgroundColor: action.color + "15" }]}>
                <LucideIcon name={action.icon} size={24} color={action.color} />
             </View>
-            <Text style={styles.gridLabel}>{action.label}</Text>
+            <Text style={styles.gridLabel}>{t(action.label as any)}</Text>
           </Pressable>
         ))}
       </View>
 
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Deep Focus</Text>
+        <Text style={styles.sectionTitle}>{t("deepFocus")}</Text>
         <Pressable onPress={() => router.push("/tasks")}>
-           <Text style={styles.seeAll}>See Plan</Text>
+           <Text style={styles.seeAll}>{t("seePlan")}</Text>
         </Pressable>
       </View>
 
       <GlassCard elevated style={styles.agendaCard}>
          <View style={styles.agendaHead}>
             <View style={styles.agendaIndicator} />
-            <Text style={styles.agendaTitle}>Active Sessions</Text>
+            <Text style={styles.agendaTitle}>{t("openTasksTitle")}</Text>
          </View>
          <View style={styles.agendaBody}>
-            <View style={styles.agendaItem}>
-                <View style={[styles.marker, { backgroundColor: colors.primary }]} />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.itemTitle}>Master React Native</Text>
-                    <Text style={styles.itemSub}>Course · 3 items left</Text>
-                </View>
-                <LucideIcon name="chevron-right" size={16} color={colors.muted} />
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.agendaItem}>
-                <View style={[styles.marker, { backgroundColor: colors.accent }]} />
-                <View style={{ flex: 1 }}>
-                    <Text style={styles.itemTitle}>Leg Day Gym Session</Text>
-                    <Text style={styles.itemSub}>Task · High Priority</Text>
-                </View>
-                <LucideIcon name="chevron-right" size={16} color={colors.muted} />
-            </View>
+            {focusTasks.length === 0 ? (
+              <Text style={styles.itemSub}>{t("noOpenTasks")}</Text>
+            ) : (
+              focusTasks.map((task, idx) => (
+                <React.Fragment key={task.id}>
+                  {idx > 0 && <View style={styles.divider} />}
+                  <Pressable style={styles.agendaItem} onPress={() => router.push("/tasks")}>
+                    <View style={[styles.marker, { backgroundColor: task.priority === "urgent" || task.priority === "high" ? colors.danger : accent }]} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemTitle} numberOfLines={1}>{task.title}</Text>
+                      <Text style={styles.itemSub}>
+                        {task.priority === "urgent" ? t("prioUrgent") : task.priority === "high" ? t("prioHigh") : task.priority === "low" ? t("prioLow") : t("prioMed")}
+                      </Text>
+                    </View>
+                    <LucideIcon name="chevron-right" size={16} color={colors.muted} />
+                  </Pressable>
+                </React.Fragment>
+              ))
+            )}
          </View>
       </GlassCard>
 
       <View style={styles.footer}>
-         <Text style={styles.footerTxt}>Stay consistent. Stay focused.</Text>
+         <Text style={styles.footerTxt}>{t("quote")}</Text>
          <View style={styles.dotRow}>
             <View style={styles.dot} />
             <View style={[styles.dot, { opacity: 0.3 }]} />
@@ -175,3 +189,4 @@ const styles = StyleSheet.create({
   dotRow: { flexDirection: "row", gap: 6 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.mutedDark }
 });
+
