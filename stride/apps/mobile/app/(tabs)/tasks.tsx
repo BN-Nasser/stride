@@ -15,7 +15,8 @@ import {
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { useT, useAccent } from "@/lib/prefs";
+import { useT, useAccent, useLang } from "@/lib/prefs";
+import { TaskCalendar } from "@/components/tasks/TaskCalendar";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -175,6 +176,8 @@ export default function TasksScreen() { useTheme();
 
   const [title, setTitle] = useState("");
   const [q, setQ] = useState("");
+  const langCode = useLang();
+  const [view, setView] = useState<"list" | "calendar">("list");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [pill, setPill] = useState<PillKey>("open");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -349,6 +352,36 @@ export default function TasksScreen() { useTheme();
       done: false,
     });
     setTitle("");
+  };
+
+  const calTasks = (() => {
+    let list = tasks;
+    if (activeFolder) {
+      list = list.filter((t) => t.folderId === activeFolder.id);
+      if (currentFolderPage?.pageType === "tasks") {
+        const b = currentFolderPage.id === "builtin:tasks";
+        list = list.filter((t) => (b ? !t.pageId : t.pageId === currentFolderPage.id));
+      }
+    }
+    return list;
+  })();
+
+  const addOnDay = (v: string, day: string) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    createTask({
+      title: v,
+      folderId: activeFolder?.id ?? folders[0]?.id ?? "my_life",
+      pageId:
+        activeFolder && currentFolderPage?.pageType === "tasks" && currentFolderPage.id !== "builtin:tasks"
+          ? currentFolderPage.id
+          : undefined,
+      priority: "medium",
+      startDate: day,
+      dueDate: day,
+      tags: [],
+      subtasks: [],
+      done: false,
+    });
   };
 
   const toggleDone = useCallback(
@@ -790,7 +823,18 @@ export default function TasksScreen() { useTheme();
         </ScrollView>
       ) : null}
 
-      {!activeFolder || (currentFolderPage?.pageType === "tasks" && !isCustomPage) ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pills} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+          {([
+            { id: "list", label: langCode === "ar" ? "قائمة" : "List" },
+            { id: "calendar", label: langCode === "ar" ? "تقويم" : "Calendar" },
+          ] as const).map((v) => (
+            <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={v.label} onPress={() => setView(v.id)} style={[styles.pill, view === v.id && styles.pillOn]}>
+              <Text style={[styles.pillTxt, view === v.id && styles.pillTxtOn]}>{v.label}</Text>
+            </Pressable>
+          ))}
+      </ScrollView>
+
+      {view === "list" && (!activeFolder || (currentFolderPage?.pageType === "tasks" && !isCustomPage)) ? (
         <View style={styles.compose}>
           <TextInput
             value={title}
@@ -808,14 +852,25 @@ export default function TasksScreen() { useTheme();
         </View>
       ) : null}
 
+      {view === "list" ? (
       <TextInput
-        value={q}
-        onChangeText={setQ}
-        placeholder={tr("tkSearch")}
+          value={q}
+          onChangeText={setQ}
+          placeholder={tr("tkSearch")}
         placeholderTextColor={colors.mutedDark}
         style={styles.search}
       />
+      ) : null}
 
+      {view === "calendar" ? (
+        <TaskCalendar
+          tasks={calTasks}
+          ar={langCode === "ar"}
+          onOpen={openModal}
+          onToggle={toggleDone}
+          onAddOnDay={addOnDay}
+        />
+      ) : (
       <ScrollView contentContainerStyle={styles.listPad} showsVerticalScrollIndicator={false}>
         {activeFolder && currentFolderPage?.pageType === "courses" ? (
           <>
@@ -1075,6 +1130,7 @@ export default function TasksScreen() { useTheme();
 
         <View style={{ height: 28 }} />
       </ScrollView>
+      )}
 
       {/* Task detail modal (kept) */}
       <Modal visible={modalTask !== null} animationType="slide" transparent>
