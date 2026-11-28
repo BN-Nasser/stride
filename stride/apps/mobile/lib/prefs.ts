@@ -2,12 +2,12 @@ import { ACCENT_PRESETS, useStrideStore } from "@stride/shared";
 
 export type Lang = "en" | "ar";
 
-/** Strings for the mobile app. Screens listed in languageHint are bilingual; the rest are still English. */
+/** Strings for the mobile app. All main screens are bilingual (EN/AR); see languageHint. */
 const DICT = {
   en: {
     settings: "Settings", signedInAs: "Signed in as", notSignedIn: "Not signed in — cloud sync is off until you log in.",
     email: "Email", github: "GitHub", linkedin: "LinkedIn", repo: "Repo",
-    language: "Language", languageHint: "Applies to Settings, the tab bar, Pomodoro, and parts of Tasks and Habits. Notes, Stats and Explore are still in English.",
+    language: "Language", languageHint: "Applies across the app: Settings, the tab bar, Tasks, Habits, Notes, Stats, Explore, and Pomodoro.",
     accent: "Accent color", accentHint: "Applies to Settings, the tab bar, and parts of Tasks, Habits and Today. Other screens keep their own colors.",
     graph: "Graph (Explore)", showHabits: "Show habits", showCourses: "Show courses",
     welcome: "Welcome back,", dailyProductivity: "Daily Productivity", habitsLbl: "Habits", doneLbl: "Done", myDay: "My Day", focus: "Focus", deepFocus: "Deep Focus", seePlan: "See Plan", openTasksTitle: "Open tasks", noOpenTasks: "No open tasks yet. Add one in Tasks.", quote: "Stay consistent. Stay focused.", prioHigh: "High priority", prioUrgent: "Urgent", prioMed: "Medium", prioLow: "Low",
@@ -30,7 +30,7 @@ const DICT = {
   ar: {
     settings: "الإعدادات", signedInAs: "تم تسجيل الدخول بـ", notSignedIn: "لم يتم تسجيل الدخول — المزامنة السحابية متوقفة حتى تسجّل الدخول.",
     email: "البريد", github: "GitHub", linkedin: "لينكدإن", repo: "المستودع",
-    language: "اللغة", languageHint: "يُطبَّق على الإعدادات وشريط التبويب والبومودورو وأجزاء من المهام والعادات. ما زالت الملاحظات والإحصائيات واستكشاف بالإنجليزية.",
+    language: "اللغة", languageHint: "يُطبَّق على كامل التطبيق: الإعدادات وشريط التبويب والمهام والعادات والملاحظات والإحصائيات واستكشاف والبومودورو.",
     accent: "لون التمييز", accentHint: "يُطبَّق على الإعدادات وشريط التبويب وأجزاء من المهام والعادات واليوم. تحتفظ الشاشات الأخرى بألوانها.",
     graph: "الرسم البياني (استكشاف)", showHabits: "إظهار العادات", showCourses: "إظهار المقررات",
     welcome: "أهلًا بعودتك،", dailyProductivity: "الإنتاجية اليومية", habitsLbl: "العادات", doneLbl: "منجزة", myDay: "يومي", focus: "تركيز", deepFocus: "التركيز العميق", seePlan: "عرض الخطة", openTasksTitle: "المهام المفتوحة", noOpenTasks: "لا توجد مهام مفتوحة بعد. أضف واحدة من المهام.", quote: "حافظ على الاستمرار. حافظ على تركيزك.", prioHigh: "أولوية عالية", prioUrgent: "عاجلة", prioMed: "متوسطة", prioLow: "منخفضة",
