@@ -1044,11 +1044,35 @@ export function useAppState({
     };
   }, [settings, icons, iconLibrary, courseDefs, habitDefs, folders, tasks, graphSettings, progress, subProg, habits, habHist, notes, recStart, folderPages]);
 
+  // Extras layer: user content outside the core sync payload. Mirrors the stored keys (only keys that exist on this device).
+  const [extrasMirror, setExtrasMirror] = useState({});
+  const [extrasLoaded, setExtrasLoaded] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const init = {};
+      for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKey(key); if (v !== undefined) init[name] = v; }
+      if (alive) { setExtrasMirror((prev) => ({ ...init, ...prev })); setExtrasLoaded(true); }
+    })();
+    const byKey = Object.fromEntries(Object.entries(BACKUP_EXTRAS).map(([name, [key]]) => [key, name]));
+    const onEvt = (e) => { const d = e && e.detail; if (d && byKey[d.key]) setExtrasMirror((prev) => ({ ...prev, [byKey[d.key]]: d.value })); };
+    window.addEventListener("mlpv4-storage-sync", onEvt);
+    return () => { alive = false; window.removeEventListener("mlpv4-storage-sync", onEvt); };
+  }, []);
+  const applyExtras = useCallback((items) => {
+    Object.entries(items || {}).forEach(([name, value]) => {
+      const def = BACKUP_EXTRAS[name];
+      if (!def || value === undefined || value === null || checkShape(name, value)) return; // malformed cloud value: skip, never store
+      writeStoreKey(def[0], value).catch(() => {});
+      try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ }
+    });
+  }, []);
+
   const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
     syncPayloadVersionRef.current += 1;
     return String(syncPayloadVersionRef.current);
-  }, [syncPayload]);
+  }, [syncPayload, extrasMirror]);
 
   const cloudSetters = useMemo(
     () => ({
@@ -1075,7 +1099,9 @@ export function useAppState({
   const cloudSync = useStrideCloudSync({
     db,
     user,
-    ready: loaded,
+    ready: loaded && extrasLoaded,
+    extras: extrasMirror,
+    applyExtras,
     enabled: Boolean(user) && configured && isSyncPending,
     payload: syncPayload,
     payloadHash: syncPayloadHash,
@@ -1120,7 +1146,7 @@ export function useAppState({
       if (!file || typeof file.text !== "function") return { ok: false, error: "No file" };
       const parsed = JSON.parse(await file.text());
       const data = parsed && parsed.format === "stride-backup" && parsed.data ? parsed.data : parsed;
-      const extras = parsed && parsed.format === "stride-backup" && parsed.extras && typeof parsed.extras === "object" ? parsed.extras : {};
+      const extras = parsed && parsed.extras && typeof parsed.extras === "object" && !Array.isArray(parsed.extras) ? parsed.extras : {};
       if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "Not a Stride backup file" };
       const core = BACKUP_KEYS.filter((k) => Object.prototype.hasOwnProperty.call(data, k));
       const ext = Object.keys(BACKUP_EXTRAS).filter((k) => Object.prototype.hasOwnProperty.call(extras, k));
