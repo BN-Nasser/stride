@@ -1,3 +1,4 @@
+import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
@@ -1085,13 +1086,6 @@ export function useAppState({
 
   // Local backup file: export / import (also accepts exports saved from the sync conflict dialog).
   // Core categories are the cloud-sync payload. "extras" are user-authored data that cloud sync does not carry yet; they live in local storage keys.
-  const BACKUP_KEYS = ["settings","icons","iconLibrary","courseDefs","habitDefs","folders","folderPages","tasks","graphSettings","progress","subProg","habits","habHist","notes","recStart"];
-  const BACKUP_EXTRAS = {
-    customFilters: ["mlpv4_custom_filters", "array"], customTags: ["mlpv4_custom_tags", "array"],
-    coreFolderPages: ["mlpv4_core_folder_pages", "any"], folderPageItems: ["mlpv4_folder_page_items", "object"],
-    folderPageNotebooks: ["mlpv4_folder_page_notebooks", "object"], focusRecords: ["mlpv4_pomo_records", "array"],
-    focusDailyLog: ["mlpv4_pomo_daily", "object"], quotesLibrary: ["mlpv4_quotes_library", "any"], quotesPrefs: ["mlpv4_quotes_prefs", "any"],
-  };
   const readStoreKey = async (key) => {
     try {
       if (window.storage && typeof window.storage.get === "function") { const r = await window.storage.get(key); return r && r.value != null ? JSON.parse(r.value) : undefined; }
@@ -1131,9 +1125,9 @@ export function useAppState({
       const core = BACKUP_KEYS.filter((k) => Object.prototype.hasOwnProperty.call(data, k));
       const ext = Object.keys(BACKUP_EXTRAS).filter((k) => Object.prototype.hasOwnProperty.call(extras, k));
       if (!core.length && !ext.length) return { ok: false, error: "Not a Stride backup file" };
-      const badCore = core.find((k) => !coreTypeOk(k, data[k]));
+      const badCore = core.find((k) => !coreTypeOk(k, data[k]) || checkShape(k, data[k]));
       if (badCore) return { ok: false, error: `Invalid field: ${badCore}` };
-      const badExt = ext.find((k) => !typeOk(BACKUP_EXTRAS[k][1], extras[k]));
+      const badExt = ext.find((k) => !typeOk(BACKUP_EXTRAS[k][1], extras[k]) || checkShape(k, extras[k]));
       if (badExt) return { ok: false, error: `Invalid field: ${badExt}` };
       const categories = [...core.map((k) => ({ key: k, count: countOf(data[k]) })), ...ext.map((k) => ({ key: k, count: countOf(extras[k]) }))];
       return { ok: true, data, extras, core, ext, categories };
@@ -1148,7 +1142,7 @@ export function useAppState({
       const beforeText = JSON.stringify(before);
       if (!before || !before.data || beforeText.length < 50) return backupErr;
       try {
-        const prefix = "stride_preimport_backup_";
+        const prefix = PREIMPORT_PREFIX;
         localStorage.setItem(prefix + new Date().toISOString(), beforeText);
         Object.keys(localStorage).filter((k) => k.startsWith(prefix)).sort().slice(0, -3).forEach((k) => localStorage.removeItem(k));
       } catch { return backupErr; }
