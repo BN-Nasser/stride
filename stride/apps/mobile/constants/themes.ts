@@ -6,7 +6,7 @@ export const THEMES: ThemeDef[] = [
   { id: "obsidian", name: "Obsidian", nameAr: "أوبسيديان", bg: "#0D0D0D", surface: "#1A1A1A", card: "#242424", hover: "#2D2D2D", border: "#353535", text: "#F5F5F5", muted: "#A3A3A3", accent: "#6366F1" },
   { id: "nord", name: "Nord", nameAr: "نورد", bg: "#1A1E2E", surface: "#222738", card: "#2A3042", hover: "#333A4D", border: "#3C4458", text: "#ECEFF4", muted: "#81A1C1", accent: "#88C0D0" },
   { id: "aurora", name: "Aurora", nameAr: "أورورا", bg: "#0F1117", surface: "#1A1F2E", card: "#242B3D", hover: "#2D354D", border: "#363F58", text: "#E0E6ED", muted: "#94A3B8", accent: "#3B82F6" },
-  { id: "sunset", name: "Sunset", nameAr: "غروب", bg: "#1A0F0F", surface: "#2A1515", card: "#331A1A", hover: "#3D1F1F", border: "#472424", text: "#FDE8E8", muted: "#A87070", accent: "#EF4444" },
+  { id: "sunset", name: "Sunset", nameAr: "غروب", bg: "#1A0F0F", surface: "#2A1515", card: "#331A1A", hover: "#3D1F1F", border: "#472424", text: "#FDE8E8", muted: "#C99A9A", accent: "#EF4444" },
   { id: "forest", name: "Forest", nameAr: "غابة", bg: "#0A1410", surface: "#111F18", card: "#182A21", hover: "#1F352A", border: "#264033", text: "#E8FDE8", muted: "#70A870", accent: "#22C55E" },
   { id: "ocean", name: "Ocean", nameAr: "محيط", bg: "#080F1A", surface: "#0F1C30", card: "#152540", hover: "#1C2E4F", border: "#22375F", text: "#E8F0FE", muted: "#7090B8", accent: "#0EA5E9" },
   { id: "sky", name: "Sky", nameAr: "سماء", bg: "#EFF6FF", surface: "#F0F9FF", card: "#FFFFFF", hover: "#E0F2FE", border: "#BAE6FD", text: "#0F172A", muted: "#64748B", accent: "#0284C7", isLight: true },
