@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, Animated, Dimensions } from "react-native";
+import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
@@ -7,16 +7,38 @@ import { colors, fontFamily, radius, space } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { MMKV } from "react-native-mmkv";
+import { useLang } from "@/lib/prefs";
 
 const { width } = Dimensions.get("window");
 
-const MODES = {
-  focus: { label: "Deep Work", sec: 25 * 60, color: colors.primary, icon: "brain" },
-  short: { label: "Short Break", sec: 5 * 60, color: colors.accent, icon: "coffee" },
-  long: { label: "Long Break", sec: 15 * 60, color: colors.secondary, icon: "battery-charging" },
-};
+// Mobile-local only: these values are stored on this device and are NOT synced to the cloud.
+const kv = new MMKV({ id: "stride-pomodoro" });
 
-type ModeKey = keyof typeof MODES;
+type ModeKey = "focus" | "short" | "long";
+type Durations = { focus: number; short: number; long: number }; // minutes
+const DEFAULT_DUR: Durations = { focus: 25, short: 5, long: 15 };
+type Rec = { at: number; mode: ModeKey; secs: number };
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = kv.getString(key);
+    return raw ? ({ ...(fallback as any), ...JSON.parse(raw) } as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const MODE_META: Record<ModeKey, { en: string; ar: string; color: string; icon: string }> = {
+  focus: { en: "Deep Work", ar: "تركيز عميق", color: colors.primary, icon: "brain" },
+  short: { en: "Short Break", ar: "استراحة قصيرة", color: colors.accent, icon: "coffee" },
+  long: { en: "Long Break", ar: "استراحة طويلة", color: colors.secondary, icon: "battery-charging" },
+};
+const TAB_LABEL: Record<ModeKey, { en: string; ar: string }> = {
+  focus: { en: "Focus", ar: "تركيز" },
+  short: { en: "Short", ar: "قصيرة" },
+  long: { en: "Long", ar: "طويلة" },
+};
 
 function fmt(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -24,115 +46,193 @@ function fmt(sec: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+function dayKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function PomodoroProScreen() {
   const params = useLocalSearchParams();
-  const initialMode = (params.mode as ModeKey) || "focus";
+  const ar = useLang() === "ar";
+  const L = (en: string, a: string) => (ar ? a : en);
+  const initialMode = (params.mode as ModeKey) in MODE_META ? (params.mode as ModeKey) : "focus";
   const taskTitle = params.taskTitle as string | undefined;
 
-  const [mode, setMode] = useState<ModeKey>(initialMode);
-  const [left, setLeft] = useState(MODES[initialMode].sec);
-  const [running, setRunning] = useState(false);
-  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [dur, setDur] = useState<Durations>(() => readJson("dur", DEFAULT_DUR));
+  const [autoBreak, setAutoBreak] = useState<boolean>(() => kv.getBoolean("autoBreak") ?? true);
+  // Restore a running or paused timer after reload/remount. A timer that ended while away counts once, never as many sessions.
+  const saved = useMemo(() => readJson<{ mode?: ModeKey; endAt?: number | null; left?: number }>("timer", {}), []);
+  const hasSaved = !params.mode && saved.mode && saved.mode in MODE_META;
+  const [mode, setMode] = useState<ModeKey>(hasSaved ? (saved.mode as ModeKey) : initialMode);
+  const [left, setLeft] = useState(hasSaved && saved.left ? saved.left : dur[initialMode] * 60);
+  const [endAt, setEndAt] = useState<number | null>(hasSaved && saved.endAt ? saved.endAt : null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [recs, setRecs] = useState<Rec[]>(() => {
+    try {
+      return JSON.parse(kv.getString("records") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const running = endAt !== null;
 
-  const total = MODES[mode].sec;
-  const pct = Math.round(((total - left) / total) * 100);
+  const total = dur[mode] * 60;
+  const pct = Math.max(0, Math.min(100, Math.round(((total - left) / total) * 100)));
+
+  const today = dayKey();
+  const todayRecs = recs.filter((r) => r.mode === "focus" && dayKey(new Date(r.at)) === today);
+  const todayCount = todayRecs.length;
+  const todaySecs = todayRecs.reduce((a, r) => a + r.secs, 0);
+  const totalCount = recs.filter((r) => r.mode === "focus").length;
+
+  const finish = (m: ModeKey, endedAt: number) => {
+    const late = Date.now() - endedAt > 3000;
+    if (!late) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // Always read the stored list so a remount or a double call can never add the same session twice.
+    let current: Rec[] = [];
+    try {
+      current = JSON.parse(kv.getString("records") || "[]");
+    } catch {}
+    let nextRecs = current;
+    if (m === "focus" && !current.some((r) => r.at === endedAt)) {
+      nextRecs = [...current, { at: endedAt, mode: m, secs: dur.focus * 60 }].slice(-200);
+    }
+    kv.set("records", JSON.stringify(nextRecs));
+    setRecs(nextRecs);
+    const doneToday = nextRecs.filter((r) => r.mode === "focus" && dayKey(new Date(r.at)) === dayKey()).length;
+    const next: ModeKey = m === "focus" ? (doneToday % 4 === 0 ? "long" : "short") : "focus";
+    setMode(next);
+    setLeft(dur[next] * 60);
+    if (autoBreak && m === "focus" && !late) setEndAt(Date.now() + dur[next] * 60000);
+    else setEndAt(null);
+  };
 
   useEffect(() => {
-    if (!running) {
-      if (tick.current) clearInterval(tick.current);
-      tick.current = null;
-      return;
-    }
-    tick.current = setInterval(() => {
-      setLeft((x) => {
-        if (x <= 1) {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          setRunning(false);
-          return 0;
-        }
-        return x - 1;
-      });
-    }, 1000);
-    return () => {
-      if (tick.current) clearInterval(tick.current);
+    if (endAt === null) return;
+    const update = () => {
+      const rem = Math.ceil((endAt - Date.now()) / 1000);
+      if (rem <= 0) finish(mode, endAt);
+      else setLeft(rem);
     };
-  }, [running]);
+    update();
+    const id = setInterval(update, 500);
+    return () => clearInterval(id);
+  }, [endAt, mode]);
+
+  useEffect(() => {
+    kv.set("timer", JSON.stringify({ mode, endAt, left: endAt === null ? left : dur[mode] * 60 }));
+  }, [mode, endAt, endAt === null ? left : 0, dur]);
 
   const reset = (m: ModeKey) => {
-    setRunning(false);
+    setEndAt(null);
     setMode(m);
-    setLeft(MODES[m].sec);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setLeft(dur[m] * 60);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
   };
 
   const toggle = () => {
-    setRunning(!running);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (running) {
+      setEndAt(null); // pause: `left` already holds the remaining seconds
+    } else {
+      setEndAt(Date.now() + left * 1000);
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   };
 
+  const step = (k: ModeKey, delta: number) => {
+    const v = Math.max(1, Math.min(180, dur[k] + delta));
+    const next = { ...dur, [k]: v };
+    setDur(next);
+    kv.set("dur", JSON.stringify(next));
+    if (k === mode && !running) setLeft(v * 60);
+  };
+
+  const meta = MODE_META[mode];
+  const orbit = Math.min(width * 0.62, 280);
   return (
     <View style={styles.screen}>
       <LinearGradient colors={["#08080f", "#10101a"]} style={styles.bg} />
-      
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Focus Mode</Text>
-        {taskTitle && (
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>{L("Focus Mode", "وضع التركيز")}</Text>
+          {taskTitle && (
             <View style={styles.taskBadge}>
-                <LucideIcon name="target" size={12} color={colors.primary} />
-                <Text style={styles.taskTitle} numberOfLines={1}>{taskTitle}</Text>
+              <LucideIcon name="target" size={12} color={colors.primary} />
+              <Text style={styles.taskTitle} numberOfLines={1}>{taskTitle}</Text>
             </View>
-        )}
-      </View>
+          )}
+          <Text style={styles.statsLine}>
+            {L(`Today: ${todayCount} sessions, ${Math.round(todaySecs / 60)} min  |  Total: ${totalCount}`, `اليوم: ${todayCount} جلسات، ${Math.round(todaySecs / 60)} دقيقة  |  الإجمالي: ${totalCount}`)}
+          </Text>
+          <Text style={styles.localNote}>{L("Saved on this device only (not synced)", "محفوظ على هذا الجهاز فقط (غير متزامن)")}</Text>
+        </View>
 
-      <View style={styles.orbitWrap}>
-        <ProgressOrbit
-          size={width * 0.8}
-          primaryPct={pct}
-          secondaryPct={pct > 0 ? 100 : 0}
-          accentColor={MODES[mode].color}
-          label={fmt(left)}
-          subLabel={MODES[mode].label}
-        />
-      </View>
+        <View style={[styles.orbitWrap, { height: orbit + 24 }]}>
+          <ProgressOrbit
+            size={orbit}
+            primaryPct={pct}
+            secondaryPct={pct > 0 ? 100 : 0}
+            accentColor={meta.color}
+            label={fmt(left)}
+            subLabel={ar ? meta.ar : meta.en}
+          />
+        </View>
 
-      <View style={styles.controls}>
-        <View style={styles.modeTabs}>
-          {(Object.keys(MODES) as ModeKey[]).map((mk) => (
-            <Pressable
-              key={mk}
-              onPress={() => reset(mk)}
-              style={[styles.modeTab, mode === mk && { backgroundColor: MODES[mk].color + "22", borderColor: MODES[mk].color }]}
-            >
-              <LucideIcon name={MODES[mk].icon as any} size={18} color={mode === mk ? MODES[mk].color : colors.muted} />
-              <Text style={[styles.modeTabTxt, mode === mk && { color: colors.text, fontFamily: fontFamily.bold }]}>
-                {mk.charAt(0).toUpperCase() + mk.slice(1)}
-              </Text>
+        <View style={styles.controls}>
+          <View style={styles.modeTabs}>
+            {(Object.keys(MODE_META) as ModeKey[]).map((mk) => (
+              <Pressable
+                key={mk}
+                onPress={() => reset(mk)}
+                style={[styles.modeTab, mode === mk && { backgroundColor: MODE_META[mk].color + "22", borderColor: MODE_META[mk].color }]}
+              >
+                <LucideIcon name={MODE_META[mk].icon as any} size={18} color={mode === mk ? MODE_META[mk].color : colors.muted} />
+                <Text style={[styles.modeTabTxt, mode === mk && { color: colors.text, fontFamily: fontFamily.bold }]}>
+                  {ar ? TAB_LABEL[mk].ar : TAB_LABEL[mk].en}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={styles.mainActions}>
+            <Pressable onPress={() => reset(mode)} style={styles.iconAction} accessibilityLabel={L("Reset", "إعادة")}>
+              <LucideIcon name="rotate-ccw" size={24} color={colors.muted} />
             </Pressable>
-          ))}
+            <Pressable onPress={toggle} style={[styles.playBtn, { backgroundColor: meta.color }]} accessibilityLabel={running ? L("Pause", "إيقاف مؤقت") : L("Start", "ابدأ")}>
+              <LucideIcon name={running ? "pause" : "play"} size={32} color="#fff" />
+            </Pressable>
+            <Pressable onPress={() => setShowSettings((v) => !v)} style={[styles.iconAction, showSettings && { borderColor: colors.primary }]} accessibilityLabel={L("Timer settings", "إعدادات المؤقت")}>
+              <LucideIcon name="settings" size={24} color={showSettings ? colors.primary : colors.muted} />
+            </Pressable>
+          </View>
+
+          {showSettings && (
+            <GlassCard elevated style={styles.settingsCard}>
+              {(["focus", "short", "long"] as ModeKey[]).map((k) => (
+                <View key={k} style={styles.setRow}>
+                  <Text style={styles.setLbl}>{ar ? MODE_META[k].ar : MODE_META[k].en}</Text>
+                  <View style={styles.stepper}>
+                    <Pressable onPress={() => step(k, -1)} style={styles.stepBtn} accessibilityLabel={L("Decrease", "إنقاص")}><Text style={styles.stepTxt}>-</Text></Pressable>
+                    <Text style={styles.stepVal}>{dur[k]} {L("min", "د")}</Text>
+                    <Pressable onPress={() => step(k, 1)} style={styles.stepBtn} accessibilityLabel={L("Increase", "زيادة")}><Text style={styles.stepTxt}>+</Text></Pressable>
+                  </View>
+                </View>
+              ))}
+              <View style={styles.setRow}>
+                <Text style={styles.setLbl}>{L("Auto-start break", "بدء الاستراحة تلقائيا")}</Text>
+                <Switch value={autoBreak} onValueChange={(v) => { setAutoBreak(v); kv.set("autoBreak", v); }} />
+              </View>
+            </GlassCard>
+          )}
         </View>
 
-        <View style={styles.mainActions}>
-          <Pressable onPress={() => reset(mode)} style={styles.iconAction}>
-             <LucideIcon name="rotate-ccw" size={24} color={colors.muted} />
-          </Pressable>
-
-          <Pressable onPress={toggle} style={[styles.playBtn, { backgroundColor: MODES[mode].color }]}>
-             <LucideIcon name={running ? "pause" : "play"} size={32} color="#fff" />
-          </Pressable>
-
-          <Pressable onPress={() => {}} style={styles.iconAction}>
-             <LucideIcon name="settings" size={24} color={colors.muted} />
-          </Pressable>
-        </View>
-      </View>
-
-      <GlassCard elevated style={styles.tipCard}>
-         <LucideIcon name="zap" size={20} color={colors.warning} />
-         <View style={{ flex: 1 }}>
-            <Text style={styles.tipTitle}>Deep Work Tip</Text>
-            <Text style={styles.tipDesc}>Put your phone face down and focus on a single task for maximum efficiency.</Text>
-         </View>
-      </GlassCard>
+        <GlassCard elevated style={styles.tipCard}>
+          <LucideIcon name="zap" size={20} color={colors.warning} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.tipTitle}>{L("Deep Work Tip", "نصيحة للتركيز")}</Text>
+            <Text style={styles.tipDesc}>{L("Put your phone face down and focus on a single task for maximum efficiency.", "ضع هاتفك مقلوبا وركز على مهمة واحدة لأفضل كفاءة.")}</Text>
+          </View>
+        </GlassCard>
+      </ScrollView>
     </View>
   );
 }
@@ -144,8 +244,17 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.5 },
   taskBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.white05, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full, marginTop: 12, maxWidth: "80%" },
   taskTitle: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted },
-  orbitWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
-  controls: { paddingHorizontal: 24, paddingBottom: 40 },
+  orbitWrap: { justifyContent: "center", alignItems: "center", marginVertical: 12 },
+  statsLine: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.text, marginTop: 10 },
+  localNote: { fontFamily: fontFamily.medium, fontSize: 11, color: colors.muted, marginTop: 2 },
+  settingsCard: { marginTop: 20, padding: 14, gap: 10 },
+  setRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  setLbl: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.text },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
+  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.white05, borderWidth: 1, borderColor: colors.white10, alignItems: "center", justifyContent: "center" },
+  stepTxt: { color: colors.text, fontSize: 18, fontFamily: fontFamily.bold },
+  stepVal: { minWidth: 56, textAlign: "center", color: colors.text, fontFamily: fontFamily.semibold, fontSize: 13 },
+  controls: { paddingHorizontal: 24, paddingBottom: 24 },
   modeTabs: { flexDirection: "row", gap: 10, marginBottom: 32 },
   modeTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.white10, backgroundColor: colors.white05 },
   modeTabTxt: { fontFamily: fontFamily.semibold, fontSize: 13, color: colors.muted },
@@ -163,7 +272,8 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
   },
   iconAction: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.white05, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.white10 },
-  tipCard: { marginHorizontal: 24, marginBottom: 40, flexDirection: "row", gap: 16, padding: 16, alignItems: "center" },
+  tipCard: { marginHorizontal: 24, marginBottom: 16, flexDirection: "row", gap: 16, padding: 16, alignItems: "center" },
   tipTitle: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 15 },
   tipDesc: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 18 },
 });
+
