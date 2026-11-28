@@ -246,7 +246,7 @@ export default function CoursesScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#08080F", "#10101A"]} style={styles.topSection}>
+      <LinearGradient colors={[colors.bg, colors.surface]} style={styles.topSection}>
         <Text style={styles.headerTitle}>Academic Tracking</Text>
         <Text style={styles.headerSub}>Deep session & subtask management</Text>
         <View style={styles.compose}>
@@ -463,3 +463,4 @@ const styles = StyleSheet.create({
   modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
   emptySess: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.mutedDark, textAlign: "center", marginVertical: 10 }
 });
+

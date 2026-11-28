@@ -150,7 +150,7 @@ export default function PomodoroProScreen() {
   const orbit = Math.min(width * 0.62, 280);
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#08080f", "#10101a"]} style={styles.bg} />
+      <LinearGradient colors={[colors.bg, colors.surface]} style={styles.bg} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>{mode === "focus" ? L("Focus Mode", "وضع التركيز") : mode === "short" ? L("Short Break", "استراحة قصيرة") : L("Long Break", "استراحة طويلة")}</Text>

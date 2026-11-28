@@ -96,7 +96,7 @@ export default function ExploreHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
         <Text style={styles.head}>Command Hub</Text>
         <View style={styles.searchBox}>
           <LucideIcon name="search" size={20} color={colors.muted} style={{ marginLeft: 12 }} />

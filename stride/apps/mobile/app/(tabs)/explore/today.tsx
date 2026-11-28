@@ -21,7 +21,7 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#1e1b4b", "#08080f"]} style={styles.hero}>
+      <LinearGradient colors={["#1e1b4b", colors.bg]} style={styles.hero}>
         <Text style={styles.heroTitle}>{today}</Text>
         <Text style={styles.heroSub}>Tasks due or starting today · habits to check off</Text>
       </LinearGradient>
@@ -105,3 +105,4 @@ const styles = StyleSheet.create({
   hName: { fontFamily: fontFamily.medium, color: colors.text, fontSize: 15 },
   hState: { fontFamily: fontFamily.semibold, color: colors.muted, fontSize: 14 },
 });
+
