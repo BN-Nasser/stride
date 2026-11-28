@@ -5,6 +5,7 @@ import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/consta
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { useStrideStore, type StrideFolder } from "@stride/shared";
+import { useT } from "@/lib/prefs";
 
 type Props = {
   visible: boolean;
@@ -12,11 +13,11 @@ type Props = {
 };
 
 const NAV_ITEMS = [
-  { id: "all_tasks", label: "All Tasks", icon: "list-todo", path: "/tasks" },
-  { id: "today", label: "Today", icon: "calendar-days", path: "/tasks?filter=today" },
-  { id: "notes", label: "Notes", icon: "file-text", path: "/notes" },
-  { id: "habits", label: "Habits", icon: "flame", path: "/habits" },
-  { id: "courses", label: "Courses", icon: "book-open", path: "/explore/courses" },
+  { id: "all_tasks", labelKey: "tkAllTasks", icon: "list-todo", path: "/tasks" },
+  { id: "today", labelKey: "ft_today", icon: "calendar-days", path: "/tasks?filter=today" },
+  { id: "notes", labelKey: "ntNotes", icon: "file-text", path: "/notes" },
+  { id: "habits", labelKey: "tdHabits", icon: "flame", path: "/habits" },
+  { id: "courses", labelKey: "exNavCourses", icon: "book-open", path: "/explore/courses" },
 ];
 
 function flattenFolders(list: StrideFolder[], parentId: string | null, depth: number): { f: StrideFolder; depth: number }[] {
@@ -30,6 +31,7 @@ function flattenFolders(list: StrideFolder[], parentId: string | null, depth: nu
 }
 
 export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
+  const tr = useT();
   const router = useRouter();
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
@@ -78,23 +80,23 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
                 primaryPct={stats.habitPct}
                 secondaryPct={stats.coursePct}
                 label={`${stats.habitPct}%`}
-                subLabel="Today's Goal"
+                subLabel={tr("qdGoal")}
                 accentColor={colors.accent}
               />
               <View style={styles.statsGrid}>
                 <View style={styles.miniStat}>
                   <Text style={styles.miniStatVal}>{stats.openTasks}</Text>
-                  <Text style={styles.miniStatLab}>Open Tasks</Text>
+                  <Text style={styles.miniStatLab}>{tr("qdOpenTasks")}</Text>
                 </View>
                 <View style={[styles.miniStat, { borderLeftWidth: 1, borderLeftColor: colors.white10 }]}>
                   <Text style={styles.miniStatVal}>{stats.tasksToday}</Text>
-                  <Text style={styles.miniStatLab}>Due Today</Text>
+                  <Text style={styles.miniStatLab}>{tr("qdDueToday")}</Text>
                 </View>
               </View>
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Quick Access</Text>
+              <Text style={styles.sectionTitle}>{tr("qdQuickAccess")}</Text>
               {NAV_ITEMS.map((it) => (
                 <Pressable
                   key={it.id}
@@ -107,7 +109,7 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
                   <View style={styles.iconBox}>
                     <LucideIcon name={it.icon} size={18} color={colors.text} />
                   </View>
-                  <Text style={styles.rowTxt}>{it.label}</Text>
+                  <Text style={styles.rowTxt}>{tr(it.labelKey as any)}</Text>
                 </Pressable>
               ))}
             </View>
@@ -115,7 +117,7 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
             {/* Folders Section */}
             <View style={styles.section}>
               <Pressable style={styles.sectionHeader} onPress={() => setFoldersExp(!foldersExp)}>
-                <Text style={styles.sectionTitle}>Your Life (Folders)</Text>
+                <Text style={styles.sectionTitle}>{tr("qdLifeFolders")}</Text>
                 <LucideIcon name={foldersExp ? "chevron-up" : "chevron-down"} size={14} color={colors.muted} />
               </Pressable>
               
@@ -147,7 +149,7 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
                 style={styles.footerRow}
               >
                 <LucideIcon name="settings" size={18} color={colors.muted} />
-                <Text style={styles.footerRowTxt}>Account & Settings</Text>
+                <Text style={styles.footerRowTxt}>{tr("qdSettings")}</Text>
               </Pressable>
             </View>
           </ScrollView>
