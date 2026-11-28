@@ -103,6 +103,7 @@ function SubtaskTree({
   onAddChild,
   onRemove,
   onMutate,
+  disabled,
 }: {
   taskId: string;
   nodes: SubtaskNode[];
@@ -110,15 +111,18 @@ function SubtaskTree({
   onAddChild: (parentId: string | null) => void;
   onRemove: (subId: string) => void;
   onMutate: () => void;
+  disabled?: boolean;
 }) { useTheme();
   const { toggleSubtask } = useTaskStore();
   return (
     <>
       {nodes.map((n) => (
-        <View key={n.id} style={{ marginLeft: depth * 12 }}>
+        <View key={n.id} style={{ marginLeft: depth * 12, opacity: disabled ? 0.4 : 1 }}>
           <View style={styles.subRow}>
             <Pressable
+              disabled={disabled}
               onPress={() => {
+                if (disabled) return;
                 void Haptics.selectionAsync();
                 toggleSubtask(taskId, n.id);
                 onMutate();
@@ -127,11 +131,13 @@ function SubtaskTree({
               <LucideIcon name={n.done ? "check-square" : "square"} size={20} color={n.done ? colors.accent : colors.muted} />
             </Pressable>
             <Text style={[styles.subTitle, n.done && styles.subDone]}>{n.title}</Text>
-            <Pressable onPress={() => onAddChild(n.id)} hitSlop={6}>
+            <Pressable onPress={() => { if (disabled) return; onAddChild(n.id); }} disabled={disabled} hitSlop={6}>
               <LucideIcon name="plus-circle" size={20} color={colors.secondary} />
             </Pressable>
             <Pressable
+              disabled={disabled}
               onPress={() => {
+                if (disabled) return;
                 Alert.alert("Remove subtask", "Remove this item and its children?", [
                   { text: "Cancel", style: "cancel" },
                   {
@@ -157,6 +163,7 @@ function SubtaskTree({
               onAddChild={onAddChild}
               onRemove={onRemove}
               onMutate={onMutate}
+              disabled={disabled}
             />
           ) : null}
         </View>
@@ -210,6 +217,52 @@ export default function TasksScreen() { useTheme();
   const [subParent, setSubParent] = useState<string | null>(null);
   const [subDraft, setSubDraft] = useState("");
 
+  // Live view of the record open in the editor. A sync apply (or conflict adopt) can update or remove
+  // it while the modal is open.
+  const liveModalTask = useStrideStore((s) => (modalTask ? s.tasks.find((x) => x.id === modalTask.id) : undefined));
+  const modalDeletedElsewhere = Boolean(modalTask) && !liveModalTask;
+
+  // Refresh draft fields the user has not touched since opening, so the editor shows the latest values
+  // after a sync apply; fields the user edited are left alone and surfaced by the notice at save time.
+  useEffect(() => {
+    const orig = modalOrigRef.current;
+    if (!modalTask || !liveModalTask || !orig) return;
+    const adv: StrideTask = { ...orig };
+    if (modalTask.title === orig.title && liveModalTask.title !== orig.title) {
+      setModalTask((m) => (m ? { ...m, title: liveModalTask.title } : m));
+      adv.title = liveModalTask.title;
+    }
+    if (draftNote === (orig.note ?? "")) { setDraftNote(liveModalTask.note ?? ""); adv.note = liveModalTask.note; }
+    if (draftTags === (orig.tags || []).join(", ")) { setDraftTags((liveModalTask.tags || []).join(", ")); adv.tags = liveModalTask.tags; }
+    if (draftStart === (orig.startDate ?? "")) { setDraftStart(liveModalTask.startDate ?? ""); adv.startDate = liveModalTask.startDate; }
+    if (draftDue === (orig.dueDate ?? "")) { setDraftDue(liveModalTask.dueDate ?? ""); adv.dueDate = liveModalTask.dueDate; }
+    if (draftPriority === ((orig.priority as TaskPriority) || "medium")) { setDraftPriority((liveModalTask.priority as TaskPriority) || "medium"); adv.priority = liveModalTask.priority; }
+    if (draftFolderId === orig.folderId) { setDraftFolderId(liveModalTask.folderId); adv.folderId = liveModalTask.folderId; }
+    if (draftPinned === Boolean(orig.pinned)) { setDraftPinned(Boolean(liveModalTask.pinned)); adv.pinned = liveModalTask.pinned; }
+    if (draftRepeat === ((orig.repeat as string) || "none")) { setDraftRepeat((liveModalTask.repeat as string) || "none"); adv.repeat = liveModalTask.repeat; }
+    if ((modalTask as any).color === (orig as any).color) { setModalTask((m) => (m ? { ...m, color: (liveModalTask as any).color } as any : m)); (adv as any).color = (liveModalTask as any).color; }
+    if ((modalTask as any).iconKey === (orig as any).iconKey) { setModalTask((m) => (m ? { ...m, iconKey: (liveModalTask as any).iconKey } as any : m)); (adv as any).iconKey = (liveModalTask as any).iconKey; }
+    modalOrigRef.current = adv;
+  }, [liveModalTask]);
+
+  // Fields the user edited since open that also changed remotely since open: saving keeps the user's
+  // edits, and the notice shows the latest values so that choice is informed.
+  const modalRemoteChanged = useMemo(() => {
+    const orig = modalOrigRef.current;
+    if (!modalTask || !liveModalTask || !orig) return [] as string[];
+    const out: string[] = [];
+    if (modalTask.title !== orig.title && liveModalTask.title !== orig.title) out.push(`title (latest: "${liveModalTask.title}")`);
+    if (draftNote !== (orig.note ?? "") && (liveModalTask.note ?? "") !== (orig.note ?? "")) out.push("note");
+    if (draftTags !== (orig.tags || []).join(", ") && (liveModalTask.tags || []).join(", ") !== (orig.tags || []).join(", ")) out.push("tags");
+    if (draftStart !== (orig.startDate ?? "") && (liveModalTask.startDate ?? "") !== (orig.startDate ?? "")) out.push(`start date (latest: ${liveModalTask.startDate})`);
+    if (draftDue !== (orig.dueDate ?? "") && (liveModalTask.dueDate ?? "") !== (orig.dueDate ?? "")) out.push(`due date (latest: ${liveModalTask.dueDate})`);
+    if (draftPriority !== ((orig.priority as TaskPriority) || "medium") && ((liveModalTask.priority as TaskPriority) || "medium") !== ((orig.priority as TaskPriority) || "medium")) out.push(`priority (latest: ${liveModalTask.priority || "medium"})`);
+    if (draftFolderId !== orig.folderId && liveModalTask.folderId !== orig.folderId) out.push("folder");
+    if (draftPinned !== Boolean(orig.pinned) && Boolean(liveModalTask.pinned) !== Boolean(orig.pinned)) out.push("pinned");
+    if (draftRepeat !== ((orig.repeat as string) || "none") && ((liveModalTask.repeat as string) || "none") !== ((orig.repeat as string) || "none")) out.push(`repeat (latest: ${liveModalTask.repeat || "none"})`);
+    return out;
+  }, [modalTask, liveModalTask, draftNote, draftTags, draftStart, draftDue, draftPriority, draftFolderId, draftPinned, draftRepeat]);
+
   // Courses UI
   const [expandedCourses, setExpandedCourses] = useState<Set<string>>(new Set());
   const [activeCourseId, setActiveCourseId] = useState<string | null>(courseDefs[0]?.id ?? null);
@@ -240,6 +293,9 @@ export default function TasksScreen() { useTheme();
 
   const saveModal = () => {
     if (!modalTask) return;
+    // Removed or replaced elsewhere while editing: never resurrect or overwrite silently.
+    const cur = useStrideStore.getState().tasks.find((x) => x.id === modalTask.id);
+    if (!cur) return;
     const orig = modalOrigRef.current;
     const tags = draftTags
       .split(",")
@@ -398,6 +454,8 @@ export default function TasksScreen() { useTheme();
 
   const toggleDone = useCallback(
     (t: StrideTask) => {
+      // Removed or replaced elsewhere while editing: never mutate or resurrect.
+      if (!useStrideStore.getState().tasks.some((x) => x.id === t.id)) return;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       const willDone = !t.done;
       // Desktop semantics: completing a repeating task also adds a new open copy with the next due date.
@@ -1330,6 +1388,7 @@ export default function TasksScreen() { useTheme();
                   taskId={modalTask.id}
                   nodes={modalTask.subtasks || []}
                   depth={0}
+                  disabled={modalDeletedElsewhere}
                   onAddChild={(pid) => {
                     setSubParent(pid);
                     void Haptics.selectionAsync();
@@ -1347,9 +1406,12 @@ export default function TasksScreen() { useTheme();
                   placeholderTextColor={colors.muted}
                   value={subDraft}
                   onChangeText={setSubDraft}
+                  editable={!modalDeletedElsewhere}
                 />
                 <Pressable
+                  disabled={modalDeletedElsewhere}
                   onPress={() => {
+                    if (modalDeletedElsewhere) return;
                     const v = subDraft.trim();
                     if (!v || !modalTask) return;
                     addSubtask(modalTask.id, v, subParent);
@@ -1358,7 +1420,7 @@ export default function TasksScreen() { useTheme();
                     refreshModalTask();
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }}
-                  style={styles.addSubBtn}
+                  style={[styles.addSubBtn, modalDeletedElsewhere && { opacity: 0.4 }]}
                 >
                   <Text style={styles.addSubBtnTxt}>Add</Text>
                 </Pressable>
@@ -1373,19 +1435,31 @@ export default function TasksScreen() { useTheme();
                 <Text style={styles.clearParentTxt}>Clear “add under” target</Text>
               </Pressable>
 
-              <Pressable onPress={saveModal} style={styles.saveBtn}>
+              {modalDeletedElsewhere ? (
+                <Text style={styles.remoteWarn}>
+                  {tr("tkDeletedElsewhere")}
+                </Text>
+              ) : modalRemoteChanged.length > 0 ? (
+                <Text style={styles.remoteWarn}>
+                  {tr("tkChangedElsewhere")} {modalRemoteChanged.join("; ")}. {tr("tkSaveKeepsEdits")}
+                </Text>
+              ) : null}
+
+              <Pressable onPress={saveModal} disabled={modalDeletedElsewhere} style={[styles.saveBtn, modalDeletedElsewhere && { opacity: 0.4 }]}>
                 <LinearGradient colors={[colors.primary, "#4f46e5"]} style={styles.saveGrad}>
                   <Text style={styles.saveTxt}>{tr("tkSave")}</Text>
                 </LinearGradient>
               </Pressable>
 
               <Pressable
+                disabled={modalDeletedElsewhere}
                 onPress={() => {
+                  if (modalDeletedElsewhere) return;
                   if (modalTask) toggleDone(modalTask);
                   const fresh = modalTask ? useStrideStore.getState().tasks.find((t) => t.id === modalTask.id) : null;
                   if (fresh) setModalTask(fresh);
                 }}
-                style={styles.secondaryBtn}
+                style={[styles.secondaryBtn, modalDeletedElsewhere && { opacity: 0.4 }]}
               >
                 <Text style={styles.secondaryTxt}>{tr("tkToggle")}</Text>
               </Pressable>
@@ -1862,6 +1936,7 @@ const styles = lazySheet(() => ({
   clearParent: { marginHorizontal: space.lg, marginBottom: 12 },
   clearParentTxt: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.secondary },
   saveBtn: { marginHorizontal: space.lg, borderRadius: radius.md, overflow: "hidden", marginTop: 8 },
+  remoteWarn: { marginHorizontal: space.lg, marginTop: 10, color: "#fbbf24", fontSize: 13, lineHeight: 19 },
   saveGrad: { paddingVertical: 14, alignItems: "center" },
   saveTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
   secondaryBtn: { paddingVertical: 14, alignItems: "center" },
