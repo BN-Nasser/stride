@@ -1,30 +1,23 @@
 import React, { useState } from "react";
 import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
-import { colors, fontFamily, radius, activeThemeId, setStoredThemeId } from "@/constants/theme";
+import { colors, fontFamily, radius, activeThemeId, applyThemeId, lazySheet, useTheme } from "@/constants/theme";
 import { THEMES } from "@/constants/themes";
 import { useStrideStore } from "@stride/shared";
-import { themePendingReload } from "@/lib/theme-follow";
 
 export function ThemeSection({ ar }: { ar: boolean }) {
+  useTheme();
   const L = (en: string, a: string) => (ar ? a : en);
-  const [chosen, setChosen] = useState(activeThemeId);
-  const shared = useStrideStore((st: any) => st.settings?.theme);
-  const changed = chosen !== activeThemeId || themePendingReload(shared);
   const pick = (id: string) => {
-    setStoredThemeId(id);
-    setChosen(id);
-    // Same setting the desktop app uses, so the choice follows the account.
+    // Same setting the desktop app uses, so the choice follows the account. The palette switches immediately.
+    applyThemeId(id);
     useStrideStore.setState((st) => ({ settings: { ...st.settings, theme: id } }));
-  };
-  const reload = () => {
-    if (Platform.OS === "web" && typeof window !== "undefined") window.location.reload();
   };
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{L("Theme", "السمة")}</Text>
       <View style={styles.row}>
         {THEMES.map((t) => {
-          const on = (themePendingReload(shared) ? shared : chosen) === t.id;
+          const on = activeThemeId === t.id;
           return (
             <Pressable
               key={t.id}
@@ -41,20 +34,13 @@ export function ThemeSection({ ar }: { ar: boolean }) {
         })}
       </View>
       <Text style={styles.hint}>
-        {changed
-          ? L("The theme is saved (and follows your account). It appears after the app is restarted.", "تم حفظ السمة (وتتبع حسابك). تظهر بعد إعادة تشغيل التطبيق.")
-          : L("Same theme names as the desktop app. Changes apply after a reload.", "نفس أسماء سمات تطبيق سطح المكتب. تُطبَّق التغييرات بعد إعادة التشغيل.")}
+        {L("Same theme names as the desktop app. The change applies immediately and follows your account when synced.", "نفس أسماء سمات تطبيق سطح المكتب. يُطبَّق التغيير فورًا ويتبع حسابك عند المزامنة.")}
       </Text>
-      {changed && Platform.OS === "web" ? (
-        <Pressable onPress={reload} style={[styles.btn, { backgroundColor: colors.primary }]}>
-          <Text style={styles.btnTxt}>{L("Reload now", "إعادة التحميل الآن")}</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   card: { marginTop: 16, padding: 16, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   title: { color: colors.text, fontFamily: fontFamily.bold, fontSize: 16, marginBottom: 12 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -64,4 +50,4 @@ const styles = StyleSheet.create({
   hint: { marginTop: 10, color: colors.muted, fontSize: 12, fontFamily: fontFamily.regular },
   btn: { marginTop: 12, paddingVertical: 10, borderRadius: radius.md, alignItems: "center" },
   btnTxt: { color: "#fff", fontFamily: fontFamily.bold },
-});
+}));

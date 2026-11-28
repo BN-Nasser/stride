@@ -5,7 +5,7 @@ import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { applyBackup, buildBackupText, lastPreimportText, parseBackupText, restoreLastPreimport, savePreimportCopy, type ParsedBackup } from "@/lib/backup";
 import { LABELS } from "@/components/SyncConflictModal";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 
 async function shareText(text: string, name: string) {
   if (Platform.OS === "web") {
@@ -42,7 +42,7 @@ async function pickBackupText(): Promise<string | null> {
   return await FileSystem.readAsStringAsync(a.uri);
 }
 
-export function BackupSection({ ar }: { ar: boolean }) {
+export function BackupSection({ ar }: { ar: boolean }) { useTheme();
   const L = (en: string, a: string) => (ar ? a : en);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");

@@ -1,3 +1,4 @@
+import { lazySheet, useTheme } from "@/constants/theme";
 import React from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -7,7 +8,7 @@ import { Text, View } from './Themed';
 
 import Colors from '@/constants/Colors';
 
-export default function EditScreenInfo({ path }: { path: string }) {
+export default function EditScreenInfo({ path }: { path: string }) { useTheme();
   return (
     <View>
       <View style={styles.getStartedContainer}>
@@ -46,7 +47,7 @@ export default function EditScreenInfo({ path }: { path: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   getStartedContainer: {
     alignItems: 'center',
     marginHorizontal: 50,
@@ -74,4 +75,5 @@ const styles = StyleSheet.create({
   helpLinkText: {
     textAlign: 'center',
   },
-});
+}));
+

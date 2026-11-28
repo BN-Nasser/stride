@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 
 export const LABELS: Record<string, [string, string]> = {
   tasks: ["Tasks", "المهام"], courseDefs: ["Courses", "المقررات"], habitDefs: ["Habits", "العادات"],
@@ -21,7 +21,7 @@ type Conflict = {
   signedInEmail: string;
 };
 
-export function SyncConflictModal({ c, ar, accent, resolve }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void }) {
+export function SyncConflictModal({ c, ar, accent, resolve }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void }) { useTheme();
   const [confirming, setConfirming] = useState(false);
   const L = (en: string, a: string) => (ar ? a : en);
   const other = c?.reason === "other-account";
