@@ -472,7 +472,15 @@ export default function TasksScreen() { useTheme();
     const nx = [...ids];
     const [m] = nx.splice(from, 1);
     nx.splice(to, 0, m);
-    const om = new Map(nx.map((id, i) => [id, i + 1]));
+    // Reorder inside the whole task list: visible tasks take the slots they already occupied, in their new
+    // relative order, so hidden (filtered/searched/other-page) tasks keep their place and no order values collide.
+    const full = byOrder(tasks);
+    const vis = new Set(ids);
+    const slots: number[] = [];
+    full.forEach((t, i) => { if (vis.has(t.id)) slots.push(i); });
+    const placed = [...full];
+    slots.forEach((slot, k) => { placed[slot] = full.find((t) => t.id === nx[k]) as StrideTask; });
+    const om = new Map(placed.map((t, i) => [t.id, i + 1]));
     setTasks((prev) => (prev || []).map((t) => (om.has(t.id) ? { ...t, order: om.get(t.id) } : t)));
   };
 
