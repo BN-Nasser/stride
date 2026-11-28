@@ -132,7 +132,7 @@ export default function SettingsScreen() {
         <Text style={styles.accountMuted}>{t("notSignedIn")}</Text>
       )}
 
-      {accountEmail ? <SyncRow /> : null}
+      {accountEmail ? <SyncRow ar={lang === "ar"} /> : null}
       <BackupSection ar={lang === "ar"} />
 
       <View style={styles.links}>
@@ -223,20 +223,21 @@ export default function SettingsScreen() {
   );
 }
 
-function SyncRow() {
+function SyncRow({ ar }: { ar: boolean }) {
   const { status, pending, dirty, error, conflict, requestSync } = useSyncUi();
-  let label = "Synced";
+  const L = (en: string, a: string) => (ar ? a : en);
+  let label = L("Synced", "تمت المزامنة");
   let canSync = false;
-  if (conflict) label = "Sync paused: choose a version";
-  else if (status === "error") { label = error ? `Sync failed: ${error}` : "Sync failed"; canSync = true; }
-  else if (pending || status === "pulling" || status === "saving") label = "Syncing";
-  else if (dirty) { label = "Unsaved changes"; canSync = true; }
+  if (conflict) label = L("Sync paused: choose a version", "المزامنة متوقفة: اختر نسخة");
+  else if (status === "error") { label = error ? `${L("Sync failed", "فشلت المزامنة")}: ${error}` : L("Sync failed", "فشلت المزامنة"); canSync = true; }
+  else if (pending || status === "pulling" || status === "saving") label = L("Syncing", "جارٍ المزامنة");
+  else if (dirty) { label = L("Unsaved changes", "تغييرات غير محفوظة"); canSync = true; }
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
+    <View style={{ flexDirection: ar ? "row-reverse" : "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
       <Text style={styles.accountMuted}>{label}</Text>
       {canSync ? (
         <Pressable onPress={() => requestSync()} style={styles.linkBtn}>
-          <Text style={styles.btnText}>Sync now</Text>
+          <Text style={styles.btnText}>{L("Sync now", "مزامنة الآن")}</Text>
         </Pressable>
       ) : null}
     </View>
