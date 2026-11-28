@@ -67,7 +67,7 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
       snapPoints={["78%"]}
       enablePanDownToClose
       backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f0f1a" }}
+      backgroundStyle={{ backgroundColor: colors.surface }}
       handleIndicatorStyle={{ backgroundColor: colors.border }}
     >
       <BottomSheetScrollView contentContainerStyle={styles.container}>

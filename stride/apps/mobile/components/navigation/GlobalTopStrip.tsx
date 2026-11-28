@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: "row",
     gap: 8,
-    backgroundColor: "#0b0b14",
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     paddingHorizontal: 12,
@@ -67,4 +67,5 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
 });
+
 

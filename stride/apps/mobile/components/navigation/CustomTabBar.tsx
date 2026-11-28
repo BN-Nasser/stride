@@ -64,7 +64,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       <LinearGradient
-        colors={["rgba(8,8,15,0.2)", "#0a0a14", "#0a0a14"]}
+        colors={["rgba(8,8,15,0.2)", colors.surface, colors.surface]}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   wrap: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    backgroundColor: "#0a0a14",
+    backgroundColor: colors.surface,
     ...Platform.select({
       android: { elevation: 16 },
       default: {},
