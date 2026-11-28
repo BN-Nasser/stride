@@ -1079,16 +1079,29 @@ export function useAppState({
     payload: syncPayload,
     payloadHash: syncPayloadHash,
     setters: cloudSetters,
+    // The app persists defaults at boot, so "untouched" cannot be proven: never auto-apply, always ask on first sign-in.
+    deviceUntouched: false,
   });
+
+  // Restore-safe first sync: one cycle per signed-in uid per session (the cycle reads the cloud first)
+  const initialSyncUidRef = useRef("");
+  useEffect(() => {
+    const uid = user?.uid || "";
+    if (!uid) { initialSyncUidRef.current = ""; return; }
+    if (!loaded || !configured || initialSyncUidRef.current === uid) return;
+    initialSyncUidRef.current = uid;
+    setIsSyncPending(true);
+  }, [user?.uid, loaded, configured]);
 
   // Step 4: Reset isSyncPending when sync completes
   useEffect(() => {
     if (cloudSync.status === "synced" && isSyncPending) {
-      lastSyncedPayloadHashRef.current = syncPayloadHash;
-      setIsDirty(false);
+      // Mark clean only up to the snapshot this cycle actually pushed/read (edits made mid-cycle stay dirty)
+      lastSyncedPayloadHashRef.current = cloudSync.syncedPayloadHash || syncPayloadHash;
+      setIsDirty((cloudSync.syncedPayloadHash || syncPayloadHash) !== syncPayloadHash);
       setIsSyncPending(false);
     }
-  }, [cloudSync.status, isSyncPending, syncPayloadHash]);
+  }, [cloudSync.status, cloudSync.syncedPayloadHash, isSyncPending, syncPayloadHash]);
 
   // Step 4: Initialize sync baseline when local state is fully loaded
   useEffect(() => {
