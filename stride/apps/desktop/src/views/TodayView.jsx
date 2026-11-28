@@ -640,7 +640,7 @@ export function TodayView({
       {quotePrefs?.enabled && (
         <div style={{
           marginBottom: 2,
-          background: quoteAnimationConfig.background,
+          background: cs.isLight ? `linear-gradient(135deg, ${accent}14, ${cs.card})` : quoteAnimationConfig.background,
           border: `1px solid ${accent}30`,
           borderRadius: 11,
           padding: isMobile ? "6px 9px" : "7px 10px",
