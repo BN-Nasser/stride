@@ -9,16 +9,19 @@ import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MMKV } from "react-native-mmkv";
 import { useLang } from "@/lib/prefs";
+import { useExtras, getExtras, patchExtras, migrateLegacyPomodoro } from "@/lib/extrasMirror";
+import { readableRecords, makeRecord, addRecord, bumpDaily } from "@/lib/pomoRecords";
 
 const { width } = Dimensions.get("window");
 
-// Mobile-local only: these values are stored on this device and are NOT synced to the cloud.
+// Timer settings, the running timer and the stopwatch stay on this device. Session history lives in the extras layer
+// (focusRecords / focusDailyLog, desktop shape) and syncs with the account.
 const kv = new MMKV({ id: "stride-pomodoro" });
 
 type ModeKey = "focus" | "short" | "long";
 type Durations = { focus: number; short: number; long: number }; // minutes
 const DEFAULT_DUR: Durations = { focus: 25, short: 5, long: 15 };
-type Rec = { at: number; mode: ModeKey | "stopwatch"; secs: number };
+
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -182,34 +185,28 @@ export default function PomodoroProScreen() { useTheme();
   const swSave = () => {
     const secs = swElapsed;
     if (secs < 1) return;
-    let current: Rec[] = [];
-    try {
-      current = JSON.parse(kv.getString("records") || "[]");
-    } catch {}
-    const nextRecs = [...current, { at: Date.now(), mode: "stopwatch" as const, secs }].slice(-200);
-    kv.set("records", JSON.stringify(nextRecs));
-    setRecs(nextRecs);
+    const now = Date.now();
+    const r = addRecord(getExtras().focusRecords, makeRecord("stopwatch", now, secs, taskTitle || L("Focus session", "جلسة تركيز")));
+    if (r.added) patchExtras({ focusRecords: r.list, focusDailyLog: bumpDaily(getExtras().focusDailyLog, now, secs) });
     swReset();
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
-  const [recs, setRecs] = useState<Rec[]>(() => {
-    try {
-      return JSON.parse(kv.getString("records") || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const extras = useExtras();
+  useEffect(() => {
+    migrateLegacyPomodoro();
+  }, []);
+  const recs = useMemo(() => readableRecords(extras.focusRecords), [extras.focusRecords]);
   const running = endAt !== null;
 
   const total = dur[mode] * 60;
   const pct = Math.max(0, Math.min(100, Math.round(((total - left) / total) * 100)));
 
   const today = dayKey();
-  const todayRecs = recs.filter((r) => r.mode === "focus" && dayKey(new Date(r.at)) === today);
+  const todayRecs = recs.filter((r) => r.mode === "work" && dayKey(new Date(Number(r.startedAt))) === today);
   const todayCount = todayRecs.length;
-  const todaySecs = todayRecs.reduce((a, r) => a + r.secs, 0);
-  const totalCount = recs.filter((r) => r.mode === "focus").length;
-  const swSecsToday = recs.filter((r) => r.mode === "stopwatch" && dayKey(new Date(r.at)) === today).reduce((a, r) => a + r.secs, 0);
+  const todaySecs = todayRecs.reduce((a, r) => a + Number(r.durationSec), 0);
+  const totalCount = recs.filter((r) => r.mode === "work").length;
+  const swSecsToday = recs.filter((r) => r.mode === "stopwatch" && dayKey(new Date(Number(r.startedAt))) === today).reduce((a, r) => a + Number(r.durationSec), 0);
 
   const finish = (m: ModeKey, endedAt: number) => {
     const late = Date.now() - endedAt > 3000;
@@ -220,18 +217,16 @@ export default function PomodoroProScreen() { useTheme();
         webNotify(m === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"), L("Time for the next step.", "حان وقت الخطوة التالية."));
       }
     }
-    // Always read the stored list so a remount or a double call can never add the same session twice.
-    let current: Rec[] = [];
-    try {
-      current = JSON.parse(kv.getString("records") || "[]");
-    } catch {}
-    let nextRecs = current;
-    if (m === "focus" && !current.some((r) => r.at === endedAt)) {
-      nextRecs = [...current, { at: endedAt, mode: m, secs: dur.focus * 60 }].slice(-200);
+    // Always read the current stored list so a remount or a double call can never add the same session twice.
+    let nextRecs: unknown = getExtras().focusRecords;
+    if (m === "focus") {
+      const r = addRecord(nextRecs, makeRecord("work", endedAt, dur.focus * 60, taskTitle || L("Focus session", "جلسة تركيز")));
+      if (r.added) {
+        patchExtras({ focusRecords: r.list, focusDailyLog: bumpDaily(getExtras().focusDailyLog, endedAt, dur.focus * 60) });
+        nextRecs = r.list;
+      }
     }
-    kv.set("records", JSON.stringify(nextRecs));
-    setRecs(nextRecs);
-    const doneToday = nextRecs.filter((r) => r.mode === "focus" && dayKey(new Date(r.at)) === dayKey()).length;
+    const doneToday = readableRecords(nextRecs).filter((r) => r.mode === "work" && dayKey(new Date(Number(r.startedAt))) === dayKey()).length;
     const next: ModeKey = m === "focus" ? (doneToday % 4 === 0 ? "long" : "short") : "focus";
     setMode(next);
     setLeft(dur[next] * 60);
@@ -313,7 +308,7 @@ export default function PomodoroProScreen() { useTheme();
           {swSecsToday > 0 ? (
             <Text style={styles.statsLine}>{L(`Stopwatch today: ${Math.round(swSecsToday / 60)} min`, `ساعة الإيقاف اليوم: ${Math.round(swSecsToday / 60)} د`)}</Text>
           ) : null}
-          <Text style={styles.localNote}>{L("Saved on this device only (not synced)", "محفوظ على هذا الجهاز فقط (غير متزامن)")}</Text>
+          <Text style={styles.localNote}>{L("History syncs with your account when signed in. Timer settings stay on this device.", "السجل يتزامن مع حسابك عند تسجيل الدخول. إعدادات المؤقت تبقى على هذا الجهاز.")}</Text>
         </View>
 
         <View style={[styles.orbitWrap, { height: orbit + 24 }]}>
