@@ -1,6 +1,6 @@
 import React, { forwardRef, useCallback } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { BottomSheetModal, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import { BottomSheetModal, BottomSheetBackdrop, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
 import { colors, fontFamily, radius } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
@@ -61,7 +61,7 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
       backgroundStyle={{ backgroundColor: "#0f0f1a" }}
       handleIndicatorStyle={{ backgroundColor: colors.border }}
     >
-      <View style={styles.container}>
+      <BottomSheetScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>More</Text>
 
         {hiddenRoutes.length ? (
@@ -173,15 +173,15 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
             );
           })}
         </View>
-      </View>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 });
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     padding: 24,
+    paddingBottom: 48,
   },
   title: {
     fontSize: 22,
