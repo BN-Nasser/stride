@@ -1,11 +1,12 @@
 import { Alert, Platform, Share } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { buildNoteDocx } from "@/lib/noteDocx";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const hasArabic = (s: string) => /[\u0600-\u06FF]/.test(s);
 
-/** Same document shape as the desktop "Export to Word" (.doc, HTML body, Word-openable). Not a PDF. */
+/** Styled HTML document used for the PDF print/preview (not a Word file). */
 export function buildNoteDoc(title: string, html: string): string {
   const plain = html.replace(/<[^>]*>/g, " ");
   const rtl = hasArabic(title + " " + plain);
@@ -34,17 +35,18 @@ img { max-width: 100%; height: auto; }
 </body></html>`;
 }
 
-export function noteFileName(title: string): string {
+export function noteFileName(title: string, ext = "docx"): string {
   const base = (title || "Note").replace(/[^a-zA-Z0-9\u0600-\u06FF ]/g, "_").trim() || "Note";
-  return `${base}.doc`;
+  return `${base}.${ext}`;
 }
 
-/** Web: browser download. Native: writes a real .doc to cache and opens the share sheet (a closed sheet does not prove a saved file). */
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Real .docx (OOXML) export. Web: browser download. Native: writes a .docx to cache and opens the share sheet (a closed sheet does not prove a saved file). */
 export async function exportNoteDoc(title: string, html: string): Promise<"downloaded" | "shared" | "text-fallback"> {
-  const doc = "\ufeff" + buildNoteDoc(title, html);
-  const name = noteFileName(title);
+  const name = noteFileName(title, "docx");
   if (Platform.OS === "web") {
-    const blob = new Blob([doc], { type: "application/msword" });
+    const blob = (await buildNoteDocx(title, html, "blob")) as Blob;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -57,9 +59,10 @@ export async function exportNoteDoc(title: string, html: string): Promise<"downl
   }
   try {
     if (FileSystem.cacheDirectory && (await Sharing.isAvailableAsync())) {
+      const b64 = (await buildNoteDocx(title, html, "base64")) as string;
       const uri = FileSystem.cacheDirectory + name;
-      await FileSystem.writeAsStringAsync(uri, doc);
-      await Sharing.shareAsync(uri, { mimeType: "application/msword", dialogTitle: name, UTI: "com.microsoft.word.doc" });
+      await FileSystem.writeAsStringAsync(uri, b64, { encoding: FileSystem.EncodingType.Base64 });
+      await Sharing.shareAsync(uri, { mimeType: DOCX_MIME, dialogTitle: name, UTI: "org.openxmlformats.wordprocessingml.document" });
       return "shared";
     }
   } catch {
@@ -132,7 +135,7 @@ export async function exportNotePdf(title: string, html: string): Promise<"print
   try {
     const { uri } = await Print.printToFileAsync({ html: doc });
     if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: noteFileName(title).replace(/\.doc$/, ".pdf"), UTI: "com.adobe.pdf" });
+      await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: noteFileName(title, "pdf"), UTI: "com.adobe.pdf" });
     }
     return "shared";
   } catch {
