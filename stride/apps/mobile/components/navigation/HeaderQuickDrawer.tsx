@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { useStrideStore, type StrideFolder } from "@stride/shared";
@@ -29,7 +29,7 @@ function flattenFolders(list: StrideFolder[], parentId: string | null, depth: nu
   return out;
 }
 
-export function HeaderQuickDrawer({ visible, onClose }: Props) {
+export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
   const router = useRouter();
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
@@ -157,7 +157,7 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   wrap: { flex: 1, flexDirection: "row", justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.6)" },
   drawer: {
@@ -232,5 +232,6 @@ const styles = StyleSheet.create({
   footer: { borderTopWidth: 1, borderTopColor: colors.white10, paddingTop: 16 },
   footerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   footerRowTxt: { color: colors.muted, fontFamily: fontFamily.medium, fontSize: 14 },
-});
+}));
+
 

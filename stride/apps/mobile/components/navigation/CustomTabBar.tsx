@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import { MoreBottomSheet } from "./MoreBottomSheet";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useStrideStore } from "@stride/shared";
@@ -29,7 +29,7 @@ const TAB_LABEL_KEYS = {
   explore: "tabExplore",
 } as const;
 
-export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) { useTheme();
   const insets = useSafeAreaInsets();
   const t = useT();
   const accent = useAccent();
@@ -131,7 +131,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   wrap: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -180,5 +180,5 @@ const styles = StyleSheet.create({
   labelActive: {
     color: colors.text,
   },
-});
+}));
 

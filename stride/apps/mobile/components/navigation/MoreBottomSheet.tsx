@@ -2,7 +2,7 @@ import React, { forwardRef, useCallback } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { BottomSheetModal, BottomSheetBackdrop, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
 import { auth } from "@/lib/firebase";
 import LucideIcon from "@/components/common/LucideIcon";
@@ -28,7 +28,7 @@ type Props = {
   hiddenRoutes?: string[];
 };
 
-export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRoutes = [] }, ref) => {
+export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRoutes = [] }, ref) => { useTheme();
   const router = useRouter();
   const lang = useLang();
   const L = (k: string) => (lang === "ar" ? AR[k] ?? k : k);
@@ -187,7 +187,7 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
   );
 });
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   container: {
     padding: 24,
     paddingBottom: 48,
@@ -276,5 +276,5 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.semibold,
     fontSize: 11,
   },
-});
+}));
 
