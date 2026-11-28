@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase }) => {
+export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase, signedIn = true }) => {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -32,7 +32,8 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
     flexShrink: 0
   };
 
-  const syncColor = isDirty
+  const localOnly = !signedIn;
+  const syncColor = localOnly ? "#94a3b8" : isDirty
     ? "#fbbf24"
     : cloudSync?.status === "error"
     ? "#fca5a5"
@@ -40,7 +41,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
       ? "#34d399"
       : "#94a3b8";
 
-  const syncText = isDirty
+  const syncText = localOnly ? "Local only" : isDirty
     ? "Unsaved"
     : cloudSync?.status === "saving"
     ? "Syncing"
@@ -83,8 +84,8 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
           <button
             type="button"
             onClick={onSyncClick}
-            disabled={!isDirty || isSyncing}
-            title="Sync now"
+            disabled={localOnly || !isDirty || isSyncing}
+            title={localOnly ? "Sign in to sync" : "Sync now"}
             style={{
               width: 18,
               height: 18,
@@ -116,7 +117,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
               <path d="M3 16a9 9 0 0 0 15 3l3-3" />
             </svg>
           </button>
-          <span style={{ fontWeight: 700, letterSpacing: 0.2 }}>cloud {syncText}</span>
+          <span style={{ fontWeight: 700, letterSpacing: 0.2 }} title={localOnly ? "Data is saved on this device only. Sign in under Settings > Account to sync." : undefined}>{localOnly ? (isRTL ? "محلي فقط" : "Local only") : `cloud ${syncText}`}</span>
         </span>
         
         {!isDemoMode && (
