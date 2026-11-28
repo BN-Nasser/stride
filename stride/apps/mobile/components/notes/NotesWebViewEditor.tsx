@@ -197,6 +197,16 @@ const quillHtml = (): string => `
         }
         if (typeof event.data !== "string" || event.data.length > 8000000) return;
         var msg = JSON.parse(event.data);
+        if (msg && msg.type === "theme" && msg.vars && typeof msg.vars === "object") {
+          var ok = function(v) { return typeof v === "string" && /^[#a-zA-Z0-9(),.\s%]+$/.test(v) ? v : null; };
+          var v = msg.vars, bg = ok(v.bg), tx = ok(v.text), bd = ok(v.border), sf = ok(v.surface), mu = ok(v.muted), md = ok(v.mutedDark);
+          if (bg && tx && bd && sf && mu && md) {
+            var st = document.getElementById("theme-override");
+            if (!st) { st = document.createElement("style"); st.id = "theme-override"; document.head.appendChild(st); }
+            st.textContent = "body{background-color:" + bg + ";color:" + tx + "}#toolbar-container{border-bottom:1px solid " + bd + " !important;background-color:" + sf + "}.ql-toolbar .ql-stroke{stroke:" + mu + "}.ql-toolbar .ql-fill{fill:" + mu + "}.ql-toolbar .ql-picker{color:" + mu + "}.ql-editor.ql-blank::before{color:" + md + "}";
+          }
+          return;
+        }
         if (!msg || msg.type !== "setContent" || (msg.html != null && typeof msg.html !== "string")) return;
         if (msg.type === "setContent") {
           var currentHtml = quill.root.innerHTML;
@@ -257,7 +267,14 @@ type NotesWebViewEditorProps = {
   rtlUi?: boolean;
 };
 
-function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) { useTheme();
+const themeMsg = () =>
+  JSON.stringify({ type: "theme", vars: { bg: colors.bg, text: colors.text, border: colors.border, surface: colors.surface, muted: colors.muted, mutedDark: colors.mutedDark } });
+
+function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
+  const themeVersion = useTheme();
+  // The page is built once per mount so a palette switch never reloads the editor (text, caret and undo stay).
+  const pageRef = useRef<string>("");
+  if (!pageRef.current) pageRef.current = quillHtml();
   // Web only: same Quill page inside an iframe (react-native-webview does not support web).
   const frameRef = useRef<any>(null);
   const readyRef = useRef(false);
@@ -266,6 +283,13 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
     const w = frameRef.current?.contentWindow;
     if (w) w.postMessage(JSON.stringify({ type: "setContent", html: lastHtmlRef.current, rtlUi: Boolean(rtlUi) }), window.location.origin);
   };
+  const postTheme = () => {
+    const w = frameRef.current?.contentWindow;
+    if (w) w.postMessage(themeMsg(), window.location.origin);
+  };
+  useEffect(() => {
+    if (readyRef.current) postTheme();
+  }, [themeVersion]);
   useEffect(() => {
     lastHtmlRef.current = initialHtml;
     if (readyRef.current) post();
@@ -279,6 +303,7 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
         if (!data || typeof data.type !== "string") return;
         if (data.type === "ready") {
           readyRef.current = true;
+          postTheme();
           post();
         } else if (data.type === "textChange" && typeof data.html === "string" && lastHtmlRef.current !== data.html) {
           lastHtmlRef.current = data.html;
@@ -293,11 +318,12 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
     <View style={styles.container}>
       {React.createElement("iframe", {
         ref: frameRef,
-        srcDoc: quillHtml().replace("__HOST_ORIGIN__", window.location.origin),
+        srcDoc: pageRef.current.replace("__HOST_ORIGIN__", window.location.origin),
         style: { border: "none", width: "100%", height: "100%", background: "transparent" },
         title: "Note editor",
         onLoad: () => {
           readyRef.current = true;
+          postTheme();
           post();
         },
       })}
@@ -310,11 +336,17 @@ export default function NotesWebViewEditor(props: NotesWebViewEditorProps) {
   return <NotesNativeEditor {...props} />;
 }
 
-function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) { useTheme();
+function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
+  const themeVersion = useTheme();
+  const pageRef = useRef<string>("");
+  if (!pageRef.current) pageRef.current = quillHtml();
   const webviewRef = useRef<WebView>(null);
   const isReadyRef = useRef(false);
   const lastHtmlRef = useRef(initialHtml);
 
+  useEffect(() => {
+    if (isReadyRef.current && webviewRef.current) webviewRef.current.postMessage(themeMsg());
+  }, [themeVersion]);
   useEffect(() => {
     lastHtmlRef.current = initialHtml;
     if (isReadyRef.current && webviewRef.current) {
@@ -339,6 +371,7 @@ function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorP
   const onLoadEnd = () => {
     isReadyRef.current = true;
     if (webviewRef.current) {
+      webviewRef.current.postMessage(themeMsg());
       webviewRef.current.postMessage(
         JSON.stringify({ type: "setContent", html: lastHtmlRef.current, rtlUi: Boolean(rtlUi) })
       );
@@ -349,7 +382,7 @@ function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorP
     <View style={styles.container}>
       <WebView
         ref={webviewRef}
-        source={{ html: quillHtml() }}
+        source={{ html: pageRef.current }}
         style={styles.webview}
         onMessage={onMessage}
         onLoadEnd={onLoadEnd}
