@@ -130,7 +130,7 @@ export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay }: Props)
           onChangeText={setDraft}
           onSubmitEditing={submit}
           placeholder={L("Add a task on this day", "أضف مهمة في هذا اليوم")}
-          placeholderTextColor={colors.mutedDark}
+          placeholderTextColor={colors.muted}
           style={[styles.input, { textAlign: ar ? "right" : "left" }]}
         />
         <Pressable accessibilityLabel={L("Add task on selected day", "إضافة مهمة في اليوم المحدد")} onPress={submit} style={styles.addBtn}>

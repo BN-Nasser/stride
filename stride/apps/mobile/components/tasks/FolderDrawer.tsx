@@ -285,7 +285,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                 value={addingName}
                 onChangeText={setAddingName}
                 placeholder="Subfolder name"
-                placeholderTextColor={colors.mutedDark}
+                placeholderTextColor={colors.muted}
                 style={[styles.editInp, { flex: 1 }]}
                 autoFocus
                 onSubmitEditing={() => addFolder(f.id)}
@@ -382,7 +382,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                 value={addingName}
                 onChangeText={setAddingName}
                 placeholder="Folder name"
-                placeholderTextColor={colors.mutedDark}
+                placeholderTextColor={colors.muted}
                 style={[styles.editInp, { flex: 1 }]}
                 autoFocus
                 onSubmitEditing={() => addFolder(null)}
@@ -405,7 +405,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
 
           {addingFilter ? (
             <View style={[styles.row, { flexDirection: "column", alignItems: "stretch", gap: 8 }]}>
-              <TextInput value={filterName} onChangeText={setFilterName} placeholder="Filter name" placeholderTextColor={colors.mutedDark} style={styles.editInp} />
+              <TextInput value={filterName} onChangeText={setFilterName} placeholder="Filter name" placeholderTextColor={colors.muted} style={styles.editInp} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {FILTER_TYPES.map((ft) => (
                   <Pressable key={ft.id} onPress={() => setFilterType(ft.id)} style={[styles.filterChip, filterType === ft.id && styles.filterChipOn]}>
@@ -472,7 +472,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
 
               {addingTag ? (
                 <View style={styles.row}>
-                  <TextInput value={tagName} onChangeText={setTagName} placeholder="Tag name" placeholderTextColor={colors.mutedDark} style={[styles.editInp, { flex: 1 }]} />
+                  <TextInput value={tagName} onChangeText={setTagName} placeholder="Tag name" placeholderTextColor={colors.muted} style={[styles.editInp, { flex: 1 }]} />
                   <Pressable
                     onPress={() => {
                       const name = tagName.trim();
