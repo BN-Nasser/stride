@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+import { StyleSheet } from "react-native";
 import { MMKV } from "react-native-mmkv";
 import { THEMES } from "./themes";
 
@@ -39,8 +41,11 @@ function readThemeId(): string {
     return "";
   }
 }
-export const activeThemeId: string = readThemeId();
-export const activeTheme = THEMES.find((x) => x.id === activeThemeId);
+const BASE_COLORS = { ...colors } as Record<string, string>;
+export let activeThemeId: string = readThemeId();
+export let activeTheme = THEMES.find((x) => x.id === activeThemeId);
+let version = 0;
+const listeners = new Set<() => void>();
 export function setStoredThemeId(id: string): void {
   try {
     openKv()?.set("themeId", id);
@@ -50,7 +55,9 @@ function withAlpha(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
-if (activeTheme) {
+function paint(): void {
+  Object.assign(colors as any, BASE_COLORS);
+  if (!activeTheme) return;
   const light = !!activeTheme.isLight;
   const ov = (a: number) => (light ? `rgba(15, 23, 42, ${a})` : `rgba(255, 255, 255, ${a})`);
   Object.assign(colors as any, {
@@ -70,7 +77,47 @@ if (activeTheme) {
     glassBorder: ov(0.08),
   });
 }
+paint();
 
+/** Switch palette live: updates tokens, stores the choice, and re-renders every subscribed component. */
+export function applyThemeId(id: string): void {
+  const next = THEMES.find((x) => x.id === id);
+  if (!next || next.id === activeThemeId) return;
+  activeThemeId = next.id;
+  activeTheme = next;
+  setStoredThemeId(next.id);
+  paint();
+  version += 1;
+  listeners.forEach((l) => l());
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+/** Call at the top of any component that reads `colors` or `styles` so it re-renders on theme change. */
+export function useTheme(): number {
+  return useSyncExternalStore(subscribe, () => version, () => version);
+}
+/** StyleSheet whose values are rebuilt from the current tokens after a theme switch. Use like a normal sheet. */
+export function lazySheet<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(factory: () => T): T {
+  let built: T | null = null;
+  let builtAt = -1;
+  const get = () => {
+    if (!built || builtAt !== version) {
+      built = StyleSheet.create(factory()) as T;
+      builtAt = version;
+    }
+    return built as T;
+  };
+  return new Proxy({} as T, {
+    get: (_t, k) => (get() as any)[k],
+    has: (_t, k) => k in get(),
+    ownKeys: () => Reflect.ownKeys(get()),
+    getOwnPropertyDescriptor: (_t, k) => ({ enumerable: true, configurable: true, value: (get() as any)[k] }),
+  });
+}
 
 export const space = {
   xs: 4,
