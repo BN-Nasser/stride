@@ -197,6 +197,7 @@ export default function TasksScreen() { useTheme();
 
   // Modal editor (keep existing full editor for parity)
   const [modalTask, setModalTask] = useState<StrideTask | null>(null);
+  const modalOrigRef = useRef<StrideTask | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftNote, setDraftNote] = useState("");
   const [draftTags, setDraftTags] = useState("");
@@ -223,6 +224,7 @@ export default function TasksScreen() { useTheme();
   const openModal = (t: StrideTask) => {
     void Haptics.selectionAsync();
     setModalTask(t);
+    modalOrigRef.current = t;
     setDraftTitle(t.title);
     setDraftNote(t.note ?? "");
     setDraftTags((t.tags || []).join(", "));
@@ -238,23 +240,29 @@ export default function TasksScreen() { useTheme();
 
   const saveModal = () => {
     if (!modalTask) return;
+    const orig = modalOrigRef.current;
     const tags = draftTags
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
-    updateTask(modalTask.id, {
-      title: modalTask.title,
-      note: draftNote,
-      tags,
-      startDate: draftStart.trim() || undefined,
-      dueDate: draftDue.trim() || undefined,
-      priority: draftPriority,
-      folderId: draftFolderId,
-      pinned: draftPinned,
-      repeat: draftRepeat,
-      color: (modalTask as any).color,
-      iconKey: (modalTask as any).iconKey,
-    });
+    // Stale-save guard: a sync apply (e.g. adopting cloud data in the conflict modal) can update this
+    // record while the editor is open. Write only fields the user actually changed since opening, so
+    // remote edits to untouched fields are not silently reverted by the stale snapshot.
+    const patch: Record<string, unknown> = {};
+    const start = draftStart.trim() || undefined;
+    const due = draftDue.trim() || undefined;
+    if (!orig || modalTask.title !== orig.title) patch.title = modalTask.title;
+    if (!orig || draftNote !== (orig.note ?? "")) patch.note = draftNote;
+    if (!orig || tags.join(",") !== (orig.tags || []).join(",")) patch.tags = tags;
+    if (!orig || start !== (orig.startDate ?? undefined)) patch.startDate = start;
+    if (!orig || due !== (orig.dueDate ?? undefined)) patch.dueDate = due;
+    if (!orig || draftPriority !== ((orig.priority as TaskPriority) || "medium")) patch.priority = draftPriority;
+    if (!orig || draftFolderId !== orig.folderId) patch.folderId = draftFolderId;
+    if (!orig || draftPinned !== Boolean(orig.pinned)) patch.pinned = draftPinned;
+    if (!orig || draftRepeat !== ((orig.repeat as string) || "none")) patch.repeat = draftRepeat;
+    if (!orig || (modalTask as any).color !== (orig as any).color) patch.color = (modalTask as any).color;
+    if (!orig || (modalTask as any).iconKey !== (orig as any).iconKey) patch.iconKey = (modalTask as any).iconKey;
+    if (Object.keys(patch).length > 0) updateTask(modalTask.id, patch as Partial<StrideTask>);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setModalTask(null);
   };
