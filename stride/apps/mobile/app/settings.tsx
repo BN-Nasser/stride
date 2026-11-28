@@ -21,11 +21,11 @@ import { auth } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 
 const storage = new MMKV({ id: "stride-mobile" });
 
-export default function SettingsScreen() {
+export default function SettingsScreen() { useTheme();
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const t = useT();
   const lang = useLang();
@@ -226,7 +226,7 @@ export default function SettingsScreen() {
   );
 }
 
-function SyncRow({ ar }: { ar: boolean }) {
+function SyncRow({ ar }: { ar: boolean }) { useTheme();
   const { status, pending, dirty, error, conflict, requestSync } = useSyncUi();
   const L = (en: string, a: string) => (ar ? a : en);
   let label = L("Synced", "تمت المزامنة");
@@ -247,7 +247,7 @@ function SyncRow({ ar }: { ar: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   wrap: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, paddingBottom: 40 },
   h1: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text },
@@ -302,5 +302,5 @@ const styles = StyleSheet.create({
   swatchOn: { borderColor: colors.text },
   hint: { marginTop: 10, color: colors.muted, fontSize: 12, fontFamily: fontFamily.regular },
   switchLbl: { fontFamily: fontFamily.regular, color: colors.text, fontSize: 14 },
-});
+}));
 

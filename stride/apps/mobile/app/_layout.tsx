@@ -1,4 +1,4 @@
-import { colors, activeTheme } from "@/constants/theme";
+import { colors, activeTheme, useTheme } from "@/constants/theme";
 import "react-native-gesture-handler";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import {
@@ -60,7 +60,7 @@ export default function RootLayout() {
   );
 }
 
-function RootLayoutNav() {
+function RootLayoutNav() { useTheme();
   const colorScheme = useColorScheme();
   const t = useT();
 
