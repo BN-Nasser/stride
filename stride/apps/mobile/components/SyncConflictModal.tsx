@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
+import { THEMES } from "@/constants/themes";
 
 export const LABELS: Record<string, [string, string]> = {
   tasks: ["Tasks", "المهام"], courseDefs: ["Courses", "المقررات"], habitDefs: ["Habits", "العادات"],
@@ -21,7 +22,26 @@ type Conflict = {
   signedInEmail: string;
 };
 
-export function SyncConflictModal({ c, ar, accent, resolve }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void }) { useTheme();
+const themeName = (id: unknown, ar: boolean) => {
+  const t = THEMES.find((x) => x.id === id);
+  return t ? (ar ? t.nameAr : t.name) : String(id ?? "-");
+};
+/** Which settings differ between the two copies. Theme and language show their values; other keys show names only. */
+function settingsDiff(ex: { device: any; cloud: any } | null, ar: boolean): string[] {
+  const dev = ex?.device?.settings ?? ex?.device?.data?.settings;
+  const cl = ex?.cloud?.settings ?? ex?.cloud?.data?.settings;
+  if (!dev || !cl || typeof dev !== "object" || typeof cl !== "object") return [];
+  const out: string[] = [];
+  for (const k of Array.from(new Set([...Object.keys(dev), ...Object.keys(cl)])).sort()) {
+    if (JSON.stringify(dev[k]) === JSON.stringify(cl[k])) continue;
+    if (k === "theme") out.push(`${ar ? "السمة" : "Theme"}: ${themeName(cl[k], ar)} / ${themeName(dev[k], ar)}`);
+    else if (k === "lang") out.push(`${ar ? "اللغة" : "Language"}: ${String(cl[k] ?? "-")} / ${String(dev[k] ?? "-")}`);
+    else out.push(k);
+  }
+  return out.slice(0, 8);
+}
+
+export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void; getExports?: () => { device: any; cloud: any } }) { useTheme();
   const [confirming, setConfirming] = useState(false);
   const L = (en: string, a: string) => (ar ? a : en);
   const other = c?.reason === "other-account";
@@ -47,13 +67,24 @@ export function SyncConflictModal({ c, ar, accent, resolve }: { c: Conflict | nu
               <Text style={[muted, { flex: 1, fontWeight: "700" }]}>{L("Cloud", "السحابة")}</Text>
               <Text style={[muted, { flex: 1, fontWeight: "700" }]}>{L("This device", "هذا الجهاز")}</Text>
             </View>
-            {c?.categories.map((x) => (
-              <View key={x.key} style={{ flexDirection: ar ? "row-reverse" : "row", paddingVertical: 3 }}>
-                <Text style={[txt, { flex: 2 }]}>{(LABELS[x.key] || [x.key, x.key])[ar ? 1 : 0]}</Text>
-                <Text style={[txt, { flex: 1 }]}>{x.cloud}</Text>
-                <Text style={[txt, { flex: 1 }]}>{x.device}</Text>
-              </View>
-            ))}
+            {c?.categories.map((x) => {
+              const diff = x.key === "settings" && getExports ? settingsDiff(getExports(), ar) : [];
+              return (
+                <View key={x.key} style={{ paddingVertical: 3 }}>
+                  <View style={{ flexDirection: ar ? "row-reverse" : "row" }}>
+                    <Text style={[txt, { flex: 2 }]}>{(LABELS[x.key] || [x.key, x.key])[ar ? 1 : 0]}</Text>
+                    <Text style={[txt, { flex: 1 }]}>{x.cloud}</Text>
+                    <Text style={[txt, { flex: 1 }]}>{x.device}</Text>
+                  </View>
+                  {diff.length ? (
+                    <Text style={[muted, { fontSize: 12, lineHeight: 18 }]}>
+                      {L("Differs (cloud / this device): ", "المختلف (السحابة / هذا الجهاز): ")}
+                      {diff.join(" · ")}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })}
             {!confirming ? (
               <>
                 <Pressable onPress={() => resolve("cloud")} style={[btn, { backgroundColor: accent }]}>
