@@ -343,10 +343,8 @@ export default function TasksScreen() { useTheme();
     createTask({
       title: v,
       folderId: activeFolder?.id ?? folders[0]?.id ?? "my_life",
-      pageId:
-        activeFolder && currentFolderPage?.pageType === "tasks" && currentFolderPage.id !== "builtin:tasks"
-          ? currentFolderPage.id
-          : undefined,
+      // Desktop: a task created while a custom page (tasks or courses) is active belongs to that page.
+      pageId: activeFolder && isCustomPage ? currentFolderPage?.id : undefined,
       priority: "medium",
       startDate: today,
       dueDate: today,
@@ -357,15 +355,20 @@ export default function TasksScreen() { useTheme();
     setTitle("");
   };
 
+  // Calendar scoping matches desktop FolderView isolation: a custom page (any type, including
+  // courses) shows only its own tasks; the builtin Tasks page shows the folder's page-less tasks.
+  // The search box filters the calendar the same way it filters the list.
   const calTasks = (() => {
     let list = tasks;
     if (activeFolder) {
       list = list.filter((t) => t.folderId === activeFolder.id);
-      if (currentFolderPage?.pageType === "tasks") {
-        const b = currentFolderPage.id === "builtin:tasks";
-        list = list.filter((t) => (b ? !t.pageId : t.pageId === currentFolderPage.id));
+      if (currentFolderPage) {
+        if (isCustomPage) list = list.filter((t) => t.pageId === currentFolderPage.id);
+        else if (currentFolderPage.id === "builtin:tasks") list = list.filter((t) => !t.pageId);
       }
     }
+    const calNeedle = q.trim().toLowerCase();
+    if (calNeedle) list = list.filter((t) => t.title.toLowerCase().includes(calNeedle) || (t.note || "").toLowerCase().includes(calNeedle));
     return list;
   })();
 
@@ -374,10 +377,8 @@ export default function TasksScreen() { useTheme();
     createTask({
       title: v,
       folderId: activeFolder?.id ?? folders[0]?.id ?? "my_life",
-      pageId:
-        activeFolder && currentFolderPage?.pageType === "tasks" && currentFolderPage.id !== "builtin:tasks"
-          ? currentFolderPage.id
-          : undefined,
+      // Desktop: a task created while a custom page (tasks or courses) is active belongs to that page.
+      pageId: activeFolder && isCustomPage ? currentFolderPage?.id : undefined,
       priority: "medium",
       startDate: day,
       dueDate: day,
