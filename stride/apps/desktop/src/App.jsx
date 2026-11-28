@@ -289,6 +289,7 @@ export default function App() {
         unreadNotices={ctx.unreadNotices} railGhostPos={ctx.railGhostPos}
         notificationCenterOpen={notificationCenterOpen}
         setNotificationCenterOpen={setNotificationCenterOpen}
+        signedIn={!!ctx.user}
         cloudSync={cloudSync}
         isDirty={ctx.isDirty}
         manualSync={ctx.manualSync}
