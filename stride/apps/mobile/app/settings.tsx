@@ -304,8 +304,8 @@ function AutoSyncRow({ ar }: { ar: boolean }) { useTheme();
       ) : null}
       <Text style={[styles.accountMuted, { marginBottom: 8 }]}>
         {L(
-          "Automatically syncs this device's changes. Updates from your other devices load when the app starts or when you tap Sync now.",
-          "يزامن تغييرات هذا الجهاز تلقائيًا. تُحمَّل تحديثات أجهزتك الأخرى عند فتح التطبيق أو عند الضغط على «مزامنة الآن»."
+          "Automatically syncs this device's changes. Every sync also loads updates from your other devices; with no changes of its own, an idle device does not check automatically.",
+          "يزامن تغييرات هذا الجهاز تلقائيًا. كل مزامنة تُحمِّل أيضًا تحديثات أجهزتك الأخرى؛ وبدون تغييرات محلية، لا يتحقق الجهاز الخامل تلقائيًا."
         )}
       </Text>
     </View>
