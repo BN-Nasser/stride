@@ -21,10 +21,12 @@ type Props = {
   onOpen: (t: StrideTask) => void;
   onToggle: (t: StrideTask) => void;
   onAddOnDay: (title: string, day: string) => void;
+  /** Optional page header rendered inside the calendar scroll so short viewports keep usable calendar height. */
+  header?: React.ReactNode;
 };
 
 /** Month calendar of tasks by due date. Same grouping as the desktop calendar (due date, Sunday-first month grid). */
-export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay }: Props) {
+export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay, header }: Props) {
   useTheme();
   const L = (en: string, a: string) => (ar ? a : en);
   const todayKey = toDateKey();
@@ -76,6 +78,7 @@ export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay }: Props)
 
   return (
     <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
+      {header}
       <View style={[styles.head, { flexDirection: dir }]}>
         <Pressable accessibilityLabel={L("Previous month", "الشهر السابق")} onPress={() => shift(-1)} style={styles.nav}>
           <Text style={styles.navTxt}>{ar ? "›" : "‹"}</Text>
