@@ -7,6 +7,8 @@ const LABELS = {
   subProg: ["Sub-progress", "التقدم الفرعي"], habits: ["Habit calendar", "تقويم العادات"],
   habHist: ["Habit history", "سجل العادات"], settings: ["Settings", "الإعدادات"], icons: ["Icons", "الأيقونات"],
   graphSettings: ["Graph settings", "إعدادات الرسم"], recStart: ["Start date", "تاريخ البداية"],
+  customFilters: ["Custom filters", "الفلاتر المخصصة"], customTags: ["Custom tags", "الوسوم المخصصة"],
+  coreFolderPages: ["Core list pages", "صفحات القوائم الأساسية"], quotesLibrary: ["Quotes library", "مكتبة الاقتباسات"],
 };
 
 function download(name, data) {
