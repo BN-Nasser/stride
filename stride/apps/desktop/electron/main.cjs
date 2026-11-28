@@ -112,7 +112,7 @@ if (!gotTheLock) {
         const contentType = MIME_TYPES[ext] || "application/octet-stream";
         try {
           const data = fs.readFileSync(filePath);
-          res.writeHead(200, { "Content-Type": contentType });
+          res.writeHead(200, { "Content-Type": contentType, "X-Stride-App": "1" });
           res.end(data);
         } catch {
           res.writeHead(404);
@@ -120,18 +120,55 @@ if (!gotTheLock) {
         }
       });
 
+      // The origin MUST stay http://127.0.0.1:49174: the Firebase session (IndexedDB) and local
+      // sync state (localStorage) are scoped to it. Never fall back to a random port (that would
+      // silently create a fresh storage origin). If the port stays busy, stop with a clear message.
       const FIXED_PORT = 49174;
-      server.listen(FIXED_PORT, "127.0.0.1", () => {
-        localServer = server;
-        resolve(`http://127.0.0.1:${server.address().port}`);
-      }).on('error', (e) => {
-        if (e.code === 'EADDRINUSE') {
-          server.listen(0, "127.0.0.1", () => {
-            localServer = server;
-            resolve(`http://127.0.0.1:${server.address().port}`);
-          });
-        }
-      });
+      const RETRY_MS = 300;
+      const MAX_WAIT_MS = 12000;
+      const startedAt = Date.now();
+
+      const failBusy = () => {
+        const probe = http.get({ host: "127.0.0.1", port: FIXED_PORT, path: "/", timeout: 1500 }, (r) => {
+          const isStride = r.headers["x-stride-app"] === "1";
+          r.resume();
+          explain(isStride);
+        });
+        probe.on("error", () => explain(false));
+        probe.on("timeout", () => { probe.destroy(); explain(false); });
+        const explain = (isStride) => {
+          const msg = isStride
+            ? "Another Stride window is already running (possibly under a different profile). Close it and start Stride again."
+            : "Port 49174 is in use by another program. Stride needs this port to keep your sign-in and local sync data. Close the program using it and start Stride again.";
+          console.error("[Stride] " + msg);
+          dialog.showMessageBox({ type: "error", title: "Stride cannot start", message: "Stride cannot start safely", detail: msg, buttons: ["Quit"] })
+            .finally(() => app.quit());
+        };
+      };
+
+      const tryListen = () => {
+        const onError = (e) => {
+          server.removeListener("listening", onListening);
+          if (e.code === "EADDRINUSE" && Date.now() - startedAt < MAX_WAIT_MS) {
+            setTimeout(tryListen, RETRY_MS);
+          } else if (e.code === "EADDRINUSE") {
+            failBusy();
+          } else {
+            console.error("[Stride] local server error", e);
+            dialog.showErrorBox("Stride cannot start", String(e && e.message ? e.message : e));
+            app.quit();
+          }
+        };
+        const onListening = () => {
+          server.removeListener("error", onError);
+          localServer = server;
+          resolve(`http://127.0.0.1:${server.address().port}`);
+        };
+        server.once("error", onError);
+        server.once("listening", onListening);
+        server.listen(FIXED_PORT, "127.0.0.1");
+      };
+      tryListen();
     });
   }
 
