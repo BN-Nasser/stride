@@ -81,6 +81,39 @@ function webNotify(title: string, body: string) {
   } catch {}
 }
 
+// Serialized so two quick state changes (or a remount) can never schedule two notifications.
+let pomoChain: Promise<void> = Promise.resolve();
+function syncPomoNotification(endAt: number | null, mode: ModeKey | null, text: { title: string; body: string }) {
+  const N = loadNotifications();
+  if (!N) return;
+  pomoChain = pomoChain.then(async () => {
+    try {
+      let stored: { id?: string; endAt?: number } = {};
+      try {
+        stored = JSON.parse(kv.getString("notif") || "{}");
+      } catch {}
+      const want = endAt !== null && mode !== null && endAt - Date.now() > 2000;
+      if (want && stored.id && stored.endAt === endAt) return; // already scheduled for this exact end time
+      if (stored.id) {
+        await N.cancelScheduledNotificationAsync(stored.id).catch(() => {});
+        kv.delete("notif");
+      }
+      if (!want) return;
+      let perm = await N.getPermissionsAsync();
+      if (!perm.granted && perm.canAskAgain !== false) perm = await N.requestPermissionsAsync();
+      if (!perm.granted) return;
+      if (Platform.OS === "android") {
+        await N.setNotificationChannelAsync("pomodoro", { name: "Pomodoro", importance: N.AndroidImportance?.HIGH ?? 4 }).catch(() => {});
+      }
+      const id = await N.scheduleNotificationAsync({
+        content: { title: text.title, body: text.body },
+        trigger: { date: new Date(endAt as number), channelId: "pomodoro" },
+      });
+      kv.set("notif", JSON.stringify({ id, endAt }));
+    } catch {}
+  });
+}
+
 function fmt(sec: number): string {
   if (sec >= 3600) {
     const h = Math.floor(sec / 3600);
@@ -218,32 +251,14 @@ export default function PomodoroProScreen() { useTheme();
     return () => clearInterval(id);
   }, [endAt, mode]);
 
-  // Native: schedule one local notification for the end time while the timer runs; cancel on pause/reset/finish.
+  // Native: exactly one local notification belongs to the running timer. Its id and end time are stored, so a remount,
+  // reload or navigation away keeps it (no cleanup on unmount). It is cancelled or replaced only when the timer state
+  // changes: pause, reset, finish, mode change, or sound turned off.
   useEffect(() => {
-    if (endAt === null || !soundOn || endAt - Date.now() < 2000) return;
-    const N = loadNotifications();
-    if (!N) return;
-    let id: string | null = null;
-    let cancelled = false;
-    (async () => {
-      try {
-        let perm = await N.getPermissionsAsync();
-        if (!perm.granted && perm.canAskAgain !== false) perm = await N.requestPermissionsAsync();
-        if (!perm.granted || cancelled) return;
-        id = await N.scheduleNotificationAsync({
-          content: {
-            title: mode === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"),
-            body: L("Time for the next step.", "حان وقت الخطوة التالية."),
-          },
-          trigger: { date: new Date(endAt) },
-        });
-        if (cancelled && id) await N.cancelScheduledNotificationAsync(id);
-      } catch {}
-    })();
-    return () => {
-      cancelled = true;
-      if (id) void N.cancelScheduledNotificationAsync(id).catch(() => {});
-    };
+    syncPomoNotification(endAt, soundOn ? mode : null, {
+      title: mode === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"),
+      body: L("Time for the next step.", "حان وقت الخطوة التالية."),
+    });
   }, [endAt, mode, soundOn]);
 
   useEffect(() => {
