@@ -1436,7 +1436,8 @@ export default function TasksScreen() { useTheme();
         </KeyboardAvoidingView>
       </Modal>
 
-      {activeFolder && currentFolderPage ? (
+      {/* In calendar mode the calendar's own selected-day add replaces the FAB, which would otherwise cover interactive day cells. */}
+      {activeFolder && currentFolderPage && view !== "calendar" ? (
         <>
           <Pressable onPress={() => setFabOpen(true)} style={styles.fab}>
             <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.fabGrad}>
