@@ -1,9 +1,9 @@
 import React, { useRef, useEffect } from "react";
 import { View, StyleSheet, ActivityIndicator, Platform } from "react-native";
 import { WebView } from "react-native-webview";
-import { colors } from "@/constants/theme";
+import { colors, lazySheet, useTheme } from "@/constants/theme";
 
-const QUILL_HTML = `
+const quillHtml = (): string => `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -257,7 +257,7 @@ type NotesWebViewEditorProps = {
   rtlUi?: boolean;
 };
 
-function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
+function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) { useTheme();
   // Web only: same Quill page inside an iframe (react-native-webview does not support web).
   const frameRef = useRef<any>(null);
   const readyRef = useRef(false);
@@ -293,7 +293,7 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
     <View style={styles.container}>
       {React.createElement("iframe", {
         ref: frameRef,
-        srcDoc: QUILL_HTML.replace("__HOST_ORIGIN__", window.location.origin),
+        srcDoc: quillHtml().replace("__HOST_ORIGIN__", window.location.origin),
         style: { border: "none", width: "100%", height: "100%", background: "transparent" },
         title: "Note editor",
         onLoad: () => {
@@ -310,7 +310,7 @@ export default function NotesWebViewEditor(props: NotesWebViewEditorProps) {
   return <NotesNativeEditor {...props} />;
 }
 
-function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
+function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) { useTheme();
   const webviewRef = useRef<WebView>(null);
   const isReadyRef = useRef(false);
   const lastHtmlRef = useRef(initialHtml);
@@ -349,7 +349,7 @@ function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorP
     <View style={styles.container}>
       <WebView
         ref={webviewRef}
-        source={{ html: QUILL_HTML }}
+        source={{ html: quillHtml() }}
         style={styles.webview}
         onMessage={onMessage}
         onLoadEnd={onLoadEnd}
@@ -366,7 +366,7 @@ function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorP
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   container: {
     flex: 1,
     borderWidth: 1,
@@ -386,5 +386,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.bg,
   },
-});
+}));
 
