@@ -104,7 +104,7 @@ export default function ExploreHomeScreen() { useTheme();
             value={q}
             onChangeText={setQ}
             placeholder="Search tasks, notes, folders..."
-            placeholderTextColor={colors.mutedDark}
+            placeholderTextColor={colors.muted}
             style={styles.input}
             autoFocus={false}
           />

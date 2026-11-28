@@ -184,7 +184,7 @@ export default function CoursesScreen() { useTheme();
                         <View style={styles.addRow}>
                             <TextInput
                             placeholder="Add task to session..."
-                            placeholderTextColor={colors.mutedDark}
+                            placeholderTextColor={colors.muted}
                             style={styles.addInp}
                             value={newSubByKey[sessId] ?? ""}
                             onChangeText={(t) => setNewSubByKey((m) => ({ ...m, [sessId]: t }))}
@@ -253,7 +253,7 @@ export default function CoursesScreen() { useTheme();
             <TextInput
             style={styles.inp}
             placeholder="e.g. Computer Science 101"
-            placeholderTextColor={colors.mutedDark}
+            placeholderTextColor={colors.muted}
             value={newCourseName}
             onChangeText={setNewCourseName}
             />
@@ -284,7 +284,7 @@ export default function CoursesScreen() { useTheme();
             <TextInput
               style={styles.modalInp}
               placeholder="Session Title (e.g. Week 1)"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
               value={sessionModalName}
               onChangeText={setSessionModalName}
               autoFocus
@@ -304,7 +304,7 @@ export default function CoursesScreen() { useTheme();
             <TextInput
               style={styles.modalInp}
               placeholder="Course name"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
               value={editName}
               onChangeText={setEditName}
             />

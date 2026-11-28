@@ -135,7 +135,7 @@ export default function LifeFoldersScreen() { useTheme();
               value={renameText}
               onChangeText={setRenameText}
               placeholder="Name"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
             />
             <Pressable onPress={commitRename} style={styles.modalOk}>
               <Text style={styles.modalOkTxt}>Save</Text>
@@ -154,7 +154,7 @@ export default function LifeFoldersScreen() { useTheme();
               value={addName}
               onChangeText={setAddName}
               placeholder="Folder name"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
             />
             <Pressable onPress={commitAdd} style={styles.modalOk}>
               <Text style={styles.modalOkTxt}>Create</Text>
