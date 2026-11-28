@@ -1,7 +1,6 @@
-import { Platform, Share } from "react-native";
+import { Alert, Platform, Share } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import * as Print from "expo-print";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const hasArabic = (s: string) => /[\u0600-\u06FF]/.test(s);
@@ -70,6 +69,23 @@ export async function exportNoteDoc(title: string, html: string): Promise<"downl
   return "text-fallback";
 }
 
+type PrintModule = typeof import("expo-print");
+/** expo-print is a native module. A build made before it was added throws when it is loaded, so load it lazily and fail soft. */
+function loadPrint(): PrintModule | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    return require("expo-print") as PrintModule;
+  } catch {
+    return null;
+  }
+}
+function pdfUnavailable() {
+  Alert.alert(
+    "PDF not available in this build",
+    "This installed version of the app does not include the PDF module yet. Use Export note (Word) for now. PDF arrives with the next app build."
+  );
+}
+
 const pdfHtml = (title: string, html: string) => buildNoteDoc(title, html);
 
 /** Web has no native print module: render into a hidden iframe and open the browser print dialog (Save as PDF). */
@@ -92,19 +108,35 @@ function printOnWeb(doc: string) {
 export async function previewNotePdf(title: string, html: string): Promise<void> {
   const doc = pdfHtml(title, html);
   if (Platform.OS === "web") return printOnWeb(doc);
-  await Print.printAsync({ html: doc });
+  const Print = loadPrint();
+  if (!Print) return pdfUnavailable();
+  try {
+    await Print.printAsync({ html: doc });
+  } catch {
+    pdfUnavailable();
+  }
 }
 
 /** Native: renders a real PDF file, then opens the share sheet. Web: browser print dialog (choose Save as PDF). */
-export async function exportNotePdf(title: string, html: string): Promise<"printed" | "shared"> {
+export async function exportNotePdf(title: string, html: string): Promise<"printed" | "shared" | "unavailable"> {
   const doc = pdfHtml(title, html);
   if (Platform.OS === "web") {
     printOnWeb(doc);
     return "printed";
   }
-  const { uri } = await Print.printToFileAsync({ html: doc });
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: noteFileName(title).replace(/\.doc$/, ".pdf"), UTI: "com.adobe.pdf" });
+  const Print = loadPrint();
+  if (!Print) {
+    pdfUnavailable();
+    return "unavailable";
   }
-  return "shared";
+  try {
+    const { uri } = await Print.printToFileAsync({ html: doc });
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: noteFileName(title).replace(/\.doc$/, ".pdf"), UTI: "com.adobe.pdf" });
+    }
+    return "shared";
+  } catch {
+    pdfUnavailable();
+    return "unavailable";
+  }
 }
