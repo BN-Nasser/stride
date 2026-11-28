@@ -111,11 +111,13 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   const [syncPending, setSyncPending] = useState(false);
   // Setters are only called when sync applies cloud data. A device that just adopted the cloud copy holds that exact
   // content, so its payload (which can differ from the pre-apply hash only in shape) must not read as "Unsaved changes".
-  const adoptedRef = useRef(false);
+  // The marker is the hash of the store right after the setters ran (same tick), never the payload of a later render,
+  // so an edit made after the apply cannot be mistaken for cloud content.
+  const adoptedRef = useRef<string | null>(null);
   const [adoptedHash, setAdoptedHash] = useState("");
   const setters = useMemo(() => {
     const base = cloudSetters() as Record<string, (...a: any[]) => any>;
-    return Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (...a: any[]) => { adoptedRef.current = true; return f(...a); }])) as ReturnType<typeof cloudSetters>;
+    return Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (...a: any[]) => { const r = f(...a); adoptedRef.current = JSON.stringify(JSON.parse(JSON.stringify(selectSyncPayload(useStrideStore.getState())))); return r; }])) as ReturnType<typeof cloudSetters>;
   }, []);
   const cloud = useStrideCloudSync({
     db,
@@ -142,9 +144,9 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
     []
   );
   useEffect(() => {
-    if (cloud.status === "synced" && adoptedRef.current) {
-      adoptedRef.current = false;
-      setAdoptedHash(payloadHash);
+    if (cloud.status === "synced" && adoptedRef.current !== null) {
+      setAdoptedHash(adoptedRef.current);
+      adoptedRef.current = null;
     }
   }, [cloud.status, cloud.lastSync, payloadHash]);
   useEffect(() => {
