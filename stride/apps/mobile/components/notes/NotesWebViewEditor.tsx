@@ -83,6 +83,7 @@ const QUILL_HTML = `
 
   <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
   <script>
+    var HOST_ORIGIN = "__HOST_ORIGIN__";
     var quill = new Quill('#editor-container', {
       modules: {
         toolbar: {
@@ -190,7 +191,13 @@ const QUILL_HTML = `
     // Receive data from React Native
     function onHostMessage(event) {
       try {
+        // On web (iframe host) only accept messages from our direct parent with the same origin.
+        if (!window.ReactNativeWebView) {
+          if (event.source !== window.parent || event.origin !== HOST_ORIGIN) return;
+        }
+        if (typeof event.data !== "string" || event.data.length > 8000000) return;
         var msg = JSON.parse(event.data);
+        if (!msg || msg.type !== "setContent" || (msg.html != null && typeof msg.html !== "string")) return;
         if (msg.type === "setContent") {
           var currentHtml = quill.root.innerHTML;
           if (currentHtml !== msg.html) {
@@ -233,11 +240,11 @@ const QUILL_HTML = `
           html: html
         }));
       } else if (window.parent && window.parent !== window) {
-        window.parent.postMessage(JSON.stringify({ type: "textChange", html: html }), "*");
+        window.parent.postMessage(JSON.stringify({ type: "textChange", html: html }), HOST_ORIGIN);
       }
     });
     if (window.parent && window.parent !== window && !window.ReactNativeWebView) {
-      window.parent.postMessage(JSON.stringify({ type: "ready" }), "*");
+      window.parent.postMessage(JSON.stringify({ type: "ready" }), HOST_ORIGIN);
     }
   </script>
 </body>
@@ -257,7 +264,7 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
   const lastHtmlRef = useRef(initialHtml);
   const post = () => {
     const w = frameRef.current?.contentWindow;
-    if (w) w.postMessage(JSON.stringify({ type: "setContent", html: lastHtmlRef.current, rtlUi: Boolean(rtlUi) }), "*");
+    if (w) w.postMessage(JSON.stringify({ type: "setContent", html: lastHtmlRef.current, rtlUi: Boolean(rtlUi) }), window.location.origin);
   };
   useEffect(() => {
     lastHtmlRef.current = initialHtml;
@@ -265,13 +272,15 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
   }, [initialHtml, rtlUi]);
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      if (event.source !== frameRef.current?.contentWindow) return;
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== window.location.origin) return;
+      if (typeof event.data !== "string") return;
       try {
         const data = JSON.parse(event.data);
+        if (!data || typeof data.type !== "string") return;
         if (data.type === "ready") {
           readyRef.current = true;
           post();
-        } else if (data.type === "textChange" && lastHtmlRef.current !== data.html) {
+        } else if (data.type === "textChange" && typeof data.html === "string" && lastHtmlRef.current !== data.html) {
           lastHtmlRef.current = data.html;
           onChange(data.html);
         }
@@ -284,9 +293,13 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
     <View style={styles.container}>
       {React.createElement("iframe", {
         ref: frameRef,
-        srcDoc: QUILL_HTML,
+        srcDoc: QUILL_HTML.replace("__HOST_ORIGIN__", window.location.origin),
         style: { border: "none", width: "100%", height: "100%", background: "transparent" },
         title: "Note editor",
+        onLoad: () => {
+          readyRef.current = true;
+          post();
+        },
       })}
     </View>
   );
