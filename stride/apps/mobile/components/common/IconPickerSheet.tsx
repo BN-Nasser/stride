@@ -54,7 +54,7 @@ export default function IconPickerSheet({ visible, current, onSelect, onClose }:
             value={q}
             onChangeText={setQ}
             placeholder="Search icons..."
-            placeholderTextColor={colors.mutedDark}
+            placeholderTextColor={colors.muted}
             style={styles.search}
             autoCapitalize="none"
             autoCorrect={false}
