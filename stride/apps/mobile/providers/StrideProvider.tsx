@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
@@ -109,7 +109,14 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
   const payloadHash = useMemo(() => JSON.stringify(payload), [payload]);
   const [syncPending, setSyncPending] = useState(false);
-  const setters = useMemo(() => cloudSetters(), []);
+  // Setters are only called when sync applies cloud data. A device that just adopted the cloud copy holds that exact
+  // content, so its payload (which can differ from the pre-apply hash only in shape) must not read as "Unsaved changes".
+  const adoptedRef = useRef(false);
+  const [adoptedHash, setAdoptedHash] = useState("");
+  const setters = useMemo(() => {
+    const base = cloudSetters() as Record<string, (...a: any[]) => any>;
+    return Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (...a: any[]) => { adoptedRef.current = true; return f(...a); }])) as ReturnType<typeof cloudSetters>;
+  }, []);
   const cloud = useStrideCloudSync({
     db,
     user,
@@ -134,7 +141,16 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
     },
     []
   );
-  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash;
+  useEffect(() => {
+    if (cloud.status === "synced" && adoptedRef.current) {
+      adoptedRef.current = false;
+      setAdoptedHash(payloadHash);
+    }
+  }, [cloud.status, cloud.lastSync, payloadHash]);
+  useEffect(() => {
+    setAdoptedHash("");
+  }, [user?.uid]);
+  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash && adoptedHash !== payloadHash;
   useEffect(() => {
     useSyncUi.getState().set({
       signedIn: Boolean(user),
@@ -190,7 +206,7 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   return (
     <>
       {children}
-      <SyncConflictModal c={c as any} ar={lang === "ar"} accent={colors.primary} resolve={(w) => cloud.resolveConflict(w)} />
+      <SyncConflictModal c={c as any} ar={lang === "ar"} accent={colors.primary} resolve={(w) => cloud.resolveConflict(w)} getExports={() => cloud.getConflictExports() as any} />
     </>
   );
 }
