@@ -74,6 +74,8 @@ export function SettingsPanel({
   configured,
   authError,
   onSignIn,
+  onEmailAuth,
+  onResetPassword,
   onLogout,
   cloudSync,
   isDemoMode,
@@ -103,6 +105,29 @@ export function SettingsPanel({
   const [editingFolderId, setEditingFolderId] = useState(null);
   const [editingFolderName, setEditingFolderName] = useState("");
   const [showSetupHint, setShowSetupHint] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailMode, setEmailMode] = useState("signin");
+  const [emailVal, setEmailVal] = useState("");
+  const [emailPw, setEmailPw] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNote, setEmailNote] = useState({ ok: false, text: "" });
+  const submitEmail = async (e) => {
+    e?.preventDefault?.();
+    if (emailBusy || !onEmailAuth) return;
+    setEmailBusy(true);
+    setEmailNote({ ok: false, text: "" });
+    const r = await onEmailAuth(emailMode, emailVal, emailPw);
+    setEmailBusy(false);
+    if (!r.ok) setEmailNote({ ok: false, text: r.message });
+    else setEmailPw("");
+  };
+  const submitReset = async () => {
+    if (emailBusy || !onResetPassword) return;
+    setEmailBusy(true);
+    const r = await onResetPassword(emailVal);
+    setEmailBusy(false);
+    setEmailNote({ ok: r.ok, text: r.message });
+  };
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [fbLocal, setFbLocal] = useState(() => readLocalFirebaseEnv());
   const [showFirebaseKeyForm, setShowFirebaseKeyForm] = useState(false);
@@ -1064,18 +1089,17 @@ export function SettingsPanel({
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
 
-                {/* Email Sign-in Card */}
+                {/* Email Sign-in Card (email + password; runs only when the user submits) */}
                 <button
-                  onClick={() => { if (configured) onSignIn?.(); else setShowSetupHint(true); }}
+                  type="button"
+                  onClick={() => { if (configured) setEmailOpen((v) => !v); else setShowSetupHint(true); }}
                   style={{
                     display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 14,
-                    background: bg.surface, border: `1px solid ${bg.border}`,
-                    cursor: "pointer", transition: "all 0.2s", position: "relative", overflow: "hidden", textAlign: "left"
+                    background: bg.surface, border: `1px solid ${emailOpen ? accent : bg.border}`,
+                    cursor: "pointer", transition: "all 0.2s", textAlign: "start"
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.boxShadow = `0 4px 20px ${accent}22`; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.boxShadow = "none"; }}
                 >
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: `0 4px 12px ${accent}33` }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="2" y="4" width="20" height="16" rx="2"/>
                       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
@@ -1089,8 +1113,34 @@ export function SettingsPanel({
                       {settings.lang === "ar" ? "استخدم بريدك الإلكتروني وكلمة المرور" : "Use your email and password"}
                     </div>
                   </div>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
+                {emailOpen && configured && (
+                  <form onSubmit={submitEmail} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 16px", borderRadius: 14, background: bg.surface, border: `1px solid ${bg.border}` }}>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {["signin", "signup"].map((m) => (
+                        <button key={m} type="button" onClick={() => { setEmailMode(m); setEmailNote({ ok: false, text: "" }); }}
+                          style={{ flex: 1, padding: "8px 10px", borderRadius: 9, cursor: "pointer", fontWeight: 700, fontSize: 12, border: `1px solid ${emailMode === m ? accent : bg.border}`, background: emailMode === m ? `${accent}22` : "transparent", color: emailMode === m ? accent : bg.muted }}>
+                          {m === "signin" ? (settings.lang === "ar" ? "دخول" : "Sign in") : (settings.lang === "ar" ? "حساب جديد" : "Create account")}
+                        </button>
+                      ))}
+                    </div>
+                    <input type="email" autoComplete="email" required value={emailVal} onChange={(e) => setEmailVal(e.target.value)} placeholder={(settings.lang === "ar" ? "البريد الإلكتروني" : "Email")}
+                      style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.card, color: bg.text, fontSize: 13, outline: "none" }} />
+                    <input type="password" autoComplete={emailMode === "signup" ? "new-password" : "current-password"} required minLength={6} value={emailPw} onChange={(e) => setEmailPw(e.target.value)} placeholder={(settings.lang === "ar" ? "كلمة المرور" : "Password")}
+                      style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.card, color: bg.text, fontSize: 13, outline: "none" }} />
+                    <button type="submit" disabled={emailBusy}
+                      style={{ padding: "11px 14px", borderRadius: 10, border: "none", cursor: emailBusy ? "default" : "pointer", background: accent, color: "#fff", fontWeight: 800, fontSize: 13, opacity: emailBusy ? 0.7 : 1 }}>
+                      {emailBusy ? (settings.lang === "ar" ? "جارٍ المعالجة..." : "Please wait...") : emailMode === "signup" ? (settings.lang === "ar" ? "إنشاء حساب" : "Create account") : (settings.lang === "ar" ? "تسجيل الدخول" : "Sign in")}
+                    </button>
+                    {emailMode === "signin" && (
+                      <button type="button" onClick={submitReset} disabled={emailBusy}
+                        style={{ alignSelf: "flex-start", background: "transparent", border: "none", color: accent, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0, textDecoration: "underline", textUnderlineOffset: 3 }}>
+                        {settings.lang === "ar" ? "نسيت كلمة المرور؟" : "Forgot password?"}
+                      </button>
+                    )}
+                    {emailNote.text && <div role="status" style={{ fontSize: 11, color: emailNote.ok ? "#22c55e" : "#fca5a5" }}>{emailNote.text}</div>}
+                  </form>
+                )}
               </div>
 
               {/* Info Banner */}
