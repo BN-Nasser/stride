@@ -96,7 +96,7 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const payload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
   const setters = useMemo(() => cloudSettersFromStore(), []);
 
-  useStrideCloudSync({
+  const cloud = useStrideCloudSync({
     db,
     user,
     ready,
@@ -148,5 +148,48 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     return onAuthStateChanged(auth, setUser);
   }, [auth]);
 
-  return <>{children}</>;
+  const c = cloud.conflict;
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  return (
+    <>
+      {children}
+      {c && (
+        <div role="dialog" aria-modal="true" data-testid="sync-conflict" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.6)" }}>
+          <div style={{ width: 480, maxWidth: "92vw", maxHeight: "88vh", overflow: "auto", padding: 20, borderRadius: 14, background: "#fff", color: "#111", font: "14px system-ui, sans-serif" }}>
+            <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{c.reason === "other-account" ? "This device has data from another account" : "This device and the cloud have different data"}</h2>
+            {c.reason === "other-account" && (
+              <p style={{ margin: "0 0 8px" }}>
+                Data on this device was last synced with {c.deviceOwnerEmail || "a different account"}. You are signed in as {c.signedInEmail || "another account"}. Nothing was uploaded.
+              </p>
+            )}
+            <p style={{ margin: "0 0 8px" }}>Nothing has been changed. Cloud sync is paused until you choose.</p>
+            <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
+              {c.categories.map((x) => (
+                <li key={x.key}>{x.key}: cloud {x.cloud}, this device {x.device}</li>
+              ))}
+            </ul>
+            {!confirmReplace ? (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button onClick={() => cloud.resolveConflict("cloud")} style={{ padding: "8px 14px" }}>Use cloud data on this device</button>
+                <button disabled={!c.canReplaceCloud} onClick={() => setConfirmReplace(true)} style={{ padding: "8px 14px" }}>
+                  {c.reason === "other-account" ? "Copy this device's data into this account" : "Use this device (replace cloud)"}
+                </button>
+              </div>
+            ) : (
+              <div style={{ border: "1px solid #dc2626", padding: 10, borderRadius: 8 }}>
+                <p style={{ margin: "0 0 8px" }}>
+                  {c.reason === "other-account"
+                    ? `This copies the local data of ${c.deviceOwnerEmail || "the previous account"} INTO ${c.signedInEmail || "this account"} and replaces its cloud data. Only continue if both accounts are yours.`
+                    : "This replaces the cloud copy with this device's data. A copy of the cloud data is kept on this device."}
+                </p>
+                <button onClick={() => { setConfirmReplace(false); cloud.resolveConflict("device"); }} style={{ padding: "8px 14px", marginRight: 8 }}>Replace cloud</button>
+                <button onClick={() => setConfirmReplace(false)} style={{ padding: "8px 14px" }}>Cancel</button>
+              </div>
+            )}
+            {!c.canReplaceCloud && <p style={{ color: "#dc2626", margin: "8px 0 0" }}>Replacing the cloud is disabled: a local copy of the cloud data could not be saved.</p>}
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
