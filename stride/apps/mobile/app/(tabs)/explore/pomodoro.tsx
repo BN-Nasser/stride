@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch } fro
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -30,9 +30,9 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 const MODE_META: Record<ModeKey, { en: string; ar: string; color: string; icon: string }> = {
-  focus: { en: "Deep Work", ar: "تركيز عميق", color: colors.primary, icon: "brain" },
-  short: { en: "Short Break", ar: "استراحة قصيرة", color: colors.accent, icon: "coffee" },
-  long: { en: "Long Break", ar: "استراحة طويلة", color: colors.secondary, icon: "battery-charging" },
+  focus: { en: "Deep Work", ar: "تركيز عميق", get color() { return colors.primary; }, icon: "brain" },
+  short: { en: "Short Break", ar: "استراحة قصيرة", get color() { return colors.accent; }, icon: "coffee" },
+  long: { en: "Long Break", ar: "استراحة طويلة", get color() { return colors.secondary; }, icon: "battery-charging" },
 };
 const TAB_LABEL: Record<ModeKey, { en: string; ar: string }> = {
   focus: { en: "Focus", ar: "تركيز" },
@@ -50,7 +50,7 @@ function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export default function PomodoroProScreen() {
+export default function PomodoroProScreen() { useTheme();
   const params = useLocalSearchParams();
   const ar = useLang() === "ar";
   const L = (en: string, a: string) => (ar ? a : en);
@@ -237,7 +237,7 @@ export default function PomodoroProScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   bg: { ...StyleSheet.absoluteFillObject },
   header: { paddingTop: 60, paddingHorizontal: 24, alignItems: "center" },
@@ -275,5 +275,5 @@ const styles = StyleSheet.create({
   tipCard: { marginHorizontal: 24, marginBottom: 16, flexDirection: "row", gap: 16, padding: 16, alignItems: "center" },
   tipTitle: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 15 },
   tipDesc: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 18 },
-});
+}));
 

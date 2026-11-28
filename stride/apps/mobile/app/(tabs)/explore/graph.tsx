@@ -2,13 +2,13 @@ import { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Dimensions } from "react-native";
 import Svg, { Line, Circle } from "react-native-svg";
 import { useStrideStore } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 
 const { width: WIN_W } = Dimensions.get("window");
 const W = Math.min(WIN_W - 32, 400);
 const H = 480;
 
-export default function GraphScreen() {
+export default function GraphScreen() { useTheme();
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
   const courseDefs = useStrideStore((s) => s.courseDefs);
@@ -74,7 +74,7 @@ export default function GraphScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   pad: { padding: space.lg, paddingBottom: 100 },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginBottom: 12 },
@@ -90,4 +90,5 @@ const styles = StyleSheet.create({
   legendTitle: { fontFamily: fontFamily.bold, color: colors.text, marginTop: 16, marginBottom: 8 },
   legendLine: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.muted, marginBottom: 4 },
   more: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.mutedDark, marginTop: 4 },
-});
+}));
+

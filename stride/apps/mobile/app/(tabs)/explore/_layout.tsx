@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
-import { colors } from "@/constants/theme";
+import { colors, lazySheet, useTheme } from "@/constants/theme";
 
-export default function ExploreStackLayout() {
+export default function ExploreStackLayout() { useTheme();
   return (
     <Stack
       screenOptions={{
@@ -20,3 +20,4 @@ export default function ExploreStackLayout() {
     </Stack>
   );
 }
+

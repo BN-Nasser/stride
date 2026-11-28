@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, createFolderEntry, renameStrideFolder, deleteFolderCascade, type StrideFolder } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 
 function flattenFolders(list: StrideFolder[], parentId: string | null, depth: number): { f: StrideFolder; depth: number }[] {
@@ -26,7 +26,7 @@ function flattenFolders(list: StrideFolder[], parentId: string | null, depth: nu
   return out;
 }
 
-export default function LifeFoldersScreen() {
+export default function LifeFoldersScreen() { useTheme();
   const folders = useStrideStore((s) => s.folders);
   const rows = useMemo(() => flattenFolders(folders, null, 0), [folders]);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -166,7 +166,7 @@ export default function LifeFoldersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, padding: space.lg, paddingBottom: 8 },
   addRoot: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: space.lg, marginBottom: 12 },
@@ -205,4 +205,5 @@ const styles = StyleSheet.create({
   },
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
   modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff" },
-});
+}));
+

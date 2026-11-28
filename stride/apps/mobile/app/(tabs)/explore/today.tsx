@@ -2,9 +2,9 @@ import { View, Text, StyleSheet, FlatList, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useTaskStore, useHabitStore, toDateKey, getHabits, type StrideTask } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 
-export default function TodayScreen() {
+export default function TodayScreen() { useTheme();
   const { tasks, updateTask } = useTaskStore();
   const { habitDefs, habits, markHabitDone } = useHabitStore();
   const today = toDateKey();
@@ -66,7 +66,7 @@ export default function TodayScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: { padding: space.lg },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 22, color: "#fff" },
@@ -104,5 +104,5 @@ const styles = StyleSheet.create({
   },
   hName: { fontFamily: fontFamily.medium, color: colors.text, fontSize: 15 },
   hState: { fontFamily: fontFamily.semibold, color: colors.muted, fontSize: 14 },
-});
+}));
 

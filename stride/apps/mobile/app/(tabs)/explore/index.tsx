@@ -10,7 +10,7 @@ import {
   useNotesStore,
   getNotes
 } from "@stride/shared";
-import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useLang } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -33,7 +33,7 @@ const LINKS: {
   { href: "/explore/graph", title: "Graph", desc: "Tasks, habits, courses", icon: "share-2", grad: ["#14b8a6", "#0d9488"], ar: { title: "الرسم البياني", desc: "مهام وعادات ومقررات" } },
 ];
 
-export default function ExploreHomeScreen() {
+export default function ExploreHomeScreen() { useTheme();
   const router = useRouter();
   const [q, setQ] = useState("");
   
@@ -161,7 +161,7 @@ export default function ExploreHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: space.lg },
   head: { fontFamily: fontFamily.extrabold, fontSize: 32, color: colors.text, marginBottom: 16 },
@@ -236,5 +236,5 @@ const styles = StyleSheet.create({
   tipTxt: { flex: 1, fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted, lineHeight: 18 },
   empty: { alignItems: "center", marginTop: 60 },
   emptyTxt: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 14 },
-});
+}));
 

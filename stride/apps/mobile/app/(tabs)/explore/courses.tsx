@@ -16,7 +16,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone } from "@stride/shared";
 import type { CourseDefinition, CourseSession } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -27,7 +27,7 @@ function sessionTree(sess: CourseSession) {
   return normalizeSubtasks((sess.subtasks ?? sess.subs ?? []) as unknown[]);
 }
 
-export default function CoursesScreen() {
+export default function CoursesScreen() { useTheme();
   const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, deleteCourse, addSession } =
     useCourseStore();
   const [editing, setEditing] = useState<CourseDefinition | null>(null);
@@ -352,7 +352,7 @@ export default function CoursesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   topSection: { padding: space.lg, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: colors.border },
   headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text, letterSpacing: -1 },
@@ -462,5 +462,5 @@ const styles = StyleSheet.create({
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, alignItems: "center" },
   modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
   emptySess: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.mutedDark, textAlign: "center", marginVertical: 10 }
-});
+}));
 
