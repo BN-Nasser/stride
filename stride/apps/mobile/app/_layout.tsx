@@ -19,12 +19,14 @@ import "react-native-reanimated";
 import { useColorScheme } from "@/components/useColorScheme";
 import { StrideProvider } from "@/providers/StrideProvider";
 import { useT } from "@/lib/prefs";
+import { followSharedTheme } from "@/lib/theme-follow";
 
 export { ErrorBoundary } from "expo-router";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useEffect(() => followSharedTheme(), []);
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
