@@ -390,6 +390,7 @@ export default function NotesScreen() {
           <View style={styles.noteMetaRow}>
             <TextInput
               value={selected.title ?? ""}
+              selectTextOnFocus={selected.title === "Untitled"}
               onChangeText={(t) => updateNote(selected.id, { title: t, updatedAt: Date.now() })}
               style={styles.title}
               placeholder={isAr ? "العنوان" : "Title"}

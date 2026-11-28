@@ -340,7 +340,8 @@ export default function TasksScreen() {
 
   const currentFilterLabel = useMemo(() => {
     if (activeFolder) return activeFolder.name;
-    if (filter === "all" || filter === "open") return tr("tkAllOpen");
+    if (filter === "open") return tr("tkAllOpen");
+    if (filter === "all") return tr("tkAllTasks");
     if (filter === "inbox") return "Inbox";
     if (filter === "today") return "Today";
     if (filter === "next7") return "Next 7 Days";
