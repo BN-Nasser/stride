@@ -18,7 +18,7 @@ const kv = new MMKV({ id: "stride-pomodoro" });
 type ModeKey = "focus" | "short" | "long";
 type Durations = { focus: number; short: number; long: number }; // minutes
 const DEFAULT_DUR: Durations = { focus: 25, short: 5, long: 15 };
-type Rec = { at: number; mode: ModeKey; secs: number };
+type Rec = { at: number; mode: ModeKey | "stopwatch"; secs: number };
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -41,6 +41,11 @@ const TAB_LABEL: Record<ModeKey, { en: string; ar: string }> = {
 };
 
 function fmt(sec: number): string {
+  if (sec >= 3600) {
+    const h = Math.floor(sec / 3600);
+    const mm = Math.floor((sec % 3600) / 60);
+    return `${h}:${mm.toString().padStart(2, "0")}:${(sec % 60).toString().padStart(2, "0")}`;
+  }
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${m}:${s.toString().padStart(2, "0")}`;
@@ -66,6 +71,52 @@ export default function PomodoroProScreen() { useTheme();
   const [left, setLeft] = useState(hasSaved && saved.left ? saved.left : dur[initialMode] * 60);
   const [endAt, setEndAt] = useState<number | null>(hasSaved && saved.endAt ? saved.endAt : null);
   const [showSettings, setShowSettings] = useState(false);
+  // Stopwatch (counts up). Same local-only storage as the timer; survives a remount because it keeps the start time.
+  const savedSw = useMemo(() => readJson<{ base?: number; start?: number | null }>("sw", {}), []);
+  const [view, setView] = useState<"timer" | "stopwatch">(() => (kv.getString("view") === "stopwatch" ? "stopwatch" : "timer"));
+  const [swBase, setSwBase] = useState<number>(savedSw.base || 0);
+  const [swStart, setSwStart] = useState<number | null>(savedSw.start || null);
+  const [swNow, setSwNow] = useState(Date.now());
+  const swElapsed = Math.max(0, Math.floor(swBase + (swStart ? (swNow - swStart) / 1000 : 0)));
+  useEffect(() => {
+    if (swStart === null) return;
+    const id = setInterval(() => setSwNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [swStart]);
+  useEffect(() => {
+    kv.set("sw", JSON.stringify({ base: swBase, start: swStart }));
+  }, [swBase, swStart]);
+  const switchView = (v: "timer" | "stopwatch") => {
+    setView(v);
+    kv.set("view", v);
+  };
+  const swToggle = () => {
+    if (swStart) {
+      setSwBase(swElapsed);
+      setSwStart(null);
+    } else {
+      setSwNow(Date.now());
+      setSwStart(Date.now());
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
+  const swReset = () => {
+    setSwStart(null);
+    setSwBase(0);
+  };
+  const swSave = () => {
+    const secs = swElapsed;
+    if (secs < 1) return;
+    let current: Rec[] = [];
+    try {
+      current = JSON.parse(kv.getString("records") || "[]");
+    } catch {}
+    const nextRecs = [...current, { at: Date.now(), mode: "stopwatch" as const, secs }].slice(-200);
+    kv.set("records", JSON.stringify(nextRecs));
+    setRecs(nextRecs);
+    swReset();
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  };
   const [recs, setRecs] = useState<Rec[]>(() => {
     try {
       return JSON.parse(kv.getString("records") || "[]");
@@ -83,6 +134,7 @@ export default function PomodoroProScreen() { useTheme();
   const todayCount = todayRecs.length;
   const todaySecs = todayRecs.reduce((a, r) => a + r.secs, 0);
   const totalCount = recs.filter((r) => r.mode === "focus").length;
+  const swSecsToday = recs.filter((r) => r.mode === "stopwatch" && dayKey(new Date(r.at)) === today).reduce((a, r) => a + r.secs, 0);
 
   const finish = (m: ModeKey, endedAt: number) => {
     const late = Date.now() - endedAt > 3000;
@@ -163,21 +215,50 @@ export default function PomodoroProScreen() { useTheme();
           <Text style={styles.statsLine}>
             {L(`Today: ${todayCount} sessions, ${Math.round(todaySecs / 60)} min  |  Total: ${totalCount}`, `اليوم: ${todayCount} جلسات، ${Math.round(todaySecs / 60)} دقيقة  |  الإجمالي: ${totalCount}`)}
           </Text>
+          {swSecsToday > 0 ? (
+            <Text style={styles.statsLine}>{L(`Stopwatch today: ${Math.round(swSecsToday / 60)} min`, `ساعة الإيقاف اليوم: ${Math.round(swSecsToday / 60)} د`)}</Text>
+          ) : null}
           <Text style={styles.localNote}>{L("Saved on this device only (not synced)", "محفوظ على هذا الجهاز فقط (غير متزامن)")}</Text>
         </View>
 
         <View style={[styles.orbitWrap, { height: orbit + 24 }]}>
           <ProgressOrbit
             size={orbit}
-            primaryPct={pct}
-            secondaryPct={pct > 0 ? 100 : 0}
+            primaryPct={view === "stopwatch" ? Math.round(((swElapsed % 3600) / 3600) * 100) : pct}
+            secondaryPct={view === "stopwatch" ? (swElapsed > 0 ? 100 : 0) : pct > 0 ? 100 : 0}
             accentColor={meta.color}
-            label={fmt(left)}
-            subLabel={ar ? meta.ar : meta.en}
+            label={view === "stopwatch" ? fmt(swElapsed) : fmt(left)}
+            subLabel={view === "stopwatch" ? L("Stopwatch", "ساعة إيقاف") : ar ? meta.ar : meta.en}
           />
         </View>
 
         <View style={styles.controls}>
+          <View style={[styles.modeTabs, { marginBottom: 16 }]}>
+            {(["timer", "stopwatch"] as const).map((v) => (
+              <Pressable
+                key={v}
+                accessibilityLabel={v === "timer" ? L("Timer", "مؤقت") : L("Stopwatch", "ساعة إيقاف")}
+                onPress={() => switchView(v)}
+                style={[styles.modeTab, view === v && { backgroundColor: colors.primary + "22", borderColor: colors.primary }]}
+              >
+                <Text style={[styles.modeTabTxt, view === v && { color: colors.text, fontFamily: fontFamily.bold }]}>{v === "timer" ? L("Timer", "مؤقت") : L("Stopwatch", "ساعة إيقاف")}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {view === "stopwatch" ? (
+            <View style={styles.mainActions}>
+              <Pressable onPress={swReset} style={styles.iconAction} accessibilityLabel={L("Reset stopwatch", "إعادة ضبط ساعة الإيقاف")}>
+                <LucideIcon name="rotate-ccw" size={24} color={colors.muted} />
+              </Pressable>
+              <Pressable onPress={swToggle} style={[styles.playBtn, { backgroundColor: colors.primary }]} accessibilityLabel={swStart ? L("Pause stopwatch", "إيقاف مؤقت") : L("Start stopwatch", "ابدأ ساعة الإيقاف")}>
+                <LucideIcon name={swStart ? "pause" : "play"} size={32} color="#fff" />
+              </Pressable>
+              <Pressable onPress={swSave} style={styles.iconAction} accessibilityLabel={L("Save stopwatch session", "حفظ الجلسة")}>
+                <LucideIcon name="check" size={24} color={swElapsed > 0 ? colors.accent : colors.muted} />
+              </Pressable>
+            </View>
+          ) : (
+          <>
           <View style={styles.modeTabs}>
             {(Object.keys(MODE_META) as ModeKey[]).map((mk) => (
               <Pressable
@@ -222,6 +303,8 @@ export default function PomodoroProScreen() { useTheme();
                 <Switch value={autoBreak} onValueChange={(v) => { setAutoBreak(v); kv.set("autoBreak", v); }} />
               </View>
             </GlassCard>
+          )}
+          </>
           )}
         </View>
 
