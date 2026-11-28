@@ -61,7 +61,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
     <nav style={{
       height: 32,
       width: '100%',
-      background: 'linear-gradient(180deg, rgba(7,10,16,0.9), rgba(8,11,18,0.62))',
+      background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : 'linear-gradient(180deg, rgba(7,10,16,0.9), rgba(8,11,18,0.62))',
       borderBottom: `1px solid ${cs.border}3a`,
       display: 'flex',
       alignItems: 'center',
@@ -165,3 +165,4 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
     </nav>
   );
 };
+
