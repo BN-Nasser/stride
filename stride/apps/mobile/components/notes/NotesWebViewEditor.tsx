@@ -3,7 +3,7 @@ import { View, StyleSheet, ActivityIndicator, Platform } from "react-native";
 import { WebView } from "react-native-webview";
 import { colors, lazySheet, useTheme } from "@/constants/theme";
 
-const quillHtml = (): string => `
+const quillHtml = (ar = false): string => `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,6 +42,10 @@ const quillHtml = (): string => `
     .ql-align-center { text-align: center; }
     .ql-align-justify { text-align: justify; }
     .ql-direction-rtl { direction: rtl; text-align: right; }
+    ${ar ? `.ql-snow .ql-picker.ql-header .ql-picker-label::before, .ql-snow .ql-picker.ql-header .ql-picker-item::before { content: 'عادي' !important; }
+    .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="1"]::before, .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="1"]::before { content: 'عنوان 1' !important; }
+    .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before, .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: 'عنوان 2' !important; }
+    .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before, .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: 'عنوان 3' !important; }` : ""}
     /* Better list direction parity */
     .ql-editor ol, .ql-editor ul { padding-inline-start: 24px; }
     .ql-editor li { line-height: 1.75; }
@@ -154,7 +158,7 @@ const quillHtml = (): string => `
           }
         }
       },
-      placeholder: 'Write freely...',
+      placeholder: ${ar ? "'اكتب بحرية...'" : "'Write freely...'"},
       theme: 'snow'
     });
 
@@ -274,7 +278,7 @@ function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProp
   const themeVersion = useTheme();
   // The page is built once per mount so a palette switch never reloads the editor (text, caret and undo stay).
   const pageRef = useRef<string>("");
-  if (!pageRef.current) pageRef.current = quillHtml();
+  if (!pageRef.current) pageRef.current = quillHtml(Boolean(rtlUi));
   // Web only: same Quill page inside an iframe (react-native-webview does not support web).
   const frameRef = useRef<any>(null);
   const readyRef = useRef(false);
@@ -339,7 +343,7 @@ export default function NotesWebViewEditor(props: NotesWebViewEditorProps) {
 function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
   const themeVersion = useTheme();
   const pageRef = useRef<string>("");
-  if (!pageRef.current) pageRef.current = quillHtml();
+  if (!pageRef.current) pageRef.current = quillHtml(Boolean(rtlUi));
   const webviewRef = useRef<WebView>(null);
   const isReadyRef = useRef(false);
   const lastHtmlRef = useRef(initialHtml);
