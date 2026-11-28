@@ -6,6 +6,11 @@ import { useStrideStore, selectSyncPayload } from "@stride/shared";
 export const BACKUP_KEYS = ["settings","icons","iconLibrary","courseDefs","habitDefs","folders","folderPages","tasks","graphSettings","progress","subProg","habits","habHist","notes","recStart"] as const;
 const kv = new MMKV({ id: "stride-backups" });
 const PREFIX = "preimport-";
+const EXTRAS_KEY = "kept-extras";
+// Desktop-only extras from imported files cannot be shown on mobile; they are kept here verbatim and written back on export (not synced).
+function keptExtras(): Record<string, any> {
+  try { const r = kv.getString(EXTRAS_KEY); const o = r ? JSON.parse(r) : {}; return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; }
+}
 
 const isObj = (v: any) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v: any) => typeof v === "string";
@@ -40,12 +45,12 @@ const countOf = (v: any) => (Array.isArray(v) ? v.length : v && typeof v === "ob
 
 export function buildBackupText(): string {
   const data = selectSyncPayload(useStrideStore.getState());
-  return JSON.stringify({ format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data, extras: {} }, null, 2);
+  return JSON.stringify({ format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data, extras: keptExtras() }, null, 2);
 }
 
 export type ParsedBackup =
   | { ok: false; error: string }
-  | { ok: true; data: Record<string, any>; core: string[]; categories: { key: string; count: number }[]; skippedExtras: string[] };
+  | { ok: true; data: Record<string, any>; extras: Record<string, any>; core: string[]; categories: { key: string; count: number }[]; skippedExtras: string[] };
 
 // Step 1: validate only. Nothing changes.
 export function parseBackupText(text: string): ParsedBackup {
@@ -54,11 +59,12 @@ export function parseBackupText(text: string): ParsedBackup {
     const data = parsed && parsed.format === "stride-backup" && parsed.data ? parsed.data : parsed;
     if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "Not a Stride backup file" };
     const core = (BACKUP_KEYS as readonly string[]).filter((k) => Object.prototype.hasOwnProperty.call(data, k));
-    const skippedExtras = parsed && parsed.extras && typeof parsed.extras === "object" && !Array.isArray(parsed.extras) ? Object.keys(parsed.extras) : [];
+    const extras = parsed && parsed.extras && typeof parsed.extras === "object" && !Array.isArray(parsed.extras) ? parsed.extras : {};
+    const skippedExtras = Object.keys(extras);
     if (!core.length) return { ok: false, error: "Not a Stride backup file" };
     const bad = core.find((k) => !coreTypeOk(k, data[k]) || checkShape(k, data[k]));
     if (bad) return { ok: false, error: `Invalid field: ${bad}` };
-    return { ok: true, data, core, categories: core.map((k) => ({ key: k, count: countOf(data[k]) })), skippedExtras };
+    return { ok: true, data, extras, core, categories: core.map((k) => ({ key: k, count: countOf(data[k]) })), skippedExtras };
   } catch {
     return { ok: false, error: "Could not read backup text" };
   }
@@ -90,6 +96,8 @@ export function applyBackup(parsed: Extract<ParsedBackup, { ok: true }>) {
   const pick: Record<string, any> = {};
   parsed.core.forEach((k) => (pick[k] = parsed.data[k]));
   useStrideStore.getState().hydrate(pick);
+  // Keep desktop-only extras verbatim so a later mobile export does not drop them.
+  if (Object.keys(parsed.extras).length) kv.set(EXTRAS_KEY, JSON.stringify({ ...keptExtras(), ...parsed.extras }));
 }
 
 export function restoreLastPreimport(): { ok: boolean; error?: string } {
