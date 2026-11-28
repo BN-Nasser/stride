@@ -764,15 +764,13 @@ export function useAppState({
       if (!scroller) return;
       const target = scroller.querySelector(`[data-day-iso="${todayFocusDate}"]`);
       if (!target) return;
-      // offsetLeft is relative to the nearest positioned ancestor, not the scroller, so use rects.
+      // Use viewport rects and a relative delta: this is correct in both LTR and RTL,
+      // where scrollLeft is negative and offsetLeft is relative to a wrapper, not the scroller.
       const sRect = scroller.getBoundingClientRect();
       const tRect = target.getBoundingClientRect();
-      const targetCenter = (tRect.left - sRect.left) + scroller.scrollLeft + (tRect.width / 2);
-      const rawLeft = targetCenter - (scroller.clientWidth / 2);
-      const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-      const nextLeft = Math.max(0, Math.min(rawLeft, maxLeft));
+      const delta = (tRect.left + tRect.width / 2) - (sRect.left + sRect.width / 2);
       scroller.scrollTo({
-        left: nextLeft,
+        left: scroller.scrollLeft + delta,
         behavior: didCenterDayRef.current ? "smooth" : "auto",
       });
       didCenterDayRef.current = true;
@@ -781,7 +779,12 @@ export function useAppState({
     // Layout (lazy views, fonts) can settle after the first frames, which clamps the scroll to 0.
     const retryIds = [60, 250, 600, 1200, 2500].map((ms) => setTimeout(() => {
       const el = dayStripRef.current;
-      if (el && (!didCenterDayRef.current || el.scrollLeft < 1)) centerTarget();
+      const tg = el && el.querySelector(`[data-day-iso="${todayFocusDate}"]`);
+      if (!el || !tg) return;
+      const er = el.getBoundingClientRect();
+      const tr = tg.getBoundingClientRect();
+      const off = Math.abs((tr.left + tr.width / 2) - (er.left + er.width / 2));
+      if (!didCenterDayRef.current || off > 4) centerTarget();
     }, ms));
     return () => {
       cancelAnimationFrame(rafId);
