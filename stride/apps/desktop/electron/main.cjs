@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification } = require("electron");
+const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -174,12 +174,16 @@ if (!gotTheLock) {
   }
 
   function createMainWindow() {
+    // Fit the window to the usable screen area so the bottom navigation is never cut off.
+    const work = screen.getPrimaryDisplay().workAreaSize;
+    const winW = Math.min(1280, work.width);
+    const winH = Math.min(840, work.height);
     const win = new BrowserWindow({
       title: "Stride",
-      width: 1280,
-      height: 840,
-      minWidth: 980,
-      minHeight: 640,
+      width: winW,
+      height: winH,
+      minWidth: Math.min(980, winW),
+      minHeight: Math.min(640, winH),
       backgroundColor: "#080b14",
       autoHideMenuBar: true,
       frame: false,
