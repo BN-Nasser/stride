@@ -4,6 +4,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { applyBackup, buildBackupText, lastPreimportText, parseBackupText, restoreLastPreimport, savePreimportCopy, type ParsedBackup } from "@/lib/backup";
+import { LABELS } from "@/components/SyncConflictModal";
 import { colors, fontFamily, radius } from "@/constants/theme";
 
 async function shareText(text: string, name: string) {
@@ -47,6 +48,8 @@ export function BackupSection({ ar }: { ar: boolean }) {
   const [text, setText] = useState("");
   const [parsed, setParsed] = useState<ParsedBackup | null>(null);
   const [msg, setMsg] = useState("");
+  const [showPaste, setShowPaste] = useState(false);
+  const name = (k: string) => (LABELS[k] || [k, k])[ar ? 1 : 0];
 
   const stamp = () => new Date().toISOString().slice(0, 10);
   const doExport = async () => {
@@ -117,7 +120,7 @@ export function BackupSection({ ar }: { ar: boolean }) {
     <View style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Pressable style={btn} onPress={doExport}><Text style={tx}>{L("Export backup", "تصدير نسخة احتياطية")}</Text></Pressable>
-        <Pressable style={btn} onPress={() => { setOpen(true); setParsed(null); setMsg(""); }}><Text style={tx}>{L("Import backup", "استيراد نسخة احتياطية")}</Text></Pressable>
+        <Pressable style={btn} onPress={() => { setOpen(true); setParsed(null); setMsg(""); setShowPaste(false); setText(""); }}><Text style={tx}>{L("Import backup", "استيراد نسخة احتياطية")}</Text></Pressable>
         <Pressable style={btn} onPress={exportPre}><Text style={tx}>{L("Export pre-import copy", "تصدير نسخة ما قبل الاستيراد")}</Text></Pressable>
         <Pressable style={btn} onPress={restore}><Text style={tx}>{L("Restore previous data", "استعادة البيانات السابقة")}</Text></Pressable>
       </View>
@@ -128,14 +131,16 @@ export function BackupSection({ ar }: { ar: boolean }) {
           <Text style={[tx, { fontSize: 18 }]}>{L("Import backup", "استيراد نسخة احتياطية")}</Text>
           <Text style={tx}>{L("Choose a backup file exported from Stride (desktop or mobile), or paste its text. Nothing changes until you confirm. A copy of this device is kept inside the app and the share sheet opens; the share sheet does not prove a file was saved.", "اختر ملف نسخة احتياطية مصدّرًا من Stride أو الصق نصه. لن يتغير شيء حتى تؤكد. تُحفظ نسخة من هذا الجهاز وتُعرض للمشاركة أولًا.")}</Text>
           <Pressable style={[btn, { backgroundColor: colors.primary }]} onPress={chooseFile}><Text style={tx}>{L("Choose backup file", "اختيار ملف النسخة الاحتياطية")}</Text></Pressable>
-          <Text style={tx}>{L("Or paste the text:", "أو الصق النص:")}</Text>
-          <TextInput value={text} onChangeText={(v) => { setText(v); setParsed(null); }} multiline placeholder="{ ... }" placeholderTextColor="#64748b" style={{ minHeight: 160, color: "#e2e8f0", borderWidth: 1, borderColor: "rgba(148,163,184,0.4)", borderRadius: 10, padding: 10, textAlignVertical: "top" }} />
+          {!showPaste ? (
+            <Pressable onPress={() => setShowPaste(true)}><Text style={[tx, { opacity: 0.7, textDecorationLine: "underline" }]}>{L("Paste text instead", "الصق النص بدلًا من ذلك")}</Text></Pressable>
+          ) : null}
+          {showPaste ? <TextInput value={text} onChangeText={(v) => { setText(v); setParsed(null); }} multiline placeholder="{ ... }" placeholderTextColor="#64748b" style={{ minHeight: 160, color: "#e2e8f0", borderWidth: 1, borderColor: "rgba(148,163,184,0.4)", borderRadius: 10, padding: 10, textAlignVertical: "top" }} /> : null}
           {!parsed || !parsed.ok ? (
-            <Pressable style={btn} onPress={check}><Text style={tx}>{L("Check file", "فحص الملف")}</Text></Pressable>
+            showPaste ? <Pressable style={btn} onPress={check}><Text style={tx}>{L("Check text", "فحص النص")}</Text></Pressable> : null
           ) : (
             <View style={{ gap: 8 }}>
-              <Text style={tx}>{L("These categories will be replaced:", "ستُستبدل هذه الفئات:")} {parsed.categories.map((c) => `${c.key} (${c.count})`).join(", ")}</Text>
-              {parsed.skippedExtras.length ? <Text style={tx}>{L("Not shown on mobile (kept unchanged inside the app and written back when you export from here; not synced from mobile): ", "غير معروضة على الموبايل (تُحفظ كما هي داخل التطبيق وتُكتب عند التصدير من هنا، ولا تُزامن من الموبايل): ")}{parsed.skippedExtras.join(", ")}</Text> : null}
+              <Text style={tx}>{L("These categories will be replaced:", "ستُستبدل هذه الفئات:")} {parsed.categories.map((c) => `${name(c.key)} (${c.count})`).join(ar ? "، " : ", ")}</Text>
+              {parsed.skippedExtras.length ? <Text style={tx}>{L("Not shown on mobile (kept unchanged inside the app and written back when you export from here; not synced from mobile): ", "غير معروضة على الموبايل (تُحفظ كما هي داخل التطبيق وتُكتب عند التصدير من هنا، ولا تُزامن من الموبايل): ")}{parsed.skippedExtras.map(name).join(", ")}</Text> : null}
               <Pressable style={[btn, { backgroundColor: colors.primary }]} onPress={confirmImport}><Text style={tx}>{L("Save a copy, then replace", "احفظ نسخة ثم استبدل")}</Text></Pressable>
             </View>
           )}

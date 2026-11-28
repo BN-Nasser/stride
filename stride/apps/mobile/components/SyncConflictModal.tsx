@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { colors, fontFamily, radius } from "@/constants/theme";
 
-const LABELS: Record<string, [string, string]> = {
+export const LABELS: Record<string, [string, string]> = {
   tasks: ["Tasks", "المهام"], courseDefs: ["Courses", "المقررات"], habitDefs: ["Habits", "العادات"],
   folders: ["Lists", "القوائم"], folderPages: ["Pages", "الصفحات"], notes: ["Notes", "الملاحظات"],
   iconLibrary: ["Icon library", "مكتبة الأيقونات"], progress: ["Course progress", "تقدم المقررات"],
