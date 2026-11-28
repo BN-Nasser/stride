@@ -174,11 +174,22 @@ function readBaseline(uid: string): { local: string; remote: string } | null {
   }
 }
 
-function writeBaseline(uid: string, local: string, remote: string): void {
+const OWNER_EMAIL_KEY = "stride_sync_owner_email";
+
+function readOwnerEmail(): string {
+  try {
+    return (typeof localStorage !== "undefined" && localStorage.getItem(OWNER_EMAIL_KEY)) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeBaseline(uid: string, local: string, remote: string, email: string = ""): void {
   try {
     if (typeof localStorage === "undefined") return;
     localStorage.setItem(BASELINE_KEY_PREFIX + uid, JSON.stringify({ local, remote }));
     localStorage.setItem(OWNER_KEY, uid);
+    localStorage.setItem(OWNER_EMAIL_KEY, email);
   } catch {
     /* best effort */
   }
@@ -311,11 +322,11 @@ export function useStrideCloudSync({
   payloadHash: externalPayloadHash,
   setters,
   deviceUntouched = false,
-}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
+}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean } | null>(null);
+  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null>(null);
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
   const conflictRef = useRef<{ rec: Record<string, any>; hash: string } | null>(null);
@@ -513,7 +524,7 @@ export function useStrideCloudSync({
           setConflict(null);
           if (decision === "cloud") {
             applyRemoteDataCb(c.rec);
-            { const bl = { uid, local: c.hash, remote: c.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+            { const bl = { uid, local: c.hash, remote: c.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
             { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
@@ -521,7 +532,7 @@ export function useStrideCloudSync({
           // decision === "device": user chose to overwrite the cloud with this device (cloud copy was saved locally first).
           await pushLocal(localPayload);
           const after = await fetchRemote();
-          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
           { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
           return;
@@ -554,20 +565,20 @@ export function useStrideCloudSync({
           conflictRef.current = { rec: remote.rec, hash: remote.hash };
           localExportRef.current = localPayload;
           const cloudCopyOk = saveLocalBackup(uid, remote.rec, "cloudcopy");
-          setConflict({ reason, categories: diffCategories(remote.rec, localPayload as any), canReplaceCloud: cloudCopyOk });
+          setConflict({ reason, categories: diffCategories(remote.rec, localPayload as any), canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "" });
           setStatus("conflict");
           return;
         }
         if (action === "apply") {
           applyRemoteDataCb(remote.rec);
-          { const bl = { uid, local: remote.hash, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+          { const bl = { uid, local: remote.hash, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
         } else if (action === "noop") {
-          { const bl = { uid, local: localStable, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+          { const bl = { uid, local: localStable, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
         } else {
           setStatus("saving");
           await pushLocal(localPayload);
           const after = await fetchRemote();
-          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
         }
         if (!isMounted) return;
         { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
