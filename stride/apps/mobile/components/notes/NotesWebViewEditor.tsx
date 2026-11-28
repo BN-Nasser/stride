@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from "react";
-import { View, StyleSheet, ActivityIndicator } from "react-native";
+import { View, StyleSheet, ActivityIndicator, Platform } from "react-native";
 import { WebView } from "react-native-webview";
 import { colors } from "@/constants/theme";
 
@@ -188,7 +188,7 @@ const QUILL_HTML = `
     }
 
     // Receive data from React Native
-    document.addEventListener("message", function(event) {
+    function onHostMessage(event) {
       try {
         var msg = JSON.parse(event.data);
         if (msg.type === "setContent") {
@@ -201,7 +201,10 @@ const QUILL_HTML = `
           window.__RTL_UI__ = !!msg.rtlUi;
         }
       } catch (e) {}
-    });
+    }
+    document.addEventListener("message", onHostMessage);
+    // Web (iframe host) delivers messages on window
+    window.addEventListener("message", onHostMessage);
 
     quill.root.addEventListener('paste', function(e) {
       try {
@@ -229,8 +232,13 @@ const QUILL_HTML = `
           type: "textChange",
           html: html
         }));
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage(JSON.stringify({ type: "textChange", html: html }), "*");
       }
     });
+    if (window.parent && window.parent !== window && !window.ReactNativeWebView) {
+      window.parent.postMessage(JSON.stringify({ type: "ready" }), "*");
+    }
   </script>
 </body>
 </html>
@@ -242,7 +250,54 @@ type NotesWebViewEditorProps = {
   rtlUi?: boolean;
 };
 
-export default function NotesWebViewEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
+function NotesWebEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
+  // Web only: same Quill page inside an iframe (react-native-webview does not support web).
+  const frameRef = useRef<any>(null);
+  const readyRef = useRef(false);
+  const lastHtmlRef = useRef(initialHtml);
+  const post = () => {
+    const w = frameRef.current?.contentWindow;
+    if (w) w.postMessage(JSON.stringify({ type: "setContent", html: lastHtmlRef.current, rtlUi: Boolean(rtlUi) }), "*");
+  };
+  useEffect(() => {
+    lastHtmlRef.current = initialHtml;
+    if (readyRef.current) post();
+  }, [initialHtml, rtlUi]);
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow) return;
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "ready") {
+          readyRef.current = true;
+          post();
+        } else if (data.type === "textChange" && lastHtmlRef.current !== data.html) {
+          lastHtmlRef.current = data.html;
+          onChange(data.html);
+        }
+      } catch (e) {}
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, [onChange, rtlUi]);
+  return (
+    <View style={styles.container}>
+      {React.createElement("iframe", {
+        ref: frameRef,
+        srcDoc: QUILL_HTML,
+        style: { border: "none", width: "100%", height: "100%", background: "transparent" },
+        title: "Note editor",
+      })}
+    </View>
+  );
+}
+
+export default function NotesWebViewEditor(props: NotesWebViewEditorProps) {
+  if (Platform.OS === "web") return <NotesWebEditor {...props} />;
+  return <NotesNativeEditor {...props} />;
+}
+
+function NotesNativeEditor({ initialHtml, onChange, rtlUi }: NotesWebViewEditorProps) {
   const webviewRef = useRef<WebView>(null);
   const isReadyRef = useRef(false);
   const lastHtmlRef = useRef(initialHtml);
@@ -319,3 +374,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
 });
+
