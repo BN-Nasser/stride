@@ -1,7 +1,9 @@
 import { Stack } from "expo-router";
 import { colors, lazySheet, useTheme } from "@/constants/theme";
+import { useT } from "@/lib/prefs";
 
 export default function ExploreStackLayout() { useTheme();
+  const tr = useT();
   return (
     <Stack
       screenOptions={{
@@ -11,12 +13,12 @@ export default function ExploreStackLayout() { useTheme();
         contentStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Explore" }} />
-      <Stack.Screen name="today" options={{ title: "Today" }} />
-      <Stack.Screen name="graph" options={{ title: "Graph" }} />
-      <Stack.Screen name="courses" options={{ title: "Courses" }} />
-      <Stack.Screen name="pomodoro" options={{ title: "Pomodoro" }} />
-      <Stack.Screen name="folders" options={{ title: "Life folders" }} />
+      <Stack.Screen name="index" options={{ title: tr("exNavExplore") }} />
+      <Stack.Screen name="today" options={{ title: tr("exNavToday") }} />
+      <Stack.Screen name="graph" options={{ title: tr("exNavGraph") }} />
+      <Stack.Screen name="courses" options={{ title: tr("exNavCourses") }} />
+      <Stack.Screen name="pomodoro" options={{ title: tr("exNavPomodoro") }} />
+      <Stack.Screen name="folders" options={{ title: tr("exNavFolders") }} />
     </Stack>
   );
 }

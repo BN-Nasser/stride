@@ -12,7 +12,7 @@ import {
 } from "@stride/shared";
 import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
-import { useLang } from "@/lib/prefs";
+import { useLang, useT } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 const LINKS: {
@@ -39,6 +39,7 @@ export default function ExploreHomeScreen() { useTheme();
   
   const { tasks } = useTaskStore();
   const isAr = useLang() === "ar";
+  const tr = useT();
   const { notes: notesBlob } = useNotesStore();
   const { habitDefs: habits } = useHabitStore();
   const { folders } = useStrideStore();
@@ -97,13 +98,13 @@ export default function ExploreHomeScreen() { useTheme();
   return (
     <View style={styles.screen}>
       <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
-        <Text style={styles.head}>Command Hub</Text>
+        <Text style={styles.head}>{tr("exCommandHub")}</Text>
         <View style={styles.searchBox}>
           <LucideIcon name="search" size={20} color={colors.muted} style={{ marginLeft: 12 }} />
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Search tasks, notes, folders..."
+            placeholder={tr("exSearchPh")}
             placeholderTextColor={colors.muted}
             style={styles.input}
             autoFocus={false}
@@ -124,13 +125,13 @@ export default function ExploreHomeScreen() { useTheme();
           contentContainerStyle={styles.listPad}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Text style={styles.emptyTxt}>No results found for "{q}"</Text>
+              <Text style={styles.emptyTxt}>{tr("exNoResults")} "{q}"</Text>
             </View>
           }
         />
       ) : (
         <ScrollView contentContainerStyle={styles.pad}>
-          <Text style={styles.sectionTitle}>QUICK NAVIGATION</Text>
+          <Text style={styles.sectionTitle}>{tr("exQuickNav")}</Text>
           <View style={styles.grid}>
             {LINKS.map((item) => (
               <Pressable
@@ -150,10 +151,10 @@ export default function ExploreHomeScreen() { useTheme();
             ))}
           </View>
           
-          <Text style={styles.sectionTitle}>TIPS</Text>
+          <Text style={styles.sectionTitle}>{tr("exTips")}</Text>
           <GlassCard style={styles.tipCard}>
              <LucideIcon name="sparkles" size={20} color={colors.warning} />
-             <Text style={styles.tipTxt}>Long-press any task to archive it or move it to a different folder.</Text>
+             <Text style={styles.tipTxt}>{tr("exTip1")}</Text>
           </GlassCard>
         </ScrollView>
       )}
