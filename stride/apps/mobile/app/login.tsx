@@ -31,7 +31,7 @@ export default function LoginScreen() {
   }, [response]);
 
   return (
-    <LinearGradient colors={["#0c0a1a", "#1e1b4b", "#08080f"]} style={styles.grad} start={{ x: 0.2, y: 0 }} end={{ x: 1, y: 1 }}>
+    <LinearGradient colors={["#0c0a1a", "#1e1b4b", colors.bg]} style={styles.grad} start={{ x: 0.2, y: 0 }} end={{ x: 1, y: 1 }}>
       <View style={styles.glow} />
       <Text style={styles.logo}>STRIDE</Text>
       <Text style={styles.sub}>One account. Tasks, habits, and notes in sync.</Text>
@@ -99,3 +99,4 @@ const styles = StyleSheet.create({
   btnText: { fontFamily: fontFamily.bold, color: "#111827", fontSize: 16 },
   hint: { marginTop: 20, fontFamily: fontFamily.medium, color: "#fbbf24", fontSize: 12, textAlign: "center" },
 });
+

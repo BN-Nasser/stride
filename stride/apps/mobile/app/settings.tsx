@@ -19,6 +19,7 @@ import { MMKV } from "react-native-mmkv";
 import { router } from "expo-router";
 import { auth } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
+import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
 import { colors, fontFamily, radius } from "@/constants/theme";
 
@@ -185,6 +186,8 @@ export default function SettingsScreen() {
         <Text style={styles.hint}>{t("accentHint")}</Text>
       </View>
 
+      <ThemeSection ar={lang === "ar"} />
+
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t("graph")}</Text>
         <View style={styles.switchRow}>
@@ -192,8 +195,8 @@ export default function SettingsScreen() {
           <Switch
             value={graphSettings.showHabits !== false}
             onValueChange={(v) => patchGraph({ showHabits: v })}
-            trackColor={{ false: "#334155", true: accent }}
-            thumbColor="#e2e8f0"
+            trackColor={{ false: colors.border, true: accent }}
+            thumbColor={colors.text}
             {...({ activeThumbColor: "#ffffff" } as any)}
           />
         </View>
@@ -202,8 +205,8 @@ export default function SettingsScreen() {
           <Switch
             value={graphSettings.showCourses !== false}
             onValueChange={(v) => patchGraph({ showCourses: v })}
-            trackColor={{ false: "#334155", true: accent }}
-            thumbColor="#e2e8f0"
+            trackColor={{ false: colors.border, true: accent }}
+            thumbColor={colors.text}
             {...({ activeThumbColor: "#ffffff" } as any)}
           />
         </View>
@@ -245,9 +248,9 @@ function SyncRow({ ar }: { ar: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#08080f" },
+  wrap: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 20, paddingBottom: 40 },
-  h1: { fontFamily: fontFamily.extrabold, fontSize: 24, color: "#fff" },
+  h1: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text },
   profileRow: { flexDirection: "row", alignItems: "center", marginTop: 20, marginBottom: 8, gap: 16 },
   avatar: {
     width: 64,
@@ -258,13 +261,13 @@ const styles = StyleSheet.create({
   },
   avatarTxt: { fontFamily: fontFamily.extrabold, fontSize: 22, color: "#fff" },
   profileText: { flex: 1 },
-  name: { fontSize: 16, fontFamily: fontFamily.bold, color: "#e2e8f0" },
+  name: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
   title: { fontSize: 13, fontFamily: fontFamily.regular, color: "#94a3b8", marginTop: 4, marginBottom: 4 },
   account: { fontSize: 13, fontFamily: fontFamily.semibold, color: "#a5b4fc", marginBottom: 8 },
-  accountMuted: { fontSize: 12, fontFamily: fontFamily.regular, color: "#64748b", marginBottom: 8 },
+  accountMuted: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.muted, marginBottom: 8 },
   links: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 20 },
   linkBtn: {
-    backgroundColor: "#141420",
+    backgroundColor: colors.card,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: radius.md,
@@ -273,7 +276,7 @@ const styles = StyleSheet.create({
   },
   linkText: { color: "#a5b4fc", fontFamily: fontFamily.semibold, fontSize: 13 },
   btn: {
-    backgroundColor: "#141420",
+    backgroundColor: colors.card,
     padding: 14,
     borderRadius: radius.md,
     marginBottom: 10,
@@ -283,21 +286,21 @@ const styles = StyleSheet.create({
   danger: { borderColor: "rgba(248,113,113,0.5)" },
   btnText: { color: "#a5b4fc", textAlign: "center", fontFamily: fontFamily.semibold },
   card: {
-    backgroundColor: "#141420",
+    backgroundColor: colors.card,
     borderRadius: radius.md,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: "rgba(99,102,241,0.2)",
   },
-  cardTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: "#fff", marginBottom: 12 },
+  cardTitle: { fontFamily: fontFamily.bold, fontSize: 16, color: colors.text, marginBottom: 12 },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(99,102,241,0.3)", backgroundColor: "#0f0f1a" },
-  chipTxt: { color: "#cbd5e1", fontFamily: fontFamily.semibold, fontSize: 14 },
+  chip: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(99,102,241,0.3)", backgroundColor: colors.surface },
+  chipTxt: { color: colors.muted, fontFamily: fontFamily.semibold, fontSize: 14 },
   swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: "rgba(255,255,255,0.2)" },
-  swatchOn: { borderColor: "#fff" },
-  hint: { marginTop: 10, color: "#64748b", fontSize: 12, fontFamily: fontFamily.regular },
-  switchLbl: { fontFamily: fontFamily.regular, color: "#e2e8f0", fontSize: 14 },
+  swatchOn: { borderColor: colors.text },
+  hint: { marginTop: 10, color: colors.muted, fontSize: 12, fontFamily: fontFamily.regular },
+  switchLbl: { fontFamily: fontFamily.regular, color: colors.text, fontSize: 14 },
 });
 

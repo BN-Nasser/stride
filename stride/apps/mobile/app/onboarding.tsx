@@ -1,3 +1,4 @@
+import { colors } from "@/constants/theme";
 import { useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet, FlatList, Dimensions } from "react-native";
 import { router } from "expo-router";
@@ -64,12 +65,13 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#08080f", paddingTop: 48 },
+  wrap: { flex: 1, backgroundColor: colors.bg, paddingTop: 48 },
   slide: { flex: 1, justifyContent: "center", paddingHorizontal: 24 },
   title: { fontSize: 26, fontWeight: "800", color: "#fff" },
   body: { marginTop: 12, fontSize: 16, color: "#94a3b8" },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 24 },
-  skip: { color: "#64748b", fontSize: 16 },
+  skip: { color: colors.muted, fontSize: 16 },
   next: { backgroundColor: "#6366f1", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 },
   nextText: { color: "#fff", fontWeight: "700" },
 });
+

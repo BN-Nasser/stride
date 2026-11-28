@@ -1,3 +1,4 @@
+import { colors, activeTheme } from "@/constants/theme";
 import "react-native-gesture-handler";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import {
@@ -62,12 +63,12 @@ function RootLayoutNav() {
   const t = useT();
 
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={activeTheme ? (activeTheme.isLight ? DefaultTheme : DarkTheme) : colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       <Stack
         screenOptions={{
-          contentStyle: { backgroundColor: "#08080f" },
-          headerStyle: { backgroundColor: "#0f0f1a" },
-          headerTintColor: "#f8fafc",
+          contentStyle: { backgroundColor: colors.bg },
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.text,
           headerTitleStyle: { fontFamily: "Inter_600SemiBold" },
         }}
       >
