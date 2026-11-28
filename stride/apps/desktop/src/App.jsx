@@ -275,6 +275,13 @@ export default function App() {
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
+      {(ctx.storageHealth?.blocked || ctx.storageHealth?.backupDegraded) && (
+        <div role="alert" data-testid="storage-health-banner" style={{ padding: "8px 14px", background: ctx.storageHealth.blocked ? "#7f1d1d" : "#78350f", color: "#fff", fontSize: 13, fontWeight: 600 }}>
+          {ctx.storageHealth.blocked
+            ? (isRTL ? "تعذّرت قراءة بيانات ستورايد المحفوظة. تم إيقاف الحفظ والمزامنة حتى تختار الاسترداد." : "Stride cannot read its saved data. Saving and sync are stopped until you choose recovery.")
+            : (isRTL ? "تحذير: تعذّر تحديث النسخة الاحتياطية المحلية. بياناتك تُحفظ لكن الحماية ناقصة." : "Warning: the local backup copy could not be updated. Your data is still saved, but protection is reduced.")}
+        </div>
+      )}
       {cloudSync.conflict && <SyncConflictDialog cs={cs} accent={accent} isRTL={isRTL} cloudSync={cloudSync} />}
       <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user} />
       
