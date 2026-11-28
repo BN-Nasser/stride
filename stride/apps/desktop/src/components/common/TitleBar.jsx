@@ -33,7 +33,9 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
   };
 
   const localOnly = !signedIn;
-  const syncColor = localOnly ? "#94a3b8" : isDirty
+  const syncColor = localOnly ? "#94a3b8" : cloudSync?.status === "conflict" || cloudSync?.status === "error"
+    ? "#f87171"
+    : isDirty
     ? "#fbbf24"
     : cloudSync?.status === "error"
     ? "#fca5a5"
@@ -41,7 +43,11 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
       ? "#34d399"
       : "#94a3b8";
 
-  const syncText = localOnly ? "Local only" : isDirty
+  const syncText = localOnly ? "Local only" : cloudSync?.status === "conflict"
+    ? "Sync paused: choose"
+    : cloudSync?.status === "error"
+    ? "Not synced (error)"
+    : isDirty
     ? "Unsaved"
     : cloudSync?.status === "saving"
     ? "Syncing"
@@ -117,7 +123,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
               <path d="M3 16a9 9 0 0 0 15 3l3-3" />
             </svg>
           </button>
-          <span style={{ fontWeight: 700, letterSpacing: 0.2 }} title={localOnly ? "Data is saved on this device only. Sign in under Settings > Account to sync." : undefined}>{localOnly ? (isRTL ? "محلي فقط" : "Local only") : `cloud ${syncText}`}</span>
+          <span style={{ fontWeight: 700, letterSpacing: 0.2 }} title={localOnly ? "Data is saved on this device only. Sign in under Settings > Account to sync." : cloudSync?.status === "error" ? (cloudSync?.error || "Sync failed. Your data is safe on this device.") : cloudSync?.status === "conflict" ? "Cloud and this device differ. Nothing is syncing until you choose." : undefined}>{localOnly ? (isRTL ? "محلي فقط" : "Local only") : `cloud ${syncText}`}</span>
         </span>
         
         {!isDemoMode && (
