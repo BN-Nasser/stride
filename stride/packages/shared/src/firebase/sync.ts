@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
-import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs, runTransaction } from "firebase/firestore";
+import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs, runTransaction, query } from "firebase/firestore";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 
@@ -392,7 +392,7 @@ export function useStrideCloudSync({
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null>(null);
+  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; nonce: number } | null>(null);
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
   // A captured cloud document for replace validation: id is "" (root), "data/<shard>", or "extras/v1";
@@ -681,15 +681,31 @@ export function useStrideCloudSync({
             backupVerified = false;
           }
           const writes = buildLocalWrites(localPayload);
+          // A transaction cannot be chunked; refuse rather than replace non-atomically.
+          const MAX_REPLACE_TX_WRITES = 450;
           const totalWrites = writes.length + 1 + (extrasOn && localEHas ? 1 : 0);
           let replaceError = "";
           if (!backupVerified) {
             replaceError = "moved";
-          } else if (totalWrites > 450) {
+          } else if (totalWrites > MAX_REPLACE_TX_WRITES) {
             // A transaction cannot be chunked; never replace non-atomically.
             replaceError = "too-large";
           } else {
             try {
+              // Enumeration guard: the full mutable doc set in this codebase is the fixed shard ids,
+              // notes meta/parts, the root doc and extras/v1 (verified against every writer here and
+              // the frozen desktop build of this same file). Re-list data/ first: any id created or
+              // deleted since the snapshot means the cloud moved. A notes part created after this
+              // listing still aborts, because its writer must bump notes_meta.parts in the same commit
+              // and the meta token is validated transactionally below.
+              const dataColTx = collection(docRef, "data");
+              const listing = await getDocs(query(dataColTx));
+              const capturedIds = new Set(c.docs.filter((d) => d.id.startsWith("data/") && d.exists).map((d) => d.id));
+              let listingMoved = listing.size !== capturedIds.size;
+              listing.forEach((sd) => {
+                if (!capturedIds.has("data/" + sd.id)) listingMoved = true;
+              });
+              if (listingMoved) throw new Error("stride-cloud-moved");
               await runTransaction(db, async (tx) => {
                 for (const d of c.docs) {
                   const ref = d.id === "" ? docRef : doc(docRef, d.id);
@@ -697,7 +713,6 @@ export function useStrideCloudSync({
                   const tok = snapD.exists() ? stringifySafe(snapD.data()) : "";
                   if (tok !== d.token) throw new Error("stride-cloud-moved");
                 }
-                const dataColTx = collection(docRef, "data");
                 for (const w of writes) tx.set(doc(dataColTx, w.id), { ...w.content, updatedAt: serverTimestamp() }, { merge: true });
                 tx.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
                 if (extrasOn && localEHas) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
@@ -719,7 +734,7 @@ export function useStrideCloudSync({
               if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
               conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
               const freshBackupOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
-              setConflict({ reason: replaceError === "moved" ? "different-data" : "different-data", categories: diffCategories(remoteD.rec, localPayload as any), canReplaceCloud: replaceError === "too-large" ? false : freshBackupOk, deviceOwnerEmail: "", signedInEmail: user?.email || "" });
+              setConflict({ reason: replaceError === "moved" ? "different-data" : "different-data", categories: diffCategories(remoteD.rec, localPayload as any), canReplaceCloud: replaceError === "too-large" ? false : freshBackupOk, deviceOwnerEmail: "", signedInEmail: user?.email || "", nonce: Date.now() });
               setStatus("conflict");
               if (replaceError === "failed") setError("Replace did not complete; the cloud was not changed.");
             } catch (err2: any) {
@@ -781,7 +796,7 @@ export function useStrideCloudSync({
             let same = false; try { same = stableStringify(cv ?? null) === stableStringify(dv ?? null); } catch { same = false; }
             if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
           }
-          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "" });
+          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "", nonce: Date.now() });
           setStatus("conflict");
           return;
         }
