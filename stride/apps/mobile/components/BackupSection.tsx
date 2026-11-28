@@ -55,13 +55,13 @@ export function BackupSection({ ar }: { ar: boolean }) {
     try {
       await shareText(saved.text, `stride-before-import-${stamp()}.json`);
     } catch {
-      return setMsg(L("Could not hand the pre-import copy to the share sheet. Nothing was changed.", "تعذر تسليم النسخة السابقة لنافذة المشاركة. لم يتغير شيء."));
+      return setMsg(L("Could not open the share sheet. Nothing was changed.", "تعذر تسليم النسخة السابقة لنافذة المشاركة. لم يتغير شيء."));
     }
     applyBackup(parsed);
     setOpen(false);
     setText("");
     setParsed(null);
-    setMsg(L("Imported. The previous data is saved on this device (and was shared). Sync is not automatic: use Sync now when you are ready.", "تم الاستيراد. البيانات السابقة محفوظة على هذا الجهاز (وتمت مشاركتها). المزامنة ليست تلقائية: استخدم مزامنة الآن عندما تكون جاهزًا."));
+    setMsg(L("Imported. The previous data is kept inside the app (last 3 copies). Use Export pre-import copy to save it as a file. Sync is not automatic: use Sync now when you are ready.", "تم الاستيراد. البيانات السابقة محفوظة داخل التطبيق (آخر 3 نسخ). استخدم تصدير نسخة ما قبل الاستيراد لحفظها كملف. المزامنة ليست تلقائية: استخدم مزامنة الآن عندما تكون جاهزًا."));
   };
   const restore = () =>
     Alert.alert(L("Restore previous data?", "استعادة البيانات السابقة؟"), L("Replaces the current data with the copy saved before the last import.", "يستبدل البيانات الحالية بالنسخة المحفوظة قبل آخر استيراد."), [
@@ -83,7 +83,7 @@ export function BackupSection({ ar }: { ar: boolean }) {
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <ScrollView style={{ flex: 1, backgroundColor: "#0b1220" }} contentContainerStyle={{ padding: 20, gap: 12 }}>
           <Text style={[tx, { fontSize: 18 }]}>{L("Import backup", "استيراد نسخة احتياطية")}</Text>
-          <Text style={tx}>{L("Paste the backup text exported from Stride (desktop or mobile). Nothing changes until you confirm. A copy of this device is kept and offered for sharing first.", "الصق نص النسخة الاحتياطية المصدّرة من Stride. لن يتغير شيء حتى تؤكد. تُحفظ نسخة من هذا الجهاز وتُعرض للمشاركة أولًا.")}</Text>
+          <Text style={tx}>{L("Paste the backup text exported from Stride (desktop or mobile). Nothing changes until you confirm. A copy of this device is kept inside the app and the share sheet opens; the share sheet does not prove a file was saved.", "الصق نص النسخة الاحتياطية المصدّرة من Stride. لن يتغير شيء حتى تؤكد. تُحفظ نسخة من هذا الجهاز وتُعرض للمشاركة أولًا.")}</Text>
           <TextInput value={text} onChangeText={(v) => { setText(v); setParsed(null); }} multiline placeholder="{ ... }" placeholderTextColor="#64748b" style={{ minHeight: 160, color: "#e2e8f0", borderWidth: 1, borderColor: "rgba(148,163,184,0.4)", borderRadius: 10, padding: 10, textAlignVertical: "top" }} />
           {!parsed || !parsed.ok ? (
             <Pressable style={btn} onPress={check}><Text style={tx}>{L("Check file", "فحص الملف")}</Text></Pressable>
