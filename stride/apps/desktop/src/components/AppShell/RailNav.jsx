@@ -96,7 +96,7 @@ export const RailNav = React.memo(({
   const isSyncing = cloudSync?.status === "saving";
 
   return (
-    <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: "linear-gradient(180deg, rgba(10,10,12,0.99), rgba(18,18,20,0.98))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10 }}>
+    <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : "linear-gradient(180deg, rgba(10,10,12,0.99), rgba(18,18,20,0.98))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10 }}>
 
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
@@ -232,7 +232,7 @@ export const RailNav = React.memo(({
               [sideNavPosition === "left" ? "left" : "right"]: 72,
               width: "min(360px, calc(100vw - 140px))",
               maxHeight: "calc(100vh - 140px)",
-              background: "linear-gradient(160deg, rgba(14,18,30,0.97), rgba(10,13,22,0.97))",
+              background: cs.isLight ? cs.card : "linear-gradient(160deg, rgba(14,18,30,0.97), rgba(10,13,22,0.97))",
               border: `1px solid ${cs.border}cc`,
               borderRadius: 18,
               padding: "22px 20px 18px",
@@ -299,3 +299,4 @@ export const RailNav = React.memo(({
     </div>
   );
 });
+
