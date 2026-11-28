@@ -5,6 +5,7 @@ import { colors, fontFamily, radius } from "@/constants/theme";
 import { toDateKey, useTaskStore, type StrideFolder, type StrideTask } from "@stride/shared";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useStrideStore } from "@stride/shared";
+import { useT } from "@/lib/prefs";
 
 type FolderDrawerProps = {
   isOpen: boolean;
@@ -22,6 +23,7 @@ function folderRowColorHex(folder: StrideFolder): string {
 
 export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, folders }: FolderDrawerProps) {
   const { tasks } = useTaskStore();
+  const tr = useT();
   const setStrideState = useStrideStore.setState;
   const anim = useRef(new Animated.Value(0)).current;
   const drawerW = Math.round(SCREEN_WIDTH * 0.8);
@@ -322,6 +324,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
     { id: "high_priority", label: "high_priority", icon: "alert-circle" },
     { id: "no_date", label: "no_date", icon: "inbox" },
     { id: "daily_focus", label: "daily_focus", icon: "calendar" },
+    { id: "repeating", label: "repeating", icon: "refresh-cw" },
   ] as const;
 
   return (
@@ -407,7 +410,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                 {FILTER_TYPES.map((ft) => (
                   <Pressable key={ft.id} onPress={() => setFilterType(ft.id)} style={[styles.filterChip, filterType === ft.id && styles.filterChipOn]}>
                     <LucideIcon name={ft.icon} size={14} color={filterType === ft.id ? colors.text : colors.muted} />
-                    <Text style={[styles.filterChipTxt, filterType === ft.id && { color: colors.text }]}>{ft.label}</Text>
+                    <Text style={[styles.filterChipTxt, filterType === ft.id && { color: colors.text }]}>{tr(("ft_" + ft.id) as any)}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
