@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
-import { doc, serverTimestamp, getDoc, Firestore, writeBatch, collection, getDocs } from "firebase/firestore";
+import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs } from "firebase/firestore";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 
@@ -194,6 +194,41 @@ function readBaseline(uid: string): { local: string; remote: string } | null {
   }
 }
 
+const EXTRAS_BASELINE_PREFIX = "stride_sync_extras_baseline_";
+// Optional "extras" layer (user content that is not part of the core payload) is stored in its OWN document
+// users/{uid}/apps/my-life-pro/extras/v1 so older clients, which only read the data/ shards, never see it.
+const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs"];
+
+function readExtrasBaseline(uid: string): { local: string; remote: string } | null {
+  try {
+    const raw = kvStore()?.getItem(EXTRAS_BASELINE_PREFIX + uid);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    return v && typeof v.local === "string" && typeof v.remote === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeExtrasBaseline(uid: string, local: string, remote: string): void {
+  try {
+    kvStore()?.setItem(EXTRAS_BASELINE_PREFIX + uid, JSON.stringify({ local, remote }));
+  } catch {
+    /* best effort */
+  }
+}
+
+function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
+  if (!remoteObj) return localHasAny ? "push" : "none";
+  if (remoteStr === localStr) return "none";
+  if (base) {
+    if (remoteStr === base.remote) return "push";
+    if (localStr === base.local) return "apply";
+    return "conflict";
+  }
+  return localHasAny ? "conflict" : "apply";
+}
+
 const OWNER_EMAIL_KEY = "stride_sync_owner_email";
 
 function readOwnerEmail(): string {
@@ -335,6 +370,10 @@ export interface UseStrideCloudSyncParams {
   deviceUntouched?: boolean;
   /** Durable store for the sync baseline and local backups. Defaults to localStorage. */
   storage?: SyncKeyValueStore;
+  /** Optional extras layer: only keys that are actually stored on this device. Omit to disable. */
+  extras?: Record<string, unknown>;
+  /** Applies cloud extras (only the keys present in the cloud) to the device. */
+  applyExtras?: (items: Record<string, unknown>) => void;
 }
 
 export function useStrideCloudSync({
@@ -347,6 +386,8 @@ export function useStrideCloudSync({
   setters,
   deviceUntouched = false,
   storage,
+  extras,
+  applyExtras,
 }: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
@@ -354,7 +395,11 @@ export function useStrideCloudSync({
   const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null>(null);
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
-  const conflictRef = useRef<{ rec: Record<string, any>; hash: string } | null>(null);
+  const conflictRef = useRef<{ rec: Record<string, any>; hash: string; extras: Record<string, unknown> | null } | null>(null);
+  const extrasRef = useRef<Record<string, unknown> | undefined>(extras);
+  extrasRef.current = extras;
+  const applyExtrasRef = useRef(applyExtras);
+  applyExtrasRef.current = applyExtras;
   if (storage) activeKv = storage;
   const deviceUntouchedRef = useRef(deviceUntouched);
   deviceUntouchedRef.current = deviceUntouched;
@@ -528,6 +573,21 @@ export function useStrideCloudSync({
       await batch.commit();
     };
 
+    const extrasRef0 = doc(docRef, "extras", "v1");
+    const fetchExtras = async () => {
+      const snap = await getDoc(extrasRef0);
+      if (snap.metadata && snap.metadata.fromCache) {
+        throw new Error("Cloud data not loaded from server (offline). Nothing was changed.");
+      }
+      const data = snap.exists() ? (snap.data() as Record<string, any>) : null;
+      const items = data && data.items && typeof data.items === "object" ? (data.items as Record<string, unknown>) : null;
+      return { items, str: items ? stableStringify(items) : "" };
+    };
+    const pushExtras = async (items: Record<string, unknown>) => {
+      if (!isMounted) throw new Error("Sync cancelled");
+      await setDoc(extrasRef0, { items, updatedAt: serverTimestamp() });
+    };
+
     (async () => {
       try {
         const localPayload = payloadRef.current;
@@ -541,6 +601,16 @@ export function useStrideCloudSync({
         const remote = await fetchRemote();
         if (!isMounted) return;
 
+        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
+        const localE: Record<string, unknown> = {};
+        if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
+        const localEStr = stableStringify(localE);
+        const localEHas = Object.keys(localE).length > 0;
+        const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "" };
+        if (!isMounted) return;
+        const eBase = readExtrasBaseline(uid);
+        const finishExtrasBaseline = (l: string, r: string) => { writeExtrasBaseline(uid, l, r); };
+
         // Resolve a pending user decision first
         const decision = decisionRef.current;
         if (conflictRef.current && decision) {
@@ -550,6 +620,7 @@ export function useStrideCloudSync({
           setConflict(null);
           if (decision === "cloud") {
             applyRemoteDataCb(c.rec);
+            if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
             { const bl = { uid, local: c.hash, remote: c.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
             { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
@@ -557,6 +628,7 @@ export function useStrideCloudSync({
           }
           // decision === "device": user chose to overwrite the cloud with this device (cloud copy was saved locally first).
           await pushLocal(localPayload);
+          if (extrasOn && localEHas) { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
@@ -584,15 +656,24 @@ export function useStrideCloudSync({
           reason = "other-account";
         }
 
+        const extrasAct = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
+
         if (action === "apply" || action === "conflict") {
-          saveLocalBackup(uid, localPayload);
+          saveLocalBackup(uid, extrasOn ? { ...(localPayload as any), extras: localE } : localPayload);
         }
 
         if (action === "conflict") {
-          conflictRef.current = { rec: remote.rec, hash: remote.hash };
-          localExportRef.current = localPayload;
-          const cloudCopyOk = saveLocalBackup(uid, remote.rec, "cloudcopy");
-          setConflict({ reason, categories: diffCategories(remote.rec, localPayload as any), canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "" });
+          conflictRef.current = { rec: remote.rec, hash: remote.hash, extras: remoteX.items };
+          localExportRef.current = extrasOn ? { ...(localPayload as any), extras: localE } : localPayload;
+          const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remote.rec, extras: remoteX.items || {} } : remote.rec, "cloudcopy");
+          const extraCats: ConflictCategory[] = [];
+          if (extrasOn) for (const k of EXTRAS_KEYS) {
+            const cv = remoteX.items ? remoteX.items[k] : undefined; const dv = localE[k];
+            let same = false; try { same = stableStringify(cv ?? null) === stableStringify(dv ?? null); } catch { same = false; }
+            if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
+          }
+          setConflict({ reason, categories: [...diffCategories(remote.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "" });
           setStatus("conflict");
           return;
         }
@@ -609,6 +690,12 @@ export function useStrideCloudSync({
           { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
         }
         if (!isMounted) return;
+        if (extrasOn) {
+          if (extrasAct === "push") { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
+          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { applyExtrasRef.current(remoteX.items); finishExtrasBaseline(remoteX.str, remoteX.str); }
+          else if (extrasAct === "none" && remoteX.items) finishExtrasBaseline(remoteX.str, remoteX.str);
+          if (!isMounted) return;
+        }
         { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
         setLastSync(new Date().toISOString());
         setError("");
