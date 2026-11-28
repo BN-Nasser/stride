@@ -773,10 +773,13 @@ export function useAppState({
       didCenterDayRef.current = true;
     };
     const rafId = requestAnimationFrame(centerTarget);
-    const retryId = setTimeout(centerTarget, 60);
+    // Layout (lazy views, fonts) can settle after the first frames, which clamps the scroll to 0.
+    const retryIds = [60, 250, 600, 1200].map((ms) => setTimeout(() => {
+      if (!didCenterDayRef.current || scroller.scrollLeft < 1) centerTarget();
+    }, ms));
     return () => {
       cancelAnimationFrame(rafId);
-      clearTimeout(retryId);
+      retryIds.forEach(clearTimeout);
     };
   }, [tab, todayFocusDate, todayDateKey, dayStrip.length, todayOpen.timeline, dayCenterTick]);
 
