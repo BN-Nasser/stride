@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import { THEMES } from "@/constants/themes";
@@ -43,6 +43,24 @@ function settingsDiff(ex: { device: any; cloud: any } | null, ar: boolean): stri
 
 export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void; getExports?: () => { device: any; cloud: any } }) { useTheme();
   const [confirming, setConfirming] = useState(false);
+  // A conflict object that changes while the modal is open means the cloud moved and the snapshot was
+  // refreshed: reset any armed destructive confirmation and say so before the user confirms again.
+  const [refreshed, setRefreshed] = useState(false);
+  const lastNonce = useRef(0);
+  useEffect(() => {
+    if (!c) {
+      setRefreshed(false);
+      return;
+    }
+    const n = (c as { nonce?: number }).nonce || 0;
+    if (n !== lastNonce.current) {
+      // A new snapshot while an earlier one was shown (including across the brief null gap when a
+      // decision is being executed) means the cloud changed: say so before any new confirmation.
+      if (lastNonce.current !== 0) setRefreshed(true);
+      lastNonce.current = n;
+    }
+    setConfirming(false);
+  }, [c]);
   const L = (en: string, a: string) => (ar ? a : en);
   const other = c?.reason === "other-account";
   const txt = { color: colors.text, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, textAlign: ar ? ("right" as const) : ("left" as const) };
@@ -85,6 +103,13 @@ export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: C
                 </View>
               );
             })}
+            {refreshed ? (
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.danger }}>
+                <Text style={txt}>
+                  {L("The cloud data changed since this warning first appeared. The comparison below is up to date - review it before choosing.", "تغيّرت بيانات السحابة منذ ظهور هذا التحذير. المقارنة أدناه محدثة - راجعها قبل الاختيار.")}
+                </Text>
+              </View>
+            ) : null}
             {!confirming ? (
               <>
                 <Pressable onPress={() => resolve("cloud")} style={[btn, { backgroundColor: accent }]}>
