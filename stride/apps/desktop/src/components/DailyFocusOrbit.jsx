@@ -73,8 +73,8 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, acc
 
       <div style={{ position: "relative", width: size, height: size }}>
         <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
-          <circle cx={center} cy={center} r={radius} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={strokeWidth} />
-          <circle cx={center} cy={center} r={innerRadius} fill="none" stroke="rgba(255,255,255,0.03)" strokeWidth={strokeWidth - 4} />
+          <circle cx={center} cy={center} r={radius} fill="none" stroke="var(--orbit-track, rgba(255,255,255,0.05))" strokeWidth={strokeWidth} />
+          <circle cx={center} cy={center} r={innerRadius} fill="none" stroke="var(--orbit-track, rgba(255,255,255,0.03))" strokeWidth={strokeWidth - 4} />
           <circle 
             className="orbit-ring orbit-glow" cx={center} cy={center} r={innerRadius} 
             fill="none" stroke="#7C6FF7" strokeWidth={strokeWidth - 4} strokeLinecap="round"
@@ -113,3 +113,4 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, acc
     </div>
   );
 };
+
