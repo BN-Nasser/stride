@@ -159,13 +159,33 @@ export interface CloudSyncSetters {
   setRecStart: (v: StrideSyncPayload["recStart"] | ((p: StrideSyncPayload["recStart"]) => StrideSyncPayload["recStart"])) => void;
 }
 
+export interface SyncKeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+  key(index: number): string | null;
+  readonly length: number;
+}
+
+let activeKv: SyncKeyValueStore | null = null;
+
+function kvStore(): SyncKeyValueStore | null {
+  if (activeKv) return activeKv;
+  try {
+    return typeof localStorage !== "undefined" ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 const BASELINE_KEY_PREFIX = "stride_sync_baseline_";
 const OWNER_KEY = "stride_sync_owner";
 
 function readBaseline(uid: string): { local: string; remote: string } | null {
   try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(BASELINE_KEY_PREFIX + uid);
+    const kv = kvStore();
+    if (!kv) return null;
+    const raw = kv.getItem(BASELINE_KEY_PREFIX + uid);
     if (!raw) return null;
     const v = JSON.parse(raw);
     return v && typeof v.local === "string" && typeof v.remote === "string" ? v : null;
@@ -178,7 +198,7 @@ const OWNER_EMAIL_KEY = "stride_sync_owner_email";
 
 function readOwnerEmail(): string {
   try {
-    return (typeof localStorage !== "undefined" && localStorage.getItem(OWNER_EMAIL_KEY)) || "";
+    return kvStore()?.getItem(OWNER_EMAIL_KEY) || "";
   } catch {
     return "";
   }
@@ -186,10 +206,11 @@ function readOwnerEmail(): string {
 
 function writeBaseline(uid: string, local: string, remote: string, email: string = ""): void {
   try {
-    if (typeof localStorage === "undefined") return;
-    localStorage.setItem(BASELINE_KEY_PREFIX + uid, JSON.stringify({ local, remote }));
-    localStorage.setItem(OWNER_KEY, uid);
-    localStorage.setItem(OWNER_EMAIL_KEY, email);
+    const kv = kvStore();
+    if (!kv) return;
+    kv.setItem(BASELINE_KEY_PREFIX + uid, JSON.stringify({ local, remote }));
+    kv.setItem(OWNER_KEY, uid);
+    kv.setItem(OWNER_EMAIL_KEY, email);
   } catch {
     /* best effort */
   }
@@ -197,7 +218,7 @@ function writeBaseline(uid: string, local: string, remote: string, email: string
 
 function readOwner(): string {
   try {
-    return (typeof localStorage !== "undefined" && localStorage.getItem(OWNER_KEY)) || "";
+    return kvStore()?.getItem(OWNER_KEY) || "";
   } catch {
     return "";
   }
@@ -235,16 +256,17 @@ function diffCategories(cloud: Record<string, any>, device: Record<string, any>)
 
 function saveLocalBackup(uid: string, payload: unknown, kind: string = "presync"): boolean {
   try {
-    if (typeof localStorage === "undefined") return false;
+    const kv = kvStore();
+    if (!kv) return false;
     const prefix = `stride_${kind}_backup_${uid}_`;
-    localStorage.setItem(prefix + new Date().toISOString(), JSON.stringify(payload));
+    kv.setItem(prefix + new Date().toISOString(), JSON.stringify(payload));
     const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
+    for (let i = 0; i < kv.length; i++) {
+      const k = kv.key(i);
       if (k && k.startsWith(prefix)) keys.push(k);
     }
     keys.sort();
-    while (keys.length > 3) localStorage.removeItem(keys.shift() as string);
+    while (keys.length > 3) kv.removeItem(keys.shift() as string);
     return true;
   } catch {
     return false;
@@ -311,6 +333,8 @@ export interface UseStrideCloudSyncParams {
   setters: any;
   /** True only when this device had no persisted user data at boot and nothing was edited since. */
   deviceUntouched?: boolean;
+  /** Durable store for the sync baseline and local backups. Defaults to localStorage. */
+  storage?: SyncKeyValueStore;
 }
 
 export function useStrideCloudSync({
@@ -322,6 +346,7 @@ export function useStrideCloudSync({
   payloadHash: externalPayloadHash,
   setters,
   deviceUntouched = false,
+  storage,
 }: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
@@ -330,6 +355,7 @@ export function useStrideCloudSync({
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
   const conflictRef = useRef<{ rec: Record<string, any>; hash: string } | null>(null);
+  if (storage) activeKv = storage;
   const deviceUntouchedRef = useRef(deviceUntouched);
   deviceUntouchedRef.current = deviceUntouched;
   const localExportRef = useRef<unknown>(null);
