@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FolderDrawer } from "@/components/tasks/FolderDrawer";
 import CircularProgress from "@/components/CircularProgress";
 import {
@@ -17,6 +17,7 @@ import {
 import { useRouter } from "expo-router";
 import { useT, useAccent, useLang } from "@/lib/prefs";
 import { TaskCalendar } from "@/components/tasks/TaskCalendar";
+import { DragHandle } from "@/components/tasks/DragHandle";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -177,6 +178,8 @@ export default function TasksScreen() { useTheme();
   const [title, setTitle] = useState("");
   const [q, setQ] = useState("");
   const langCode = useLang();
+  const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
+  const rowH = useRef<Record<string, number>>({});
   const [view, setView] = useState<"list" | "calendar">("list");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [pill, setPill] = useState<PillKey>("open");
@@ -444,7 +447,37 @@ export default function TasksScreen() { useTheme();
     });
   };
 
+  // Same model as desktop: tasks carry a numeric `order`; ordered tasks come first, in that order.
+  const byOrder = (list: StrideTask[]) => {
+    const idx = new Map(list.map((t, i) => [t.id, i]));
+    return [...list].sort((a: any, b: any) => {
+      const ao = typeof a.order === "number", bo = typeof b.order === "number";
+      if (ao && bo && a.order !== b.order) return a.order - b.order;
+      if (ao !== bo) return ao ? -1 : 1;
+      return (idx.get(a.id) ?? 0) - (idx.get(b.id) ?? 0);
+    });
+  };
+  const targetIndex = (ids: string[], from: number, dy: number) => {
+    let i = from, acc = 0;
+    const h = (k: number) => rowH.current[ids[k]] || 64;
+    if (dy > 0) while (i < ids.length - 1 && dy > acc + h(i + 1) / 2) { acc += h(i + 1); i++; }
+    else while (i > 0 && -dy > acc + h(i - 1) / 2) { acc += h(i - 1); i--; }
+    return i;
+  };
+  const commitReorder = (ids: string[], fromId: string, dy: number) => {
+    const from = ids.indexOf(fromId);
+    if (from < 0) return;
+    const to = targetIndex(ids, from, dy);
+    if (to === from) return;
+    const nx = [...ids];
+    const [m] = nx.splice(from, 1);
+    nx.splice(to, 0, m);
+    const om = new Map(nx.map((id, i) => [id, i + 1]));
+    setTasks((prev) => (prev || []).map((t) => (om.has(t.id) ? { ...t, order: om.get(t.id) } : t)));
+  };
+
   const renderTaskTree = (items: any[], depth: number): React.ReactNode => {
+    const rootIds = depth === 0 ? items.map((x: any) => x.id as string) : [];
     return items.map((t: any) => {
       const hasChildren = (t.subtasks || []).length > 0;
       const open = expandedTasks.has(t.id);
@@ -452,7 +485,11 @@ export default function TasksScreen() { useTheme();
       const taskColor = t.color || colors.primary;
 
       return (
-        <View key={t.id} style={styles.taskNodeContainer}>
+        <View
+          key={t.id}
+          onLayout={depth === 0 ? (e) => { rowH.current[t.id] = e.nativeEvent.layout.height; } : undefined}
+          style={[styles.taskNodeContainer, drag && drag.id === t.id && { transform: [{ translateY: drag.dy }], zIndex: 10, opacity: 0.95, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.primary }]}
+        >
           <Pressable
             onPress={() => openModal(t)}
             onLongPress={() => {
@@ -533,6 +570,23 @@ export default function TasksScreen() { useTheme();
             >
               {t.done && <LucideIcon name="check" size={12} color="#fff" strokeWidth={4} />}
             </Pressable>
+            {depth === 0 && items.length > 1 ? (
+              <DragHandle
+                label={langCode === "ar" ? "اسحب لإعادة الترتيب" : "Drag to reorder"}
+                onStart={() => setDrag({ id: t.id, dy: 0 })}
+                onMove={(dy) => {
+                  const k = rootIds.indexOf(t.id);
+                  let up = 0, down = 0;
+                  for (let j = 0; j < k; j++) up += rowH.current[rootIds[j]] || 64;
+                  for (let j = k + 1; j < rootIds.length; j++) down += rowH.current[rootIds[j]] || 64;
+                  setDrag({ id: t.id, dy: Math.max(-up, Math.min(down, dy)) });
+                }}
+                onEnd={(dy) => {
+                  setDrag(null);
+                  commitReorder(rootIds, t.id, dy);
+                }}
+              />
+            ) : null}
           </Pressable>
 
           {hasChildren && open ? (
@@ -1027,7 +1081,7 @@ export default function TasksScreen() { useTheme();
         ) : (
           <>
             {(() => {
-              const listToShow = activeFolder ? folderScopedTasks : baseFiltered;
+              const listToShow = byOrder(activeFolder ? folderScopedTasks : baseFiltered);
               const pageCourses = isCustomPage ? folderCourses : [];
               if (!listToShow.length) {
                 if (pageCourses.length) {
