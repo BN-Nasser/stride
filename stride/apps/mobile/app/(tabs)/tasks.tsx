@@ -302,7 +302,8 @@ export default function TasksScreen() {
     else if (filter === "inbox") list = list.filter((t) => (!t.folderId || t.folderId === "my_life") && !t.done);
     else if (filter === "custom:high_priority") list = list.filter((t) => !t.done && (t.priority === "high" || t.priority === "urgent"));
     else if (filter === "custom:no_date") list = list.filter((t) => !t.done && !t.dueDate);
-    else if (filter === "custom:daily_focus") list = list.filter((t) => !t.done && t.startDate === today);
+    else if (filter === "custom:daily_focus") list = list.filter((t) => !t.done && (t.repeat === "daily" || t.repeat === "weekdays" || t.dueDate === today));
+    else if (filter === "custom:repeating") list = list.filter((t) => !t.done && !!t.repeat && t.repeat !== "none");
     else if (filter === "custom:completed") list = list.filter((t) => t.done);
     else if (filter === "custom:today") list = list.filter((t) => !t.done && (t.dueDate === today || t.startDate === today));
     else if (filter === "custom:next7") list = list.filter((t) => !t.done && (t.dueDate || "") >= today && (t.dueDate || "") <= next7);
@@ -386,7 +387,7 @@ export default function TasksScreen() {
     if (filter === "completed") return "Completed";
     if (filter === "wontdo") return "Won't Do";
     if (filter === "summary") return "Summary";
-    if (String(filter).startsWith("custom:")) return String(filter).slice("custom:".length).replace("_", " ");
+    if (String(filter).startsWith("custom:")) return tr(("ft_" + String(filter).slice("custom:".length)) as any) || String(filter).slice("custom:".length).replace("_", " ");
     if (String(filter).startsWith("tag:")) return `Tag: ${String(filter).slice("tag:".length)}`;
     return "Tasks";
   }, [filter, activeFolder, tr]);
