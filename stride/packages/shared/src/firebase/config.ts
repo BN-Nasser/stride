@@ -9,7 +9,7 @@ import {
   connectAuthEmulator,
   type Auth,
 } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator, type Firestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore, connectFirestoreEmulator, type Firestore } from "firebase/firestore";
 
 export interface StrideFirebaseEnv {
   apiKey?: string;
@@ -17,6 +17,8 @@ export interface StrideFirebaseEnv {
   projectId?: string;
   appId?: string;
   /** Test builds only: route Auth and Firestore to local emulators. Never set in production builds. */
+  /** Opt in to long-polling transport (web builds that hit stuck WebChannel write streams). */
+  forceLongPolling?: boolean;
   emulator?: { authUrl: string; firestoreHost: string; firestorePort: number };
 }
 
@@ -86,7 +88,10 @@ export function initFirebase(
   } catch {
     auth = getAuth(app);
   }
-  db = getFirestore(app);
+  // WebChannel write streams can hang permanently after page unload in some browser/emulator
+  // combinations (observed on RN-web export against the Firestore emulator). Long polling avoids
+  // the stuck stream. Applied only where the caller opts in (mobile web export); desktop unchanged.
+  db = env.forceLongPolling && typeof window !== "undefined" ? initializeFirestore(app, { experimentalForceLongPolling: true }) : getFirestore(app);
   provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   if (env.emulator) {
