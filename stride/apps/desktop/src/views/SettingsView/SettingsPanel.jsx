@@ -52,6 +52,8 @@ const MiniAppPreview = ({ th }) => {
 };
 
 export function SettingsPanel({
+  onExportBackup,
+  onImportBackup,
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
   setSettings,
@@ -99,6 +101,7 @@ export function SettingsPanel({
   const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
   const compactSettingsLayout = viewportW < 980;
   const extraWideSettingsLayout = viewportW >= 1600;
+  const [backupMsg, setBackupMsg] = useState("");
   const [resetConfirm, setResetConfirm] = useState(false);
   const [newIcon, setNewIcon] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
@@ -1179,6 +1182,26 @@ export function SettingsPanel({
                       : "Edit Firebase keys"}
                 </button>
               )}
+
+              {/* Local backup file (export / import) */}
+              <div data-testid="backup-block" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+                <button type="button" onClick={() => onExportBackup?.()} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, cursor: "pointer" }}>
+                  {settings.lang === "ar" ? "تصدير نسخة احتياطية" : "Export backup"}
+                </button>
+                <label style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, cursor: "pointer" }}>
+                  {settings.lang === "ar" ? "استيراد نسخة احتياطية" : "Import backup"}
+                  <input data-testid="backup-import-input" type="file" accept="application/json,.json" style={{ display: "none" }} onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    const ok = window.confirm(settings.lang === "ar" ? "سيتم استبدال بيانات هذا الجهاز بمحتوى الملف (تُحفظ نسخة محلية قبل ذلك). متابعة؟" : "This replaces the data on this device with the file's contents (a local copy is saved first). Continue?");
+                    if (!ok) return;
+                    const r = await onImportBackup?.(f);
+                    setBackupMsg(r?.ok ? (settings.lang === "ar" ? "تم الاستيراد" : `Imported: ${r.restored.join(", ")}`) : (r?.error || "Import failed"));
+                  }} />
+                </label>
+                {backupMsg && <span data-testid="backup-msg" style={{ fontSize: 12, color: bg.muted }}>{backupMsg}</span>}
+              </div>
 
               {/* Setup hint for unconfigured Firebase */}
               {!configured && (
