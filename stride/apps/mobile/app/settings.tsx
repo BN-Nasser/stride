@@ -18,6 +18,7 @@ import { useT, useLang, useAccent, ACCENT_PRESETS, type Lang } from "@/lib/prefs
 import { MMKV } from "react-native-mmkv";
 import { router } from "expo-router";
 import { auth } from "@/lib/firebase";
+import { useSyncUi } from "@/lib/sync-ui";
 import { colors, fontFamily, radius } from "@/constants/theme";
 
 const storage = new MMKV({ id: "stride-mobile" });
@@ -130,6 +131,8 @@ export default function SettingsScreen() {
         <Text style={styles.accountMuted}>{t("notSignedIn")}</Text>
       )}
 
+      {accountEmail ? <SyncRow /> : null}
+
       <View style={styles.links}>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(`mailto:${STRIDE_DEVELOPER.email}`)}>
           <Text style={[styles.linkText, { color: accent }]}>{t("email")}</Text>
@@ -215,6 +218,26 @@ export default function SettingsScreen() {
         <Text style={styles.btnText}>{t("reset")}</Text>
       </Pressable>
     </ScrollView>
+  );
+}
+
+function SyncRow() {
+  const { status, pending, dirty, error, conflict, requestSync } = useSyncUi();
+  let label = "Synced";
+  let canSync = false;
+  if (conflict) label = "Sync paused: choose a version";
+  else if (status === "error") { label = error ? `Sync failed: ${error}` : "Sync failed"; canSync = true; }
+  else if (pending || status === "pulling" || status === "saving") label = "Syncing";
+  else if (dirty) { label = "Unsaved changes"; canSync = true; }
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
+      <Text style={styles.accountMuted}>{label}</Text>
+      {canSync ? (
+        <Pressable onPress={() => requestSync()} style={styles.linkBtn}>
+          <Text style={styles.btnText}>Sync now</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
