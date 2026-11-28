@@ -416,17 +416,18 @@ export default function TasksScreen() { useTheme();
     if (activeFolder) return activeFolder.name;
     if (filter === "open") return tr("tkAllOpen");
     if (filter === "all") return tr("tkAllTasks");
-    if (filter === "inbox") return "Inbox";
-    if (filter === "today") return "Today";
-    if (filter === "next7") return "Next 7 Days";
-    if (filter === "done") return "Completed";
-    if (filter === "completed") return "Completed";
-    if (filter === "wontdo") return "Won't Do";
-    if (filter === "summary") return "Summary";
+    const ar0 = langCode === "ar";
+    if (filter === "inbox") return ar0 ? "الوارد" : "Inbox";
+    if (filter === "today") return ar0 ? "اليوم" : "Today";
+    if (filter === "next7") return ar0 ? "٧ أيام قادمة" : "Next 7 Days";
+    if (filter === "done") return ar0 ? "المكتملة" : "Completed";
+    if (filter === "completed") return ar0 ? "المكتملة" : "Completed";
+    if (filter === "wontdo") return ar0 ? "لن تُنفَّذ" : "Won't Do";
+    if (filter === "summary") return ar0 ? "ملخص" : "Summary";
     if (String(filter).startsWith("custom:")) return tr(("ft_" + String(filter).slice("custom:".length)) as any) || String(filter).slice("custom:".length).replace("_", " ");
     if (String(filter).startsWith("tag:")) return `Tag: ${String(filter).slice("tag:".length)}`;
     return "Tasks";
-  }, [filter, activeFolder, tr]);
+  }, [filter, activeFolder, tr, langCode]);
 
   const subProgress = modalTask ? calculateProgressDeep(modalTask.subtasks || []) : { done: 0, total: 0, pct: 0 };
 
@@ -562,8 +563,8 @@ export default function TasksScreen() { useTheme();
                    </View>
                 )}
                 <Text style={styles.treeMeta} numberOfLines={1}>
-                  {prog.total > 0 ? `${prog.done}/${prog.total}` : t.done ? "Completed" : "Task"}
-                  {t.dueDate && ` • ${t.dueDate === today ? "Today" : t.dueDate}`}
+                  {prog.total > 0 ? `${prog.done}/${prog.total}` : t.done ? (langCode === "ar" ? "مكتملة" : "Completed") : (langCode === "ar" ? "مهمة" : "Task")}
+                  {t.dueDate && ` • ${t.dueDate === today ? (langCode === "ar" ? "اليوم" : "Today") : t.dueDate}`}
                   {t.repeat && t.repeat !== "none" ? ` • ↻ ${tr(("rep_" + t.repeat) as any)}` : ""}
                 </Text>
               </View>
@@ -817,9 +818,9 @@ export default function TasksScreen() { useTheme();
       {activeFolder ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pills} contentContainerStyle={{ paddingHorizontal: space.lg }}>
           {([
-            { id: "open", label: "Open" },
-            { id: "today", label: "Today" },
-            { id: "next7", label: "Next 7 Days" },
+            { id: "open", label: langCode === "ar" ? "المفتوحة" : "Open" },
+            { id: "today", label: langCode === "ar" ? "اليوم" : "Today" },
+            { id: "next7", label: langCode === "ar" ? "٧ أيام قادمة" : "Next 7 Days" },
           ] as const).map((p) => {
             const on = pill === p.id;
             return (
