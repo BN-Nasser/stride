@@ -284,6 +284,29 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
     setAdoptedHash("");
   }, [user?.uid]);
   const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash && adoptedHash !== payloadHash;
+
+  // Auto-sync of THIS device's changes only, mirroring the desktop setting (useAppState.js): the timer
+  // fires requestSync solely while there are unsaved local edits. It never pulls a clean session, so it
+  // adds no background reads; a cycle it triggers still merges any remote changes before pushing, as any
+  // sync cycle does. Skips ticks while a cycle is in flight so cycles never overlap.
+  const autoSyncEnabled = useStrideStore((s) => s.settings.autoSyncEnabled !== false);
+  const autoSyncIntervalMs = useStrideStore((s) => {
+    const v = Number(s.settings.autoSyncIntervalMs);
+    return [30000, 60000, 300000, 600000].includes(v) ? v : 60000;
+  });
+  const dirtyRef = useRef(false);
+  useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+  const syncBusyRef = useRef(false);
+  useEffect(() => { syncBusyRef.current = syncPending || cloud.status === "saving" || cloud.status === "pulling"; }, [syncPending, cloud.status]);
+  useEffect(() => {
+    if (!user || !autoSyncEnabled) return;
+    const iv = setInterval(() => {
+      if (!dirtyRef.current || syncBusyRef.current) return;
+      requestSync();
+    }, autoSyncIntervalMs);
+    return () => clearInterval(iv);
+  }, [user?.uid, autoSyncEnabled, autoSyncIntervalMs, requestSync]);
+
   useEffect(() => {
     useSyncUi.getState().set({
       signedIn: Boolean(user),
