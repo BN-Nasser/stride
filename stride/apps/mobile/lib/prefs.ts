@@ -7,8 +7,8 @@ const DICT = {
   en: {
     settings: "Settings", signedInAs: "Signed in as", notSignedIn: "Not signed in — cloud sync is off until you log in.",
     email: "Email", github: "GitHub", linkedin: "LinkedIn", repo: "Repo",
-    language: "Language", languageHint: "Applies to Settings and the bottom tab bar. Other screens are still English.",
-    accent: "Accent color", accentHint: "Applies to Settings and the bottom tab bar for now.",
+    language: "Language", languageHint: "Applies to Settings, the tab bar, Tasks filters, Pomodoro and Explore. Other screens are still partly or fully English.",
+    accent: "Accent color", accentHint: "Applies to Settings and the tab bar. Other screens keep their own colors.",
     graph: "Graph (Explore)", showHabits: "Show habits", showCourses: "Show courses",
     welcome: "Welcome back,", dailyProductivity: "Daily Productivity", habitsLbl: "Habits", doneLbl: "Done", myDay: "My Day", focus: "Focus", deepFocus: "Deep Focus", seePlan: "See Plan", openTasksTitle: "Open tasks", noOpenTasks: "No open tasks yet. Add one in Tasks.", quote: "Stay consistent. Stay focused.", prioHigh: "High priority", prioUrgent: "Urgent", prioMed: "Medium", prioLow: "Low",
     tkAllOpen: "All Open", tkAllTasks: "All tasks", tkHeroSub: "Folders · courses · nested subtasks", tkSearch: "Search title & notes", tkAddTask: "Add a task…", tkNothing: "Nothing here", tkTitle: "Task title",
@@ -21,8 +21,8 @@ const DICT = {
   ar: {
     settings: "الإعدادات", signedInAs: "تم تسجيل الدخول بـ", notSignedIn: "لم يتم تسجيل الدخول — المزامنة السحابية متوقفة حتى تسجّل الدخول.",
     email: "البريد", github: "GitHub", linkedin: "لينكدإن", repo: "المستودع",
-    language: "اللغة", languageHint: "يُطبَّق على الإعدادات وشريط التبويب السفلي. بقية الشاشات ما زالت بالإنجليزية.",
-    accent: "لون التمييز", accentHint: "يُطبَّق على الإعدادات وشريط التبويب السفلي حاليًا.",
+    language: "اللغة", languageHint: "يُطبَّق على الإعدادات وشريط التبويب وفلاتر المهام والبومودورو واستكشاف. بقية الشاشات ما زالت جزئيًا أو كليًا بالإنجليزية.",
+    accent: "لون التمييز", accentHint: "يُطبَّق على الإعدادات وشريط التبويب. بقية الشاشات تحتفظ بألوانها.",
     graph: "الرسم البياني (استكشاف)", showHabits: "إظهار العادات", showCourses: "إظهار المقررات",
     welcome: "أهلًا بعودتك،", dailyProductivity: "الإنتاجية اليومية", habitsLbl: "العادات", doneLbl: "منجزة", myDay: "يومي", focus: "تركيز", deepFocus: "التركيز العميق", seePlan: "عرض الخطة", openTasksTitle: "المهام المفتوحة", noOpenTasks: "لا توجد مهام مفتوحة بعد. أضف واحدة من المهام.", quote: "حافظ على الاستمرار. حافظ على تركيزك.", prioHigh: "أولوية عالية", prioUrgent: "عاجلة", prioMed: "متوسطة", prioLow: "منخفضة",
     tkAllOpen: "كل المفتوحة", tkAllTasks: "كل المهام", tkHeroSub: "مجلدات · مقررات · مهام فرعية متداخلة", tkSearch: "ابحث في العنوان والملاحظات", tkAddTask: "أضف مهمة…", tkNothing: "لا شيء هنا", tkTitle: "عنوان المهمة",
