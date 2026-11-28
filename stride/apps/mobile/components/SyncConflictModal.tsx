@@ -1,0 +1,92 @@
+import React, { useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { colors, fontFamily, radius } from "@/constants/theme";
+
+const LABELS: Record<string, [string, string]> = {
+  tasks: ["Tasks", "المهام"], courseDefs: ["Courses", "المقررات"], habitDefs: ["Habits", "العادات"],
+  folders: ["Lists", "القوائم"], folderPages: ["Pages", "الصفحات"], notes: ["Notes", "الملاحظات"],
+  iconLibrary: ["Icon library", "مكتبة الأيقونات"], progress: ["Course progress", "تقدم المقررات"],
+  subProg: ["Sub-progress", "التقدم الفرعي"], habits: ["Habit calendar", "تقويم العادات"],
+  habHist: ["Habit history", "سجل العادات"], settings: ["Settings", "الإعدادات"], icons: ["Icons", "الأيقونات"],
+  graphSettings: ["Graph settings", "إعدادات الرسم"], recStart: ["Start date", "تاريخ البداية"],
+  customFilters: ["Custom filters", "الفلاتر المخصصة"], customTags: ["Custom tags", "الوسوم المخصصة"],
+  coreFolderPages: ["Core list pages", "صفحات القوائم الأساسية"], quotesLibrary: ["Quotes library", "مكتبة الاقتباسات"],
+};
+
+type Conflict = {
+  reason: string;
+  categories: { key: string; cloud: number | string; device: number | string }[];
+  canReplaceCloud: boolean;
+  deviceOwnerEmail: string;
+  signedInEmail: string;
+};
+
+export function SyncConflictModal({ c, ar, accent, resolve }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const L = (en: string, a: string) => (ar ? a : en);
+  const other = c?.reason === "other-account";
+  const txt = { color: colors.text, fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, textAlign: ar ? ("right" as const) : ("left" as const) };
+  const muted = { ...txt, color: colors.muted };
+  const btn = { paddingVertical: 13, paddingHorizontal: 14, borderRadius: radius.md, marginTop: 10, alignItems: "center" as const };
+  return (
+    <Modal visible={Boolean(c)} transparent animationType="fade" onRequestClose={() => {}}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 }}>
+        <View style={{ backgroundColor: "#12121c", borderRadius: 18, borderWidth: 1, borderColor: "rgba(148,163,184,0.25)", padding: 18, maxHeight: "88%" }}>
+          <ScrollView>
+            <Text style={[txt, { fontSize: 18, fontWeight: "700", marginBottom: 8 }]}>
+              {other ? L("This device has data from another account", "هذا الجهاز يحتوي بيانات حساب آخر") : L("This device and the cloud have different data", "بيانات مختلفة على الجهاز والسحابة")}
+            </Text>
+            {other ? (
+              <Text style={[txt, { padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#f59e0b", marginBottom: 8 }]}>
+                {L(`The data on this device was last synced with ${c?.deviceOwnerEmail || "a different account"}. You are signed in as ${c?.signedInEmail || "another account"}. Nothing was uploaded.`, `بيانات هذا الجهاز كانت مرتبطة بحساب ${c?.deviceOwnerEmail || "مختلف"}. أنت مسجل الدخول بحساب ${c?.signedInEmail || "آخر"}. لم يتم رفع أي شيء.`)}
+              </Text>
+            ) : null}
+            <Text style={[muted, { marginBottom: 10 }]}>{L("Nothing has been changed. Sync is paused until you choose.", "لم يتم تغيير أي شيء. المزامنة متوقفة حتى تختار.")}</Text>
+            <View style={{ flexDirection: ar ? "row-reverse" : "row", paddingBottom: 4 }}>
+              <Text style={[muted, { flex: 2, fontWeight: "700" }]}>{L("Category", "الفئة")}</Text>
+              <Text style={[muted, { flex: 1, fontWeight: "700" }]}>{L("Cloud", "السحابة")}</Text>
+              <Text style={[muted, { flex: 1, fontWeight: "700" }]}>{L("This device", "هذا الجهاز")}</Text>
+            </View>
+            {c?.categories.map((x) => (
+              <View key={x.key} style={{ flexDirection: ar ? "row-reverse" : "row", paddingVertical: 3 }}>
+                <Text style={[txt, { flex: 2 }]}>{(LABELS[x.key] || [x.key, x.key])[ar ? 1 : 0]}</Text>
+                <Text style={[txt, { flex: 1 }]}>{x.cloud}</Text>
+                <Text style={[txt, { flex: 1 }]}>{x.device}</Text>
+              </View>
+            ))}
+            {!confirming ? (
+              <>
+                <Pressable onPress={() => resolve("cloud")} style={[btn, { backgroundColor: accent }]}>
+                  <Text style={[txt, { fontWeight: "700", textAlign: "center" }]}>{L("Use cloud data on this device", "استخدم بيانات السحابة على هذا الجهاز")}</Text>
+                </Pressable>
+                {c?.canReplaceCloud ? (
+                  <Pressable onPress={() => setConfirming(true)} style={[btn, { borderWidth: 1, borderColor: "rgba(148,163,184,0.5)" }]}>
+                    <Text style={[txt, { fontWeight: "700", textAlign: "center" }]}>
+                      {other ? L("Copy this device's data into this account", "انسخ بيانات الجهاز إلى هذا الحساب") : L("Use this device (replaces cloud)", "استخدم هذا الجهاز (يستبدل السحابة)")}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text style={[txt, { color: "#f87171", marginTop: 10 }]}>{L("Replacing the cloud is not available because a local copy of the cloud data could not be saved.", "استبدال السحابة غير متاح لأنه تعذر حفظ نسخة محلية من بيانات السحابة.")}</Text>
+                )}
+              </>
+            ) : (
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.danger }}>
+                <Text style={txt}>
+                  {other
+                    ? L(`This copies the data of ${c?.deviceOwnerEmail || "the previous account"} INTO ${c?.signedInEmail || "this account"} and replaces its cloud data. Only continue if both accounts are yours.`, "سيتم نسخ بيانات الحساب السابق إلى هذا الحساب واستبدال بياناته على السحابة. تابع فقط إذا كان الحسابان لك.")
+                    : L("This replaces the cloud copy with this device's data. A copy of the cloud data is kept on this device.", "سيتم استبدال نسخة السحابة ببيانات هذا الجهاز. تُحفظ نسخة من بيانات السحابة على هذا الجهاز.")}
+                </Text>
+                <Pressable onPress={() => resolve("device")} style={[btn, { backgroundColor: colors.danger }]}>
+                  <Text style={[txt, { fontWeight: "700", textAlign: "center" }]}>{L("Replace cloud", "استبدال السحابة")}</Text>
+                </Pressable>
+                <Pressable onPress={() => setConfirming(false)} style={[btn, { borderWidth: 1, borderColor: "rgba(148,163,184,0.5)" }]}>
+                  <Text style={[txt, { textAlign: "center" }]}>{L("Cancel", "إلغاء")}</Text>
+                </Pressable>
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
