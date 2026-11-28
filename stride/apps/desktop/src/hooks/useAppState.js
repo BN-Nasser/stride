@@ -1083,37 +1083,79 @@ export function useAppState({
     deviceUntouched: false,
   });
 
-  // Local backup file: export current data / import a previously exported file (e.g. from the sync conflict dialog).
+  // Local backup file: export / import (also accepts exports saved from the sync conflict dialog).
+  // Core categories are the cloud-sync payload. "extras" are user-authored data that cloud sync does not carry yet; they live in local storage keys.
   const BACKUP_KEYS = ["settings","icons","iconLibrary","courseDefs","habitDefs","folders","folderPages","tasks","graphSettings","progress","subProg","habits","habHist","notes","recStart"];
-  const handleExportBackup = () => {
-    try {
-      const blob = new Blob([JSON.stringify({ format: "stride-backup", version: 1, exportedAt: new Date().toISOString(), data: syncPayload }, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = `stride-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch { /* ignore */ }
+  const BACKUP_EXTRAS = {
+    customFilters: ["mlpv4_custom_filters", "array"], customTags: ["mlpv4_custom_tags", "array"],
+    coreFolderPages: ["mlpv4_core_folder_pages", "any"], folderPageItems: ["mlpv4_folder_page_items", "object"],
+    folderPageNotebooks: ["mlpv4_folder_page_notebooks", "object"], focusRecords: ["mlpv4_pomo_records", "array"],
+    focusDailyLog: ["mlpv4_pomo_daily", "object"], quotesLibrary: ["mlpv4_quotes_library", "any"], quotesPrefs: ["mlpv4_quotes_prefs", "any"],
   };
-  const handleImportBackup = async (fileOrEvent) => {
-    const file = fileOrEvent?.target?.files?.[0] || fileOrEvent;
+  const readStoreKey = async (key) => {
+    try {
+      if (window.storage && typeof window.storage.get === "function") { const r = await window.storage.get(key); return r && r.value != null ? JSON.parse(r.value) : undefined; }
+      const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
+    } catch { return undefined; }
+  };
+  const writeStoreKey = async (key, value) => {
+    const str = JSON.stringify(value);
+    if (window.storage && typeof window.storage.set === "function") await window.storage.set(key, str); else window.localStorage.setItem(key, str);
+  };
+  const downloadJson = (name, obj) => {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  const buildBackupObject = async () => {
+    const extras = {};
+    for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKey(key); if (v !== undefined) extras[name] = v; }
+    return { format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data: syncPayload, extras };
+  };
+  const handleExportBackup = async () => {
+    try { downloadJson(`stride-backup-${new Date().toISOString().slice(0, 10)}.json`, await buildBackupObject()); } catch { /* ignore */ }
+  };
+  const typeOk = (kind, v) => (kind === "array" ? Array.isArray(v) : kind === "object" ? (v && typeof v === "object" && !Array.isArray(v)) : v !== undefined && v !== null);
+  const coreTypeOk = (k, v) => (["tasks","courseDefs","habitDefs","folders","folderPages","iconLibrary"].includes(k) ? Array.isArray(v) : k === "recStart" ? typeof v === "string" : k === "notes" ? (Array.isArray(v) || (v && typeof v === "object")) : v && typeof v === "object");
+  const countOf = (v) => (Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : 1);
+  // Step 1: read and validate a file without changing anything. Returns the exact categories that would be replaced.
+  const parseBackupFile = async (file) => {
     try {
       if (!file || typeof file.text !== "function") return { ok: false, error: "No file" };
       const parsed = JSON.parse(await file.text());
       const data = parsed && parsed.format === "stride-backup" && parsed.data ? parsed.data : parsed;
+      const extras = parsed && parsed.format === "stride-backup" && parsed.extras && typeof parsed.extras === "object" ? parsed.extras : {};
       if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "Not a Stride backup file" };
-      const present = BACKUP_KEYS.filter((k) => Object.prototype.hasOwnProperty.call(data, k));
-      if (!present.length) return { ok: false, error: "Not a Stride backup file" };
-      const typeOk = (k, v) => (["tasks","courseDefs","habitDefs","folders","folderPages","iconLibrary"].includes(k) ? Array.isArray(v) : k === "recStart" ? typeof v === "string" : k === "notes" ? (Array.isArray(v) || typeof v === "object") : v && typeof v === "object");
-      const bad = present.find((k) => !typeOk(k, data[k]));
-      if (bad) return { ok: false, error: `Invalid field: ${bad}` };
-      try { localStorage.setItem(`stride_preimport_backup_${new Date().toISOString()}`, JSON.stringify(syncPayload)); } catch { /* best effort */ }
+      const core = BACKUP_KEYS.filter((k) => Object.prototype.hasOwnProperty.call(data, k));
+      const ext = Object.keys(BACKUP_EXTRAS).filter((k) => Object.prototype.hasOwnProperty.call(extras, k));
+      if (!core.length && !ext.length) return { ok: false, error: "Not a Stride backup file" };
+      const badCore = core.find((k) => !coreTypeOk(k, data[k]));
+      if (badCore) return { ok: false, error: `Invalid field: ${badCore}` };
+      const badExt = ext.find((k) => !typeOk(BACKUP_EXTRAS[k][1], extras[k]));
+      if (badExt) return { ok: false, error: `Invalid field: ${badExt}` };
+      const categories = [...core.map((k) => ({ key: k, count: countOf(data[k]) })), ...ext.map((k) => ({ key: k, count: countOf(extras[k]) }))];
+      return { ok: true, data, extras, core, ext, categories };
+    } catch { return { ok: false, error: "Could not read backup file" }; }
+  };
+  // Step 2: save a copy of what is on the device (downloaded as a file AND kept as the last 3 local copies), then replace only the listed categories.
+  const applyBackup = async (parsed) => {
+    try {
+      const before = await buildBackupObject();
+      try { downloadJson(`stride-before-import-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, before); } catch { /* best effort */ }
+      try {
+        const prefix = "stride_preimport_backup_";
+        localStorage.setItem(prefix + new Date().toISOString(), JSON.stringify(before));
+        Object.keys(localStorage).filter((k) => k.startsWith(prefix)).sort().slice(0, -3).forEach((k) => localStorage.removeItem(k));
+      } catch { /* best effort */ }
       const map = { settings: "setSettings", icons: "setIcons", iconLibrary: "setIconLibrary", courseDefs: "setCourseDefs", habitDefs: "setHabitDefs", folders: "setFolders", folderPages: "setFolderPages", tasks: "setTasks", graphSettings: "setGraphSettings", progress: "setProgress", subProg: "setSubProg", habits: "setHabits", habHist: "setHabHist", notes: "setNotes", recStart: "setRecStart" };
-      present.forEach((k) => cloudSetters[map[k]]?.(data[k]));
-      return { ok: true, restored: present };
-    } catch (e) {
-      return { ok: false, error: "Could not read backup file" };
-    }
+      parsed.core.forEach((k) => cloudSetters[map[k]]?.(parsed.data[k]));
+      for (const k of parsed.ext) await writeStoreKey(BACKUP_EXTRAS[k][0], parsed.extras[k]);
+      // Extras live in hooks that only read storage at start: reload so they pick the restored values up.
+      if (parsed.ext.length) setTimeout(() => { try { window.location.reload(); } catch { /* ignore */ } }, 1200);
+      return { ok: true, restored: [...parsed.core, ...parsed.ext] };
+    } catch { return { ok: false, error: "Import failed" }; }
   };
 
   // Restore-safe first sync: one cycle per signed-in uid per session (the cycle reads the cloud first)
@@ -1332,7 +1374,7 @@ export function useAppState({
     dailyFocusCount, overdueOpenCount, unreadNotices, todayStart, yesterdayDateKey,
     tomorrowDateKey, dayStrip, todayFocusTasks, todayPendingTasks, todaySubtaskTasks,
     todayCompletedTasks, tasksWithSubtasks, allActiveCourses, todayCourses, totS, donS, ovPct,
-    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, handleImportBackup,
+    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, parseBackupFile, applyBackup,
     folderChildren, selectedFolder, selectedFolderChildren, selectedFolderTaskIds,
     selectedFolderTasks, selectedFolderHabits, selectedFolderCourses, folderCustomPages,
     folderViewPages, currentFolderPage, folderPageKey, folderPageList,
