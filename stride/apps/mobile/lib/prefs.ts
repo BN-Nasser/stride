@@ -2,7 +2,7 @@ import { ACCENT_PRESETS, useStrideStore } from "@stride/shared";
 
 export type Lang = "en" | "ar";
 
-/** Strings for the mobile Settings screen only. Other screens are still English. */
+/** Strings for the mobile app. Screens listed in languageHint are bilingual; the rest are still English. */
 const DICT = {
   en: {
     settings: "Settings", signedInAs: "Signed in as", notSignedIn: "Not signed in — cloud sync is off until you log in.",
@@ -16,6 +16,7 @@ const DICT = {
     viewAllOpen: "View all {n} open tasks",
     tkDesc: "Description / note", tkTags: "Tags (comma separated)", tkDates: "Dates (YYYY-MM-DD)", tkFolder: "Folder", tkNone: "None", tkPriority: "Priority", tkPinned: "Pinned", tkSave: "Save task", tkToggle: "Toggle completed", tkDeletedElsewhere: "This task was removed or replaced elsewhere. Your edits cannot be saved.", tkChangedElsewhere: "Also changed outside this editor:", tkSaveKeepsEdits: "Saving keeps your edits for those fields.", tkRepeat: "Repeat", rep_none: "No repeat", rep_daily: "Daily", rep_weekdays: "Weekdays", rep_weekly: "Weekly", rep_monthly: "Monthly", ft_today: "Today", ft_next7: "Next 7 days", ft_completed: "Completed", ft_high_priority: "High priority", ft_no_date: "No date", ft_daily_focus: "Daily focus", ft_repeating: "Repeating",
     tabHome: "Home", tabTasks: "Tasks", tabHabits: "Habits", tabNotes: "Notes", tabStats: "Stats", tabExplore: "Explore", tabMore: "More",
+    tkAddBtn: "Add", tkClearParent: "Clear \u201cadd under\u201d target", tkSubtasks: "Subtasks", tkRootLevel: "(root level)", tkUnderChild: "(under child)", tkNewRootSub: "New root subtask\u2026", tkNewUnderSub: "New under selected\u2026", tkTagsPh: "work, deep", tkStartPh: "Start", tkDuePh: "Due", tkNewSubfolder: "New subfolder name\u2026", tkAddCourse: "Add a course\u2026", tkAddHabitPh: "Add a habit\u2026", tkPageName: "Page name",
     signOut: "Sign out", goToSignIn: "Go to sign in", exportData: "Export data (share / console)", reset: "Reset onboarding & cache",
   },
   ar: {
@@ -30,6 +31,7 @@ const DICT = {
     viewAllOpen: "عرض كل المهام المفتوحة ({n})",
     tkDesc: "الوصف / ملاحظة", tkTags: "الوسوم (مفصولة بفواصل)", tkDates: "التواريخ (YYYY-MM-DD)", tkFolder: "المجلد", tkNone: "بدون", tkPriority: "الأولوية", tkPinned: "مثبّتة", tkSave: "حفظ المهمة", tkToggle: "تبديل الإنجاز", tkDeletedElsewhere: "حُذفت هذه المهمة أو استُبدلت في مكان آخر. لا يمكن حفظ تعديلاتك.", tkChangedElsewhere: "تغيّرت أيضًا خارج هذا المحرر:", tkSaveKeepsEdits: "الحفظ يُبقي تعديلاتك لهذه الحقول.", tkRepeat: "التكرار", rep_none: "بدون تكرار", rep_daily: "يومي", rep_weekdays: "أيام العمل", rep_weekly: "أسبوعي", rep_monthly: "شهري", ft_today: "اليوم", ft_next7: "الـ 7 أيام القادمة", ft_completed: "المكتملة", ft_high_priority: "أولوية عالية", ft_no_date: "بدون تاريخ", ft_daily_focus: "تركيز اليوم", ft_repeating: "متكرر",
     tabHome: "الرئيسية", tabTasks: "المهام", tabHabits: "العادات", tabNotes: "الملاحظات", tabStats: "الإحصائيات", tabExplore: "استكشاف", tabMore: "المزيد",
+    tkAddBtn: "إضافة", tkClearParent: "مسح هدف «الإضافة تحت»", tkSubtasks: "المهام الفرعية", tkRootLevel: "(المستوى الجذري)", tkUnderChild: "(تحت عنصر)", tkNewRootSub: "مهمة فرعية جذرية جديدة\u2026", tkNewUnderSub: "جديدة تحت العنصر المحدد\u2026", tkTagsPh: "عمل، تركيز", tkStartPh: "البدء", tkDuePh: "الموعد", tkNewSubfolder: "اسم المجلد الفرعي\u2026", tkAddCourse: "إضافة مقرر\u2026", tkAddHabitPh: "إضافة عادة\u2026", tkPageName: "اسم الصفحة",
     signOut: "تسجيل الخروج", goToSignIn: "الذهاب لتسجيل الدخول", exportData: "تصدير البيانات (مشاركة / وحدة التحكم)", reset: "إعادة ضبط التهيئة والذاكرة المؤقتة",
   },
 } as const;
