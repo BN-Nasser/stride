@@ -730,8 +730,10 @@ export default function TasksScreen() { useTheme();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  return (
-    <View style={styles.screen}>
+  // Calendar mode renders this header inside the calendar's own scroll (via the header prop) so
+  // short viewports keep usable calendar height; list mode keeps it pinned.
+  const headerBlock = (
+    <>
       <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
         <View style={styles.heroHeader}>
           <Text style={styles.heroTitle}>{currentFilterLabel}</Text>
@@ -899,6 +901,12 @@ export default function TasksScreen() { useTheme();
             </Pressable>
           ))}
       </ScrollView>
+    </>
+  );
+
+  return (
+    <View style={styles.screen}>
+      {view !== "calendar" ? headerBlock : null}
 
       {view === "list" && (!activeFolder || (currentFolderPage?.pageType === "tasks" && !isCustomPage)) ? (
         <View style={styles.compose}>
@@ -935,6 +943,7 @@ export default function TasksScreen() { useTheme();
           onOpen={openModal}
           onToggle={toggleDone}
           onAddOnDay={addOnDay}
+          header={headerBlock}
         />
       ) : (
       <ScrollView contentContainerStyle={styles.listPad} showsVerticalScrollIndicator={false}>
