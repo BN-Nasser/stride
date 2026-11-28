@@ -5,6 +5,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { useShallow } from "zustand/react/shallow";
 import { auth, db, ensureFirestorePersistence } from "@/lib/firebase";
+import { useSyncUi } from "@/lib/sync-ui";
 
 const LS_KEY = "stride-web-hydrated";
 
@@ -93,17 +94,54 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
 
   const configured = Boolean(auth && db);
 
-  const payload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
+  const rawPayload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
+  // Firestore rejects undefined fields; a JSON round trip drops them (same shape local storage reloads).
+  const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
   const setters = useMemo(() => cloudSettersFromStore(), []);
 
+  // The shared sync hook runs one cycle each time it is (re)enabled. Like desktop, a cycle runs once on
+  // sign-in (conflict check) and then only when the user asks (Sync now). Edits stay "Unsaved" until a
+  // cycle that started after them succeeds.
+  const [syncPending, setSyncPending] = useState(false);
+  const payloadHash = useMemo(() => JSON.stringify(payload), [payload]);
   const cloud = useStrideCloudSync({
     db,
     user,
     ready,
-    enabled: Boolean(user) && configured,
+    enabled: Boolean(user) && configured && syncPending,
     payload,
+    payloadHash,
     setters,
   });
+
+  useEffect(() => {
+    setSyncPending(Boolean(user));
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (cloud.status === "synced" && syncPending) setSyncPending(false);
+  }, [cloud.status, syncPending]);
+
+  const requestSync = useMemo(
+    () => () => {
+      setSyncPending(false);
+      window.setTimeout(() => setSyncPending(true), 0);
+    },
+    []
+  );
+
+  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash;
+  useEffect(() => {
+    useSyncUi.getState().set({
+      signedIn: Boolean(user),
+      status: cloud.status,
+      pending: syncPending,
+      dirty,
+      error: cloud.error || "",
+      conflict: Boolean(cloud.conflict),
+      requestSync,
+    });
+  }, [user, cloud.status, syncPending, dirty, cloud.error, cloud.conflict, requestSync]);
 
   useEffect(() => {
     try {
