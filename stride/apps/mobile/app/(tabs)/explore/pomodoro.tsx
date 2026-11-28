@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch } from "react-native";
+import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
@@ -40,6 +40,47 @@ const TAB_LABEL: Record<ModeKey, { en: string; ar: string }> = {
   long: { en: "Long", ar: "طويلة" },
 };
 
+// Completion alerts. Native: a local notification scheduled for the end time (fires even if the app is in the
+// background). Web: a short chime plus a browser notification when permission was granted.
+// expo-notifications is loaded lazily so a build without the native module cannot crash this screen.
+function loadNotifications(): any | null {
+  if (Platform.OS === "web") return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("expo-notifications");
+  } catch {
+    return null;
+  }
+}
+
+function webChime() {
+  try {
+    const AC = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    [660, 880].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.25 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.25 + 0.22);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.25);
+      o.stop(ctx.currentTime + i * 0.25 + 0.24);
+    });
+    setTimeout(() => ctx.close?.(), 900);
+  } catch {}
+}
+
+function webNotify(title: string, body: string) {
+  try {
+    const N = (globalThis as any).Notification;
+    if (N && N.permission === "granted") new N(title, { body, silent: true });
+  } catch {}
+}
+
 function fmt(sec: number): string {
   if (sec >= 3600) {
     const h = Math.floor(sec / 3600);
@@ -70,6 +111,7 @@ export default function PomodoroProScreen() { useTheme();
   const [mode, setMode] = useState<ModeKey>(hasSaved ? (saved.mode as ModeKey) : initialMode);
   const [left, setLeft] = useState(hasSaved && saved.left ? saved.left : dur[initialMode] * 60);
   const [endAt, setEndAt] = useState<number | null>(hasSaved && saved.endAt ? saved.endAt : null);
+  const [soundOn, setSoundOn] = useState<boolean>(() => kv.getBoolean("sound") ?? true);
   const [showSettings, setShowSettings] = useState(false);
   // Stopwatch (counts up). Same local-only storage as the timer; survives a remount because it keeps the start time.
   const savedSw = useMemo(() => readJson<{ base?: number; start?: number | null }>("sw", {}), []);
@@ -138,7 +180,13 @@ export default function PomodoroProScreen() { useTheme();
 
   const finish = (m: ModeKey, endedAt: number) => {
     const late = Date.now() - endedAt > 3000;
-    if (!late) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (!late) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      if (Platform.OS === "web" && soundOn) {
+        webChime();
+        webNotify(m === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"), L("Time for the next step.", "حان وقت الخطوة التالية."));
+      }
+    }
     // Always read the stored list so a remount or a double call can never add the same session twice.
     let current: Rec[] = [];
     try {
@@ -170,6 +218,34 @@ export default function PomodoroProScreen() { useTheme();
     return () => clearInterval(id);
   }, [endAt, mode]);
 
+  // Native: schedule one local notification for the end time while the timer runs; cancel on pause/reset/finish.
+  useEffect(() => {
+    if (endAt === null || !soundOn || endAt - Date.now() < 2000) return;
+    const N = loadNotifications();
+    if (!N) return;
+    let id: string | null = null;
+    let cancelled = false;
+    (async () => {
+      try {
+        let perm = await N.getPermissionsAsync();
+        if (!perm.granted && perm.canAskAgain !== false) perm = await N.requestPermissionsAsync();
+        if (!perm.granted || cancelled) return;
+        id = await N.scheduleNotificationAsync({
+          content: {
+            title: mode === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"),
+            body: L("Time for the next step.", "حان وقت الخطوة التالية."),
+          },
+          trigger: { date: new Date(endAt) },
+        });
+        if (cancelled && id) await N.cancelScheduledNotificationAsync(id);
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+      if (id) void N.cancelScheduledNotificationAsync(id).catch(() => {});
+    };
+  }, [endAt, mode, soundOn]);
+
   useEffect(() => {
     kv.set("timer", JSON.stringify({ mode, endAt, left: endAt === null ? left : dur[mode] * 60 }));
   }, [mode, endAt, endAt === null ? left : 0, dur]);
@@ -186,6 +262,10 @@ export default function PomodoroProScreen() { useTheme();
       setEndAt(null); // pause: `left` already holds the remaining seconds
     } else {
       setEndAt(Date.now() + left * 1000);
+      try {
+        const WN = Platform.OS === "web" ? (globalThis as any).Notification : null;
+        if (WN && WN.permission === "default" && soundOn) void WN.requestPermission();
+      } catch {}
     }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   };
@@ -301,6 +381,10 @@ export default function PomodoroProScreen() { useTheme();
               <View style={styles.setRow}>
                 <Text style={styles.setLbl}>{L("Auto-start break", "بدء الاستراحة تلقائيا")}</Text>
                 <Switch value={autoBreak} onValueChange={(v) => { setAutoBreak(v); kv.set("autoBreak", v); }} />
+              </View>
+              <View style={styles.setRow}>
+                <Text style={styles.setLbl}>{L("Sound & notification", "الصوت والإشعار")}</Text>
+                <Switch value={soundOn} onValueChange={(v) => { setSoundOn(v); kv.set("sound", v); }} />
               </View>
             </GlassCard>
           )}
