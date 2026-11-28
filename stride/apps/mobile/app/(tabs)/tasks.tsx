@@ -15,7 +15,7 @@ import {
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { useT } from "@/lib/prefs";
+import { useT, useAccent } from "@/lib/prefs";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import {
@@ -148,6 +148,7 @@ function SubtaskTree({
 
 export default function TasksScreen() {
   const tr = useT();
+  const accentC = useAccent();
   const router = useRouter();
   const folders = useStrideStore((s) => s.folders);
   const courseDefs = useStrideStore((s) => s.courseDefs);
@@ -1087,21 +1088,21 @@ export default function TasksScreen() {
                 style={[styles.sheetInp, styles.sheetMulti]}
                 value={draftNote}
                 onChangeText={setDraftNote}
-                placeholder="Description / note"
+                placeholder={tr("tkDesc")}
                 multiline
               />
-              <Text style={styles.lbl}>Tags (comma separated)</Text>
+              <Text style={styles.lbl}>{tr("tkTags")}</Text>
               <TextInput style={styles.sheetInp} value={draftTags} onChangeText={setDraftTags} placeholder="work, deep" />
-              <Text style={styles.lbl}>Dates (YYYY-MM-DD)</Text>
+              <Text style={styles.lbl}>{tr("tkDates")}</Text>
               <TextInput style={styles.sheetInp} value={draftStart} onChangeText={setDraftStart} placeholder="Start" />
               <TextInput style={styles.sheetInp} value={draftDue} onChangeText={setDraftDue} placeholder="Due" />
-              <Text style={styles.lbl}>Folder</Text>
+              <Text style={styles.lbl}>{tr("tkFolder")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folderStrip}>
                 <Pressable
                   onPress={() => setDraftFolderId(undefined)}
                   style={[styles.folderChip, !draftFolderId && styles.folderChipOn]}
                 >
-                  <Text style={styles.folderChipTxt}>None</Text>
+                  <Text style={styles.folderChipTxt}>{tr("tkNone")}</Text>
                 </Pressable>
                 {folders.map((f) => (
                   <Pressable
@@ -1115,7 +1116,7 @@ export default function TasksScreen() {
                   </Pressable>
                 ))}
               </ScrollView>
-              <Text style={styles.lbl}>Priority</Text>
+              <Text style={styles.lbl}>{tr("tkPriority")}</Text>
               <View style={styles.prioRow}>
                 {PRIORITIES.map((p) => (
                   <Pressable
@@ -1123,13 +1124,13 @@ export default function TasksScreen() {
                     onPress={() => setDraftPriority(p)}
                     style={[styles.prioChip, draftPriority === p && { borderColor: priorityColor(p) }]}
                   >
-                    <Text style={[styles.prioChipTxt, draftPriority === p && { color: priorityColor(p) }]}>{p}</Text>
+                    <Text style={[styles.prioChipTxt, draftPriority === p && { color: priorityColor(p) }]}>{({ low: tr("prioLow"), medium: tr("prioMed"), high: tr("prioHigh"), urgent: tr("prioUrgent") } as Record<string, string>)[String(p)] ?? p}</Text>
                   </Pressable>
                 ))}
               </View>
               <View style={styles.pinRow}>
-                <Text style={styles.lbl}>Pinned</Text>
-                <Switch value={draftPinned} onValueChange={setDraftPinned} trackColor={{ true: colors.primaryMuted }} />
+                <Text style={styles.lbl}>{tr("tkPinned")}</Text>
+                <Switch value={draftPinned} onValueChange={setDraftPinned} trackColor={{ false: "#334155", true: accentC }} thumbColor="#e2e8f0" {...({ activeThumbColor: "#ffffff" } as any)} />
               </View>
 
               <Text style={styles.lbl}>Subtasks {subParent ? `(under child)` : "(root level)"}</Text>
@@ -1183,7 +1184,7 @@ export default function TasksScreen() {
 
               <Pressable onPress={saveModal} style={styles.saveBtn}>
                 <LinearGradient colors={[colors.primary, "#4f46e5"]} style={styles.saveGrad}>
-                  <Text style={styles.saveTxt}>Save task</Text>
+                  <Text style={styles.saveTxt}>{tr("tkSave")}</Text>
                 </LinearGradient>
               </Pressable>
 
@@ -1195,7 +1196,7 @@ export default function TasksScreen() {
                 }}
                 style={styles.secondaryBtn}
               >
-                <Text style={styles.secondaryTxt}>Toggle completed</Text>
+                <Text style={styles.secondaryTxt}>{tr("tkToggle")}</Text>
               </Pressable>
             </ScrollView>
           </View>
