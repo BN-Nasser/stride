@@ -141,6 +141,9 @@ export interface StrideSettings {
   notifyChannel?: string;
   notifySound?: string;
   pomodoroSound?: string;
+  // Auto-sync of this device's own changes (push when dirty); never a background pull of remote changes.
+  autoSyncEnabled?: boolean;
+  autoSyncIntervalMs?: number;
 }
 
 export interface NotesStateV2 {
