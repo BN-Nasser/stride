@@ -112,6 +112,10 @@ export default function App() {
             "--bg-primary": th.bg,
             "--bg-secondary": th.surface,
             "--bg-card": th.card,
+            "--glass-bg": th.isLight ? th.card : "",
+            "--glass-border": th.isLight ? th.border : "",
+            "--orbit-track": th.isLight ? th.border : "",
+            "--strip-hover": th.isLight ? th.hover : "",
             "--bg-hover": th.hover,
             "--border": th.border,
             "--text-primary": th.text,
@@ -409,3 +413,4 @@ export default function App() {
     </div>
   );
 }
+
