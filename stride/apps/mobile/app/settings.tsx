@@ -19,6 +19,7 @@ import { MMKV } from "react-native-mmkv";
 import { router } from "expo-router";
 import { auth } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
+import { BackupSection } from "@/components/BackupSection";
 import { colors, fontFamily, radius } from "@/constants/theme";
 
 const storage = new MMKV({ id: "stride-mobile" });
@@ -132,6 +133,7 @@ export default function SettingsScreen() {
       )}
 
       {accountEmail ? <SyncRow /> : null}
+      <BackupSection ar={lang === "ar"} />
 
       <View style={styles.links}>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(`mailto:${STRIDE_DEVELOPER.email}`)}>
