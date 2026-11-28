@@ -558,6 +558,7 @@ export function useStrideCloudSync({
           // decision === "device": user chose to overwrite the cloud with this device (cloud copy was saved locally first).
           await pushLocal(localPayload);
           const after = await fetchRemote();
+          if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
           { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
@@ -604,6 +605,7 @@ export function useStrideCloudSync({
           setStatus("saving");
           await pushLocal(localPayload);
           const after = await fetchRemote();
+          if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
         }
         if (!isMounted) return;
