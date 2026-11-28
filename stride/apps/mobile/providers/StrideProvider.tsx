@@ -119,9 +119,9 @@ function cloudSetters() {
 // after every completed sync, so the payload shape is stable within a cycle. Non-empty notes are always
 // synced as-is. Used by both the payload memo and adoptedNow so the two hashes stay comparable.
 function normalizePayload(v: StrideSyncPayload, keepEmptyNotes: boolean): StrideSyncPayload {
-  const out = JSON.parse(JSON.stringify(v)) as StrideSyncPayload & { notes?: unknown };
+  const out = JSON.parse(JSON.stringify(v)) as Record<string, unknown>;
   if (Array.isArray(out.notes) && (out.notes as unknown[]).length === 0 && !keepEmptyNotes) delete out.notes;
-  return out as StrideSyncPayload;
+  return out as unknown as StrideSyncPayload;
 }
 
 const CLOUD_NOTES_KEY_PREFIX = "stride_cloud_notes_";
