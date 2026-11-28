@@ -55,8 +55,8 @@ if (!gotTheLock) {
 
   const STORAGE_BAK = STORAGE_FILE + ".bak";
   const STORAGE_TMP = STORAGE_FILE + ".tmp";
-
   let corruptCopied = false;
+  let storageBlocked = false;
 
   function parseStorageFile(file) {
     const raw = fs.readFileSync(file, "utf8");
@@ -65,33 +65,50 @@ if (!gotTheLock) {
     return parsed;
   }
 
+  function tryParse(file) {
+    try {
+      return fs.existsSync(file) ? parseStorageFile(file) : null;
+    } catch {
+      return undefined; // exists but unreadable
+    }
+  }
+
+  // Keep BOTH failed files (primary and backup) as evidence, once per run.
+  function preserveFailedFiles(includeBak) {
+    if (corruptCopied) return;
+    corruptCopied = true;
+    const ts = Date.now();
+    for (const [src, tag] of includeBak ? [[STORAGE_FILE, ".corrupt-"], [STORAGE_BAK, ".bak-corrupt-"]] : [[STORAGE_FILE, ".corrupt-"]]) {
+      try {
+        if (fs.existsSync(src)) fs.copyFileSync(src, STORAGE_FILE + tag + ts);
+      } catch {}
+    }
+  }
+
   // Same on-disk format as before (one JSON object). The primary file is replaced atomically
   // (temp file + fsync + rename) and the previous good copy is kept as a .bak. A torn or
-  // unparseable primary falls back to the last good copy instead of silently reading as empty.
+  // unparseable primary falls back to the last good copy. If primary AND backup are both unusable
+  // the store is blocked: nothing is written over the evidence and nothing reads as "empty data".
   function readStorageMap() {
-    if (fs.existsSync(STORAGE_FILE)) {
-      try {
-        return parseStorageFile(STORAGE_FILE);
-      } catch {
-        if (!corruptCopied) {
-          corruptCopied = true;
-          try {
-            fs.copyFileSync(STORAGE_FILE, STORAGE_FILE + ".corrupt-" + Date.now());
-          } catch {}
-        }
-        try {
-          if (fs.existsSync(STORAGE_BAK)) return parseStorageFile(STORAGE_BAK);
-        } catch {}
-        return {};
-      }
+    if (storageBlocked) return {};
+    const p = tryParse(STORAGE_FILE);
+    if (p) return p;
+    const b = tryParse(STORAGE_BAK);
+    if (p === null) {
+      if (b) return b;
+      if (b === null) return {}; // genuinely fresh install
+    } else if (b) {
+      preserveFailedFiles(false);
+      return b;
     }
-    try {
-      if (fs.existsSync(STORAGE_BAK)) return parseStorageFile(STORAGE_BAK);
-    } catch {}
+    // primary unreadable (or missing) and backup unreadable: block and keep evidence
+    preserveFailedFiles(true);
+    storageBlocked = true;
     return {};
   }
 
   function writeStorageMap(map) {
+    if (storageBlocked) return false;
     try {
       const data = JSON.stringify(map);
       const fd = fs.openSync(STORAGE_TMP, "w");
@@ -101,17 +118,59 @@ if (!gotTheLock) {
       } finally {
         fs.closeSync(fd);
       }
+      // Refresh the last-good backup via its own temp file so a failed copy can never damage it.
       try {
         if (fs.existsSync(STORAGE_FILE)) {
           parseStorageFile(STORAGE_FILE);
-          fs.copyFileSync(STORAGE_FILE, STORAGE_BAK);
+          fs.copyFileSync(STORAGE_FILE, STORAGE_BAK + ".tmp");
+          fs.renameSync(STORAGE_BAK + ".tmp", STORAGE_BAK);
         }
-      } catch {}
+      } catch {
+        try { fs.rmSync(STORAGE_BAK + ".tmp", { force: true }); } catch {}
+      }
       fs.renameSync(STORAGE_TMP, STORAGE_FILE);
       return true;
     } catch {
       return false;
     }
+  }
+
+  // Startup gate. Returns true when it is safe to open the app.
+  function resolveStorageAtStartup() {
+    readStorageMap();
+    if (!storageBlocked) return true;
+    const env = String(process.env.STRIDE_STORAGE_RECOVERY_CHOICE || "");
+    let choice;
+    if (env === "fresh") choice = 1;
+    else if (env === "quit") choice = 0;
+    else {
+      choice = dialog.showMessageBoxSync({
+        type: "error",
+        title: "Stride data needs recovery",
+        message: "Stride could not read your saved data",
+        detail:
+          "The main data file and its backup are both unreadable. Nothing has been changed or deleted: " +
+          "copies of both files were saved next to them in " + app.getPath("userData") + ". " +
+          "Stride will not sync or save anything until you choose.\n\n" +
+          "Quit keeps everything as is. Start fresh sets the unreadable files aside (they are kept) and opens an empty Stride.",
+        buttons: ["Quit (keep files)", "Start fresh (keep failed files)"],
+        defaultId: 0,
+        cancelId: 0,
+      });
+    }
+    if (choice !== 1) {
+      app.isQuiting = true;
+      app.quit();
+      return false;
+    }
+    const ts = Date.now();
+    for (const [src, tag] of [[STORAGE_FILE, ".failed-"], [STORAGE_BAK, ".bak-failed-"]]) {
+      try {
+        if (fs.existsSync(src)) fs.renameSync(src, STORAGE_FILE + tag + ts);
+      } catch {}
+    }
+    storageBlocked = false;
+    return true;
   }
 
   // MIME types for the local file server
@@ -510,6 +569,7 @@ if (!gotTheLock) {
       } catch (e2) {}
     }
 
+    if (!resolveStorageAtStartup()) return;
     createMainWindow();
   });
 
