@@ -118,7 +118,7 @@ export default function HomeDashboard() {
       <GlassCard elevated style={styles.agendaCard}>
          <View style={styles.agendaHead}>
             <View style={styles.agendaIndicator} />
-            <Text style={styles.agendaTitle}>{t("openTasksTitle")}</Text>
+            <Text style={styles.agendaTitle}>{t("openTasksTitle")} · {stats.openTasks}</Text>
          </View>
          <View style={styles.agendaBody}>
             {focusTasks.length === 0 ? (
@@ -140,6 +140,15 @@ export default function HomeDashboard() {
                 </React.Fragment>
               ))
             )}
+            {stats.openTasks > focusTasks.length ? (
+              <>
+                <View style={styles.divider} />
+                <Pressable style={styles.agendaItem} onPress={() => router.push("/tasks")}>
+                  <Text style={[styles.itemTitle, { flex: 1, color: accent }]}>{t("viewAllOpen").replace("{n}", String(stats.openTasks))}</Text>
+                  <LucideIcon name="chevron-right" size={16} color={accent} />
+                </Pressable>
+              </>
+            ) : null}
          </View>
       </GlassCard>
 
