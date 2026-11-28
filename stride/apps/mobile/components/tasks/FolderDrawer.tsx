@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Dimensions, TextInput, Alert } from "react-native";
 import * as Haptics from "expo-haptics";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import { toDateKey, useTaskStore, type StrideFolder, type StrideTask } from "@stride/shared";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useStrideStore } from "@stride/shared";
@@ -21,7 +21,7 @@ function folderRowColorHex(folder: StrideFolder): string {
   return folder.color || colors.primary;
 }
 
-export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, folders }: FolderDrawerProps) {
+export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, folders }: FolderDrawerProps) { useTheme();
   const { tasks } = useTaskStore();
   const tr = useT();
   const setStrideState = useStrideStore.setState;
@@ -551,7 +551,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.55)",
@@ -655,5 +655,5 @@ const styles = StyleSheet.create({
   },
   chevSpacer: { width: 20, height: 20, marginRight: 6 },
   chev: { color: colors.muted, fontSize: 11, marginTop: 1 },
-});
+}));
 
