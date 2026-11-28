@@ -123,7 +123,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
               <path d="M3 16a9 9 0 0 0 15 3l3-3" />
             </svg>
           </button>
-          <span style={{ fontWeight: 700, letterSpacing: 0.2 }} title={localOnly ? "Data is saved on this device only. Sign in under Settings > Account to sync." : cloudSync?.status === "error" ? (cloudSync?.error || "Sync failed. Your data is safe on this device.") : cloudSync?.status === "conflict" ? "Cloud and this device differ. Nothing is syncing until you choose." : undefined}>{localOnly ? (isRTL ? "محلي فقط" : "Local only") : `cloud ${syncText}`}</span>
+          <span style={{ fontWeight: 700, letterSpacing: 0.2 }} title={localOnly ? "Data is saved on this device only. Sign in under Settings > Account to sync." : cloudSync?.status === "error" ? (cloudSync?.error || "Sync failed. Your data is safe on this device.") : cloudSync?.status === "conflict" ? "Cloud and this device differ. Nothing is syncing until you choose." : undefined}>{localOnly ? (isRTL ? "محلي فقط" : "Local only") : cloudSync?.status === "conflict" ? (isRTL ? "المزامنة متوقفة: اختر" : "Sync paused: choose") : cloudSync?.status === "error" ? (isRTL ? "لم تتم المزامنة (خطأ)" : "Not synced (error)") : `cloud ${syncText}`}</span>
         </span>
         
         {!isDemoMode && (
