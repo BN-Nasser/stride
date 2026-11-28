@@ -87,6 +87,7 @@ export function BackupSection({ ar }: { ar: boolean }) {
         <Pressable style={btn} onPress={exportPre}><Text style={tx}>{L("Export pre-import copy", "تصدير نسخة ما قبل الاستيراد")}</Text></Pressable>
         <Pressable style={btn} onPress={restore}><Text style={tx}>{L("Restore previous data", "استعادة البيانات السابقة")}</Text></Pressable>
       </View>
+      <Text style={[tx, { marginTop: 8, opacity: 0.6, fontSize: 12 }]}>{L("Exports include desktop-only data kept from your last import. That copy can be older than the cloud and is not synced from mobile.", "تتضمن النسخة المصدّرة بيانات سطح المكتب المحفوظة من آخر استيراد. قد تكون أقدم من السحابة ولا تُزامن من الموبايل.")}</Text>
       {msg ? <Text style={[tx, { marginTop: 8, opacity: 0.85 }]}>{msg}</Text> : null}
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <ScrollView style={{ flex: 1, backgroundColor: "#0b1220" }} contentContainerStyle={{ padding: 20, gap: 12 }}>
