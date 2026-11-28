@@ -1143,12 +1143,16 @@ export function useAppState({
   const applyBackup = async (parsed) => {
     try {
       const before = await buildBackupObject();
-      try { downloadJson(`stride-before-import-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, before); } catch { /* best effort */ }
+      // Safety gate: replacement only proceeds when a non-empty backup of this device was built, kept locally AND handed to a file download.
+      const backupErr = { ok: false, error: "Could not create a backup of this device first. Nothing was changed." };
+      const beforeText = JSON.stringify(before);
+      if (!before || !before.data || beforeText.length < 50) return backupErr;
       try {
         const prefix = "stride_preimport_backup_";
-        localStorage.setItem(prefix + new Date().toISOString(), JSON.stringify(before));
+        localStorage.setItem(prefix + new Date().toISOString(), beforeText);
         Object.keys(localStorage).filter((k) => k.startsWith(prefix)).sort().slice(0, -3).forEach((k) => localStorage.removeItem(k));
-      } catch { /* best effort */ }
+      } catch { return backupErr; }
+      try { downloadJson(`stride-before-import-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, before); } catch { return backupErr; }
       const map = { settings: "setSettings", icons: "setIcons", iconLibrary: "setIconLibrary", courseDefs: "setCourseDefs", habitDefs: "setHabitDefs", folders: "setFolders", folderPages: "setFolderPages", tasks: "setTasks", graphSettings: "setGraphSettings", progress: "setProgress", subProg: "setSubProg", habits: "setHabits", habHist: "setHabHist", notes: "setNotes", recStart: "setRecStart" };
       parsed.core.forEach((k) => cloudSetters[map[k]]?.(parsed.data[k]));
       for (const k of parsed.ext) await writeStoreKey(BACKUP_EXTRAS[k][0], parsed.extras[k]);
