@@ -85,9 +85,9 @@ export default function HabitsScreen() { useTheme();
         }}
         onLongPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-          Alert.alert("Archive habit", `Hide "${h.nameEn || h.name}" from the list?`, [
-            { text: "Cancel", style: "cancel" },
-            { text: "Archive", style: "destructive", onPress: () => updateHabit(h.id, { archived: true }) },
+          Alert.alert(tr("hbArchiveTitle"), tr("hbHideQ"), [
+            { text: tr("hbCancel"), style: "cancel" },
+            { text: tr("hbArchive"), style: "destructive", onPress: () => updateHabit(h.id, { archived: true }) },
           ]);
         }}
       >
@@ -103,9 +103,9 @@ export default function HabitsScreen() { useTheme();
           <View style={styles.cardInfo}>
             <Text style={styles.habitName} numberOfLines={1}>{h.nameEn || h.name}</Text>
             <View style={styles.streakBadge}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><LucideIcon name="flame" size={13} color={colors.accent} /><Text style={styles.streakTxt}>{cur} Day Streak</Text></View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><LucideIcon name="flame" size={13} color={colors.accent} /><Text style={styles.streakTxt}>{cur} {tr("hbDayStreak")}</Text></View>
               <View style={styles.dotSeparator} />
-              <Text style={styles.bestTxt}>Best {best}</Text>
+              <Text style={styles.bestTxt}>{tr("hbBest")} {best}</Text>
             </View>
           </View>
           <Pressable
@@ -121,7 +121,7 @@ export default function HabitsScreen() { useTheme();
           </Pressable>
         </View>
         <View style={styles.cardBottom}>
-          <Text style={styles.historyLbl}>Last 7 Days</Text>
+          <Text style={styles.historyLbl}>{tr("hbLast7")}</Text>
           <Last7 habitId={h.id} map={habitMap} />
         </View>
       </GlassCard>
@@ -169,18 +169,18 @@ export default function HabitsScreen() { useTheme();
         <View style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setEditing(null)} />
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Habit editor</Text>
+            <Text style={styles.modalTitle}>{tr("hbEditor")}</Text>
             <TextInput
               value={editName}
               onChangeText={setEditName}
-              placeholder="Habit name"
+              placeholder={tr("hbNamePh")}
               placeholderTextColor={colors.muted}
               style={styles.modalInp}
             />
             <View style={styles.modalRow}>
               <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
                 <LucideIcon name={editing?.iconKey || "flame"} size={18} color={editing?.color || colors.text} />
-                <Text style={styles.iconPickTxt}>Change icon</Text>
+                <Text style={styles.iconPickTxt}>{tr("hbChangeIcon")}</Text>
               </Pressable>
               
               <View style={styles.modalSwatches}>
@@ -207,7 +207,7 @@ export default function HabitsScreen() { useTheme();
                   setEditing(null);
                 }}
               >
-                <Text style={styles.archiveTxt}>Archive</Text>
+                <Text style={styles.archiveTxt}>{tr("hbArchive")}</Text>
               </Pressable>
             </View>
             <Pressable
@@ -224,7 +224,7 @@ export default function HabitsScreen() { useTheme();
                 setEditing(null);
               }}
             >
-              <Text style={styles.saveTxt}>Save</Text>
+              <Text style={styles.saveTxt}>{tr("hbSave")}</Text>
             </Pressable>
           </View>
         </View>

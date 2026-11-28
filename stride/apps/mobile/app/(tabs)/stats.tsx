@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
-import { useLang } from "@/lib/prefs";
+import { useLang, useT } from "@/lib/prefs";
 
 function useSyncCardLabel(): string {
   const ar = useLang() === "ar";
@@ -26,6 +26,7 @@ function useSyncCardLabel(): string {
 }
 
 export default function StatsScreen() { useTheme();
+  const tr = useT();
   const syncLabel = useSyncCardLabel();
   const summary = useStatsStore();
   const tasks = useStrideStore((s) => s.tasks);
@@ -51,15 +52,15 @@ export default function StatsScreen() { useTheme();
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
-        <Text style={styles.heroTitle}>Statistics</Text>
-        <Text style={styles.heroSub}>Live summary from your local workspace</Text>
+        <Text style={styles.heroTitle}>{tr("stTitle")}</Text>
+        <Text style={styles.heroSub}>{tr("stSub")}</Text>
       </LinearGradient>
 
       <View style={styles.ringWrap}>
         <LinearGradient colors={[colors.primary, colors.accent]} style={styles.ringOuter}>
           <View style={styles.ringInner}>
             <Text style={styles.ringScore}>{pct}</Text>
-            <Text style={styles.ringLabel}>Productivity</Text>
+            <Text style={styles.ringLabel}>{tr("stProductivity")}</Text>
           </View>
         </LinearGradient>
       </View>
@@ -75,35 +76,35 @@ export default function StatsScreen() { useTheme();
 
       <View style={styles.grid}>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Open tasks</Text>
+          <Text style={styles.cardLabel}>{tr("stOpenTasks")}</Text>
           <Text style={styles.cardVal}>{open}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Completed</Text>
+          <Text style={styles.cardLabel}>{tr("stCompleted")}</Text>
           <Text style={styles.cardVal}>{done}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Notes</Text>
+          <Text style={styles.cardLabel}>{tr("stNotes")}</Text>
           <Text style={styles.cardVal}>{summary.notesCount}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Habits today</Text>
+          <Text style={styles.cardLabel}>{tr("stHabitsToday")}</Text>
           <Text style={styles.cardVal}>{summary.habitsCompletedToday}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Course sessions</Text>
+          <Text style={styles.cardLabel}>{tr("stCourseSessions")}</Text>
           <Text style={styles.cardVal}>
             {doneSessions}/{totalSessions}
           </Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Sync status</Text>
+          <Text style={styles.cardLabel}>{tr("stSyncStatus")}</Text>
           <Text style={styles.cardVal}>{syncLabel}</Text>
         </GlassCard>
       </View>
 
       <View style={styles.weekCard}>
-        <Text style={styles.weekTitle}>Last 7 days</Text>
+        <Text style={styles.weekTitle}>{tr("hbLast7")}</Text>
         <View style={styles.weekBars}>
           {last7.map((d) => (
             <View key={d.key} style={styles.weekCol}>
