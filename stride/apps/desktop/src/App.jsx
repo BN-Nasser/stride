@@ -231,7 +231,7 @@ export default function App() {
     cloudSync, isDemoMode, handleExportBackup: ctx.handleExportBackup,
     handleImportBackup: ctx.handleImportBackup, setSettings, iconLibrary: ctx.iconLibrary,
     setIconLibrary: ctx.setIconLibrary, renameFolder: ctx.renameFolder, user: ctx.user,
-    configured: ctx.configured, authError: ctx.authError, signIn: ctx.signIn, logout,
+    configured: ctx.configured, authError: ctx.authError, signIn: ctx.signIn, emailAuth: ctx.emailAuth, resetPassword: ctx.resetPassword, logout,
     NAV_CATALOG: ctx.NAV_CATALOG, bottomNavOrder: ctx.bottomNavOrder,
     bottomNavVisible: ctx.bottomNavVisible, sideNavOrder: ctx.sideNavOrder,
     sideNavVisible: ctx.sideNavVisible, RAIL_CATALOG: ctx.RAIL_CATALOG,
@@ -274,7 +274,7 @@ export default function App() {
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
-      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} />
+      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user} />
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
