@@ -3,11 +3,13 @@ import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import { colors, fontFamily, radius, activeThemeId, setStoredThemeId } from "@/constants/theme";
 import { THEMES } from "@/constants/themes";
 import { useStrideStore } from "@stride/shared";
+import { themePendingReload } from "@/lib/theme-follow";
 
 export function ThemeSection({ ar }: { ar: boolean }) {
   const L = (en: string, a: string) => (ar ? a : en);
   const [chosen, setChosen] = useState(activeThemeId);
-  const changed = chosen !== activeThemeId;
+  const shared = useStrideStore((st: any) => st.settings?.theme);
+  const changed = chosen !== activeThemeId || themePendingReload(shared);
   const pick = (id: string) => {
     setStoredThemeId(id);
     setChosen(id);
@@ -22,7 +24,7 @@ export function ThemeSection({ ar }: { ar: boolean }) {
       <Text style={styles.title}>{L("Theme", "السمة")}</Text>
       <View style={styles.row}>
         {THEMES.map((t) => {
-          const on = chosen === t.id;
+          const on = (themePendingReload(shared) ? shared : chosen) === t.id;
           return (
             <Pressable
               key={t.id}
@@ -40,7 +42,7 @@ export function ThemeSection({ ar }: { ar: boolean }) {
       </View>
       <Text style={styles.hint}>
         {changed
-          ? L("Saved. The new theme applies after the app is reloaded.", "تم الحفظ. تُطبَّق السمة الجديدة بعد إعادة تشغيل التطبيق.")
+          ? L("The theme is saved (and follows your account). It appears after the app is restarted.", "تم حفظ السمة (وتتبع حسابك). تظهر بعد إعادة تشغيل التطبيق.")
           : L("Same theme names as the desktop app. Changes apply after a reload.", "نفس أسماء سمات تطبيق سطح المكتب. تُطبَّق التغييرات بعد إعادة التشغيل.")}
       </Text>
       {changed && Platform.OS === "web" ? (
