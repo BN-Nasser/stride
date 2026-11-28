@@ -702,7 +702,7 @@ export default function TasksScreen() { useTheme();
                 value={inlineSubfolderName}
                 onChangeText={setInlineSubfolderName}
                 placeholder="New subfolder name…"
-                placeholderTextColor={colors.mutedDark}
+                placeholderTextColor={colors.muted}
                 style={styles.input}
                 onSubmitEditing={addInlineSubfolder}
               />
@@ -840,7 +840,7 @@ export default function TasksScreen() { useTheme();
             value={title}
             onChangeText={setTitle}
             placeholder={tr("tkAddTask")}
-            placeholderTextColor={colors.mutedDark}
+            placeholderTextColor={colors.muted}
             style={styles.input}
             onSubmitEditing={add}
           />
@@ -857,7 +857,7 @@ export default function TasksScreen() { useTheme();
           value={q}
           onChangeText={setQ}
           placeholder={tr("tkSearch")}
-        placeholderTextColor={colors.mutedDark}
+        placeholderTextColor={colors.muted}
         style={styles.search}
       />
       ) : null}
@@ -879,7 +879,7 @@ export default function TasksScreen() { useTheme();
                 value={newCourseInlineName}
                 onChangeText={setNewCourseInlineName}
                 placeholder="Add a course…"
-                placeholderTextColor={colors.mutedDark}
+                placeholderTextColor={colors.muted}
                 style={styles.input}
                 onSubmitEditing={addInlineCourse}
               />
@@ -978,7 +978,7 @@ export default function TasksScreen() { useTheme();
                 value={newHabitInlineName}
                 onChangeText={setNewHabitInlineName}
                 placeholder="Add a habit…"
-                placeholderTextColor={colors.mutedDark}
+                placeholderTextColor={colors.muted}
                 style={styles.input}
                 onSubmitEditing={addInlineHabit}
               />
@@ -1144,7 +1144,7 @@ export default function TasksScreen() { useTheme();
                 value={modalTask?.title}
                 onChangeText={(t) => setModalTask({ ...modalTask!, title: t })}
                 placeholder={tr("tkTitle")}
-                placeholderTextColor={colors.mutedDark}
+                placeholderTextColor={colors.muted}
               />
 
               <View style={styles.editorActionRow}>
@@ -1261,7 +1261,7 @@ export default function TasksScreen() { useTheme();
                 <TextInput
                   style={styles.addSubInp}
                   placeholder={subParent ? "New under selected…" : "New root subtask…"}
-                  placeholderTextColor={colors.mutedDark}
+                  placeholderTextColor={colors.muted}
                   value={subDraft}
                   onChangeText={setSubDraft}
                 />
@@ -1332,7 +1332,7 @@ export default function TasksScreen() { useTheme();
               value={newPageName}
               onChangeText={setNewPageName}
               placeholder="Page name"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folderStrip}>
               {(["tasks", "habits", "notes"] as const).map((tp) => (

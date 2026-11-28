@@ -374,7 +374,7 @@ export default function NotesScreen() { useTheme();
           value={q}
           onChangeText={setQ}
           placeholder={isAr ? "بحث…" : "Search…"}
-          placeholderTextColor={colors.mutedDark}
+          placeholderTextColor={colors.muted}
           style={styles.search}
         />
         {q.trim() ? (
@@ -394,7 +394,7 @@ export default function NotesScreen() { useTheme();
               onChangeText={(t) => updateNote(selected.id, { title: t, updatedAt: Date.now() })}
               style={styles.title}
               placeholder={isAr ? "العنوان" : "Title"}
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
             />
 
             {/* Folder picker button INSIDE toolbar area (native, compact) */}
@@ -591,7 +591,7 @@ export default function NotesScreen() { useTheme();
               value={newFolderName}
               onChangeText={setNewFolderName}
               placeholder="Folder name"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
             />
             <Pressable onPress={addFolder} style={styles.modalOk}>
               <Text style={styles.modalOkTxt}>Create</Text>
@@ -610,7 +610,7 @@ export default function NotesScreen() { useTheme();
               value={renameFolderDraft}
               onChangeText={setRenameFolderDraft}
               placeholder={isAr ? "اسم المجلد" : "Folder name"}
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
               autoFocus
               onSubmitEditing={() => {
                 const id = renameFolderId;

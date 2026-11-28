@@ -140,7 +140,7 @@ export default function HabitsScreen() { useTheme();
           value={name}
           onChangeText={setName}
           placeholder={tr("hbNew")}
-          placeholderTextColor={colors.mutedDark}
+          placeholderTextColor={colors.muted}
           style={styles.input}
           onSubmitEditing={add}
         />
@@ -174,7 +174,7 @@ export default function HabitsScreen() { useTheme();
               value={editName}
               onChangeText={setEditName}
               placeholder="Habit name"
-              placeholderTextColor={colors.mutedDark}
+              placeholderTextColor={colors.muted}
               style={styles.modalInp}
             />
             <View style={styles.modalRow}>
