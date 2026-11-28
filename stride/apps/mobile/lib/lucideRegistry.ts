@@ -171,6 +171,7 @@ import I_trash_2 from "lucide-react-native/dist/esm/icons/trash-2.js";
 import I_trees from "lucide-react-native/dist/esm/icons/trees.js";
 import I_trending_up from "lucide-react-native/dist/esm/icons/trending-up.js";
 import I_trophy from "lucide-react-native/dist/esm/icons/trophy.js";
+import I_tv from "lucide-react-native/dist/esm/icons/tv.js";
 import I_umbrella from "lucide-react-native/dist/esm/icons/umbrella.js";
 import I_upload from "lucide-react-native/dist/esm/icons/upload.js";
 import I_user from "lucide-react-native/dist/esm/icons/user.js";
@@ -354,6 +355,7 @@ export const ICON_REGISTRY: Record<string, any> = {
   "Trees": I_trees,
   "TrendingUp": I_trending_up,
   "Trophy": I_trophy,
+  "Tv": I_tv,
   "Umbrella": I_umbrella,
   "Unlock": I_lock_open,
   "Upload": I_upload,
@@ -537,6 +539,7 @@ export const ICON_REGISTRY: Record<string, any> = {
   "trees": I_trees,
   "trending-up": I_trending_up,
   "trophy": I_trophy,
+  "tv": I_tv,
   "umbrella": I_umbrella,
   "unlock": I_lock_open,
   "upload": I_upload,
