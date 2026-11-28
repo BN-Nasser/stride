@@ -153,7 +153,7 @@ export default function PomodoroProScreen() {
       <LinearGradient colors={["#08080f", "#10101a"]} style={styles.bg} />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>{L("Focus Mode", "وضع التركيز")}</Text>
+          <Text style={styles.headerTitle}>{mode === "focus" ? L("Focus Mode", "وضع التركيز") : mode === "short" ? L("Short Break", "استراحة قصيرة") : L("Long Break", "استراحة طويلة")}</Text>
           {taskTitle && (
             <View style={styles.taskBadge}>
               <LucideIcon name="target" size={12} color={colors.primary} />

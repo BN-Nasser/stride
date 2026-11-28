@@ -12,6 +12,7 @@ import {
 } from "@stride/shared";
 import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
+import { useLang } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 const LINKS: {
@@ -20,11 +21,16 @@ const LINKS: {
   desc: string;
   icon: string;
   grad: [string, string];
+  ar?: { title: string; desc: string };
 }[] = [
-  { href: "/(tabs)/index", title: "Dashboard", desc: "Your productivity hub", icon: "layout-dashboard", grad: ["#6366f1", "#4f46e5"] },
-  { href: "/explore/pomodoro", title: "Pomodoro", desc: "Deep work timer", icon: "timer", grad: ["#ef4444", "#dc2626"] },
-  { href: "/(tabs)/tasks", title: "Task Board", desc: "Nested subtasks", icon: "clipboard-list", grad: ["#10b981", "#059669"] },
-  { href: "/(tabs)/notes", title: "Note Books", desc: "Folders & pages", icon: "book-open", grad: ["#8b5cf6", "#7c3aed"] },
+  { href: "/(tabs)/index", title: "Dashboard", desc: "Your productivity hub", icon: "layout-dashboard", grad: ["#6366f1", "#4f46e5"], ar: { title: "الرئيسية", desc: "مركز إنتاجيتك" } },
+  { href: "/explore/pomodoro", title: "Pomodoro", desc: "Deep work timer", icon: "timer", grad: ["#ef4444", "#dc2626"], ar: { title: "بومودورو", desc: "مؤقت التركيز" } },
+  { href: "/(tabs)/tasks", title: "Task Board", desc: "Nested subtasks", icon: "clipboard-list", grad: ["#10b981", "#059669"], ar: { title: "لوحة المهام", desc: "مهام فرعية متداخلة" } },
+  { href: "/(tabs)/notes", title: "Note Books", desc: "Folders & pages", icon: "book-open", grad: ["#8b5cf6", "#7c3aed"], ar: { title: "دفاتر الملاحظات", desc: "مجلدات وصفحات" } },
+  { href: "/explore/courses", title: "Courses", desc: "Sessions & subtasks", icon: "book-open", grad: ["#f59e0b", "#d97706"], ar: { title: "المقررات", desc: "جلسات ومهام فرعية" } },
+  { href: "/explore/today", title: "Today", desc: "Tasks and habits for today", icon: "calendar-check", grad: ["#06b6d4", "#0891b2"], ar: { title: "اليوم", desc: "مهام وعادات اليوم" } },
+  { href: "/explore/folders", title: "Life folders", desc: "Folder tree", icon: "folder-open", grad: ["#ec4899", "#db2777"], ar: { title: "مجلدات الحياة", desc: "شجرة المجلدات" } },
+  { href: "/explore/graph", title: "Graph", desc: "Tasks, habits, courses", icon: "share-2", grad: ["#14b8a6", "#0d9488"], ar: { title: "الرسم البياني", desc: "مهام وعادات ومقررات" } },
 ];
 
 export default function ExploreHomeScreen() {
@@ -32,6 +38,7 @@ export default function ExploreHomeScreen() {
   const [q, setQ] = useState("");
   
   const { tasks } = useTaskStore();
+  const isAr = useLang() === "ar";
   const { notes: notesBlob } = useNotesStore();
   const { habitDefs: habits } = useHabitStore();
   const { folders } = useStrideStore();
@@ -137,8 +144,8 @@ export default function ExploreHomeScreen() {
                 <LinearGradient colors={item.grad} style={styles.iconWrap}>
                   <LucideIcon name={item.icon} size={24} color="#fff" />
                 </LinearGradient>
-                <Text style={styles.gridTitle}>{item.title}</Text>
-                <Text style={styles.gridDesc} numberOfLines={1}>{item.desc}</Text>
+                <Text style={styles.gridTitle}>{isAr && item.ar ? item.ar.title : item.title}</Text>
+                <Text style={styles.gridDesc} numberOfLines={1}>{isAr && item.ar ? item.ar.desc : item.desc}</Text>
               </Pressable>
             ))}
           </View>
@@ -230,3 +237,4 @@ const styles = StyleSheet.create({
   empty: { alignItems: "center", marginTop: 60 },
   emptyTxt: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 14 },
 });
+
