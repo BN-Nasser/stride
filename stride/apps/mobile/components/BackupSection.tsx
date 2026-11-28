@@ -1,5 +1,8 @@
 import React, { useState } from "react";
 import { Alert, Modal, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system";
+import * as Sharing from "expo-sharing";
 import { applyBackup, buildBackupText, lastPreimportText, parseBackupText, restoreLastPreimport, savePreimportCopy, type ParsedBackup } from "@/lib/backup";
 import { colors, fontFamily, radius } from "@/constants/theme";
 
@@ -16,7 +19,26 @@ async function shareText(text: string, name: string) {
     URL.revokeObjectURL(url);
     return;
   }
+  // Native: write a real .json file and open the system share sheet (Save to Files, Drive, etc.). The sheet closing does not prove a file was saved.
+  try {
+    if (FileSystem.cacheDirectory && (await Sharing.isAvailableAsync())) {
+      const uri = FileSystem.cacheDirectory + name;
+      await FileSystem.writeAsStringAsync(uri, text);
+      await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: name, UTI: "public.json" });
+      return;
+    }
+  } catch {
+    /* fall back to sharing the text */
+  }
   await Share.share({ message: text, title: name });
+}
+
+async function pickBackupText(): Promise<string | null> {
+  const r = await DocumentPicker.getDocumentAsync({ type: ["application/json", "text/plain", "*/*"], copyToCacheDirectory: true, multiple: false });
+  if (r.canceled || !r.assets?.[0]) return null;
+  const a = r.assets[0];
+  if (Platform.OS === "web") return await (a.file ? a.file.text() : fetch(a.uri).then((x) => x.text()));
+  return await FileSystem.readAsStringAsync(a.uri);
 }
 
 export function BackupSection({ ar }: { ar: boolean }) {
@@ -41,6 +63,18 @@ export function BackupSection({ ar }: { ar: boolean }) {
       await shareText(t, `stride-before-import-${stamp()}.json`);
     } catch {
       setMsg(L("Could not open the share sheet.", "تعذر فتح نافذة المشاركة."));
+    }
+  };
+  const chooseFile = async () => {
+    try {
+      const t = await pickBackupText();
+      if (t == null) return;
+      setText(t);
+      const p = parseBackupText(t.trim());
+      setParsed(p);
+      setMsg(p.ok ? "" : p.error);
+    } catch {
+      setMsg(L("Could not open that file. You can paste the backup text instead.", "تعذر فتح الملف. يمكنك لصق نص النسخة الاحتياطية بدلًا من ذلك."));
     }
   };
   const check = () => {
@@ -92,7 +126,9 @@ export function BackupSection({ ar }: { ar: boolean }) {
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <ScrollView style={{ flex: 1, backgroundColor: "#0b1220" }} contentContainerStyle={{ padding: 20, gap: 12 }}>
           <Text style={[tx, { fontSize: 18 }]}>{L("Import backup", "استيراد نسخة احتياطية")}</Text>
-          <Text style={tx}>{L("Paste the backup text exported from Stride (desktop or mobile). Nothing changes until you confirm. A copy of this device is kept inside the app and the share sheet opens; the share sheet does not prove a file was saved.", "الصق نص النسخة الاحتياطية المصدّرة من Stride. لن يتغير شيء حتى تؤكد. تُحفظ نسخة من هذا الجهاز وتُعرض للمشاركة أولًا.")}</Text>
+          <Text style={tx}>{L("Choose a backup file exported from Stride (desktop or mobile), or paste its text. Nothing changes until you confirm. A copy of this device is kept inside the app and the share sheet opens; the share sheet does not prove a file was saved.", "اختر ملف نسخة احتياطية مصدّرًا من Stride أو الصق نصه. لن يتغير شيء حتى تؤكد. تُحفظ نسخة من هذا الجهاز وتُعرض للمشاركة أولًا.")}</Text>
+          <Pressable style={[btn, { backgroundColor: colors.primary }]} onPress={chooseFile}><Text style={tx}>{L("Choose backup file", "اختيار ملف النسخة الاحتياطية")}</Text></Pressable>
+          <Text style={tx}>{L("Or paste the text:", "أو الصق النص:")}</Text>
           <TextInput value={text} onChangeText={(v) => { setText(v); setParsed(null); }} multiline placeholder="{ ... }" placeholderTextColor="#64748b" style={{ minHeight: 160, color: "#e2e8f0", borderWidth: 1, borderColor: "rgba(148,163,184,0.4)", borderRadius: 10, padding: 10, textAlignVertical: "top" }} />
           {!parsed || !parsed.ok ? (
             <Pressable style={btn} onPress={check}><Text style={tx}>{L("Check file", "فحص الملف")}</Text></Pressable>
