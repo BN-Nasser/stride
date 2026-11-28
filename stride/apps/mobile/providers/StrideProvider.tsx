@@ -3,9 +3,22 @@ import { onAuthStateChanged } from "firebase/auth";
 import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
 import { MMKV } from "react-native-mmkv";
+import { Alert, Modal, View, Text, Pressable, ScrollView } from "react-native";
 
 const storage = new MMKV({ id: "stride-mobile" });
 const LS_KEY = "stride-sync";
+
+// Durable store for sync baseline and local backups (MMKV, survives restarts).
+const syncKv = new MMKV({ id: "stride-sync-state" });
+const syncStorage = {
+  getItem: (k: string) => syncKv.getString(k) ?? null,
+  setItem: (k: string, v: string) => syncKv.set(k, v),
+  removeItem: (k: string) => syncKv.delete(k),
+  key: (i: number) => syncKv.getAllKeys()[i] ?? null,
+  get length() {
+    return syncKv.getAllKeys().length;
+  },
+};
 
 function cloudSetters() {
   return {
@@ -90,13 +103,14 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
 
   const payload = useStrideStore((s) => selectSyncPayload(s));
   const setters = useMemo(() => cloudSetters(), []);
-  useStrideCloudSync({
+  const cloud = useStrideCloudSync({
     db,
     user,
     ready,
     enabled: Boolean(user) && Boolean(auth && db),
     payload,
     setters,
+    storage: syncStorage,
   });
 
   useEffect(() => {
@@ -138,5 +152,59 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     return onAuthStateChanged(auth, setUser);
   }, []);
 
-  return <>{children}</>;
+  const c = cloud.conflict;
+  const btn = { padding: 12, borderRadius: 10, backgroundColor: "#2563eb", marginTop: 8 } as const;
+  return (
+    <>
+      {children}
+      <Modal visible={Boolean(c)} transparent animationType="fade" onRequestClose={() => {}}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: 20 }}>
+          <View style={{ backgroundColor: "#fff", borderRadius: 14, padding: 16, maxHeight: "85%" }}>
+            <ScrollView>
+              <Text style={{ fontSize: 18, fontWeight: "700", color: "#111" }}>
+                {c?.reason === "other-account" ? "This device has data from another account" : "This device and the cloud have different data"}
+              </Text>
+              {c?.reason === "other-account" && (
+                <Text style={{ color: "#111", marginTop: 8 }}>
+                  Data on this device was last synced with {c.deviceOwnerEmail || "a different account"}. You are signed in as {c.signedInEmail || "another account"}. Nothing was uploaded.
+                </Text>
+              )}
+              <Text style={{ color: "#111", marginTop: 8 }}>Nothing has been changed. Cloud sync is paused until you choose.</Text>
+              {c?.categories.map((x) => (
+                <Text key={x.key} style={{ color: "#111", marginTop: 4 }}>{x.key}: cloud {x.cloud}, this device {x.device}</Text>
+              ))}
+              <Pressable onPress={() => cloud.resolveConflict("cloud")} style={btn}>
+                <Text style={{ color: "#fff", fontWeight: "700" }}>Use cloud data on this device</Text>
+              </Pressable>
+              {c?.canReplaceCloud ? (
+                <Pressable
+                  onPress={() =>
+                    Alert.alert(
+                      "Replace cloud data?",
+                      c.reason === "other-account"
+                        ? `This copies the local data of ${c.deviceOwnerEmail || "the previous account"} INTO ${c.signedInEmail || "this account"} and replaces its cloud data. Only continue if both accounts are yours.`
+                        : "This replaces the cloud copy with this device's data. A copy of the cloud data is kept on this device.",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Replace cloud", style: "destructive", onPress: () => cloud.resolveConflict("device") },
+                      ]
+                    )
+                  }
+                  style={{ ...btn, backgroundColor: "#b91c1c" }}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "700" }}>
+                    {c.reason === "other-account" ? "Copy this device's data into this account (replaces its cloud data)" : "Use this device (replaces cloud data)"}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text style={{ color: "#b91c1c", marginTop: 8 }}>
+                  Replacing the cloud is not available because a local copy of the cloud data could not be saved.
+                </Text>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
 }
