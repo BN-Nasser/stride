@@ -134,6 +134,7 @@ export default function SettingsScreen() { useTheme();
       )}
 
       {accountEmail ? <SyncRow ar={lang === "ar"} /> : null}
+      {accountEmail ? <AutoSyncRow ar={lang === "ar"} /> : null}
       <BackupSection ar={lang === "ar"} />
 
       <View style={styles.links}>
@@ -227,14 +228,19 @@ export default function SettingsScreen() { useTheme();
 }
 
 function SyncRow({ ar }: { ar: boolean }) { useTheme();
-  const { status, pending, dirty, error, conflict, requestSync } = useSyncUi();
+  const { signedIn, status, pending, dirty, error, conflict, requestSync } = useSyncUi();
   const L = (en: string, a: string) => (ar ? a : en);
   let label = L("Synced", "تمت المزامنة");
-  let canSync = false;
-  if (conflict) label = L("Sync paused: choose a version", "المزامنة متوقفة: اختر نسخة");
+  // Busy only while a cycle is actively running. A failed cycle can leave `pending` stuck true, and the
+  // manual tap is the recovery path (requestSync toggles pending off/on), so error must stay tappable.
+  const busy = status === "pulling" || status === "saving";
+  // Manual sync is always available while signed in and idle: a clean session may still be behind
+  // other devices, since cycles otherwise run only at app start or when local edits are pushed.
+  let canSync = Boolean(signedIn) && !conflict && !busy;
+  if (conflict) { label = L("Sync paused: choose a version", "المزامنة متوقفة: اختر نسخة"); canSync = false; }
   else if (status === "error") { label = error ? `${L("Sync failed", "فشلت المزامنة")}: ${error}` : L("Sync failed", "فشلت المزامنة"); canSync = true; }
-  else if (pending || status === "pulling" || status === "saving") label = L("Syncing", "جارٍ المزامنة");
-  else if (dirty) { label = L("Unsaved changes", "تغييرات غير محفوظة"); canSync = true; }
+  else if (busy) { label = L("Syncing", "جارٍ المزامنة"); canSync = false; }
+  else if (dirty) label = L("Unsaved changes", "تغييرات غير محفوظة");
   return (
     <View style={{ flexDirection: ar ? "row-reverse" : "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
       <Text style={styles.accountMuted}>{label}</Text>
@@ -243,6 +249,65 @@ function SyncRow({ ar }: { ar: boolean }) { useTheme();
           <Text style={styles.btnText}>{L("Sync now", "مزامنة الآن")}</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+const AUTO_SYNC_OPTIONS: { value: number; en: string; ar: string }[] = [
+  { value: 30000, en: "30 seconds", ar: "30 ثانية" },
+  { value: 60000, en: "1 minute", ar: "1 دقيقة" },
+  { value: 300000, en: "5 minutes", ar: "5 دقائق" },
+  { value: 600000, en: "10 minutes", ar: "10 دقائق" },
+];
+
+function AutoSyncRow({ ar }: { ar: boolean }) { useTheme();
+  const L = (en: string, a: string) => (ar ? a : en);
+  const accent = useAccent();
+  const enabled = useStrideStore((s) => s.settings.autoSyncEnabled !== false);
+  const intervalMs = useStrideStore((s) => {
+    const v = Number(s.settings.autoSyncIntervalMs);
+    return [30000, 60000, 300000, 600000].includes(v) ? v : 60000;
+  });
+  const patch = (p: { autoSyncEnabled?: boolean; autoSyncIntervalMs?: number }) =>
+    useStrideStore.setState((st) => ({ settings: { ...st.settings, ...p } }));
+  return (
+    <View style={{ marginBottom: 8 }}>
+      <View style={styles.switchRow}>
+        <Text style={styles.switchLbl}>{L("Auto Sync", "المزامنة التلقائية")}</Text>
+        <Switch
+          value={enabled}
+          onValueChange={(v) => patch({ autoSyncEnabled: v })}
+          trackColor={{ false: colors.border, true: accent }}
+          thumbColor={colors.text}
+          {...({ activeThumbColor: "#ffffff" } as any)}
+        />
+      </View>
+      {enabled ? (
+        <View style={{ flexDirection: ar ? "row-reverse" : "row", flexWrap: "wrap", gap: 8, marginBottom: 6 }}>
+          {AUTO_SYNC_OPTIONS.map((o) => {
+            const active = intervalMs === o.value;
+            return (
+              <Pressable
+                key={o.value}
+                onPress={() => patch({ autoSyncIntervalMs: o.value })}
+                style={{
+                  paddingVertical: 6, paddingHorizontal: 10, borderRadius: 9,
+                  borderWidth: 1, borderColor: active ? accent : colors.border,
+                  backgroundColor: active ? accent + "22" : "transparent",
+                }}
+              >
+                <Text style={{ color: active ? accent : colors.muted, fontSize: 12 }}>{L(o.en, o.ar)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      <Text style={[styles.accountMuted, { marginBottom: 8 }]}>
+        {L(
+          "Automatically syncs this device's changes. Updates from your other devices load when the app starts or when you tap Sync now.",
+          "يزامن تغييرات هذا الجهاز تلقائيًا. تُحمَّل تحديثات أجهزتك الأخرى عند فتح التطبيق أو عند الضغط على «مزامنة الآن»."
+        )}
+      </Text>
     </View>
   );
 }
