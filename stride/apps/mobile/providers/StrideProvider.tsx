@@ -4,7 +4,7 @@ import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncP
 import { auth, db } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 import { SyncConflictModal } from "@/components/SyncConflictModal";
-import { colors } from "@/constants/theme";
+import { colors, lazySheet, useTheme } from "@/constants/theme";
 import { MMKV } from "react-native-mmkv";
 
 const storage = new MMKV({ id: "stride-mobile" });
@@ -99,7 +99,7 @@ function cloudSetters() {
   };
 }
 
-export function StrideProvider({ children }: { children: React.ReactNode }) {
+export function StrideProvider({ children }: { children: React.ReactNode }) { useTheme();
   const lang = useStrideStore((s) => s.settings.lang);
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
