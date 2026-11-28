@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
-import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs } from "firebase/firestore";
+import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs, runTransaction } from "firebase/firestore";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 
@@ -395,7 +395,10 @@ export function useStrideCloudSync({
   const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null>(null);
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
-  const conflictRef = useRef<{ rec: Record<string, any>; hash: string; extras: Record<string, unknown> | null } | null>(null);
+  // A captured cloud document for replace validation: id is "" (root), "data/<shard>", or "extras/v1";
+  // token is the stable string of the doc content (minus updatedAt), "" when the doc does not exist.
+  type CloudDocSnap = { id: string; exists: boolean; token: string };
+  const conflictRef = useRef<{ rec: Record<string, any>; hash: string; extras: Record<string, unknown> | null; docs: CloudDocSnap[] } | null>(null);
   const extrasRef = useRef<Record<string, unknown> | undefined>(extras);
   extrasRef.current = extras;
   const applyExtrasRef = useRef(applyExtras);
@@ -490,18 +493,18 @@ export function useStrideCloudSync({
     setStatus("pulling");
     setError("");
 
-    const fetchRemote = async () => {
+    const fetchRemote = async (withDocs: boolean = false) => {
       const dataCol = collection(docRef, "data");
       const shardsSnap = await getDocs(dataCol);
       if (shardsSnap.metadata && shardsSnap.metadata.fromCache) {
         throw new Error("Cloud data not loaded from server (offline). Nothing was changed.");
       }
       let remotePayload: any = {};
+      const shardMap = new Map<string, Record<string, any>>();
       if (shardsSnap.empty) {
         const legacySnap = await getDoc(docRef);
         if (legacySnap.exists()) remotePayload = legacySnap.data() || {};
       } else {
-        const shardMap = new Map<string, Record<string, any>>();
         shardsSnap.forEach((sd) => {
           shardMap.set(sd.id, sd.data() as Record<string, any>);
         });
@@ -515,12 +518,36 @@ export function useStrideCloudSync({
       const rec = remotePayload as Record<string, any>;
       delete rec.updatedAt;
       delete rec.migratedToShards;
-      return { rec, hash: stringifySafe(rec), empty: Object.keys(rec).length === 0 };
+      let docs: CloudDocSnap[] | undefined;
+      if (withDocs) {
+        // Per-doc content tokens for the conditional replace: every doc the replace would touch or
+        // overwrite, including docs that are currently absent (their creation must also abort).
+        docs = [];
+        const rootSnap = await getDoc(docRef);
+        docs.push({ id: "", exists: rootSnap.exists(), token: rootSnap.exists() ? stringifySafe(rootSnap.data()) : "" });
+        if (!shardsSnap.empty) {
+          for (const id of ["core", "tasks", "activities"]) {
+            const d = shardMap.get(id);
+            docs.push({ id: "data/" + id, exists: Boolean(d), token: d ? stringifySafe(d) : "" });
+          }
+          const meta = shardMap.get(NOTES_META_DOC_ID);
+          docs.push({ id: "data/" + NOTES_META_DOC_ID, exists: Boolean(meta), token: meta ? stringifySafe(meta) : "" });
+          const partCount = meta ? Number((meta as Record<string, unknown>).parts) || 0 : 0;
+          for (let i = 0; i < partCount; i++) {
+            const pid = NOTES_PART_DOC_PREFIX + String(i).padStart(4, "0");
+            const d = shardMap.get(pid);
+            docs.push({ id: "data/" + pid, exists: Boolean(d), token: d ? stringifySafe(d) : "" });
+          }
+        } else {
+          // Legacy whole-doc mode: the root token above is the entire cloud state.
+        }
+      }
+      return { rec, hash: stringifySafe(rec), empty: Object.keys(rec).length === 0, docs };
     };
 
-    const pushLocal = async (localPayload: StrideSyncPayload) => {
-      if (!isMounted) throw new Error("Sync cancelled");
-      const dataCol = collection(docRef, "data");
+    // The complete shard/notes write set for a local payload. Shared by the batched push and the
+    // transactional conflict replace so both write identical content.
+    const buildLocalWrites = (localPayload: StrideSyncPayload): Array<{ id: string; content: Record<string, unknown> }> => {
       const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
       const shards = {
         core: {
@@ -547,6 +574,13 @@ export function useStrideCloudSync({
       if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid) {
         makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => writes.push(entry));
       }
+      return writes;
+    };
+
+    const pushLocal = async (localPayload: StrideSyncPayload) => {
+      if (!isMounted) throw new Error("Sync cancelled");
+      const dataCol = collection(docRef, "data");
+      const writes = buildLocalWrites(localPayload);
       let batch = writeBatch(db);
       let opCount = 0;
       let bytes = 0;
@@ -581,7 +615,7 @@ export function useStrideCloudSync({
       }
       const data = snap.exists() ? (snap.data() as Record<string, any>) : null;
       const items = data && data.items && typeof data.items === "object" ? (data.items as Record<string, unknown>) : null;
-      return { items, str: items ? stableStringify(items) : "" };
+      return { items, str: items ? stableStringify(items) : "", exists: snap.exists(), token: data ? stringifySafe(data) : "" };
     };
     const pushExtras = async (items: Record<string, unknown>) => {
       if (!isMounted) throw new Error("Sync cancelled");
@@ -606,7 +640,7 @@ export function useStrideCloudSync({
         if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
-        const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "" };
+        const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
         if (!isMounted) return;
         const eBase = readExtrasBaseline(uid);
         const finishExtrasBaseline = (l: string, r: string) => { writeExtrasBaseline(uid, l, r); };
@@ -626,9 +660,75 @@ export function useStrideCloudSync({
             setLastSync(new Date().toISOString());
             return;
           }
-          // decision === "device": user chose to overwrite the cloud with this device (cloud copy was saved locally first).
-          await pushLocal(localPayload);
-          if (extrasOn && localEHas) { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
+          // decision === "device": conditional replace. The cloud must still equal the exact snapshot
+          // the user was shown and that was backed up locally; any cloud write since then - core,
+          // notes or extras - aborts the transaction before any write, and the conflict is re-detected
+          // against fresh state so nothing newer is ever overwritten without a matching local backup.
+          const expectedBackup = extrasOn ? stringifySafe({ ...(c.rec as any), extras: c.extras || {} }) : stringifySafe(c.rec);
+          let backupVerified = false;
+          try {
+            const kv = kvStore();
+            if (kv) {
+              const prefix = "stride_cloudcopy_backup_" + uid + "_";
+              for (let i = 0; i < kv.length && !backupVerified; i++) {
+                const k = kv.key(i);
+                if (!k || !k.startsWith(prefix)) continue;
+                const raw = kv.getItem(k);
+                if (raw && stringifySafe(JSON.parse(raw)) === expectedBackup) backupVerified = true;
+              }
+            }
+          } catch {
+            backupVerified = false;
+          }
+          const writes = buildLocalWrites(localPayload);
+          const totalWrites = writes.length + 1 + (extrasOn && localEHas ? 1 : 0);
+          let replaceError = "";
+          if (!backupVerified) {
+            replaceError = "moved";
+          } else if (totalWrites > 450) {
+            // A transaction cannot be chunked; never replace non-atomically.
+            replaceError = "too-large";
+          } else {
+            try {
+              await runTransaction(db, async (tx) => {
+                for (const d of c.docs) {
+                  const ref = d.id === "" ? docRef : doc(docRef, d.id);
+                  const snapD = await tx.get(ref);
+                  const tok = snapD.exists() ? stringifySafe(snapD.data()) : "";
+                  if (tok !== d.token) throw new Error("stride-cloud-moved");
+                }
+                const dataColTx = collection(docRef, "data");
+                for (const w of writes) tx.set(doc(dataColTx, w.id), { ...w.content, updatedAt: serverTimestamp() }, { merge: true });
+                tx.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
+                if (extrasOn && localEHas) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
+              });
+            } catch (e: any) {
+              replaceError = e && e.message === "stride-cloud-moved" ? "moved" : "failed";
+            }
+          }
+          if (replaceError) {
+            // Fail closed: no cloud write happened (or, for backup/too-large, none was attempted).
+            // Re-detect against fresh state so the user decides on current data with a fresh backup.
+            if (!isMounted) return;
+            try {
+              const remoteD = await fetchRemote(true);
+              if (!isMounted) return;
+              const remoteXD = extrasOn ? await fetchExtras() : remoteX;
+              if (!isMounted) return;
+              const snapDocs: CloudDocSnap[] = remoteD.docs ? [...remoteD.docs] : [];
+              if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
+              conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
+              const freshBackupOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
+              setConflict({ reason: replaceError === "moved" ? "different-data" : "different-data", categories: diffCategories(remoteD.rec, localPayload as any), canReplaceCloud: replaceError === "too-large" ? false : freshBackupOk, deviceOwnerEmail: "", signedInEmail: user?.email || "" });
+              setStatus("conflict");
+              if (replaceError === "failed") setError("Replace did not complete; the cloud was not changed.");
+            } catch (err2: any) {
+              setStatus("error");
+              setError(err2 instanceof Error ? err2.message : "Sync failed");
+            }
+            return;
+          }
+          if (extrasOn && localEHas) { finishExtrasBaseline(localEStr, localEStr); }
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
@@ -664,16 +764,24 @@ export function useStrideCloudSync({
         }
 
         if (action === "conflict") {
-          conflictRef.current = { rec: remote.rec, hash: remote.hash, extras: remoteX.items };
+          // Re-read with a per-doc snapshot so the state the user is shown, the cloudcopy backup and
+          // the later replace-validation tokens all come from one consistent read, not a mix.
+          const remoteD = await fetchRemote(true);
+          if (!isMounted) return;
+          const remoteXD = extrasOn ? await fetchExtras() : remoteX;
+          if (!isMounted) return;
+          const snapDocs: CloudDocSnap[] = remoteD.docs ? [...remoteD.docs] : [];
+          if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
+          conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
           localExportRef.current = extrasOn ? { ...(localPayload as any), extras: localE } : localPayload;
-          const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remote.rec, extras: remoteX.items || {} } : remote.rec, "cloudcopy");
+          const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
           const extraCats: ConflictCategory[] = [];
           if (extrasOn) for (const k of EXTRAS_KEYS) {
-            const cv = remoteX.items ? remoteX.items[k] : undefined; const dv = localE[k];
+            const cv = remoteXD.items ? remoteXD.items[k] : undefined; const dv = localE[k];
             let same = false; try { same = stableStringify(cv ?? null) === stableStringify(dv ?? null); } catch { same = false; }
             if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
           }
-          setConflict({ reason, categories: [...diffCategories(remote.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "" });
+          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "" });
           setStatus("conflict");
           return;
         }
