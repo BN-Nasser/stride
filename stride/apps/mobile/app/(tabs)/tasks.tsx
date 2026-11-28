@@ -41,6 +41,23 @@ type PillKey = "open" | "today" | "next7";
 
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
 
+const REPEATS = ["none", "daily", "weekdays", "weekly", "monthly"] as const;
+
+// Same rule as desktop utils/taskBoardHelpers.nextDateFromRepeat.
+function nextDateFromRepeat(dateStr: string | undefined, rule: string | undefined): string | undefined {
+  if (!dateStr || !rule || rule === "none") return dateStr;
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return dateStr;
+  if (rule === "daily") d.setDate(d.getDate() + 1);
+  if (rule === "weekdays") {
+    d.setDate(d.getDate() + 1);
+    while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1);
+  }
+  if (rule === "weekly") d.setDate(d.getDate() + 7);
+  if (rule === "monthly") d.setMonth(d.getMonth() + 1);
+  return toDateKey(d);
+}
+
 function priorityColor(p: TaskPriority): string {
   switch (p) {
     case "urgent":
@@ -154,7 +171,7 @@ export default function TasksScreen() {
   const courseDefs = useStrideStore((s) => s.courseDefs);
   const folderPages = useStrideStore((s) => (s as any).folderPages as FolderPage[] | undefined) ?? [];
   const { habitDefs, habits, markHabitDone } = useHabitStore();
-  const { tasks, createTask, updateTask, deleteTask, addSubtask, removeSubtask } = useTaskStore();
+  const { tasks, setTasks, createTask, updateTask, deleteTask, addSubtask, removeSubtask } = useTaskStore();
 
   const [title, setTitle] = useState("");
   const [q, setQ] = useState("");
@@ -182,6 +199,7 @@ export default function TasksScreen() {
   const [draftPriority, setDraftPriority] = useState<TaskPriority>("medium");
   const [draftFolderId, setDraftFolderId] = useState<string | undefined>(undefined);
   const [draftPinned, setDraftPinned] = useState(false);
+  const [draftRepeat, setDraftRepeat] = useState<string>("none");
   const [subParent, setSubParent] = useState<string | null>(null);
   const [subDraft, setSubDraft] = useState("");
 
@@ -207,6 +225,7 @@ export default function TasksScreen() {
     setDraftPriority((t.priority as TaskPriority) || "medium");
     setDraftFolderId(t.folderId);
     setDraftPinned(Boolean(t.pinned));
+    setDraftRepeat((t.repeat as string) || "none");
     setSubParent(null);
     setSubDraft("");
   };
@@ -226,6 +245,7 @@ export default function TasksScreen() {
       priority: draftPriority,
       folderId: draftFolderId,
       pinned: draftPinned,
+      repeat: draftRepeat,
       color: (modalTask as any).color,
       iconKey: (modalTask as any).iconKey,
     });
@@ -333,9 +353,26 @@ export default function TasksScreen() {
   const toggleDone = useCallback(
     (t: StrideTask) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      updateTask(t.id, { done: !t.done, completedOn: !t.done ? today : null });
+      const willDone = !t.done;
+      // Desktop semantics: completing a repeating task also adds a new open copy with the next due date.
+      if (willDone && t.repeat && t.repeat !== "none") {
+        const copy = {
+          ...t,
+          id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          dueDate: nextDateFromRepeat(t.dueDate, t.repeat),
+          done: false,
+          createdAt: Date.now(),
+        } as StrideTask;
+        (copy as any).status = "open";
+        setTasks((prev) => [
+          copy,
+          ...prev.map((x) => (x.id === t.id ? { ...x, done: true, completedOn: today, completedAt: Date.now() } as StrideTask : x)),
+        ]);
+        return;
+      }
+      updateTask(t.id, { done: willDone, completedOn: willDone ? today : null });
     },
-    [updateTask, today]
+    [updateTask, setTasks, today]
   );
 
   const currentFilterLabel = useMemo(() => {
@@ -448,6 +485,7 @@ export default function TasksScreen() {
                 <Text style={styles.treeMeta} numberOfLines={1}>
                   {prog.total > 0 ? `${prog.done}/${prog.total}` : t.done ? "Completed" : "Task"}
                   {t.dueDate && ` • ${t.dueDate === today ? "Today" : t.dueDate}`}
+                  {t.repeat && t.repeat !== "none" ? ` • ↻ ${tr(("rep_" + t.repeat) as any)}` : ""}
                 </Text>
               </View>
             </View>
@@ -1126,6 +1164,18 @@ export default function TasksScreen() {
                     style={[styles.prioChip, draftPriority === p && { borderColor: priorityColor(p) }]}
                   >
                     <Text style={[styles.prioChipTxt, draftPriority === p && { color: priorityColor(p) }]}>{({ low: tr("prioLow"), medium: tr("prioMed"), high: tr("prioHigh"), urgent: tr("prioUrgent") } as Record<string, string>)[String(p)] ?? p}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={styles.lbl}>{tr("tkRepeat")}</Text>
+              <View style={styles.prioRow}>
+                {REPEATS.map((r) => (
+                  <Pressable
+                    key={r}
+                    onPress={() => setDraftRepeat(r)}
+                    style={[styles.prioChip, draftRepeat === r && { borderColor: accentC }]}
+                  >
+                    <Text style={[styles.prioChipTxt, draftRepeat === r && { color: accentC }]}>{tr(("rep_" + r) as any)}</Text>
                   </Pressable>
                 ))}
               </View>
