@@ -53,7 +53,8 @@ const MiniAppPreview = ({ th }) => {
 
 export function SettingsPanel({
   onExportBackup,
-  onImportBackup,
+  onParseBackup,
+  onApplyBackup,
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
   setSettings,
@@ -1194,9 +1195,14 @@ export function SettingsPanel({
                     const f = e.target.files?.[0];
                     e.target.value = "";
                     if (!f) return;
-                    const ok = window.confirm(settings.lang === "ar" ? "سيتم استبدال بيانات هذا الجهاز بمحتوى الملف (تُحفظ نسخة محلية قبل ذلك). متابعة؟" : "This replaces the data on this device with the file's contents (a local copy is saved first). Continue?");
-                    if (!ok) return;
-                    const r = await onImportBackup?.(f);
+                    const parsed = await onParseBackup?.(f);
+                    if (!parsed?.ok) { setBackupMsg(parsed?.error || "Import failed"); return; }
+                    const list = parsed.categories.map((c) => `${c.key} (${c.count})`).join(", ");
+                    const ok = window.confirm(settings.lang === "ar"
+                      ? `سيتم استبدال هذه الأقسام فقط على هذا الجهاز بمحتوى الملف:\n${list}\n\nأي أقسام أخرى لن تتغير. سيتم حفظ نسخة من بيانات الجهاز الحالية كملف قبل الاستبدال. متابعة؟`
+                      : `Only these categories on this device will be replaced with the file's contents:\n${list}\n\nAll other categories stay as they are. A copy of the current device data is saved to a file first. Continue?`);
+                    if (!ok) { setBackupMsg(settings.lang === "ar" ? "تم الإلغاء" : "Cancelled, nothing changed"); return; }
+                    const r = await onApplyBackup?.(parsed);
                     setBackupMsg(r?.ok ? (settings.lang === "ar" ? "تم الاستيراد" : `Imported: ${r.restored.join(", ")}`) : (r?.error || "Import failed"));
                   }} />
                 </label>
