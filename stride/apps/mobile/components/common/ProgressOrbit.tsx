@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import Animated, { useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
-import { colors, fontFamily } from "@/constants/theme";
+import { colors, fontFamily, lazySheet, useTheme } from "@/constants/theme";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -24,7 +24,7 @@ export function ProgressOrbit({
   label = "0%",
   subLabel = "Progress",
   accentColor = colors.primary,
-}: Props) {
+}: Props) { useTheme();
   const center = size / 2;
   const radius = (size - strokeWidth * 2) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -106,7 +106,7 @@ export function ProgressOrbit({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   container: {
     alignItems: "center",
     justifyContent: "center",
@@ -134,4 +134,5 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginTop: -2,
   },
-});
+}));
+

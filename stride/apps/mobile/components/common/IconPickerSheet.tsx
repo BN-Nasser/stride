@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ICON_POOL } from "@/constants/iconPool";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 
 type Props = {
   visible: boolean;
@@ -20,7 +20,7 @@ type Props = {
   onClose: () => void;
 };
 
-export default function IconPickerSheet({ visible, current, onSelect, onClose }: Props) {
+export default function IconPickerSheet({ visible, current, onSelect, onClose }: Props) { useTheme();
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
 
@@ -86,7 +86,7 @@ function Grid({
   icons: string[];
   current?: string | null;
   onSelect: (iconName: string) => void;
-}) {
+}) { useTheme();
   return (
     <FlatList
       data={icons}
@@ -113,7 +113,7 @@ function Grid({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.55)",
@@ -184,5 +184,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));
+
 
