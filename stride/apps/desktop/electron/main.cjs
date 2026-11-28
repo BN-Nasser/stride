@@ -57,6 +57,7 @@ if (!gotTheLock) {
   const STORAGE_TMP = STORAGE_FILE + ".tmp";
   let corruptCopied = false;
   let storageBlocked = false;
+  let backupDegraded = false;
 
   function parseStorageFile(file) {
     const raw = fs.readFileSync(file, "utf8");
@@ -125,7 +126,9 @@ if (!gotTheLock) {
           fs.copyFileSync(STORAGE_FILE, STORAGE_BAK + ".tmp");
           fs.renameSync(STORAGE_BAK + ".tmp", STORAGE_BAK);
         }
+        backupDegraded = false;
       } catch {
+        backupDegraded = true;
         try { fs.rmSync(STORAGE_BAK + ".tmp", { force: true }); } catch {}
       }
       fs.renameSync(STORAGE_TMP, STORAGE_FILE);
@@ -139,25 +142,19 @@ if (!gotTheLock) {
   function resolveStorageAtStartup() {
     readStorageMap();
     if (!storageBlocked) return true;
-    const env = String(process.env.STRIDE_STORAGE_RECOVERY_CHOICE || "");
-    let choice;
-    if (env === "fresh") choice = 1;
-    else if (env === "quit") choice = 0;
-    else {
-      choice = dialog.showMessageBoxSync({
-        type: "error",
-        title: "Stride data needs recovery",
-        message: "Stride could not read your saved data",
-        detail:
-          "The main data file and its backup are both unreadable. Nothing has been changed or deleted: " +
-          "copies of both files were saved next to them in " + app.getPath("userData") + ". " +
-          "Stride will not sync or save anything until you choose.\n\n" +
-          "Quit keeps everything as is. Start fresh sets the unreadable files aside (they are kept) and opens an empty Stride.",
-        buttons: ["Quit (keep files)", "Start fresh (keep failed files)"],
-        defaultId: 0,
-        cancelId: 0,
-      });
-    }
+    const choice = dialog.showMessageBoxSync({
+      type: "error",
+      title: "Stride data needs recovery",
+      message: "Stride could not read your saved data",
+      detail:
+        "The main data file and its backup are both unreadable. Nothing has been changed or deleted: " +
+        "copies of both files were saved next to them in " + app.getPath("userData") + ". " +
+        "Stride will not sync or save anything until you choose.\n\n" +
+        "Quit keeps everything as is. Start fresh sets the unreadable files aside (they are kept) and opens an empty Stride.",
+      buttons: ["Quit (keep files)", "Start fresh (keep failed files)"],
+      defaultId: 0,
+      cancelId: 0,
+    });
     if (choice !== 1) {
       app.isQuiting = true;
       app.quit();
@@ -434,6 +431,10 @@ if (!gotTheLock) {
     } catch (error) {
       return { ok: false, error: String(error?.message || error) };
     }
+  });
+  ipcMain.handle("storage:status", async () => {
+    try { readStorageMap(); } catch {}
+    return { blocked: storageBlocked, backupDegraded };
   });
   ipcMain.handle("storage:get", async (_event, key) => {
     try {
