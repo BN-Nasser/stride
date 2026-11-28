@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
+import { useSyncUi } from "@/lib/sync-ui";
 import { MMKV } from "react-native-mmkv";
 import { Alert, Modal, View, Text, Pressable, ScrollView } from "react-native";
 
@@ -101,17 +102,48 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
-  const payload = useStrideStore((s) => selectSyncPayload(s));
+  const rawPayload = useStrideStore((s) => selectSyncPayload(s));
+  // Firestore rejects undefined fields; a JSON round trip drops them.
+  const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
+  const payloadHash = useMemo(() => JSON.stringify(payload), [payload]);
+  const [syncPending, setSyncPending] = useState(false);
   const setters = useMemo(() => cloudSetters(), []);
   const cloud = useStrideCloudSync({
     db,
     user,
     ready,
-    enabled: Boolean(user) && Boolean(auth && db),
+    enabled: Boolean(user) && Boolean(auth && db) && syncPending,
     payload,
+    payloadHash,
     setters,
     storage: syncStorage,
   });
+
+  useEffect(() => {
+    setSyncPending(Boolean(user));
+  }, [user?.uid]);
+  useEffect(() => {
+    if (cloud.status === "synced" && syncPending) setSyncPending(false);
+  }, [cloud.status, syncPending]);
+  const requestSync = useMemo(
+    () => () => {
+      setSyncPending(false);
+      setTimeout(() => setSyncPending(true), 0);
+    },
+    []
+  );
+  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash;
+  useEffect(() => {
+    useSyncUi.getState().set({
+      signedIn: Boolean(user),
+      status: cloud.status,
+      pending: syncPending,
+      dirty,
+      error: cloud.error || "",
+      conflict: Boolean(cloud.conflict),
+      requestSync,
+    });
+  }, [user, cloud.status, syncPending, dirty, cloud.error, cloud.conflict, requestSync]);
 
   useEffect(() => {
     try {
