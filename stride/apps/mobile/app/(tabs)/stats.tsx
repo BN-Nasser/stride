@@ -3,8 +3,30 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useStatsStore, useStrideStore } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useSyncUi } from "@/lib/sync-ui";
+import { useLang } from "@/lib/prefs";
+
+function useSyncCardLabel(): string {
+  const ar = useLang() === "ar";
+  const L = (en: string, a: string) => (ar ? a : en);
+  const [signedIn, setSignedIn] = useState<boolean>(!!(auth as any)?.currentUser);
+  useEffect(() => {
+    try { return onAuthStateChanged(auth as any, (u) => setSignedIn(!!u)); } catch { return undefined; }
+  }, []);
+  const { status, pending, dirty, conflict } = useSyncUi();
+  if (!signedIn) return L("Not signed in", "غير مسجل الدخول");
+  if (conflict) return L("Paused: choose a version", "متوقفة: اختر نسخة");
+  if (status === "error") return L("Sync failed", "فشلت المزامنة");
+  if (pending || status === "pulling" || status === "saving") return L("Syncing", "جارٍ المزامنة");
+  if (dirty) return L("Unsaved changes", "تغييرات غير محفوظة");
+  return L("Synced", "تمت المزامنة");
+}
 
 export default function StatsScreen() {
+  const syncLabel = useSyncCardLabel();
   const summary = useStatsStore();
   const tasks = useStrideStore((s) => s.tasks);
   const habits = useStrideStore((s) => s.habits);
@@ -76,7 +98,7 @@ export default function StatsScreen() {
         </GlassCard>
         <GlassCard style={styles.card}>
           <Text style={styles.cardLabel}>Sync status</Text>
-          <Text style={styles.cardVal}>synced</Text>
+          <Text style={styles.cardVal}>{syncLabel}</Text>
         </GlassCard>
       </View>
 
