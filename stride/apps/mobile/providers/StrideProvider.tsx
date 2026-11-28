@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 import { SyncConflictModal } from "@/components/SyncConflictModal";
 import { colors, lazySheet, useTheme } from "@/constants/theme";
 import { MMKV } from "react-native-mmkv";
+import { useExtras, applyCloudExtras, migrateLegacyPomodoro, getExtras } from "@/lib/extrasMirror";
 
 const storage = new MMKV({ id: "stride-mobile" });
 const LS_KEY = "stride-sync";
@@ -99,15 +101,102 @@ function cloudSetters() {
   };
 }
 
+// Firestore rejects undefined fields; a JSON round trip drops them. The cloud shard format omits an
+// empty notes blob on a fresh device, but once notes existed (and after an in-session delete of all
+// notes) the cloud reconstructs "notes":[] from its meta shard. So whether an empty notes array should
+// be dropped from the payload depends on which shape the cloud has: dropping when the cloud has no notes
+// blob, keeping it when the cloud does. Otherwise every fresh load hashes differently from the cloud and
+// rewrites all shards for no reason. The hint comes from the durable sync baseline written by the last
+// completed cycle, resolved once per sign-in so the payload shape is stable within a session; a device
+// that adopts a cloud "notes":[] in-session converges on the next restart. Non-empty notes are always
+// synced as-is. Used by both the payload memo and adoptedNow so the two hashes stay comparable.
+// The cloud shard format omits an empty notes blob until notes exist, but once they do the cloud keeps
+// one (an in-session delete of all notes writes an empty blob). So whether an empty notes array belongs
+// in the payload depends on whether the cloud currently has a notes blob: without it, a payload carrying
+// "notes":[] never matches the cloud and rewrites all shards on every load; with it, dropping "notes":[]
+// breaks the match and an intentional delete-all never propagates. The flag is resolved once per sign-in
+// from the cloud's notes meta doc (falling back to the last persisted value when offline) and refreshed
+// after every completed sync, so the payload shape is stable within a cycle. Non-empty notes are always
+// synced as-is. Used by both the payload memo and adoptedNow so the two hashes stay comparable.
+function normalizePayload(v: StrideSyncPayload, keepEmptyNotes: boolean): StrideSyncPayload {
+  const out = JSON.parse(JSON.stringify(v)) as StrideSyncPayload & { notes?: unknown };
+  if (Array.isArray(out.notes) && (out.notes as unknown[]).length === 0 && !keepEmptyNotes) delete out.notes;
+  return out as StrideSyncPayload;
+}
+
+const CLOUD_NOTES_KEY_PREFIX = "stride_cloud_notes_";
+function persistedCloudNotes(uid: string): boolean {
+  try {
+    return syncKv.getString(CLOUD_NOTES_KEY_PREFIX + uid) === "1";
+  } catch {
+    return false;
+  }
+}
+function persistCloudNotes(uid: string, has: boolean): void {
+  try {
+    syncKv.set(CLOUD_NOTES_KEY_PREFIX + uid, has ? "1" : "0");
+  } catch {
+    /* best effort */
+  }
+}
+
+// Same format as payloadHash below, computed from the stores at this instant.
+function adoptedNow(keepEmptyNotes: boolean): string {
+  return JSON.stringify(normalizePayload(selectSyncPayload(useStrideStore.getState()), keepEmptyNotes)) + "|x:" + JSON.stringify(getExtras());
+}
+
 export function StrideProvider({ children }: { children: React.ReactNode }) { useTheme();
   const lang = useStrideStore((s) => s.settings.lang);
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
+  // Resolve whether the cloud currently has a notes blob, once per sign-in, before the first sync cycle
+  // runs (sync stays disabled until this resolves for the signed-in uid). Firestore rejects undefined
+  // fields; a JSON round trip drops them.
+  const [cloudNotes, setCloudNotes] = useState<{ uid: string; has: boolean } | null>(null);
+  const cloudNotesRef = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (!user?.uid || !db) {
+      cloudNotesRef.current = false;
+      setCloudNotes(null);
+      return;
+    }
+    const uid = user.uid;
+    let settled = false;
+    const apply = (has: boolean, persist: boolean) => {
+      if (cancelled) return;
+      settled = true;
+      cloudNotesRef.current = has;
+      setCloudNotes({ uid, has });
+      if (persist) persistCloudNotes(uid, has);
+    };
+    const timer = setTimeout(() => {
+      if (!settled) apply(persistedCloudNotes(uid), false);
+    }, 3000);
+    getDoc(doc(db, "users", uid, "apps", "my-life-pro", "data", "notes_meta"))
+      .then((snap) => {
+        if (!settled) apply(snap.exists(), true);
+      })
+      .catch(() => {
+        if (!settled) apply(persistedCloudNotes(uid), false);
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [user?.uid]);
+
+  const keepEmptyNotes = Boolean(user?.uid && cloudNotes && cloudNotes.uid === user.uid && cloudNotes.has);
   const rawPayload = useStrideStore((s) => selectSyncPayload(s));
-  // Firestore rejects undefined fields; a JSON round trip drops them.
-  const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
-  const payloadHash = useMemo(() => JSON.stringify(payload), [payload]);
+  const payload = useMemo(() => normalizePayload(rawPayload, keepEmptyNotes), [rawPayload, keepEmptyNotes]);
+  // Optional extras layer (Pomodoro history for now). Part of the hash so an extras-only change reads as unsaved.
+  const extras = useExtras();
+  const payloadHash = useMemo(() => JSON.stringify(payload) + "|x:" + JSON.stringify(extras), [payload, extras]);
+  useEffect(() => {
+    migrateLegacyPomodoro();
+  }, []);
   const [syncPending, setSyncPending] = useState(false);
   // Setters are only called when sync applies cloud data. A device that just adopted the cloud copy holds that exact
   // content, so its payload (which can differ from the pre-apply hash only in shape) must not read as "Unsaved changes".
@@ -117,17 +206,26 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   const [adoptedHash, setAdoptedHash] = useState("");
   const setters = useMemo(() => {
     const base = cloudSetters() as Record<string, (...a: any[]) => any>;
-    return Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (...a: any[]) => { const r = f(...a); adoptedRef.current = JSON.stringify(JSON.parse(JSON.stringify(selectSyncPayload(useStrideStore.getState())))); return r; }])) as ReturnType<typeof cloudSetters>;
+    return Object.fromEntries(Object.entries(base).map(([k, f]) => [k, (...a: any[]) => { const r = f(...a); adoptedRef.current = adoptedNow(cloudNotesRef.current); return r; }])) as ReturnType<typeof cloudSetters>;
   }, []);
+  const applyExtrasAndMark = useMemo(
+    () => (items: Record<string, unknown>) => {
+      applyCloudExtras(items);
+      adoptedRef.current = adoptedNow(cloudNotesRef.current);
+    },
+    []
+  );
   const cloud = useStrideCloudSync({
     db,
     user,
     ready,
-    enabled: Boolean(user) && Boolean(auth && db) && syncPending,
+    enabled: Boolean(user) && Boolean(auth && db) && syncPending && Boolean(user && cloudNotes && cloudNotes.uid === user.uid),
     payload,
     payloadHash,
     setters,
     storage: syncStorage,
+    extras,
+    applyExtras: applyExtrasAndMark,
   });
 
   useEffect(() => {
@@ -136,6 +234,20 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   useEffect(() => {
     if (cloud.status === "synced" && syncPending) setSyncPending(false);
   }, [cloud.status, syncPending]);
+  useEffect(() => {
+    if (!cloud.lastSync || !user?.uid || !db) return;
+    const uid = user.uid;
+    getDoc(doc(db, "users", uid, "apps", "my-life-pro", "data", "notes_meta"))
+      .then((snap) => {
+        const has = snap.exists();
+        persistCloudNotes(uid, has);
+        cloudNotesRef.current = has;
+        setCloudNotes((prev) => (prev && prev.uid === uid && prev.has === has ? prev : { uid, has }));
+      })
+      .catch(() => {
+        /* keep the last known value */
+      });
+  }, [cloud.lastSync, user?.uid]);
   const requestSync = useMemo(
     () => () => {
       setSyncPending(false);
@@ -143,6 +255,25 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
     },
     []
   );
+
+  // sync.ts only writes the notes shard docs when its in-session baseline ref is already set, and that
+  // ref is populated by the first completed cycle of a session. So when the first cycle of a session
+  // pushes (edits were pending at load), a notes change made before that push - including deleting all
+  // notes - is not written until another cycle runs. Force exactly one follow-up cycle after any session
+  // whose first cycle pushed; it is a cheap no-op when nothing further changed.
+  const sawSavingRef = useRef(false);
+  const forcedSecondRef = useRef(false);
+  useEffect(() => {
+    sawSavingRef.current = false;
+    forcedSecondRef.current = false;
+  }, [user?.uid]);
+  useEffect(() => {
+    if (cloud.status === "saving") sawSavingRef.current = true;
+    if (cloud.status === "synced" && sawSavingRef.current && !forcedSecondRef.current) {
+      forcedSecondRef.current = true;
+      requestSync();
+    }
+  }, [cloud.status, requestSync]);
   useEffect(() => {
     if (cloud.status === "synced" && adoptedRef.current !== null) {
       setAdoptedHash(adoptedRef.current);
