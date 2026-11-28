@@ -21,10 +21,13 @@ export function SyncStatus() {
 
   let label = "Synced";
   let dot = "bg-emerald-400";
-  let showButton = false;
+  // Manual sync stays available in a clean, idle session: cycles otherwise run only at page load or
+  // when local edits are pushed, so a clean session can be behind other devices until it asks.
+  let showButton = true;
   if (conflict) {
     label = "Sync paused: choose";
     dot = "bg-amber-400";
+    showButton = false;
   } else if (status === "error") {
     label = error ? `Sync failed: ${error}` : "Sync failed";
     dot = "bg-red-500";
@@ -35,6 +38,7 @@ export function SyncStatus() {
   } else if (pending || status === "pulling" || status === "saving") {
     label = "Syncing";
     dot = "bg-sky-400";
+    showButton = false;
   } else if (dirty) {
     label = "Unsaved changes";
     dot = "bg-amber-400";
