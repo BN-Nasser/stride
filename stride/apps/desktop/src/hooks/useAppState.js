@@ -757,12 +757,17 @@ export function useAppState({
   }), [todayStart, settings.lang, todayDateKey, yesterdayDateKey, tomorrowDateKey]);
 
   useEffect(() => {
-    if (tab !== "today" || !todayOpen.timeline || !dayStripRef.current) return;
-    const scroller = dayStripRef.current;
+    if (tab !== "today" || !todayOpen.timeline) return;
     const centerTarget = () => {
+      // The Today view is lazy-loaded, so the strip may mount after this effect first runs.
+      const scroller = dayStripRef.current;
+      if (!scroller) return;
       const target = scroller.querySelector(`[data-day-iso="${todayFocusDate}"]`);
       if (!target) return;
-      const targetCenter = target.offsetLeft + (target.offsetWidth / 2);
+      // offsetLeft is relative to the nearest positioned ancestor, not the scroller, so use rects.
+      const sRect = scroller.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      const targetCenter = (tRect.left - sRect.left) + scroller.scrollLeft + (tRect.width / 2);
       const rawLeft = targetCenter - (scroller.clientWidth / 2);
       const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
       const nextLeft = Math.max(0, Math.min(rawLeft, maxLeft));
@@ -774,8 +779,9 @@ export function useAppState({
     };
     const rafId = requestAnimationFrame(centerTarget);
     // Layout (lazy views, fonts) can settle after the first frames, which clamps the scroll to 0.
-    const retryIds = [60, 250, 600, 1200].map((ms) => setTimeout(() => {
-      if (!didCenterDayRef.current || scroller.scrollLeft < 1) centerTarget();
+    const retryIds = [60, 250, 600, 1200, 2500].map((ms) => setTimeout(() => {
+      const el = dayStripRef.current;
+      if (el && (!didCenterDayRef.current || el.scrollLeft < 1)) centerTarget();
     }, ms));
     return () => {
       cancelAnimationFrame(rafId);
