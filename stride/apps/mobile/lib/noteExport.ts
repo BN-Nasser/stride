@@ -1,6 +1,7 @@
 import { Platform, Share } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import * as Print from "expo-print";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const hasArabic = (s: string) => /[\u0600-\u06FF]/.test(s);
@@ -67,4 +68,43 @@ export async function exportNoteDoc(title: string, html: string): Promise<"downl
   }
   await Share.share({ message: html.replace(/<[^>]*>/g, " "), title });
   return "text-fallback";
+}
+
+const pdfHtml = (title: string, html: string) => buildNoteDoc(title, html);
+
+/** Web has no native print module: render into a hidden iframe and open the browser print dialog (Save as PDF). */
+function printOnWeb(doc: string) {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  f.srcdoc = doc;
+  f.onload = () => {
+    try {
+      f.contentWindow?.focus();
+      f.contentWindow?.print();
+    } finally {
+      setTimeout(() => f.remove(), 60000);
+    }
+  };
+  document.body.appendChild(f);
+}
+
+/** Native: system print preview (iOS preview sheet, Android print dialog). Needs a native build that includes expo-print. */
+export async function previewNotePdf(title: string, html: string): Promise<void> {
+  const doc = pdfHtml(title, html);
+  if (Platform.OS === "web") return printOnWeb(doc);
+  await Print.printAsync({ html: doc });
+}
+
+/** Native: renders a real PDF file, then opens the share sheet. Web: browser print dialog (choose Save as PDF). */
+export async function exportNotePdf(title: string, html: string): Promise<"printed" | "shared"> {
+  const doc = pdfHtml(title, html);
+  if (Platform.OS === "web") {
+    printOnWeb(doc);
+    return "printed";
+  }
+  const { uri } = await Print.printToFileAsync({ html: doc });
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: noteFileName(title).replace(/\.doc$/, ".pdf"), UTI: "com.adobe.pdf" });
+  }
+  return "shared";
 }
