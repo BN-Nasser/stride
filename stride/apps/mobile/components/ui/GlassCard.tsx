@@ -1,6 +1,6 @@
 import { View, type ViewProps, StyleSheet, Platform, Pressable } from "react-native";
 import { BlurView } from "expo-blur";
-import { colors, radius, shadows } from "@/constants/theme";
+import { colors, radius, shadows, lazySheet, useTheme } from "@/constants/theme";
 
 type Props = ViewProps & { 
   children: React.ReactNode; 
@@ -9,7 +9,7 @@ type Props = ViewProps & {
   onLongPress?: () => void;
 };
 
-export function GlassCard({ children, style, elevated, onPress, onLongPress, ...rest }: Props) {
+export function GlassCard({ children, style, elevated, onPress, onLongPress, ...rest }: Props) { useTheme();
   const Container: any = onPress || onLongPress ? Pressable : View;
 
   const content = (
@@ -44,7 +44,7 @@ export function GlassCard({ children, style, elevated, onPress, onLongPress, ...
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   blurContainer: {
     borderRadius: radius.lg,
     overflow: "hidden",
@@ -64,4 +64,5 @@ const styles = StyleSheet.create({
   shadow: {
     ...shadows.md,
   },
-});
+}));
+
