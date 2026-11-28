@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { exportNoteDoc } from "@/lib/noteExport";
+import { exportNoteDoc, exportNotePdf, previewNotePdf } from "@/lib/noteExport";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview, useStrideStore } from "@stride/shared";
 import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
 import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
@@ -426,6 +426,22 @@ export default function NotesScreen() { useTheme();
               hitSlop={10}
             >
               <LucideIcon name="download" size={18} color={colors.text} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={isAr ? "معاينة PDF" : "PDF preview"}
+              onPress={() => void previewNotePdf(String((selected as any)?.title || "Note"), draftHtml || selectedHtml)}
+              style={styles.pdfBtn}
+              hitSlop={6}
+            >
+              <Text style={styles.pdfTxt}>{isAr ? "معاينة PDF" : "PDF preview"}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel={isAr ? "تصدير PDF" : "Export PDF"}
+              onPress={() => void exportNotePdf(String((selected as any)?.title || "Note"), draftHtml || selectedHtml)}
+              style={styles.pdfBtn}
+              hitSlop={6}
+            >
+              <Text style={styles.pdfTxt}>{isAr ? "تصدير PDF" : "Export PDF"}</Text>
             </Pressable>
           </View>
 
@@ -898,9 +914,11 @@ const styles = lazySheet(() => ({
   },
 
   editorWrap: { flex: 1, paddingHorizontal: space.lg, paddingTop: 10, paddingBottom: 10 },
-  noteMetaRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  noteMetaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, rowGap: 8 },
   title: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: "100%",
+    minWidth: 0,
     fontFamily: fontFamily.bold,
     fontSize: 20,
     color: colors.text,
@@ -908,6 +926,8 @@ const styles = lazySheet(() => ({
     borderColor: colors.white10,
     paddingVertical: 8,
   },
+  pdfBtn: { height: 40, paddingHorizontal: 12, borderRadius: radius.md, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  pdfTxt: { color: colors.text, fontFamily: fontFamily.semibold, fontSize: 12 },
   iconBtn: {
     width: 40,
     height: 40,
