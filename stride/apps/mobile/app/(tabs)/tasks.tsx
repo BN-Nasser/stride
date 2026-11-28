@@ -518,7 +518,9 @@ export default function TasksScreen() { useTheme();
             }}
             style={[
               styles.treeRow, 
-              { paddingLeft: space.lg + depth * 16 },
+              langCode === "ar"
+                ? { flexDirection: "row-reverse" as const, paddingRight: space.lg + depth * 16, paddingLeft: space.lg }
+                : { paddingLeft: space.lg + depth * 16 },
               t.pinned && styles.pinnedRow
             ]}
           >
@@ -549,20 +551,20 @@ export default function TasksScreen() { useTheme();
                />
             </View>
 
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <View style={styles.titleRow}>
+            <View style={{ flex: 1, ...(langCode === "ar" ? { marginRight: 12 } : { marginLeft: 12 }) }}>
+              <View style={[styles.titleRow, langCode === "ar" && { flexDirection: "row-reverse" }]}>
                 {t.pinned && <LucideIcon name="pin" size={10} color={colors.primary} style={{ marginRight: 4 }} />}
-                <Text style={[styles.treeTitle, t.done && styles.rowDone]} numberOfLines={1}>
+                <Text style={[styles.treeTitle, t.done && styles.rowDone, langCode === "ar" && { textAlign: "right" }]} numberOfLines={1}>
                   {t.title}
                 </Text>
               </View>
-              <View style={styles.metaRow}>
+              <View style={[styles.metaRow, langCode === "ar" && { flexDirection: "row-reverse" }]}>
                 {prog.total > 0 && (
                    <View style={styles.miniProgContainer}>
                       <View style={[styles.miniProgBar, { width: `${prog.pct}%`, backgroundColor: taskColor }]} />
                    </View>
                 )}
-                <Text style={styles.treeMeta} numberOfLines={1}>
+                <Text style={[styles.treeMeta, langCode === "ar" && { textAlign: "right" }]} numberOfLines={1}>
                   {prog.total > 0 ? `${prog.done}/${prog.total}` : t.done ? (langCode === "ar" ? "مكتملة" : "Completed") : (langCode === "ar" ? "مهمة" : "Task")}
                   {t.dueDate && ` • ${t.dueDate === today ? (langCode === "ar" ? "اليوم" : "Today") : t.dueDate}`}
                   {t.repeat && t.repeat !== "none" ? ` • ↻ ${tr(("rep_" + t.repeat) as any)}` : ""}
