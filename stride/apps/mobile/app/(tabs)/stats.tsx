@@ -2,7 +2,7 @@ import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useStatsStore, useStrideStore } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -25,7 +25,7 @@ function useSyncCardLabel(): string {
   return L("Synced", "تمت المزامنة");
 }
 
-export default function StatsScreen() {
+export default function StatsScreen() { useTheme();
   const syncLabel = useSyncCardLabel();
   const summary = useStatsStore();
   const tasks = useStrideStore((s) => s.tasks);
@@ -117,7 +117,7 @@ export default function StatsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingBottom: 120 },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
@@ -171,5 +171,5 @@ const styles = StyleSheet.create({
   weekCol: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   weekBar: { width: "100%", borderRadius: 6, backgroundColor: colors.primary },
   weekVal: { color: colors.muted, fontFamily: fontFamily.medium, fontSize: 11, marginTop: 4 },
-});
+}));
 

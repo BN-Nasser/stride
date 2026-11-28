@@ -30,7 +30,7 @@ import {
   type CourseDefinition,
   type FolderPage,
 } from "@stride/shared";
-import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
@@ -108,7 +108,7 @@ function SubtaskTree({
   onAddChild: (parentId: string | null) => void;
   onRemove: (subId: string) => void;
   onMutate: () => void;
-}) {
+}) { useTheme();
   const { toggleSubtask } = useTaskStore();
   return (
     <>
@@ -163,7 +163,7 @@ function SubtaskTree({
   );
 }
 
-export default function TasksScreen() {
+export default function TasksScreen() { useTheme();
   const tr = useT();
   const accentC = useAccent();
   const router = useRouter();
@@ -1417,7 +1417,7 @@ export default function TasksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
@@ -1764,5 +1764,5 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   fabActionTxt: { color: colors.text, fontFamily: fontFamily.semibold, fontSize: 13 },
-});
+}));
 

@@ -19,7 +19,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview, useStrideStore } from "@stride/shared";
 import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
-import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { GlassCard } from "@/components/ui/GlassCard";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
@@ -30,7 +30,7 @@ const SCREEN_H = Dimensions.get("window").height;
 
 type SidebarTab = "folders" | "notes";
 
-export default function NotesScreen() {
+export default function NotesScreen() { useTheme();
   const { notes, setNotes, createNote, updateNote, deleteNote, createFolder, renameFolder, moveFolder, deleteFolder } = useNotesStore();
   const lang = useStrideStore((s) => s.settings?.lang) || "en";
   const isAr = lang === "ar";
@@ -827,7 +827,7 @@ export default function NotesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
 
   header: {
@@ -1035,7 +1035,7 @@ const styles = StyleSheet.create({
 
   folderSwatches: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 6 },
   folderSwatch: { width: 26, height: 26, borderRadius: 99, borderWidth: 2, borderColor: "rgba(255,255,255,0.25)" },
-});
+}));
 
 function gradientColors(s: string): [string, string] | null {
   if (!s || !s.startsWith("linear-gradient")) return null;

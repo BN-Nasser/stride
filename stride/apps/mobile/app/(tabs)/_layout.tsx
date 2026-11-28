@@ -3,11 +3,11 @@ import { Pressable, Text } from "react-native";
 import { Tabs } from "expo-router";
 import { CustomTabBar } from "@/components/navigation/CustomTabBar";
 import { HeaderQuickDrawer } from "@/components/navigation/HeaderQuickDrawer";
-import { colors, fontFamily } from "@/constants/theme";
+import { colors, fontFamily, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useT } from "@/lib/prefs";
 
-export default function TabLayout() {
+export default function TabLayout() { useTheme();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const t = useT();
 

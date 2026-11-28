@@ -10,7 +10,7 @@ import {
   type HabitDefinition,
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
-import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
@@ -35,7 +35,7 @@ function currentStreak(doneByDay: Record<string, boolean>): number {
   return streak;
 }
 
-function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) {
+function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) { useTheme();
   const cells = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -47,7 +47,7 @@ function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) {
   return <View style={styles.heatRow}>{cells}</View>;
 }
 
-export default function HabitsScreen() {
+export default function HabitsScreen() { useTheme();
   const tr = useT();
   const accentC = useAccent();
   const { habitDefs, habits, markHabitDone, createHabit, updateHabit } = useHabitStore();
@@ -244,7 +244,7 @@ export default function HabitsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
@@ -361,5 +361,5 @@ const styles = StyleSheet.create({
   archiveTxt: { color: colors.danger, fontFamily: fontFamily.bold, fontSize: 12 },
   saveBtn: { marginTop: 12, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
   saveTxt: { color: "#fff", fontFamily: fontFamily.bold, fontSize: 14 },
-});
+}));
 

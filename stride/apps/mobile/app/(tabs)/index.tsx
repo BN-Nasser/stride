@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, useHabitStore, toDateKey } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { useT, useAccent } from "@/lib/prefs";
@@ -13,13 +13,13 @@ import { useT, useAccent } from "@/lib/prefs";
 const { width } = Dimensions.get("window");
 
 const QUICK_ACTIONS = [
-  { id: "today", label: "myDay", icon: "calendar-check", color: colors.primary, path: "/tasks" },
-  { id: "focus", label: "focus", icon: "timer", color: colors.secondary, path: "/explore/pomodoro" },
-  { id: "notes", label: "tabNotes", icon: "file-text", color: colors.accent, path: "/notes" },
-  { id: "stats", label: "tabStats", icon: "bar-chart-2", color: colors.warning, path: "/stats" },
+  { id: "today", label: "myDay", icon: "calendar-check", get color() { return colors.primary; }, path: "/tasks" },
+  { id: "focus", label: "focus", icon: "timer", get color() { return colors.secondary; }, path: "/explore/pomodoro" },
+  { id: "notes", label: "tabNotes", icon: "file-text", get color() { return colors.accent; }, path: "/notes" },
+  { id: "stats", label: "tabStats", icon: "bar-chart-2", get color() { return colors.warning; }, path: "/stats" },
 ];
 
-export default function HomeDashboard() {
+export default function HomeDashboard() { useTheme();
   const router = useRouter();
   const t = useT();
   const accent = useAccent();
@@ -164,7 +164,7 @@ export default function HomeDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingBottom: 100 },
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 24, paddingTop: 60, marginBottom: 20 },
@@ -197,5 +197,5 @@ const styles = StyleSheet.create({
   footerTxt: { fontFamily: fontFamily.medium, fontSize: 12, color: colors.mutedDark, letterSpacing: 0.5 },
   dotRow: { flexDirection: "row", gap: 6 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.mutedDark }
-});
+}));
 
