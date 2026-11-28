@@ -115,7 +115,7 @@ export function BackupSection({ ar }: { ar: boolean }) {
   };
 
   const btn = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1, borderColor: "rgba(148,163,184,0.4)" } as const;
-  const tx = { color: colors.text ?? "#e2e8f0", fontFamily: fontFamily.regular, fontSize: 13 } as const;
+  const tx = { color: colors.text ?? colors.text, fontFamily: fontFamily.regular, fontSize: 13 } as const;
   return (
     <View style={{ marginBottom: 10 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -134,7 +134,7 @@ export function BackupSection({ ar }: { ar: boolean }) {
           {!showPaste ? (
             <Pressable onPress={() => setShowPaste(true)}><Text style={[tx, { opacity: 0.7, textDecorationLine: "underline" }]}>{L("Paste text instead", "الصق النص بدلًا من ذلك")}</Text></Pressable>
           ) : null}
-          {showPaste ? <TextInput value={text} onChangeText={(v) => { setText(v); setParsed(null); }} multiline placeholder="{ ... }" placeholderTextColor="#64748b" style={{ minHeight: 160, color: "#e2e8f0", borderWidth: 1, borderColor: "rgba(148,163,184,0.4)", borderRadius: 10, padding: 10, textAlignVertical: "top" }} /> : null}
+          {showPaste ? <TextInput value={text} onChangeText={(v) => { setText(v); setParsed(null); }} multiline placeholder="{ ... }" placeholderTextColor={colors.muted} style={{ minHeight: 160, color: colors.text, borderWidth: 1, borderColor: "rgba(148,163,184,0.4)", borderRadius: 10, padding: 10, textAlignVertical: "top" }} /> : null}
           {!parsed || !parsed.ok ? (
             showPaste ? <Pressable style={btn} onPress={check}><Text style={tx}>{L("Check text", "فحص النص")}</Text></Pressable> : null
           ) : (

@@ -31,7 +31,7 @@ export function SyncConflictModal({ c, ar, accent, resolve }: { c: Conflict | nu
   return (
     <Modal visible={Boolean(c)} transparent animationType="fade" onRequestClose={() => {}}>
       <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 }}>
-        <View style={{ backgroundColor: "#12121c", borderRadius: 18, borderWidth: 1, borderColor: "rgba(148,163,184,0.25)", padding: 18, maxHeight: "88%" }}>
+        <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: "rgba(148,163,184,0.25)", padding: 18, maxHeight: "88%" }}>
           <ScrollView>
             <Text style={[txt, { fontSize: 18, fontWeight: "700", marginBottom: 8 }]}>
               {other ? L("This device has data from another account", "هذا الجهاز يحتوي بيانات حساب آخر") : L("This device and the cloud have different data", "بيانات مختلفة على الجهاز والسحابة")}
