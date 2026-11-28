@@ -1047,6 +1047,24 @@ export function useAppState({
   // Extras layer: user content outside the core sync payload. Mirrors the stored keys (only keys that exist on this device).
   const [extrasMirror, setExtrasMirror] = useState({});
   const [extrasLoaded, setExtrasLoaded] = useState(false);
+  // Storage health (desktop): blocked when both the data file and its backup are unreadable.
+  // While unknown or blocked, cloud sync stays off so empty defaults can never be synced.
+  const [storageHealth, setStorageHealth] = useState(() => (typeof window !== "undefined" && window.storage && typeof window.storage.status === "function") ? { checked: false, blocked: false, backupDegraded: false } : { checked: true, blocked: false, backupDegraded: false });
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.storage || typeof window.storage.status !== "function") return undefined;
+    let alive = true;
+    const poll = async () => {
+      try {
+        const s = await window.storage.status();
+        if (alive && s) setStorageHealth((prev) => (prev.checked && prev.blocked === !!s.blocked && prev.backupDegraded === !!s.backupDegraded) ? prev : { checked: true, blocked: !!s.blocked, backupDegraded: !!s.backupDegraded });
+      } catch {
+        if (alive) setStorageHealth((prev) => ({ ...prev, checked: true, blocked: true }));
+      }
+    };
+    poll();
+    const id = setInterval(poll, 3000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -1099,7 +1117,7 @@ export function useAppState({
   const cloudSync = useStrideCloudSync({
     db,
     user,
-    ready: loaded && extrasLoaded,
+    ready: loaded && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
     extras: extrasMirror,
     applyExtras,
     enabled: Boolean(user) && configured && isSyncPending,
@@ -1321,6 +1339,7 @@ export function useAppState({
   const folderPageList = useMemo(() => folderPageItems[folderPageKey] || [], [folderPageItems, folderPageKey]);
 
   return {
+    storageHealth,
     user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
