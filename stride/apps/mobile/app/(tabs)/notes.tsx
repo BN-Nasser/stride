@@ -420,7 +420,7 @@ export default function NotesScreen() { useTheme();
               <LucideIcon name="palette" size={18} color={colors.secondary} />
             </Pressable>
             <Pressable
-              accessibilityLabel={isAr ? "تصدير الملاحظة" : "Export note"}
+              accessibilityLabel={isAr ? "تصدير الملاحظة (Word)" : "Export note"}
               onPress={() => void exportNoteDoc(String((selected as any)?.title || "Note"), draftHtml || selectedHtml)}
               style={styles.iconBtn}
               hitSlop={10}
