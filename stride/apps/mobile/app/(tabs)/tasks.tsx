@@ -835,7 +835,7 @@ export default function TasksScreen() { useTheme();
               <TextInput
                 value={inlineSubfolderName}
                 onChangeText={setInlineSubfolderName}
-                placeholder="New subfolder name…"
+                placeholder={tr("tkNewSubfolder")}
                 placeholderTextColor={colors.muted}
                 style={styles.input}
                 onSubmitEditing={addInlineSubfolder}
@@ -1019,7 +1019,7 @@ export default function TasksScreen() { useTheme();
               <TextInput
                 value={newCourseInlineName}
                 onChangeText={setNewCourseInlineName}
-                placeholder="Add a course…"
+                placeholder={tr("tkAddCourse")}
                 placeholderTextColor={colors.muted}
                 style={styles.input}
                 onSubmitEditing={addInlineCourse}
@@ -1118,7 +1118,7 @@ export default function TasksScreen() { useTheme();
               <TextInput
                 value={newHabitInlineName}
                 onChangeText={setNewHabitInlineName}
-                placeholder="Add a habit…"
+                placeholder={tr("tkAddHabitPh")}
                 placeholderTextColor={colors.muted}
                 style={styles.input}
                 onSubmitEditing={addInlineHabit}
@@ -1319,7 +1319,7 @@ export default function TasksScreen() { useTheme();
               </View>
 
               <Text style={styles.progressLbl}>
-                Subtasks {subProgress.done}/{subProgress.total} ({subProgress.pct}%)
+                {tr("tkSubtasks")} {subProgress.done}/{subProgress.total} ({subProgress.pct}%)
               </Text>
               <TextInput
                 style={[styles.sheetInp, styles.sheetMulti]}
@@ -1329,10 +1329,10 @@ export default function TasksScreen() { useTheme();
                 multiline
               />
               <Text style={styles.lbl}>{tr("tkTags")}</Text>
-              <TextInput style={styles.sheetInp} value={draftTags} onChangeText={setDraftTags} placeholder="work, deep" />
+              <TextInput style={styles.sheetInp} value={draftTags} onChangeText={setDraftTags} placeholder={tr("tkTagsPh")} />
               <Text style={styles.lbl}>{tr("tkDates")}</Text>
-              <TextInput style={styles.sheetInp} value={draftStart} onChangeText={setDraftStart} placeholder="Start" />
-              <TextInput style={styles.sheetInp} value={draftDue} onChangeText={setDraftDue} placeholder="Due" />
+              <TextInput style={styles.sheetInp} value={draftStart} onChangeText={setDraftStart} placeholder={tr("tkStartPh")} />
+              <TextInput style={styles.sheetInp} value={draftDue} onChangeText={setDraftDue} placeholder={tr("tkDuePh")} />
               <Text style={styles.lbl}>{tr("tkFolder")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folderStrip}>
                 <Pressable
@@ -1382,7 +1382,7 @@ export default function TasksScreen() { useTheme();
                 <Switch value={draftPinned} onValueChange={setDraftPinned} trackColor={{ false: colors.border, true: accentC }} thumbColor={colors.text} {...({ activeThumbColor: "#ffffff" } as any)} />
               </View>
 
-              <Text style={styles.lbl}>Subtasks {subParent ? `(under child)` : "(root level)"}</Text>
+              <Text style={styles.lbl}>{tr("tkSubtasks")} {subParent ? tr("tkUnderChild") : tr("tkRootLevel")}</Text>
               {modalTask ? (
                 <SubtaskTree
                   taskId={modalTask.id}
@@ -1402,7 +1402,7 @@ export default function TasksScreen() { useTheme();
               <View style={styles.addSubRow}>
                 <TextInput
                   style={styles.addSubInp}
-                  placeholder={subParent ? "New under selected…" : "New root subtask…"}
+                  placeholder={subParent ? tr("tkNewUnderSub") : tr("tkNewRootSub")}
                   placeholderTextColor={colors.muted}
                   value={subDraft}
                   onChangeText={setSubDraft}
@@ -1422,7 +1422,7 @@ export default function TasksScreen() { useTheme();
                   }}
                   style={[styles.addSubBtn, modalDeletedElsewhere && { opacity: 0.4 }]}
                 >
-                  <Text style={styles.addSubBtnTxt}>Add</Text>
+                  <Text style={styles.addSubBtnTxt}>{tr("tkAddBtn")}</Text>
                 </Pressable>
               </View>
               <Pressable
@@ -1432,7 +1432,7 @@ export default function TasksScreen() { useTheme();
                 }}
                 style={styles.clearParent}
               >
-                <Text style={styles.clearParentTxt}>Clear “add under” target</Text>
+                <Text style={styles.clearParentTxt}>{tr("tkClearParent")}</Text>
               </Pressable>
 
               {modalDeletedElsewhere ? (
@@ -1488,7 +1488,7 @@ export default function TasksScreen() { useTheme();
               style={styles.sheetInp}
               value={newPageName}
               onChangeText={setNewPageName}
-              placeholder="Page name"
+              placeholder={tr("tkPageName")}
               placeholderTextColor={colors.muted}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folderStrip}>
