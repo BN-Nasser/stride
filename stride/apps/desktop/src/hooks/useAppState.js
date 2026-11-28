@@ -25,7 +25,7 @@ export function useAppState({
   ICON_POOL,
   T,
 }) {
-  const { user, loading: authLoading, error: authError, configured, signIn, logout } = useGoogleAuth();
+  const { user, loading: authLoading, error: authError, configured, signIn, emailAuth, resetPassword, logout } = useGoogleAuth();
   const isDemoMode = !configured;
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
   const [settings, setSettings, sL] = useStorage("mlpv4_settings", {
@@ -1209,7 +1209,7 @@ export function useAppState({
   const folderPageList = useMemo(() => folderPageItems[folderPageKey] || [], [folderPageItems, folderPageKey]);
 
   return {
-    user, authLoading, authError, configured, signIn, logout, isDemoMode, effectiveUser,
+    user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
     tasks, setTasks, tkL, customFilters, setCustomFilters, customTags, setCustomTags,
