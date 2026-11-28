@@ -53,20 +53,61 @@ if (!gotTheLock) {
 
   const STORAGE_FILE = path.join(app.getPath("userData"), "stride-storage.json");
 
+  const STORAGE_BAK = STORAGE_FILE + ".bak";
+  const STORAGE_TMP = STORAGE_FILE + ".tmp";
+
+  let corruptCopied = false;
+
+  function parseStorageFile(file) {
+    const raw = fs.readFileSync(file, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("bad shape");
+    return parsed;
+  }
+
+  // Same on-disk format as before (one JSON object). The primary file is replaced atomically
+  // (temp file + fsync + rename) and the previous good copy is kept as a .bak. A torn or
+  // unparseable primary falls back to the last good copy instead of silently reading as empty.
   function readStorageMap() {
-    try {
-      if (!fs.existsSync(STORAGE_FILE)) return {};
-      const raw = fs.readFileSync(STORAGE_FILE, "utf8");
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
-      return {};
+    if (fs.existsSync(STORAGE_FILE)) {
+      try {
+        return parseStorageFile(STORAGE_FILE);
+      } catch {
+        if (!corruptCopied) {
+          corruptCopied = true;
+          try {
+            fs.copyFileSync(STORAGE_FILE, STORAGE_FILE + ".corrupt-" + Date.now());
+          } catch {}
+        }
+        try {
+          if (fs.existsSync(STORAGE_BAK)) return parseStorageFile(STORAGE_BAK);
+        } catch {}
+        return {};
+      }
     }
+    try {
+      if (fs.existsSync(STORAGE_BAK)) return parseStorageFile(STORAGE_BAK);
+    } catch {}
+    return {};
   }
 
   function writeStorageMap(map) {
     try {
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(map), "utf8");
+      const data = JSON.stringify(map);
+      const fd = fs.openSync(STORAGE_TMP, "w");
+      try {
+        fs.writeSync(fd, data, 0, "utf8");
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      try {
+        if (fs.existsSync(STORAGE_FILE)) {
+          parseStorageFile(STORAGE_FILE);
+          fs.copyFileSync(STORAGE_FILE, STORAGE_BAK);
+        }
+      } catch {}
+      fs.renameSync(STORAGE_TMP, STORAGE_FILE);
       return true;
     } catch {
       return false;
