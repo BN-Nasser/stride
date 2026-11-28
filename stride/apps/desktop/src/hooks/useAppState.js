@@ -1083,6 +1083,39 @@ export function useAppState({
     deviceUntouched: false,
   });
 
+  // Local backup file: export current data / import a previously exported file (e.g. from the sync conflict dialog).
+  const BACKUP_KEYS = ["settings","icons","iconLibrary","courseDefs","habitDefs","folders","folderPages","tasks","graphSettings","progress","subProg","habits","habHist","notes","recStart"];
+  const handleExportBackup = () => {
+    try {
+      const blob = new Blob([JSON.stringify({ format: "stride-backup", version: 1, exportedAt: new Date().toISOString(), data: syncPayload }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `stride-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch { /* ignore */ }
+  };
+  const handleImportBackup = async (fileOrEvent) => {
+    const file = fileOrEvent?.target?.files?.[0] || fileOrEvent;
+    try {
+      if (!file || typeof file.text !== "function") return { ok: false, error: "No file" };
+      const parsed = JSON.parse(await file.text());
+      const data = parsed && parsed.format === "stride-backup" && parsed.data ? parsed.data : parsed;
+      if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "Not a Stride backup file" };
+      const present = BACKUP_KEYS.filter((k) => Object.prototype.hasOwnProperty.call(data, k));
+      if (!present.length) return { ok: false, error: "Not a Stride backup file" };
+      const typeOk = (k, v) => (["tasks","courseDefs","habitDefs","folders","folderPages","iconLibrary"].includes(k) ? Array.isArray(v) : k === "recStart" ? typeof v === "string" : k === "notes" ? (Array.isArray(v) || typeof v === "object") : v && typeof v === "object");
+      const bad = present.find((k) => !typeOk(k, data[k]));
+      if (bad) return { ok: false, error: `Invalid field: ${bad}` };
+      try { localStorage.setItem(`stride_preimport_backup_${new Date().toISOString()}`, JSON.stringify(syncPayload)); } catch { /* best effort */ }
+      const map = { settings: "setSettings", icons: "setIcons", iconLibrary: "setIconLibrary", courseDefs: "setCourseDefs", habitDefs: "setHabitDefs", folders: "setFolders", folderPages: "setFolderPages", tasks: "setTasks", graphSettings: "setGraphSettings", progress: "setProgress", subProg: "setSubProg", habits: "setHabits", habHist: "setHabHist", notes: "setNotes", recStart: "setRecStart" };
+      present.forEach((k) => cloudSetters[map[k]]?.(data[k]));
+      return { ok: true, restored: present };
+    } catch (e) {
+      return { ok: false, error: "Could not read backup file" };
+    }
+  };
+
   // Restore-safe first sync: one cycle per signed-in uid per session (the cycle reads the cloud first)
   const initialSyncUidRef = useRef("");
   useEffect(() => {
@@ -1299,7 +1332,7 @@ export function useAppState({
     dailyFocusCount, overdueOpenCount, unreadNotices, todayStart, yesterdayDateKey,
     tomorrowDateKey, dayStrip, todayFocusTasks, todayPendingTasks, todaySubtaskTasks,
     todayCompletedTasks, tasksWithSubtasks, allActiveCourses, todayCourses, totS, donS, ovPct,
-    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs,
+    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, handleImportBackup,
     folderChildren, selectedFolder, selectedFolderChildren, selectedFolderTaskIds,
     selectedFolderTasks, selectedFolderHabits, selectedFolderCourses, folderCustomPages,
     folderViewPages, currentFolderPage, folderPageKey, folderPageList,
