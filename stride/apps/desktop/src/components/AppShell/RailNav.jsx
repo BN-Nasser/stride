@@ -29,6 +29,7 @@ export const RailNav = React.memo(({
   cloudSync,
   isDirty,
   manualSync,
+  signedIn = true,
 }) => {
   if (isMobile) return null;
   const titleBarOffset = 32;
@@ -59,8 +60,8 @@ export const RailNav = React.memo(({
       next7: { a: "#f59e0b", b: "#ef4444", glow: "rgba(245,158,11,0.30)" },
       notes: { a: "#a855f7", b: "#ec4899", glow: "rgba(168,85,247,0.30)" },
       pomodoro: { a: "#8b5cf6", b: "#ec4899", glow: "rgba(139,92,246,0.30)" },
-      settings: { a: "#64748b", b: "#94a3b8", glow: "rgba(100,116,139,0.28)" },
-      more: { a: "#94a3b8", b: "#475569", glow: "rgba(148,163,184,0.22)" },
+      settings: cs.isLight ? { a: "#334155", b: "#475569", glow: "rgba(51,65,85,0.22)" } : { a: "#64748b", b: "#94a3b8", glow: "rgba(100,116,139,0.28)" },
+      more: cs.isLight ? { a: "#475569", b: "#334155", glow: "rgba(71,85,105,0.2)" } : { a: "#94a3b8", b: "#475569", glow: "rgba(148,163,184,0.22)" },
     };
     return map[id] || { a: "#4F8EF7", b: "#8b5cf6", glow: "rgba(79,142,247,0.30)" };
   };
@@ -93,7 +94,8 @@ export const RailNav = React.memo(({
   const syncTone = { a: "#f59e0b", b: "#eab308", glow: "rgba(245,158,11,0.30)" };
   const bellTone = { a: "#ef4444", b: "#f97316", glow: "rgba(239,68,68,0.30)" };
   const infoTone = { a: "#38bdf8", b: "#6366f1", glow: "rgba(56,189,248,0.30)" };
-  const isSyncing = cloudSync?.status === "saving";
+  const isSyncing = signedIn && cloudSync?.status === "saving";
+  const showDirty = signedIn && isDirty;
 
   return (
     <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : "linear-gradient(180deg, rgba(10,10,12,0.99), rgba(18,18,20,0.98))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10 }}>
@@ -157,10 +159,10 @@ export const RailNav = React.memo(({
           type="button"
           title="Sync now"
           onClick={() => {
-            if (!isDirty || isSyncing) return;
+            if (!showDirty || isSyncing) return;
             manualSync?.();
           }}
-          style={actionStyle(isDirty || isSyncing, syncTone)}
+          style={actionStyle(showDirty || isSyncing, syncTone)}
         >
           <LucideIcon
             icon="refresh-cw"
@@ -168,7 +170,7 @@ export const RailNav = React.memo(({
             strokeWidth={2.1}
             style={{ animation: isSyncing ? "spinSync 1.1s linear infinite" : "none" }}
           />
-          {isDirty && (
+          {showDirty && (
             <span
               style={{
                 position: "absolute",
