@@ -2,12 +2,14 @@ import { Alert, Platform, Share } from "react-native";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { buildNoteDocx } from "@/lib/noteDocx";
+import { sanitizeNoteHtml } from "@/lib/noteSanitize";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const hasArabic = (s: string) => /[\u0600-\u06FF]/.test(s);
 
 /** Styled HTML document used for the PDF print/preview (not a Word file). */
-export function buildNoteDoc(title: string, html: string): string {
+export function buildNoteDoc(title: string, rawHtml: string): string {
+  const html = sanitizeNoteHtml(rawHtml);
   const plain = html.replace(/<[^>]*>/g, " ");
   const rtl = hasArabic(title + " " + plain);
   const dir = rtl ? "rtl" : "ltr";
@@ -95,6 +97,7 @@ const pdfHtml = (title: string, html: string) => buildNoteDoc(title, html);
 function printOnWeb(doc: string) {
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  f.setAttribute("sandbox", "allow-modals allow-same-origin"); // no scripts run inside the print document
   f.srcdoc = doc;
   f.onload = () => {
     try {

@@ -1,11 +1,14 @@
 import JSZip from "jszip";
+import { sanitizeNoteHtml } from "@/lib/noteSanitize";
 
 /** Minimal, dependency-light HTML -> real .docx (OOXML) converter for note content.
  *  Handles paragraphs, headings, bold/italic/underline/strike, lists (as indented text bullets), blockquote, line breaks and
  *  Arabic/English runs with per-paragraph direction. Images, tables and attachments are NOT exported. */
 
 const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
-const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// XML 1.0 forbids most control characters; one of them makes Word report the file as corrupt.
+const stripBad = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
+const xmlEsc = (s: string) => stripBad(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function decode(s: string): string {
   return s
@@ -102,7 +105,7 @@ export function htmlToParas(html: string): Para[] {
     const size = st.head ? ({ 1: 40, 2: 34, 3: 30, 4: 28 } as Record<number, number>)[st.head] || 28 : undefined;
     cur.push({ text, b: st.b > 0 || st.head > 0, i: st.i > 0, u: st.u > 0, s: st.s > 0, size });
   };
-  const tokens = html.match(/<\/?[a-zA-Z][^>]*>|<!--[\s\S]*?-->|[^<]+/g) || [];
+  const tokens = sanitizeNoteHtml(html).match(/<\/?[a-zA-Z][^>]*>|<!--[\s\S]*?-->|[^<]+/g) || [];
   for (const tk of tokens) {
     if (tk.startsWith("<!--")) continue;
     if (tk[0] !== "<") {
