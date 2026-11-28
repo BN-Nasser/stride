@@ -159,6 +159,87 @@ export interface CloudSyncSetters {
   setRecStart: (v: StrideSyncPayload["recStart"] | ((p: StrideSyncPayload["recStart"]) => StrideSyncPayload["recStart"])) => void;
 }
 
+const BASELINE_KEY_PREFIX = "stride_sync_baseline_";
+const OWNER_KEY = "stride_sync_owner";
+
+function readBaseline(uid: string): { local: string; remote: string } | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(BASELINE_KEY_PREFIX + uid);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    return v && typeof v.local === "string" && typeof v.remote === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBaseline(uid: string, local: string, remote: string): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(BASELINE_KEY_PREFIX + uid, JSON.stringify({ local, remote }));
+    localStorage.setItem(OWNER_KEY, uid);
+  } catch {
+    /* best effort */
+  }
+}
+
+function readOwner(): string {
+  try {
+    return (typeof localStorage !== "undefined" && localStorage.getItem(OWNER_KEY)) || "";
+  } catch {
+    return "";
+  }
+}
+
+const SUMMARY_KEYS = ["tasks", "courseDefs", "habitDefs", "folders", "folderPages", "notes", "iconLibrary", "progress", "subProg", "habits", "habHist", "settings", "icons", "graphSettings", "recStart"] as const;
+
+export interface ConflictCategory {
+  key: string;
+  cloud: number;
+  device: number;
+}
+
+function sizeOf(v: unknown): number {
+  if (Array.isArray(v)) return v.length;
+  if (v && typeof v === "object") return Object.keys(v as object).length;
+  return v ? 1 : 0;
+}
+
+function diffCategories(cloud: Record<string, any>, device: Record<string, any>): ConflictCategory[] {
+  const out: ConflictCategory[] = [];
+  for (const key of SUMMARY_KEYS) {
+    const c = key === "notes" ? normalizeNotesBlob(cloud[key]) : cloud[key];
+    const d = key === "notes" ? normalizeNotesBlob(device[key]) : device[key];
+    let same = false;
+    try {
+      same = stableStringify(c ?? null) === stableStringify(d ?? null);
+    } catch {
+      same = false;
+    }
+    if (!same) out.push({ key, cloud: sizeOf(c), device: sizeOf(d) });
+  }
+  return out;
+}
+
+function saveLocalBackup(uid: string, payload: unknown, kind: string = "presync"): boolean {
+  try {
+    if (typeof localStorage === "undefined") return false;
+    const prefix = `stride_${kind}_backup_${uid}_`;
+    localStorage.setItem(prefix + new Date().toISOString(), JSON.stringify(payload));
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) keys.push(k);
+    }
+    keys.sort();
+    while (keys.length > 3) localStorage.removeItem(keys.shift() as string);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function applyRemoteData(remote: Record<string, any>, setters: CloudSyncSetters): void {
   if (!remote || typeof remote !== "object") return;
   const r = remote;
@@ -217,6 +298,8 @@ export interface UseStrideCloudSyncParams {
   payload: StrideSyncPayload;
   payloadHash?: string;
   setters: any;
+  /** True only when this device had no persisted user data at boot and nothing was edited since. */
+  deviceUntouched?: boolean;
 }
 
 export function useStrideCloudSync({
@@ -227,10 +310,20 @@ export function useStrideCloudSync({
   payload,
   payloadHash: externalPayloadHash,
   setters,
-}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string } {
+  deviceUntouched = false,
+}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
+  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean } | null>(null);
+  const [tick, setTick] = useState(0);
+  const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
+  const conflictRef = useRef<{ rec: Record<string, any>; hash: string } | null>(null);
+  const deviceUntouchedRef = useRef(deviceUntouched);
+  deviceUntouchedRef.current = deviceUntouched;
+  const localExportRef = useRef<unknown>(null);
+  const decisionRef = useRef<"cloud" | "device" | null>(null);
+  const baselineRef = useRef<{ uid: string; local: string; remote: string } | null>(null);
   const lastRemoteHashRef = useRef("");
   const lastWrittenHashRef = useRef("");
   const recentWriteHashesRef = useRef(new Set<string>());
@@ -277,6 +370,14 @@ export function useStrideCloudSync({
     payloadHashRef.current = payloadHash;
   }, [payload, payloadHash]);
 
+  // Account switch / sign-out: drop any pending conflict and other user's baseline
+  useEffect(() => {
+    if (baselineRef.current && baselineRef.current.uid !== (user?.uid || "")) baselineRef.current = null;
+    conflictRef.current = null;
+    decisionRef.current = null;
+    setConflict(null);
+  }, [user?.uid]);
+
   // Reset state when sync is disabled
   useEffect(() => {
     if (enabled) return;
@@ -287,178 +388,193 @@ export function useStrideCloudSync({
     setError("");
   }, [enabled]);
 
-  // Combined push-then-pull: push local changes first, then pull remote.
-  // This prevents the old race condition where pull would overwrite local
-  // changes before push could save them.
+  // Safe sync cycle: ALWAYS read the cloud first, then decide. No merge heuristics.
+  //  - cloud empty (and loaded from server): first upload, push local.
+  //  - cloud unchanged since this session saw it: push local (covers intentional deletions).
+  //  - cloud changed and local unchanged since baseline: apply cloud.
+  //  - device never synced this session (no baseline): equal -> ok; local pristine -> apply cloud
+  //    (after a local backup); otherwise CONFLICT.
+  //  - cloud changed AND local changed: CONFLICT. Writes blocked until the user picks a side.
+  // Baseline is kept per uid so switching accounts never mixes data.
   useEffect(() => {
-    if (!enabled || !ready || !docRef || !db) return;
+    if (!enabled || !ready || !docRef || !db || !user?.uid) return;
+    if (conflictRef.current && !decisionRef.current) {
+      setStatus("conflict");
+      return;
+    }
 
     let isMounted = true;
-    setStatus("saving");
+    const uid = user.uid;
+    setStatus("pulling");
     setError("");
+
+    const fetchRemote = async () => {
+      const dataCol = collection(docRef, "data");
+      const shardsSnap = await getDocs(dataCol);
+      if (shardsSnap.metadata && shardsSnap.metadata.fromCache) {
+        throw new Error("Cloud data not loaded from server (offline). Nothing was changed.");
+      }
+      let remotePayload: any = {};
+      if (shardsSnap.empty) {
+        const legacySnap = await getDoc(docRef);
+        if (legacySnap.exists()) remotePayload = legacySnap.data() || {};
+      } else {
+        const shardMap = new Map<string, Record<string, any>>();
+        shardsSnap.forEach((sd) => {
+          shardMap.set(sd.id, sd.data() as Record<string, any>);
+        });
+        shardMap.forEach((d, id) => {
+          if (id === NOTES_META_DOC_ID || id.startsWith(NOTES_PART_DOC_PREFIX)) return;
+          remotePayload = { ...remotePayload, ...d };
+        });
+        const chunkedNotes = readChunkedNotesFromShards(shardMap);
+        if (chunkedNotes !== null) remotePayload.notes = chunkedNotes;
+      }
+      const rec = remotePayload as Record<string, any>;
+      delete rec.updatedAt;
+      delete rec.migratedToShards;
+      return { rec, hash: stringifySafe(rec), empty: Object.keys(rec).length === 0 };
+    };
+
+    const pushLocal = async (localPayload: StrideSyncPayload) => {
+      if (!isMounted) throw new Error("Sync cancelled");
+      const dataCol = collection(docRef, "data");
+      const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
+      const shards = {
+        core: {
+          settings: localPayload.settings || {},
+          icons: localPayload.icons || {},
+          iconLibrary: localPayload.iconLibrary || [],
+          folders: localPayload.folders || [],
+          folderPages: localPayload.folderPages || [],
+          recStart: localPayload.recStart || "",
+        },
+        tasks: { tasks: localPayload.tasks || [] },
+        activities: {
+          courseDefs: localPayload.courseDefs || [],
+          habitDefs: localPayload.habitDefs || [],
+          progress: localPayload.progress || {},
+          subProg: localPayload.subProg || {},
+          habits: localPayload.habits || {},
+          habHist: localPayload.habHist || {},
+          graphSettings: localPayload.graphSettings || {},
+        },
+      };
+      Object.entries(shards).forEach(([id, content]) => writes.push({ id, content }));
+      const normalizedLocalNotes = normalizeNotesBlob(localPayload.notes);
+      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid) {
+        makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => writes.push(entry));
+      }
+      let batch = writeBatch(db);
+      let opCount = 0;
+      let bytes = 0;
+      for (const entry of writes) {
+        const est = utf8ByteLength(stableStringify(entry.content)) + utf8ByteLength(entry.id) + 512;
+        if (opCount > 0 && (opCount >= MAX_BATCH_OPS || bytes + est > MAX_BATCH_BYTES_ESTIMATE)) {
+          if (!isMounted) throw new Error("Sync cancelled");
+          await batch.commit();
+          batch = writeBatch(db);
+          opCount = 0;
+          bytes = 0;
+        }
+        batch.set(doc(dataCol, entry.id), { ...entry.content, updatedAt: serverTimestamp() }, { merge: true });
+        opCount += 1;
+        bytes += est;
+      }
+      if (opCount > 0 && bytes + 1024 > MAX_BATCH_BYTES_ESTIMATE) {
+        await batch.commit();
+        batch = writeBatch(db);
+        opCount = 0;
+      }
+      if (!isMounted) throw new Error("Sync cancelled");
+      batch.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
+      await batch.commit();
+    };
 
     (async () => {
       try {
-        if (!db || !docRef) return;
-        
-        // --- Step 1: PUSH local changes (Sharded) ---
         const localPayload = payloadRef.current;
-        const localHash = payloadHashRef.current;
-        const localStableHash = stringifySafe(localPayload);
+        const cycleHash = payloadHashRef.current;
+        const localStable = stringifySafe(localPayload);
+        if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
+        const durable = baselineRef.current?.uid === uid ? baselineRef.current : (() => { const b = readBaseline(uid); return b ? { uid, ...b } : null; })();
+        const base = durable;
+        const owner = readOwner();
 
-        if (localHash && localStableHash) {
-          lastWrittenHashRef.current = localStableHash;
-          recentWriteHashesRef.current.add(localStableHash);
-          if (recentWriteHashesRef.current.size > 10) {
-            const iter = recentWriteHashesRef.current.values();
-            recentWriteHashesRef.current.delete(iter.next().value as string);
-          }
-
-          const dataCol = collection(docRef, "data");
-
-          const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
-          
-          // Partition payload into shards
-          const shards = {
-            core: {
-              settings: localPayload.settings || {},
-              icons: localPayload.icons || {},
-              iconLibrary: localPayload.iconLibrary || [],
-              folders: localPayload.folders || [],
-              folderPages: localPayload.folderPages || [],
-              recStart: localPayload.recStart || ""
-            },
-            tasks: {
-              tasks: localPayload.tasks || [],
-            },
-            activities: {
-              courseDefs: localPayload.courseDefs || [],
-              habitDefs: localPayload.habitDefs || [],
-              progress: localPayload.progress || {},
-              subProg: localPayload.subProg || {},
-              habits: localPayload.habits || {},
-              habHist: localPayload.habHist || {},
-              graphSettings: localPayload.graphSettings || {}
-            }
-          };
-
-          Object.entries(shards).forEach(([id, content]) => {
-            writes.push({ id, content });
-          });
-
-          const normalizedLocalNotes = normalizeNotesBlob(localPayload.notes);
-          const skipNotesWriteForRecovery = !lastRemoteHashRef.current && isNotesBlobEmpty(normalizedLocalNotes);
-          if (!skipNotesWriteForRecovery) {
-            makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => {
-              writes.push(entry);
-            });
-          }
-
-          // Firestore allows at most 500 writes in a batch and ~10MB request size.
-          // Commit in chunks by both operation count and estimated request bytes.
-          let batch = writeBatch(db);
-          let opCount = 0;
-          let batchBytesEstimate = 0;
-
-          for (const entry of writes) {
-            const entryBytesEstimate = utf8ByteLength(stableStringify(entry.content)) + utf8ByteLength(entry.id) + 512;
-
-            if (opCount > 0 && (opCount >= MAX_BATCH_OPS || batchBytesEstimate + entryBytesEstimate > MAX_BATCH_BYTES_ESTIMATE)) {
-              await batch.commit();
-              batch = writeBatch(db);
-              opCount = 0;
-              batchBytesEstimate = 0;
-            }
-
-            batch.set(doc(dataCol, entry.id), { ...entry.content, updatedAt: serverTimestamp() }, { merge: true });
-            opCount += 1;
-            batchBytesEstimate += entryBytesEstimate;
-
-            if (opCount >= MAX_BATCH_OPS) {
-              await batch.commit();
-              batch = writeBatch(db);
-              opCount = 0;
-              batchBytesEstimate = 0;
-            }
-          }
-
-          const rootDocBytesEstimate = 1024;
-          if (opCount > 0 && (opCount >= MAX_BATCH_OPS || batchBytesEstimate + rootDocBytesEstimate > MAX_BATCH_BYTES_ESTIMATE)) {
-            await batch.commit();
-            batch = writeBatch(db);
-            opCount = 0;
-            batchBytesEstimate = 0;
-          }
-
-          // Mark migration as complete on the base document
-          batch.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
-          opCount += 1;
-          batchBytesEstimate += rootDocBytesEstimate;
-
-          if (opCount > 0) {
-            await batch.commit();
-          }
-        }
-
+        const remote = await fetchRemote();
         if (!isMounted) return;
 
-        // --- Step 2: PULL remote data (Sharded) ---
-        setStatus("pulling");
-        const dataCol = collection(docRef, "data");
-        const shardsSnap = await getDocs(dataCol);
-        
-        let remotePayload: any = {};
-        
-        if (shardsSnap.empty) {
-          // Migration Case: If no shards exist, try pulling from the legacy monolithic doc
-          const legacySnap = await getDoc(docRef);
-          if (legacySnap.exists()) {
-            remotePayload = legacySnap.data() || {};
+        // Resolve a pending user decision first
+        const decision = decisionRef.current;
+        if (conflictRef.current && decision) {
+          const c = conflictRef.current;
+          conflictRef.current = null;
+          decisionRef.current = null;
+          setConflict(null);
+          if (decision === "cloud") {
+            applyRemoteDataCb(c.rec);
+            { const bl = { uid, local: c.hash, remote: c.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+            { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+            setLastSync(new Date().toISOString());
+            return;
           }
+          // decision === "device": user chose to overwrite the cloud with this device (cloud copy was saved locally first).
+          await pushLocal(localPayload);
+          const after = await fetchRemote();
+          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+          { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+          setLastSync(new Date().toISOString());
+          return;
+        }
+
+        let action: "push" | "apply" | "noop" | "conflict" = "push";
+        if (remote.empty) {
+          action = "push";
+        } else if (remote.hash === localStable) {
+          action = "noop";
+        } else if (base) {
+          if (remote.hash === base.remote) action = "push";
+          else if (localStable === base.local) action = "apply";
+          else action = "conflict";
         } else {
-          // Normal Case: Assemble from shards
-          const shardMap = new Map<string, Record<string, any>>();
-          shardsSnap.forEach(s => {
-            shardMap.set(s.id, s.data() as Record<string, any>);
-          });
-
-          shardMap.forEach((d, id) => {
-            if (id === NOTES_META_DOC_ID || id.startsWith(NOTES_PART_DOC_PREFIX)) return;
-            remotePayload = { ...remotePayload, ...d };
-          });
-
-          const chunkedNotes = readChunkedNotesFromShards(shardMap);
-          if (chunkedNotes !== null) {
-            remotePayload.notes = chunkedNotes;
-          }
+          action = deviceUntouchedRef.current ? "apply" : "conflict";
+        }
+        // Local data previously belonged to another account: never upload it into this one silently.
+        let reason = "different-data";
+        if (remote.empty && !base && owner && owner !== uid && !deviceUntouchedRef.current) {
+          action = "conflict";
+          reason = "other-account";
         }
 
+        if (action === "apply" || action === "conflict") {
+          saveLocalBackup(uid, localPayload);
+        }
+
+        if (action === "conflict") {
+          conflictRef.current = { rec: remote.rec, hash: remote.hash };
+          localExportRef.current = localPayload;
+          const cloudCopyOk = saveLocalBackup(uid, remote.rec, "cloudcopy");
+          setConflict({ reason, categories: diffCategories(remote.rec, localPayload as any), canReplaceCloud: cloudCopyOk });
+          setStatus("conflict");
+          return;
+        }
+        if (action === "apply") {
+          applyRemoteDataCb(remote.rec);
+          { const bl = { uid, local: remote.hash, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+        } else if (action === "noop") {
+          { const bl = { uid, local: localStable, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+        } else {
+          setStatus("saving");
+          await pushLocal(localPayload);
+          const after = await fetchRemote();
+          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote); }
+        }
         if (!isMounted) return;
-
-        const rec = remotePayload as Record<string, any>;
-        delete rec.updatedAt;
-        delete rec.migratedToShards;
-        const remoteHash = stringifySafe(remotePayload);
-
-        const isEcho = recentWriteHashesRef.current.has(remoteHash) || remoteHash === lastWrittenHashRef.current;
-
-        if (isEcho) {
-          lastRemoteHashRef.current = remoteHash;
-          recentWriteHashesRef.current.delete(remoteHash);
-        } else if (remoteHash && remoteHash !== lastRemoteHashRef.current) {
-          applyRemoteDataCb(rec);
-          lastRemoteHashRef.current = remoteHash;
-        }
-
-        setStatus("synced");
+        { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
         setLastSync(new Date().toISOString());
         setError("");
       } catch (err: any) {
         if (!isMounted) return;
-        if (lastWrittenHashRef.current) {
-          recentWriteHashesRef.current.delete(lastWrittenHashRef.current);
-          lastWrittenHashRef.current = "";
-        }
         setStatus("error");
         setError(err instanceof Error ? err.message : "Sync failed");
       }
@@ -467,7 +583,17 @@ export function useStrideCloudSync({
     return () => {
       isMounted = false;
     };
-  }, [enabled, ready, docRef, db, stringifySafe, applyRemoteDataCb]);
+  }, [enabled, ready, docRef, db, user?.uid, tick, stringifySafe, applyRemoteDataCb]);
 
-  return { status, lastSync, error };
+  const resolveConflict = useCallback((choice: "cloud" | "device") => {
+    if (!conflictRef.current) return;
+    if (choice === "device" && conflict && !conflict.canReplaceCloud) return;
+    decisionRef.current = choice;
+    setTick((n) => n + 1);
+  }, [conflict]);
+
+  const getConflictExports = useCallback(() => ({ device: localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null }), []);
+
+  return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports };
 }
+
