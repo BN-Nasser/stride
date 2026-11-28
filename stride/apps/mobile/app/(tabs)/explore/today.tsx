@@ -3,8 +3,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useTaskStore, useHabitStore, toDateKey, getHabits, type StrideTask } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { useT } from "@/lib/prefs";
 
 export default function TodayScreen() { useTheme();
+  const tr = useT();
   const { tasks, updateTask } = useTaskStore();
   const { habitDefs, habits, markHabitDone } = useHabitStore();
   const today = toDateKey();
@@ -23,25 +25,25 @@ export default function TodayScreen() { useTheme();
     <View style={styles.screen}>
       <LinearGradient colors={["#1e1b4b", colors.bg]} style={styles.hero}>
         <Text style={styles.heroTitle}>{today}</Text>
-        <Text style={styles.heroSub}>Tasks due or starting today · habits to check off</Text>
+        <Text style={styles.heroSub}>{tr("tdHeroSub")}</Text>
       </LinearGradient>
 
-      <Text style={styles.section}>Tasks ({todayTasks.length})</Text>
+      <Text style={styles.section}>{tr("tdTasks")} ({todayTasks.length})</Text>
       <FlatList
         data={todayTasks}
         keyExtractor={(i) => i.id}
         style={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>Nothing scheduled for today — open Tasks to plan.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr("tdEmpty")}</Text>}
         renderItem={({ item }) => (
           <Pressable onPress={() => toggleTask(item)} style={styles.row}>
             <View style={[styles.dot, item.priority === "urgent" && { backgroundColor: colors.danger }]} />
             <Text style={styles.rowTitle}>{item.title}</Text>
-            <Text style={styles.doneHint}>Tap to complete</Text>
+            <Text style={styles.doneHint}>{tr("tdTap")}</Text>
           </Pressable>
         )}
       />
 
-      <Text style={styles.section}>Habits</Text>
+      <Text style={styles.section}>{tr("tdHabits")}</Text>
       <FlatList
         data={getHabits(habitDefs)}
         keyExtractor={(h) => h.id}
@@ -57,7 +59,7 @@ export default function TodayScreen() { useTheme();
               style={styles.hRow}
             >
               <Text style={styles.hName}>{h.nameEn || h.name}</Text>
-              <Text style={[styles.hState, done && { color: colors.accent }]}>{done ? "Done" : "Mark"}</Text>
+              <Text style={[styles.hState, done && { color: colors.accent }]}>{done ? tr("tdDone") : tr("tdMark")}</Text>
             </Pressable>
           );
         }}

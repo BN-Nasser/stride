@@ -3,12 +3,14 @@ import { View, Text, StyleSheet, ScrollView, Dimensions } from "react-native";
 import Svg, { Line, Circle } from "react-native-svg";
 import { useStrideStore } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { useT } from "@/lib/prefs";
 
 const { width: WIN_W } = Dimensions.get("window");
 const W = Math.min(WIN_W - 32, 400);
 const H = 480;
 
 export default function GraphScreen() { useTheme();
+  const tr = useT();
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
   const courseDefs = useStrideStore((s) => s.courseDefs);
@@ -63,13 +65,13 @@ export default function GraphScreen() { useTheme();
           ))}
         </Svg>
       </View>
-      <Text style={styles.legendTitle}>Key</Text>
+      <Text style={styles.legendTitle}>{tr("grKey")}</Text>
       {nodes.slice(0, 12).map((n) => (
         <Text key={n.id} style={styles.legendLine} numberOfLines={1}>
           ● {n.lab}
         </Text>
       ))}
-      {nodes.length > 12 ? <Text style={styles.more}>+{nodes.length - 12} more…</Text> : null}
+      {nodes.length > 12 ? <Text style={styles.more}>+{nodes.length - 12} {tr("grMore")}</Text> : null}
     </ScrollView>
   );
 }

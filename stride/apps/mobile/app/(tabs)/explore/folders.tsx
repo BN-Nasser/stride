@@ -14,6 +14,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { useStrideStore, createFolderEntry, renameStrideFolder, deleteFolderCascade, type StrideFolder } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { useT } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 
 function flattenFolders(list: StrideFolder[], parentId: string | null, depth: number): { f: StrideFolder; depth: number }[] {
@@ -27,6 +28,7 @@ function flattenFolders(list: StrideFolder[], parentId: string | null, depth: nu
 }
 
 export default function LifeFoldersScreen() { useTheme();
+  const tr = useT();
   const folders = useStrideStore((s) => s.folders);
   const rows = useMemo(() => flattenFolders(folders, null, 0), [folders]);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -52,10 +54,10 @@ export default function LifeFoldersScreen() { useTheme();
   };
 
   const remove = (f: StrideFolder) => {
-    Alert.alert("Delete folder", `Remove "${f.name}" and nested folders?`, [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(tr("fdDelFolder"), tr("fdRemoveQ"), [
+      { text: tr("hbCancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: tr("ntDelete"),
         style: "destructive",
         onPress: () => {
           applyFolders(deleteFolderCascade(folders, f.id));
@@ -83,7 +85,7 @@ export default function LifeFoldersScreen() { useTheme();
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.hint}>Same folder tree as desktop. Tasks can use folderId to live under a folder.</Text>
+      <Text style={styles.hint}>{tr("fdHint")}</Text>
       <Pressable
         style={styles.addRoot}
         onPress={() => {
@@ -92,13 +94,13 @@ export default function LifeFoldersScreen() { useTheme();
         }}
       >
         <LucideIcon name="plus-circle" size={22} color={colors.primary} />
-        <Text style={styles.addRootTxt}>New root folder</Text>
+        <Text style={styles.addRootTxt}>{tr("fdAddRoot")}</Text>
       </Pressable>
       <FlatList
         data={rows}
         keyExtractor={(r) => r.f.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No folders — add a root folder.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr("fdEmpty")}</Text>}
         renderItem={({ item: { f, depth } }) => (
           <View style={[styles.row, { paddingLeft: 12 + depth * 18 }]}>
             <View style={[styles.dot, { backgroundColor: f.color || colors.primary }]} />
@@ -129,16 +131,16 @@ export default function LifeFoldersScreen() { useTheme();
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setRenameId(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Rename folder</Text>
+            <Text style={styles.modalTitle}>{tr("ntRenFolder")}</Text>
             <TextInput
               style={styles.modalInp}
               value={renameText}
               onChangeText={setRenameText}
-              placeholder="Name"
+              placeholder={tr("fdName")}
               placeholderTextColor={colors.muted}
             />
             <Pressable onPress={commitRename} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Save</Text>
+              <Text style={styles.modalOkTxt}>{tr("hbSave")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -148,16 +150,16 @@ export default function LifeFoldersScreen() { useTheme();
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setAddParentId(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>New folder</Text>
+            <Text style={styles.modalTitle}>{tr("fdNewFolder")}</Text>
             <TextInput
               style={styles.modalInp}
               value={addName}
               onChangeText={setAddName}
-              placeholder="Folder name"
+              placeholder={tr("ntFolderName")}
               placeholderTextColor={colors.muted}
             />
             <Pressable onPress={commitAdd} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Create</Text>
+              <Text style={styles.modalOkTxt}>{tr("ntCreate")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
