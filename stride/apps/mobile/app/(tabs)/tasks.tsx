@@ -1574,8 +1574,10 @@ const styles = lazySheet(() => ({
   folderCardName: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 13, marginTop: 8 },
   folderCardSub: { fontFamily: fontFamily.regular, color: colors.muted, fontSize: 11, marginTop: 2 },
 
-  pills: { maxHeight: 44, marginBottom: 6 },
+  pills: { maxHeight: 44, minHeight: 40, flexGrow: 0, flexShrink: 0, marginBottom: 6 },
   pill: {
+    minHeight: 34,
+    justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
