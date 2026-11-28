@@ -103,9 +103,9 @@ export default function HabitsScreen() { useTheme();
           <View style={styles.cardInfo}>
             <Text style={styles.habitName} numberOfLines={1}>{h.nameEn || h.name}</Text>
             <View style={styles.streakBadge}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><LucideIcon name="flame" size={13} color={colors.accent} /><Text style={styles.streakTxt}>{cur} {tr("hbDayStreak")}</Text></View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><LucideIcon name="flame" size={13} color={colors.accent} /><Text style={styles.streakTxt}>{"⁦"}{cur}{"⁩"} {tr("hbDayStreak")}</Text></View>
               <View style={styles.dotSeparator} />
-              <Text style={styles.bestTxt}>{tr("hbBest")} {best}</Text>
+              <Text style={styles.bestTxt}>{tr("hbBest")} {"⁦"}{best}{"⁩"}</Text>
             </View>
           </View>
           <Pressable

@@ -113,6 +113,7 @@ function SubtaskTree({
   onMutate: () => void;
   disabled?: boolean;
 }) { useTheme();
+  const tr = useT();
   const { toggleSubtask } = useTaskStore();
   return (
     <>
@@ -138,10 +139,10 @@ function SubtaskTree({
               disabled={disabled}
               onPress={() => {
                 if (disabled) return;
-                Alert.alert("Remove subtask", "Remove this item and its children?", [
-                  { text: "Cancel", style: "cancel" },
+                Alert.alert(tr("tkRemoveSub"), tr("tkRemoveSubQ"), [
+                  { text: tr("hbCancel"), style: "cancel" },
                   {
-                    text: "Remove",
+                    text: tr("tkRemove"),
                     style: "destructive",
                     onPress: () => {
                       onRemove(n.id);
@@ -334,9 +335,9 @@ export default function TasksScreen() { useTheme();
   const folderViewPages = useMemo(() => {
     if (!activeFolder) return [];
     const builtins: FolderPage[] = [
-      { id: "builtin:tasks", name: "Tasks", folderId: activeFolder.id, pageType: "tasks" },
-      { id: "builtin:habits", name: "Habits", folderId: activeFolder.id, pageType: "habits" },
-      { id: "builtin:notes", name: "Notes", folderId: activeFolder.id, pageType: "notes" },
+      { id: "builtin:tasks", name: tr("tdTasks"), folderId: activeFolder.id, pageType: "tasks" },
+      { id: "builtin:habits", name: tr("tdHabits"), folderId: activeFolder.id, pageType: "habits" },
+      { id: "builtin:notes", name: tr("ntNotes"), folderId: activeFolder.id, pageType: "notes" },
     ];
     const custom = (folderPages || []).filter((p) => p.folderId === activeFolder.id);
     return [...builtins, ...custom];
@@ -570,17 +571,17 @@ export default function TasksScreen() { useTheme();
             onPress={() => openModal(t)}
             onLongPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              Alert.alert(t.title, "Quick actions", [
-                { text: t.done ? "Mark as open" : "Mark as done", onPress: () => toggleDone(t) },
+              Alert.alert(t.title, tr("qaQuick"), [
+                { text: t.done ? tr("qaMarkOpen") : tr("qaMarkDone"), onPress: () => toggleDone(t) },
                 {
-                  text: "Delete",
+                  text: tr("ntDelete"),
                   style: "destructive",
                   onPress: () => {
                     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
                     deleteTask(t.id);
                   },
                 },
-                { text: "Cancel", style: "cancel" },
+                { text: tr("hbCancel"), style: "cancel" },
               ]);
             }}
             style={[
@@ -735,7 +736,7 @@ export default function TasksScreen() { useTheme();
             color: "#8b5cf6",
             iconKey: "graduation-cap",
             locked: false,
-            sessions: [{ name: "Session 1", subtasks: [] }],
+            sessions: [{ name: tr("crSession1"), subtasks: [] }],
           },
         ],
         progress: { ...st.progress, [id]: 0 },
@@ -862,7 +863,7 @@ export default function TasksScreen() { useTheme();
                 <Text style={styles.folderCardName} numberOfLines={1}>
                   {f.name}
                 </Text>
-                <Text style={styles.folderCardSub}>Folder</Text>
+                <Text style={styles.folderCardSub}>{tr("pgFolderLbl")}</Text>
               </Pressable>
             ))}
 
@@ -878,7 +879,7 @@ export default function TasksScreen() { useTheme();
                   <Text style={styles.folderCardName} numberOfLines={1}>
                     {p.name}
                   </Text>
-                  <Text style={styles.folderCardSub}>Page</Text>
+                  <Text style={styles.folderCardSub}>{tr("pgPageLbl")}</Text>
                 </Pressable>
               );
             })}
@@ -913,14 +914,14 @@ export default function TasksScreen() { useTheme();
                 onPress={() => setActiveFolderPageId(p.id)}
                 onLongPress={() => {
                   if (String(p.id).startsWith("builtin:")) return;
-                  Alert.alert(p.name, "Page options", [
+                  Alert.alert(p.name, tr("pgOptions"), [
                     {
-                      text: "Rename",
+                      text: tr("pgRename"),
                       onPress: () =>
-                        Alert.prompt?.("Rename page", "", [
-                          { text: "Cancel", style: "cancel" },
+                        Alert.prompt?.(tr("pgRenameTitle"), "", [
+                          { text: tr("hbCancel"), style: "cancel" },
                           {
-                            text: "Save",
+                            text: tr("hbSave"),
                             onPress: (v?: string) => {
                               const nm = String(v || "").trim();
                               if (!nm) return;
@@ -932,7 +933,7 @@ export default function TasksScreen() { useTheme();
                         ]),
                     },
                     {
-                      text: "Delete",
+                      text: tr("ntDelete"),
                       style: "destructive",
                       onPress: () =>
                         useStrideStore.setState((st) => ({
@@ -942,7 +943,7 @@ export default function TasksScreen() { useTheme();
                           habitDefs: st.habitDefs.map((h) => ((h as any).pageId === p.id ? ({ ...h, pageId: undefined } as any) : h)),
                         }) as any),
                     },
-                    { text: "Cancel", style: "cancel" },
+                    { text: tr("hbCancel"), style: "cancel" },
                   ]);
                 }}
                 style={[styles.pill, on && styles.pillOn]}
@@ -1033,9 +1034,9 @@ export default function TasksScreen() { useTheme();
 
             <View style={styles.courseSummary}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.courseSummaryTitle}>COURSES PROGRESS</Text>
+                <Text style={styles.courseSummaryTitle}>{tr("crProgress")}</Text>
                 <Text style={styles.courseSummaryMeta}>
-                  {coursesSummary.pct}% • {coursesSummary.done}/{coursesSummary.total} tasks
+                  {coursesSummary.pct}% • {coursesSummary.done}/{coursesSummary.total} {tr("crTasksWord")}
                 </Text>
               </View>
               <CircularProgress size={44} progress={coursesSummary.pct} color={colors.primary} strokeWidth={4} />
@@ -1108,7 +1109,7 @@ export default function TasksScreen() { useTheme();
             ) : (
               <View style={styles.empty}>
                 <LucideIcon name="graduation-cap" size={40} color={colors.muted} />
-                <Text style={styles.emptyTitle}>No courses in this folder</Text>
+                <Text style={styles.emptyTitle}>{tr("crNoneFolder")}</Text>
               </View>
             )}
           </>
@@ -1142,7 +1143,7 @@ export default function TasksScreen() { useTheme();
                       <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
                         <LucideIcon name={h.iconKey || "flame"} size={18} color={colors.accent} />
                         <Text style={[styles.courseName, { marginLeft: 10 }]} numberOfLines={1}>
-                          {h.nameEn || h.name || "Habit"}
+                          {h.nameEn || h.name || tr("hbSingular")}
                         </Text>
                       </View>
                       <LucideIcon name={done ? "check-circle" : "circle"} size={18} color={done ? colors.accent : colors.muted} />
@@ -1153,16 +1154,16 @@ export default function TasksScreen() { useTheme();
             ) : (
               <View style={styles.empty}>
                 <LucideIcon name="flame" size={40} color={colors.muted} />
-                <Text style={styles.emptyTitle}>No habits on this page</Text>
+                <Text style={styles.emptyTitle}>{tr("pgNoHabits")}</Text>
               </View>
             )}
           </>
         ) : activeFolder && currentFolderPage?.pageType === "notes" && !isCustomPage ? (
           <View style={styles.empty}>
             <LucideIcon name="file-pen-line" size={40} color={colors.muted} />
-            <Text style={styles.emptyTitle}>This page is for notes</Text>
+            <Text style={styles.emptyTitle}>{tr("pgForNotes")}</Text>
             <Pressable onPress={() => router.push("/notes")} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryTxt}>Open Notes</Text>
+              <Text style={styles.secondaryTxt}>{tr("pgOpenNotes")}</Text>
             </Pressable>
           </View>
         ) : (
@@ -1483,7 +1484,7 @@ export default function TasksScreen() { useTheme();
           <Pressable style={styles.modalBackdrop} onPress={() => setNewPageOpen(false)} />
           <View style={styles.sheet}>
             <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>New custom page</Text>
+            <Text style={styles.sheetTitle}>{tr("pgNew")}</Text>
             <TextInput
               style={styles.sheetInp}
               value={newPageName}
@@ -1520,7 +1521,7 @@ export default function TasksScreen() { useTheme();
               style={styles.saveBtn}
             >
               <LinearGradient colors={[colors.primary, "#4f46e5"]} style={styles.saveGrad}>
-                <Text style={styles.saveTxt}>Create page</Text>
+                <Text style={styles.saveTxt}>{tr("pgCreate")}</Text>
               </LinearGradient>
             </Pressable>
           </View>
@@ -1540,14 +1541,14 @@ export default function TasksScreen() { useTheme();
             <View style={styles.modalOverlay}>
               <Pressable style={styles.modalBackdrop} onPress={() => setFabOpen(false)} />
               <View style={styles.fabSheet}>
-                <Text style={styles.fabTitle}>Create in this page</Text>
+                <Text style={styles.fabTitle}>{tr("pgCreateIn")}</Text>
                 <Pressable
                   onPress={() => {
                     setFabOpen(false);
-                    Alert.prompt?.("New task", "Task title", [
-                      { text: "Cancel", style: "cancel" },
+                    Alert.prompt?.(tr("ntNewTask"), tr("tkTaskTitle"), [
+                      { text: tr("hbCancel"), style: "cancel" },
                       {
-                        text: "Create",
+                        text: tr("ntCreate"),
                         onPress: (v?: string) => {
                           const name = String(v || "").trim();
                           if (!name || !activeFolder || !currentFolderPage) return;
@@ -1569,15 +1570,15 @@ export default function TasksScreen() { useTheme();
                   style={styles.fabAction}
                 >
                   <LucideIcon name="check-square" size={18} color={colors.text} />
-                  <Text style={styles.fabActionTxt}>Create Task</Text>
+                  <Text style={styles.fabActionTxt}>{tr("tkCreateTask")}</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
                     setFabOpen(false);
-                    Alert.prompt?.("New course", "Course name", [
-                      { text: "Cancel", style: "cancel" },
+                    Alert.prompt?.(tr("crNew"), tr("crCourseNamePh"), [
+                      { text: tr("hbCancel"), style: "cancel" },
                       {
-                        text: "Create",
+                        text: tr("ntCreate"),
                         onPress: (v?: string) => {
                           const name = String(v || "").trim();
                           if (!name || !activeFolder || !currentFolderPage) return;
@@ -1593,7 +1594,7 @@ export default function TasksScreen() { useTheme();
                                 color: "#8b5cf6",
                                 iconKey: "book",
                                 locked: false,
-                                sessions: [{ name: "Session 1", subtasks: [] }],
+                                sessions: [{ name: tr("crSession1"), subtasks: [] }],
                               },
                             ],
                             progress: { ...st.progress, [id]: 0 },
@@ -1605,7 +1606,7 @@ export default function TasksScreen() { useTheme();
                   style={styles.fabAction}
                 >
                   <LucideIcon name="graduation-cap" size={18} color={colors.text} />
-                  <Text style={styles.fabActionTxt}>Create Course</Text>
+                  <Text style={styles.fabActionTxt}>{tr("tkCreateCourse")}</Text>
                 </Pressable>
               </View>
             </View>
