@@ -17,7 +17,7 @@ export default function TabLayout() {
         tabBar={(props) => <CustomTabBar {...props} />}
         screenOptions={{
           headerShown: true,
-          headerStyle: { backgroundColor: "#0b0b14" },
+          headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.text,
           headerTitleStyle: { fontFamily: fontFamily.bold, fontSize: 18 },
           headerRight: () => (

@@ -130,7 +130,7 @@ export default function HabitsScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
         <Text style={styles.heroTitle}>{tr("hbTitle")}</Text>
         <Text style={styles.heroSub}>{tr("hbSub")}</Text>
       </LinearGradient>

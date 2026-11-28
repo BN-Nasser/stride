@@ -633,7 +633,7 @@ export default function TasksScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
         <View style={styles.heroHeader}>
           <Text style={styles.heroTitle}>{currentFilterLabel}</Text>
           <Pressable onPress={() => setDrawerOpen(true)} style={styles.menuBtn} hitSlop={10}>
@@ -1182,7 +1182,7 @@ export default function TasksScreen() {
               </View>
               <View style={styles.pinRow}>
                 <Text style={styles.lbl}>{tr("tkPinned")}</Text>
-                <Switch value={draftPinned} onValueChange={setDraftPinned} trackColor={{ false: "#334155", true: accentC }} thumbColor="#e2e8f0" {...({ activeThumbColor: "#ffffff" } as any)} />
+                <Switch value={draftPinned} onValueChange={setDraftPinned} trackColor={{ false: colors.border, true: accentC }} thumbColor={colors.text} {...({ activeThumbColor: "#ffffff" } as any)} />
               </View>
 
               <Text style={styles.lbl}>Subtasks {subParent ? `(under child)` : "(root level)"}</Text>

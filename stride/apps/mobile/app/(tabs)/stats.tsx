@@ -28,7 +28,7 @@ export default function StatsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
         <Text style={styles.heroTitle}>Statistics</Text>
         <Text style={styles.heroSub}>Live summary from your local workspace</Text>
       </LinearGradient>
@@ -150,3 +150,4 @@ const styles = StyleSheet.create({
   weekBar: { width: "100%", borderRadius: 6, backgroundColor: colors.primary },
   weekVal: { color: colors.muted, fontFamily: fontFamily.medium, fontSize: 11, marginTop: 4 },
 });
+

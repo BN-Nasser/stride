@@ -352,7 +352,7 @@ export default function NotesScreen() {
   return (
     <View style={styles.screen}>
       {/* Compact header (no bulky top padding) */}
-      <LinearGradient colors={["#0f0f1a", "#08080f"]} style={styles.header}>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.header}>
         <Pressable onPress={openDrawer} style={styles.menuBtn} hitSlop={10}>
           <LucideIcon name="menu" size={20} color={colors.text} />
         </Pressable>
