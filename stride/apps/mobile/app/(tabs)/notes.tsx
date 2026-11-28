@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { exportNoteDoc } from "@/lib/noteExport";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview, useStrideStore } from "@stride/shared";
 import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
 import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
@@ -417,6 +418,14 @@ export default function NotesScreen() { useTheme();
             </Pressable>
             <Pressable onPress={() => setMetaSheetOpen(true)} style={styles.iconBtn} hitSlop={10}>
               <LucideIcon name="palette" size={18} color={colors.secondary} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={isAr ? "تصدير الملاحظة" : "Export note"}
+              onPress={() => void exportNoteDoc(String((selected as any)?.title || "Note"), draftHtml || selectedHtml)}
+              style={styles.iconBtn}
+              hitSlop={10}
+            >
+              <LucideIcon name="download" size={18} color={colors.text} />
             </Pressable>
           </View>
 
