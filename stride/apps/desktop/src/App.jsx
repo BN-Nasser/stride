@@ -296,7 +296,9 @@ export default function App() {
       )}
       {ctx.user && !cloudSync.conflict && (() => { const o = getDeviceSyncOwner(); return o && o !== ctx.user.uid; })() && (
         <div data-testid="owner-gate" style={{ position: "absolute", inset: 0, zIndex: 9998, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: cs.bg || "#0b1020", color: cs.text }}>
-          <div>{isRTL ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data"}</div>
+          <div>{cloudSync.status === "error" ? (isRTL ? "تعذّر فحص بيانات هذا الجهاز أو تبديلها" : "This device's data could not be checked or switched") : (isRTL ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data")}</div>
+          {cloudSync.status === "error" && cloudSync.error && <div data-testid="owner-gate-error" style={{ maxWidth: 420, textAlign: "center", fontSize: 13, opacity: 0.85 }}>{cloudSync.error}</div>}
+          {cloudSync.status === "error" && <button data-testid="owner-gate-retry" onClick={() => cloudSync.retry && cloudSync.retry()} style={{ padding: "10px 16px", borderRadius: 10, cursor: "pointer", background: "transparent", color: cs.text, border: "1px solid " + (cs.border || "rgba(128,128,128,0.45)") }}>{isRTL ? "إعادة المحاولة" : "Try again"}</button>}
           <button data-testid="owner-gate-signout" onClick={() => logout && logout()} style={{ padding: "10px 16px", borderRadius: 10, cursor: "pointer", background: "transparent", color: cs.text, border: "1px solid " + (cs.border || "rgba(128,128,128,0.45)") }}>{isRTL ? "تسجيل الخروج" : "Sign out"}</button>
         </div>
       )}
