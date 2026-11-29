@@ -11,6 +11,16 @@ import { useExtras, applyCloudExtras, migrateLegacyPomodoro, getExtras } from "@
 
 const storage = new MMKV({ id: "stride-mobile" });
 const LS_KEY = "stride-sync";
+// Lives in the SEPARATE sync-state MMKV instance. MMKV clears a whole instance when its CRC check fails (a crash during a full
+// write-back), so "data instance came back empty" must be told apart from "fresh install". This marker (and any sync baseline)
+// says this device held data before.
+const HAD_DATA_KEY = "stride_local_had_data_v1";
+// Raw value (or "") that could not be loaded. While non-null, local persistence is blocked and cloud sync stays off.
+let unreadableLocalRaw: string | null = null;
+function deviceHadDataBefore(): boolean {
+  try { return syncKv.getString(HAD_DATA_KEY) === "1" || syncKv.getAllKeys().some((k) => k.startsWith("stride_sync_baseline_") || k.startsWith("stride_sync_extras_baseline_")); }
+  catch { return true; }
+}
 
 // Durable store for sync baseline and local backups (MMKV, survives restarts).
 const syncKv = new MMKV({ id: "stride-sync-state" });
@@ -148,6 +158,9 @@ function adoptedNow(keepEmptyNotes: boolean): string {
 export function StrideProvider({ children }: { children: React.ReactNode }) { useTheme();
   const lang = useStrideStore((s) => s.settings.lang);
   const [ready, setReady] = useState(false);
+  // True when the local copy could not be loaded (unparseable, read threw, or missing although this device held data before). The store
+  // then holds defaults, so nothing may be compared or uploaded until the data is readable or the user resolves it.
+  const [localLoadBlocked, setLocalLoadBlocked] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
   // Resolve whether the cloud currently has a notes blob, once per sign-in, before the first sync cycle
@@ -218,8 +231,8 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   const cloud = useStrideCloudSync({
     db,
     user,
-    ready,
-    enabled: Boolean(user) && Boolean(auth && db) && syncPending && Boolean(user && cloudNotes && cloudNotes.uid === user.uid),
+    ready: ready && !localLoadBlocked,
+    enabled: Boolean(user) && Boolean(auth && db) && syncPending && !localLoadBlocked && Boolean(user && cloudNotes && cloudNotes.uid === user.uid),
     payload,
     payloadHash,
     setters,
@@ -320,14 +333,27 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   }, [user, cloud.status, syncPending, dirty, cloud.error, cloud.conflict, requestSync]);
 
   useEffect(() => {
+    const block = (raw: string, msg: string) => {
+      unreadableLocalRaw = raw;
+      setLocalLoadBlocked(true);
+      useSyncUi.getState().set({ localSaveError: msg });
+    };
     try {
       const raw = storage.getString(LS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<StrideSyncPayload>;
-        useStrideStore.getState().hydrate(parsed);
+        try {
+          const parsed = JSON.parse(raw) as Partial<StrideSyncPayload>;
+          if (!parsed || typeof parsed !== "object") throw new Error("not an object");
+          useStrideStore.getState().hydrate(parsed);
+        } catch {
+          try { syncKv.set(`${LS_KEY}-unreadable-${Date.now()}`, raw); } catch { /* evidence copy is best effort */ }
+          block(raw, "This device's saved copy could not be read. It was not overwritten. Cloud sync is paused so nothing in your account is overwritten from this session.");
+        }
+      } else if (deviceHadDataBefore()) {
+        block("", "This device's saved data is missing although it held data before. Cloud sync is paused so an empty copy is not uploaded.");
       }
     } catch {
-      /* ignore */
+      block("", "This device's storage could not be read. Cloud sync is paused so nothing in your account is overwritten from this session.");
     }
     const st = useStrideStore.getState();
     if (!st.folders?.length) {
@@ -341,10 +367,15 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   useEffect(() => {
     if (!ready) return;
     const unsub = useStrideStore.subscribe((s) => {
+      if (unreadableLocalRaw !== null) return; // fail closed: never overwrite a value we could not load
       try {
-        storage.set(LS_KEY, JSON.stringify(selectSyncPayload(s)));
+        const out = JSON.stringify(selectSyncPayload(s));
+        storage.set(LS_KEY, out);
+        if (storage.getString(LS_KEY) !== out) throw new Error("readback mismatch");
+        syncKv.set(HAD_DATA_KEY, "1");
+        if (useSyncUi.getState().localSaveError) useSyncUi.getState().set({ localSaveError: "" });
       } catch {
-        /* ignore */
+        useSyncUi.getState().set({ localSaveError: "This device could not save your changes locally. Changes are only in memory until sync succeeds." });
       }
     });
     return () => unsub();
