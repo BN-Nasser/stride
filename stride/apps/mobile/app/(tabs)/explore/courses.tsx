@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone } from "@stride/shared";
+import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone, courseCursor, withSessionDone, courseWithCompletion, toDateKey, type CourseProgressMap } from "@stride/shared";
 import type { CourseDefinition, CourseSession } from "@stride/shared";
 import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
 import {useT, useAccent } from "@/lib/prefs";
@@ -47,7 +47,7 @@ export default function CoursesScreen() { useTheme();
   const patchCourses = (fn: (c: CourseDefinition[]) => CourseDefinition[]) => {
     useStrideStore.setState((st) => ({ courseDefs: fn(st.courseDefs) }));
   };
-  const setProgress = (fn: (p: Record<string, number>) => Record<string, number>) => {
+  const setProgress = (fn: (p: CourseProgressMap) => CourseProgressMap) => {
     useStrideStore.setState((st) => ({ progress: fn(st.progress) }));
   };
 
@@ -57,20 +57,17 @@ export default function CoursesScreen() { useTheme();
   const advanceSession = (cid: string) => {
     const c = courseDefs.find((x) => x.id === cid);
     if (!c) return;
-    const curIdx = typeof progress[cid] === 'number' ? progress[cid] : (progress[cid] as any)?.percent || 0;
+    const curIdx = courseCursor(progress[cid], c.sessions.length);
     
     if (!isCourseSessionFullyDone(courseDefs, cid, curIdx)) {
       Alert.alert(tr("crInProgress"), tr("crFinishFirst"));
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const nextIdx = curIdx + 1;
-    setProgress((p) => ({ ...p, [cid]: nextIdx }));
-    if (nextIdx >= c.sessions.length) {
-      patchCourses((prev) =>
-        prev.map((cd) => (cd.id === cid ? { ...cd, done: true, completedAt: Date.now() } : cd))
-      );
-    }
+    // Keep desktop's shape: progress[cid] is the list of finished session indices (legacy numbers are normalised).
+    const nextDone = withSessionDone(progress[cid], curIdx, true);
+    setProgress((p) => ({ ...p, [cid]: nextDone }));
+    patchCourses((prev) => prev.map((cd) => (cd.id === cid ? courseWithCompletion(cd, nextDone, toDateKey()) : cd)));
   };
 
   const addRootCourse = () => {
@@ -92,10 +89,7 @@ export default function CoursesScreen() { useTheme();
 
   const renderCourse = ({ item: c }: { item: CourseDefinition }) => {
     const open = expanded[c.id];
-    const curIdx = Math.min(
-      typeof progress[c.id] === 'number' ? (progress[c.id] as number) : ((progress[c.id] as any)?.percent || 0), 
-      Math.max(0, c.sessions.length - 1)
-    );
+    const curIdx = Math.min(courseCursor(progress[c.id], c.sessions.length), Math.max(0, c.sessions.length - 1));
     
     let totalItems = 0;
     let doneItems = 0;
