@@ -1,4 +1,5 @@
 import { clearSyncBaselines } from "@stride/shared";
+import { freezeStorageForReset } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
@@ -1598,6 +1599,7 @@ export function SettingsPanel({
                 <button onClick={async () => {
                   // Fence in-flight sync cycles and forget baselines BEFORE any data is removed, so a cycle that
                   // finishes after this cannot push the emptied state or re-persist an old baseline. Cloud is untouched.
+                  try { freezeStorageForReset(); } catch { }
                   try { clearSyncBaselines(); } catch { }
                   let failed = false;
                   try {
@@ -1616,7 +1618,7 @@ export function SettingsPanel({
                       .forEach((k) => window.localStorage.removeItem(k));
                   } catch { failed = true; }
                   if (failed) {
-                    try { window.alert(settings.lang === "ar" ? "تعذّر مسح كل البيانات. لم تتم إعادة التشغيل." : "Reset could not clear all saved data. Nothing was restarted."); } catch { }
+                    try { window.alert(settings.lang === "ar" ? "تعذّر مسح كل البيانات. تم إيقاف الحفظ مؤقتًا. أعد تحميل التطبيق ثم حاول إعادة الضبط مرة أخرى." : "Reset could not clear all saved data. Saving is paused. Reload the app, then try Reset again."); } catch { }
                     return;
                   }
                   window.location.reload();
