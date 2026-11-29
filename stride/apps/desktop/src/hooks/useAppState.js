@@ -1,6 +1,6 @@
 import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
+import { useStorage, trackPending, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1048,6 +1048,7 @@ export function useAppState({
   // Extras layer: user content outside the core sync payload. Mirrors the stored keys (only keys that exist on this device).
   const [extrasMirror, setExtrasMirror] = useState({});
   const [extrasLoaded, setExtrasLoaded] = useState(false);
+  const [extrasReadFailed, setExtrasReadFailed] = useState(false);
   const [resetFrozenState, setResetFrozenState] = useState(isStorageFrozenForReset());
   useEffect(() => { const f = () => setResetFrozenState(true); window.addEventListener(RESET_FROZEN_EVENT, f); return () => window.removeEventListener(RESET_FROZEN_EVENT, f); }, []);
   // Storage health (desktop): blocked when both the data file and its backup are unreadable.
@@ -1081,22 +1082,34 @@ export function useAppState({
     let alive = true;
     (async () => {
       const init = {};
-      for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKey(key); if (v !== undefined) init[name] = v; }
-      if (alive) { setExtrasMirror((prev) => ({ ...init, ...prev })); setExtrasLoaded(true); }
+      let failed = false;
+      // Strict: missing is fine (fresh), but a read error, a parse failure or the wrong shape means the mirror is unknown and
+      // must not be treated as empty (that would let sync push or overwrite as if the user had no extras).
+      for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) {
+        try { const v = await readStoreKeyStrict(key); if (v !== undefined) { if (checkShape(name, v)) failed = true; else init[name] = v; } }
+        catch { failed = true; }
+      }
+      if (alive) { if (failed) setExtrasReadFailed(true); setExtrasMirror((prev) => ({ ...init, ...prev })); setExtrasLoaded(true); }
     })();
     const byKey = Object.fromEntries(Object.entries(BACKUP_EXTRAS).map(([name, [key]]) => [key, name]));
     const onEvt = (e) => { const d = e && e.detail; if (d && byKey[d.key]) setExtrasMirror((prev) => ({ ...prev, [byKey[d.key]]: d.value })); };
     window.addEventListener("mlpv4-storage-sync", onEvt);
     return () => { alive = false; window.removeEventListener("mlpv4-storage-sync", onEvt); };
   }, []);
-  const applyExtras = useCallback((items) => {
+  // Resolves true only when every extras key was durably written. Sync awaits this before advancing the extras baseline.
+  const applyExtras = useCallback(async (items) => {
+    const writes = [];
     Object.entries(items || {}).forEach(([name, value]) => {
       const def = BACKUP_EXTRAS[name];
       if (!def || value === undefined || value === null || checkShape(name, value)) return; // malformed cloud value: skip, never store
-      writeStoreKey(def[0], value).catch(() => {});
+      if (isStorageFrozenForReset()) { writes.push(Promise.resolve(false)); return; }
+      writes.push(writeStoreKey(def[0], value).then(() => true).catch(() => false));
       try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ }
     });
+    const res = await Promise.all(writes);
+    return res.every(Boolean);
   }, []);
+  const confirmApplied = useCallback((sinceMs) => writesDurableSince(sinceMs), []);
 
   const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
@@ -1130,9 +1143,10 @@ export function useAppState({
     db,
     user,
     // notes/habHist must be hydrated and readable: an unread key is init [], which would push as an intentional deletion.
-    ready: loaded && hhL && nsL && !resetFrozenState && !anyReadFailed && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
+    ready: loaded && hhL && nsL && !resetFrozenState && !anyReadFailed && !extrasReadFailed && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
     extras: extrasMirror,
     applyExtras,
+    confirmApplied,
     enabled: Boolean(user) && configured && isSyncPending,
     payload: syncPayload,
     payloadHash: syncPayloadHash,
@@ -1160,7 +1174,10 @@ export function useAppState({
   };
   const writeStoreKey = async (key, value) => {
     const str = JSON.stringify(value);
-    if (window.storage && typeof window.storage.set === "function") await window.storage.set(key, str); else window.localStorage.setItem(key, str);
+    if (window.storage && typeof window.storage.set === "function") {
+      const ok = await trackPending(Promise.resolve(window.storage.set(key, str)).catch(() => false));
+      if (ok === false) throw new Error("storage write failed: " + key);
+    } else window.localStorage.setItem(key, str);
   };
   const downloadJson = (name, obj) => {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });

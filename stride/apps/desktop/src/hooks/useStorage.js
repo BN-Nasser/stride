@@ -24,6 +24,7 @@ async function preserveRaw(key, rawText, usingArtifact) {
 }
 
 function notifyWriteFailed(key) {
+  lastWriteFailureAt = Date.now();
   try { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mlpv4-storage-write-failed", { detail: { key } })); } catch {}
 }
 
@@ -41,6 +42,8 @@ function useStorage(key, init, validate) {
   // overwrite data that has not been read yet.
   const writesPausedRef = useRef(true);
   const selfDispatchRef = useRef(false);
+  // Latest value, updated synchronously, so setVal can persist at call time (and be acknowledged) instead of inside a lazy updater.
+  const valRef = useRef(init);
   // Stable reference for init to avoid effect re-runs when init is an object/array literal
   const initRef = useRef(init);
   const validateRef = useRef(validate);
@@ -64,6 +67,7 @@ function useStorage(key, init, validate) {
           parsed = raw ? JSON.parse(raw) : initRef.current;
         }
         if (rawText && typeof validateRef.current === "function" && !validateRef.current(parsed)) throw new Error("unexpected shape");
+        valRef.current = parsed;
         setValState(parsed);
         writesPausedRef.current = false;
       } catch {
@@ -80,6 +84,7 @@ function useStorage(key, init, validate) {
         void saved;
         writesPausedRef.current = true;
         setWritesPaused(true);
+        valRef.current = initRef.current;
         setValState(initRef.current);
       }
       setLoaded(true);
@@ -95,6 +100,7 @@ function useStorage(key, init, validate) {
       // Skip if this is our own dispatch to avoid double state updates
       if (selfDispatchRef.current) return;
       if (typeof validateRef.current === "function" && !validateRef.current(detail.value)) return;
+      valRef.current = detail.value;
       setValState(detail.value);
     };
 
@@ -121,6 +127,7 @@ function useStorage(key, init, validate) {
         if (typeof event.newValue === "string") preserveRaw(key, event.newValue, false);
         return;
       }
+      valRef.current = next;
       setValState(next);
     };
 
@@ -132,25 +139,29 @@ function useStorage(key, init, validate) {
     };
   }, [key]);
 
+  // Returns a promise that resolves true only when the value is durably acknowledged by the store (false when the write
+  // was refused, failed, or skipped because this key is unresolved or a Reset is running). Memory always updates.
   const setVal=useCallback((up)=>{
-    setValState(prev=>{
-      const next=typeof up==="function"?up(prev):up;
-      if (writesPausedRef.current || resetFrozen) return next;
-      try {
-        const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
-        if (artifactStore) {
-          trackPending(Promise.resolve(artifactStore.set(key,JSON.stringify(next))).then((ok)=>{ if (ok === false) notifyWriteFailed(key); }).catch(()=>notifyWriteFailed(key)));
-        } else if (typeof window !== "undefined") {
-          window.localStorage.setItem(key, JSON.stringify(next));
-        }
-        if (typeof window !== "undefined") {
-          selfDispatchRef.current = true;
-          window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { key, value: next } }));
-          selfDispatchRef.current = false;
-        }
-      } catch {}
-      return next;
-    });
+    const prev=valRef.current;
+    const next=typeof up==="function"?up(prev):up;
+    valRef.current=next;
+    setValState(next);
+    if (writesPausedRef.current || resetFrozen) { lastWriteFailureAt = Date.now(); return Promise.resolve(false); }
+    let ack = Promise.resolve(true);
+    try {
+      const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
+      if (artifactStore) {
+        ack = trackPending(Promise.resolve(artifactStore.set(key,JSON.stringify(next))).then((ok)=>{ if (ok === false) { notifyWriteFailed(key); return false; } return true; }).catch(()=>{ notifyWriteFailed(key); return false; }));
+      } else if (typeof window !== "undefined") {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      }
+      if (typeof window !== "undefined") {
+        selfDispatchRef.current = true;
+        window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { key, value: next } }));
+        selfDispatchRef.current = false;
+      }
+    } catch { notifyWriteFailed(key); return Promise.resolve(false); }
+    return ack;
   },[key]);
   return[val,setVal,loaded,readFailed,writesPaused];
 }
@@ -158,6 +169,10 @@ function useStorage(key, init, validate) {
 // Reset latch: once a Reset starts, no useStorage write reaches disk until the window is reloaded. A failed or partial Reset
 // therefore cannot be undone by mounted effects re-persisting defaults or in-memory state over keys that were just deleted.
 let resetFrozen = false;
+let lastWriteFailureAt = 0;
+// True when no store write failed (or was refused) after sinceMs and every dispatched write has settled. Sync awaits this
+// before advancing any baseline for data it just applied locally.
+async function writesDurableSince(sinceMs) { await drainPendingWrites(); return lastWriteFailureAt < sinceMs; }
 // Artifact-store writes already dispatched are tracked so Reset can wait for them before deleting (the latch cannot stop them).
 const pendingWrites = new Set();
 function trackPending(pr) { pendingWrites.add(pr); pr.finally(() => pendingWrites.delete(pr)); return pr; }
@@ -168,4 +183,4 @@ function freezeStorageForReset() {
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, trackPending, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
