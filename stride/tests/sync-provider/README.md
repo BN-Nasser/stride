@@ -5,7 +5,7 @@ after cloud data is applied. They run the real provider code in headless Chrome.
 
 ## What they do NOT test
 - The real sync engine (`useStrideCloudSync` is replaced by a stub that the test drives by hand).
-- Firestore, Auth, MMKV or any native code (all stubbed in `stubs.ts`).
+- Firestore, Auth, MMKV, react-native or any native code (all stubbed in `stubs.ts`; react-native is replaced by DOM View/Text/Pressable because its index.js is Flow source that vite cannot parse).
 - Timing races inside a running sync cycle, the extras layer, or the desktop app.
 A pass here is not evidence that sync works end to end.
 

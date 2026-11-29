@@ -39,6 +39,13 @@ export const useExtras = () => ({}) as any;
 export const applyCloudExtras = () => {};
 export const migrateLegacyPomodoro = () => {};
 export const getExtras = () => ({});
+export const resetExtras = () => {};
+
+// --- react-native: DOM stand-ins for the three components the providers render ---
+import { createElement } from "react";
+export const View = (p: any) => createElement("div", { "data-rn": "View" }, p.children);
+export const Text = (p: any) => createElement("span", { "data-rn": "Text" }, p.children);
+export const Pressable = (p: any) => createElement("button", { onClick: p.onPress }, p.children);
 
 // --- react-native-mmkv: in-memory ---
 const inst: Record<string, Map<string, string>> = (w.__mm = w.__mm || {});

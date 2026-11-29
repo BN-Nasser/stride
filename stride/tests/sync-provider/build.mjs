@@ -26,6 +26,8 @@ await build({
     { find: /^@\/constants\/theme$/, replacement: st },
     { find: /^@\/lib\/extrasMirror$/, replacement: st },
     { find: /^react-native-mmkv$/, replacement: st },
+    // react-native/index.js is Flow source ("import typeof"); vite/esbuild cannot parse it. The provider only needs View/Text/Pressable.
+    { find: /^react-native$/, replacement: st },
     { find: /^@stride\/shared$/, replacement: path.join(here, "shared.ts") },
     { find: /^@\/lib\/sync-ui$/, replacement: path.join(repo, `apps/${target}/lib/sync-ui.ts`) },
     { find: /^react$/, replacement: path.join(webNm, "react") },
