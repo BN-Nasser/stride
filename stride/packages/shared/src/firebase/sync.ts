@@ -944,7 +944,8 @@ export function useStrideCloudSync({
             const cur = (k: string) => (localE[k] === undefined ? ABSENT : stableStringify(localE[k]));
             let clean = false;
             if (mk && mk.prov) clean = Object.keys(mk.st).every((k) => mk.st[k].s !== "e" && cur(k) === mk.st[k].v) && EXTRAS_KEYS.every((k) => mk.st[k] || mk.allowed[k]?.includes(cur(k)) !== false);
-            else if (mk) clean = EXTRAS_KEYS.every((k) => { const a = mk.allowed[k]; return !a || a.includes(cur(k)); });
+            // No provenance (a host that returns void/boolean, or a crash before any result): value history cannot prove ownership, so
+            // never re-apply silently. The user is asked instead (fail closed).
             extrasAct = clean ? "apply" : "conflict";
           }
         }
