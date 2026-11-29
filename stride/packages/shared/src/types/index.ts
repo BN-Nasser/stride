@@ -25,6 +25,12 @@ export interface StrideTask {
   dueDate?: string;
   dueTime?: string;
   repeat?: TaskRepeat;
+  /** Rich repeat rule for repeats the legacy `repeat` string cannot express (see utils/repeat.ts). Optional; absent on every existing task. */
+  repeatRule?: import("../utils/repeat").RepeatRule;
+  /** Kanban: id of the custom board column the task sits in (see utils/board.ts). Optional; absent means the column follows `status`. */
+  columnId?: string;
+  /** Kanban: card order inside its column. Optional. */
+  boardOrder?: number;
   reminder?: TaskReminder;
   estimateMin?: number;
   tags: string[];
