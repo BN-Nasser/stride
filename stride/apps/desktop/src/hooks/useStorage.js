@@ -2,36 +2,76 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 const STORAGE_SYNC_EVENT = "mlpv4-storage-sync";
 
-function useStorage(key, init) {
+
+// Copy unreadable raw text aside in the SAME store it came from. Returns true only when a copy equal to rawText is
+// confirmed to exist. A different earlier copy is never overwritten (later distinct corruption gets its own slot).
+async function preserveRaw(key, rawText, usingArtifact) {
+  try {
+    for (let n = 1; n <= 9; n++) {
+      const copyKey = key + (n === 1 ? "__corrupt" : "__corrupt" + n);
+      if (usingArtifact) {
+        const ex = await window.storage.get(copyKey).catch(() => null);
+        if (ex && ex.value === rawText) return true;
+        if (!ex) { await window.storage.set(copyKey, rawText); const chk = await window.storage.get(copyKey).catch(() => null); return !!chk && chk.value === rawText; }
+      } else {
+        const ex = window.localStorage.getItem(copyKey);
+        if (ex === rawText) return true;
+        if (ex == null) { window.localStorage.setItem(copyKey, rawText); return window.localStorage.getItem(copyKey) === rawText; }
+      }
+    }
+  } catch {}
+  return false;
+}
+
+function useStorage(key, init, validate) {
   const [val, setValState] = useState(init);
   const [loaded, setLoaded] = useState(false);
-  // true when the stored value existed but could not be read/parsed: the state then holds init, which must never be
-  // synced to the cloud as if it were the user's real (empty) data.
+  // true when the stored value existed but could not be read, parsed or (when a validator is given) was not the
+  // expected shape: the state then holds init, which must never be synced to the cloud as if it were the user's real
+  // (empty) data.
   const [readFailed, setReadFailed] = useState(false);
+  // While true, setVal updates memory only. Set when the unreadable original has not been safely copied aside
+  // (or could not be read at all), so a later write cannot destroy the only copy.
+  const [writesPaused, setWritesPaused] = useState(false);
+  // Starts paused: nothing may be persisted before the stored value has been read, or an early default write could
+  // overwrite data that has not been read yet.
+  const writesPausedRef = useRef(true);
   const selfDispatchRef = useRef(false);
   // Stable reference for init to avoid effect re-runs when init is an object/array literal
   const initRef = useRef(init);
+  const validateRef = useRef(validate);
 
   useEffect(()=>{
     (async()=>{
       let rawText = null;
+      let usingArtifact = false;
+      let failed = false;
       try {
         const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.get === "function" ? window.storage : null;
+        usingArtifact = !!artifactStore;
+        let parsed;
         if (artifactStore) {
           const r = await artifactStore.get(key);
           rawText = r ? r.value : null;
-          setValState(r ? JSON.parse(r.value) : initRef.current);
+          parsed = r ? JSON.parse(r.value) : initRef.current;
         } else {
           const raw = typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
           rawText = raw;
-          setValState(raw ? JSON.parse(raw) : initRef.current);
+          parsed = raw ? JSON.parse(raw) : initRef.current;
         }
+        if (rawText && typeof validateRef.current === "function" && !validateRef.current(parsed)) throw new Error("unexpected shape");
+        setValState(parsed);
+        writesPausedRef.current = false;
       } catch {
+        failed = true;
+      }
+      if (failed) {
         setReadFailed(true);
-        // Keep the unreadable text so a later write to this key cannot destroy the only copy (first copy wins).
-        try {
-          if (typeof rawText === "string" && typeof window !== "undefined" && window.localStorage && window.localStorage.getItem(key + "__corrupt") == null) window.localStorage.setItem(key + "__corrupt", rawText);
-        } catch {}
+        // Keep the unreadable text in the same store it came from, and only let writes resume once that copy is
+        // confirmed. A read that threw gave no text to keep, so writes stay paused for this key.
+        const saved = typeof rawText === "string" ? await preserveRaw(key, rawText, usingArtifact) : false;
+        writesPausedRef.current = !saved;
+        setWritesPaused(!saved);
         setValState(initRef.current);
       }
       setLoaded(true);
@@ -46,17 +86,28 @@ function useStorage(key, init) {
       if (detail.key !== key) return;
       // Skip if this is our own dispatch to avoid double state updates
       if (selfDispatchRef.current) return;
+      if (typeof validateRef.current === "function" && !validateRef.current(detail.value)) return;
       setValState(detail.value);
     };
 
     const onStorage = (event) => {
       if (event.key !== key) return;
+      let next;
       try {
-        const next = event.newValue == null ? initRef.current : JSON.parse(event.newValue);
-        setValState(next);
+        next = event.newValue == null ? initRef.current : JSON.parse(event.newValue);
+        if (event.newValue != null && typeof validateRef.current === "function" && !validateRef.current(next)) throw new Error("unexpected shape");
       } catch {
-        setValState(initRef.current);
+        // Another window wrote something unreadable. Keep our in-memory value, stop writing this key, keep the text.
+        setReadFailed(true);
+        writesPausedRef.current = true;
+        setWritesPaused(true);
+        if (typeof event.newValue === "string") {
+          preserveRaw(key, event.newValue, false).then((ok) => { if (ok) return; });
+        }
+        return;
       }
+      if (event.newValue != null) { setReadFailed(false); writesPausedRef.current = false; setWritesPaused(false); }
+      setValState(next);
     };
 
     window.addEventListener(STORAGE_SYNC_EVENT, onCustomSync);
@@ -70,6 +121,7 @@ function useStorage(key, init) {
   const setVal=useCallback((up)=>{
     setValState(prev=>{
       const next=typeof up==="function"?up(prev):up;
+      if (writesPausedRef.current) return next;
       try {
         const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
         if (artifactStore) {
@@ -86,7 +138,7 @@ function useStorage(key, init) {
       return next;
     });
   },[key]);
-  return[val,setVal,loaded,readFailed];
+  return[val,setVal,loaded,readFailed,writesPaused];
 }
 
 export { useStorage };

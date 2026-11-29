@@ -29,7 +29,7 @@ export function useAppState({
   const { user, loading: authLoading, error: authError, configured, signIn, emailAuth, resetPassword, logout } = useGoogleAuth();
   const isDemoMode = !configured;
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
-  const [settings, setSettings, sL] = useStorage("mlpv4_settings", {
+  const [settings, setSettings, sL, sF, sP] = useStorage("mlpv4_settings", {
     lang: "en",
     theme: "deep_navy",
     accent: "blue",
@@ -62,27 +62,28 @@ export function useAppState({
     autoSyncEnabled: true,
     autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
-  });
-  const [icons, setIcons, iL] = useStorage("mlpv5_icons", DEFAULT_ICONS);
-  const [iconLibrary, setIconLibrary, ilL] = useStorage("mlpv6_icon_library", []);
-  const [courseDefs, setCourseDefs, cdL] = useStorage("mlpv5_course_defs", COURSES_BASE);
-  const [habitDefs, setHabitDefs, hdL] = useStorage("mlpv5_habit_defs", HABITS_BASE);
-  const [folders, setFolders, fdL] = useStorage("mlpv4_folders", [
+  }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [icons, setIcons, iL, iF, iP] = useStorage("mlpv5_icons", DEFAULT_ICONS);
+  const [iconLibrary, setIconLibrary, ilL, ilF, ilP] = useStorage("mlpv6_icon_library", [], (v) => Array.isArray(v));
+  const [courseDefs, setCourseDefs, cdL, cdF, cdP] = useStorage("mlpv5_course_defs", COURSES_BASE, (v) => Array.isArray(v));
+  const [habitDefs, setHabitDefs, hdL, hdF, hdP] = useStorage("mlpv5_habit_defs", HABITS_BASE, (v) => Array.isArray(v));
+  const [folders, setFolders, fdL, fdF, fdP] = useStorage("mlpv4_folders", [
     { id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null },
-  ]);
-  const [tasks, setTasks, tkL] = useStorage("mlpv4_tasks", []);
+  ], (v) => Array.isArray(v));
+  const [tasks, setTasks, tkL, tkF, tkP] = useStorage("mlpv4_tasks", [], (v) => Array.isArray(v));
   const [customFilters, setCustomFilters] = useStorage("mlpv4_custom_filters", []);
   const [customTags, setCustomTags] = useStorage("mlpv4_custom_tags", []);
-  const [graphSettings, setGraphSettings, gsL] = useStorage("mlpv4_graph_settings", GRAPH_SETTINGS_DEFAULT);
-  const [progress, setProgress, pL] = useStorage("mlpv4_prog", {});
-  const [subProg, setSubProg, spL] = useStorage("mlpv4_sub", {});
-  const [habits, setHabits, hL] = useStorage("mlpv4_hab", {});
-  const [habHist, setHabHist, hhL, hhF] = useStorage("mlpv4_hist", {});
-  const [notes, setNotes, nsL, nsF] = useStorage("mlpv4_notes", []);
+  const [graphSettings, setGraphSettings, gsL, gsF, gsP] = useStorage("mlpv4_graph_settings", GRAPH_SETTINGS_DEFAULT, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [progress, setProgress, pL, pF, pP] = useStorage("mlpv4_prog", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [subProg, setSubProg, spL, spF, spP] = useStorage("mlpv4_sub", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [habits, setHabits, hL, hF, hP] = useStorage("mlpv4_hab", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [habHist, setHabHist, hhL, hhF, hhP] = useStorage("mlpv4_hist", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [notes, setNotes, nsL, nsF, nsP] = useStorage("mlpv4_notes", [], (v) => Array.isArray(v) || (!!v && typeof v === "object" && Array.isArray(v.notes)));
   const noteCount = Array.isArray(notes) ? notes.length : Array.isArray(notes?.notes) ? notes.notes.length : 0;
 
   useEffect(() => {
     // Guard: if notes is already in a valid final format, do nothing
+    if (nsF) return; // unreadable/unknown shape: never migrate or reset it
     if (Array.isArray(notes)) return;
     if (notes && typeof notes === "object" && Array.isArray(notes.notes) && Array.isArray(notes.folders)) return;
     // Needs migration or initialization
@@ -99,7 +100,7 @@ export function useAppState({
       return;
     }
     setNotes([]);
-  }, [notes, setNotes, TODAY]);
+  }, [notes, setNotes, TODAY, nsF]);
 
   const [notificationLog, setNotificationLog] = useStorage("mlpv4_notification_log", []);
   const notifications = notificationLog;
@@ -134,11 +135,11 @@ export function useAppState({
     if (!id) return;
     setNotificationLog(prev => (prev || []).map(item => String(item.id) === String(id) ? { ...item, read: true, readAt: item.readAt || Date.now() } : item));
   };
-  const [coreFolderPages, setCoreFolderPages, cfpL] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
-  const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", [
+  const [coreFolderPages, setCoreFolderPages, cfpL, cfpF, cfpP] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
+  const [folderPages, setFolderPages, fpL, fpF, fpP] = useStorage("mlpv4_folder_pages", [
     { id: "courses", name: "Courses", nameAr: "كورسَات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
     { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }
-  ]);
+  ], (v) => Array.isArray(v));
 
   useEffect(() => {
     // Wait for all essential storage to be hydrated
@@ -175,9 +176,9 @@ export function useAppState({
       localStorage.setItem(importFlagV24, "true");
     }
   }, [folders, fdL, cdL, hdL, fpL, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, setProgress]);
-  const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
+  const [folderPageItems, setFolderPageItems, fpiL, fpiF, fpiP] = useStorage("mlpv4_folder_page_items", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
-  const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
+  const [recStart, setRecStart, rL, rF, rP] = useStorage("mlpv4_rec", TODAY, (v) => typeof v === "string");
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 900 : false);
 
   const courseDefsSanitizedRef = useRef(false);
@@ -1049,6 +1050,9 @@ export function useAppState({
   const [extrasLoaded, setExtrasLoaded] = useState(false);
   // Storage health (desktop): blocked when both the data file and its backup are unreadable.
   // While unknown or blocked, cloud sync stays off so empty defaults can never be synced.
+  const otherFailed = sF || iF || ilF || cdF || hdF || fdF || tkF || gsF || pF || spF || hF || cfpF || fpF || fpiF || rF;
+  const anyReadFailed = !!(hhF || nsF || otherFailed);
+  const anyWritesPaused = !!(hhP || nsP || sP || iP || ilP || cdP || hdP || fdP || tkP || gsP || pP || spP || hP || cfpP || fpP || fpiP || rP);
   const [storageHealth, setStorageHealth] = useState(() => (typeof window !== "undefined" && window.storage && typeof window.storage.status === "function") ? { checked: false, blocked: false, backupDegraded: false } : { checked: true, blocked: false, backupDegraded: false });
   useEffect(() => {
     if (typeof window === "undefined" || !window.storage || typeof window.storage.status !== "function") return undefined;
@@ -1118,7 +1122,7 @@ export function useAppState({
     db,
     user,
     // notes/habHist must be hydrated and readable: an unread key is init [], which would push as an intentional deletion.
-    ready: loaded && hhL && nsL && !hhF && !nsF && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
+    ready: loaded && hhL && nsL && !anyReadFailed && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
     extras: extrasMirror,
     applyExtras,
     enabled: Boolean(user) && configured && isSyncPending,
@@ -1154,6 +1158,8 @@ export function useAppState({
     return { format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data: syncPayload, extras };
   };
   const handleExportBackup = async () => {
+    // A backup built while some saved data could not be read would silently omit it and look complete.
+    if (anyReadFailed) { try { window.alert(settings?.lang === "ar" ? "تعذّرت قراءة بعض بياناتك المحفوظة، لذلك لم يتم إنشاء نسخة احتياطية كاملة." : "Some of your saved data could not be read, so a complete backup cannot be made right now."); } catch {} return; }
     try { downloadJson(`stride-backup-${new Date().toISOString().slice(0, 10)}.json`, await buildBackupObject()); } catch { /* ignore */ }
   };
   const typeOk = (kind, v) => (kind === "array" ? Array.isArray(v) : kind === "object" ? (v && typeof v === "object" && !Array.isArray(v)) : v !== undefined && v !== null);
@@ -1180,6 +1186,7 @@ export function useAppState({
   };
   // Step 2: save a copy of what is on the device (downloaded as a file AND kept as the last 3 local copies), then replace only the listed categories.
   const applyBackup = async (parsed) => {
+    if (anyReadFailed) return { ok: false, error: "Some saved data could not be read on this device. Nothing was changed." };
     try {
       const before = await buildBackupObject();
       // Safety gate: replacement only proceeds when a non-empty backup of this device was built, kept locally AND handed to a file download.
@@ -1341,7 +1348,7 @@ export function useAppState({
 
   return {
     // A key that exists but cannot be read is reported through the existing storage-health banner (and keeps cloud sync gated).
-    storageHealth: { ...storageHealth, blocked: storageHealth.blocked || hhF || nsF },
+    storageHealth: { ...storageHealth, blocked: storageHealth.blocked || anyReadFailed, readIssue: anyReadFailed ? { notes: !!nsF, history: !!hhF, other: !!(otherFailed), writesPaused: !!anyWritesPaused } : null },
     user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
