@@ -1,6 +1,5 @@
 import React from "react";
 import { MoreIcon, EditIcon, TrashIcon, LucideIcon } from "../components/icons/Icons";
-import { TODAY } from "../config/appData";
 import { toDateKey } from "../utils/helpers";
 
 export function HabitsView({
@@ -23,7 +22,7 @@ export function HabitsView({
       return {
         iso,
         label: ["Mo","Tu","We","Th","Fr","Sa","Su"][i],
-        isToday: iso === TODAY
+        isToday: iso === toDateKey()
       };
     });
   };
@@ -68,7 +67,7 @@ export function HabitsView({
               gap: 12, padding: "14px 16px 10px"
             }}>
               {/* أيقونة */}
-              <div onClick={(e) => { e.stopPropagation(); toggleHab(habit.id, TODAY); }} style={{
+              <div onClick={(e) => { e.stopPropagation(); toggleHab(habit.id, toDateKey()); }} style={{
                 width: 50, height: 50, borderRadius: 14,
                 background: isDoneToday ? habit.color : habit.color + "22",
                 border: `2px solid ${habit.color}55`,
