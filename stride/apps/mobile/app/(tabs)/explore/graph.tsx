@@ -7,7 +7,6 @@ import { useT } from "@/lib/prefs";
 
 const { width: WIN_W } = Dimensions.get("window");
 const W = Math.min(WIN_W - 32, 400);
-const H = 480;
 
 export default function GraphScreen() { useTheme();
   const tr = useT();
@@ -25,7 +24,7 @@ export default function GraphScreen() { useTheme();
     const push = (id: string, lab: string, c: string) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      n.push({ id, lab: lab.slice(0, 14), c, x: 24 + col * cellX, y: 28 + row * cellY });
+      n.push({ id, lab, c, x: 24 + col * cellX, y: 28 + row * cellY });
       i++;
     };
     if (graphSettings.showHabits !== false) {
@@ -41,12 +40,14 @@ export default function GraphScreen() { useTheme();
     }
     return { nodes: n, links: lk };
   }, [tasks, habitDefs, courseDefs, graphSettings.showHabits, graphSettings.showCourses]);
+  // Canvas fits the rows in use instead of a fixed tall box, so small graphs have no dead space.
+  const canvasH = Math.max(140, 28 + Math.ceil(nodes.length / 4) * 56 + 24);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
       <Text style={styles.hint}>{tr("grHint")}</Text>
-      <View style={styles.canvas}>
-        <Svg width={W} height={H}>
+      <View style={[styles.canvas, { height: canvasH }]}>
+        <Svg width={W} height={canvasH}>
           {links.map((l, idx) => (
             <Line
               key={idx}
@@ -64,12 +65,12 @@ export default function GraphScreen() { useTheme();
         </Svg>
       </View>
       <Text style={styles.legendTitle}>{tr("grKey")}</Text>
-      {nodes.slice(0, 12).map((n) => (
+      {nodes.map((n) => (
         <Text key={n.id} style={styles.legendLine} numberOfLines={1}>
-          ● {n.lab}
+          <Text style={{ color: n.c }}>● </Text>
+          {n.lab}
         </Text>
       ))}
-      {nodes.length > 12 ? <Text style={styles.more}>+{nodes.length - 12} {tr("grMore")}</Text> : null}
     </ScrollView>
   );
 }
@@ -80,7 +81,6 @@ const styles = lazySheet(() => ({
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginBottom: 12 },
   canvas: {
     width: W,
-    height: H,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
