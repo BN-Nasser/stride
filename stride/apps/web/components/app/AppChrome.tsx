@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
+import { useStrideStore } from "@stride/shared";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 import {
@@ -17,24 +18,51 @@ import {
   Settings,
   Menu,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SyncStatus } from "@/components/app/SyncStatus";
 import { useApplyPrefs, useT, type Key } from "@/lib/i18n";
 
-const NAV: { href: string; key: Key; icon: typeof LayoutDashboard }[] = [
-  { href: "/app", key: "dashboard", icon: LayoutDashboard },
-  { href: "/app/tasks", key: "tasks", icon: CheckSquare },
-  { href: "/app/habits", key: "habits", icon: Flame },
-  { href: "/app/notes", key: "notes", icon: FileText },
-  { href: "/app/stats", key: "stats", icon: BarChart2 },
-  { href: "/app/graph", key: "graph", icon: Share2 },
-  { href: "/app/settings", key: "settings", icon: Settings },
+type NavItem = { id: string; href: string; key: Key; icon: typeof LayoutDashboard };
+
+/** `id` matches the ids stored in settings (sideNavOrder / bottomNavVisible ...). Web has no calendar, next7, pomodoro or more pages, so those ids are skipped. */
+const NAV: NavItem[] = [
+  { id: "today", href: "/app", key: "dashboard", icon: LayoutDashboard },
+  { id: "tasks", href: "/app/tasks", key: "tasks", icon: CheckSquare },
+  { id: "habits", href: "/app/habits", key: "habits", icon: Flame },
+  { id: "notes", href: "/app/notes", key: "notes", icon: FileText },
+  { id: "stats", href: "/app/stats", key: "stats", icon: BarChart2 },
+  { id: "graph", href: "/app/graph", key: "graph", icon: Share2 },
+  { id: "settings", href: "/app/settings", key: "settings", icon: Settings },
 ];
+
+const DEFAULT_SIDE = ["today", "tasks", "habits", "notes", "stats", "graph", "settings"];
+const DEFAULT_BOTTOM = ["today", "tasks", "habits", "notes", "stats"];
+
+function pickNav(order: string[] | undefined, visible: string[] | undefined, fallback: string[], keepId?: string): NavItem[] {
+  const ord = Array.isArray(order) && order.length > 0 ? order : fallback;
+  const vis = Array.isArray(visible) && visible.length > 0 ? new Set(visible) : null;
+  const ids = ord.filter((id) => !vis || vis.has(id));
+  if (keepId && !ids.includes(keepId)) ids.push(keepId);
+  const items = ids.map((id) => NAV.find((n) => n.id === id)).filter((n): n is NavItem => Boolean(n));
+  return items.length > 0 ? items : fallback.map((id) => NAV.find((n) => n.id === id)).filter((n): n is NavItem => Boolean(n));
+}
+
+function isActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  if (href === "/app") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   useApplyPrefs();
   const t = useT();
+  const navSettings = useStrideStore((st) => st.settings);
+  const sideNav = pickNav(navSettings.sideNavOrder, navSettings.sideNavVisible, DEFAULT_SIDE, "settings");
+  const bottomNav = pickNav(navSettings.bottomNavOrder, navSettings.bottomNavVisible, DEFAULT_BOTTOM).slice(0, 5);
+  const navRight = navSettings.sideNavPosition === "right";
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -84,22 +112,30 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     <div className="stride-app flex min-h-screen bg-[#08080f] text-slate-100">
       <aside
         className={cn(
-          "fixed inset-y-0 start-0 z-40 flex w-60 flex-col border-e border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full lg:w-16 lg:translate-x-0"
+          "fixed inset-y-0 z-40 flex w-60 flex-col border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
+          navRight ? "end-0 border-s lg:order-last" : "start-0 border-e",
+          sidebarOpen
+            ? "translate-x-0"
+            : cn(navRight ? "translate-x-full rtl:-translate-x-full" : "-translate-x-full rtl:translate-x-full", "lg:w-16 lg:translate-x-0")
         )}
       >
         <div className="flex items-center justify-between border-b border-white/10 px-3 py-3">
-          <Link href="/app" dir="ltr" className="truncate bg-clip-text font-black text-transparent" style={{ backgroundImage: "linear-gradient(90deg, var(--stride-accent, #6366f1), #8b5cf6)" }}>
-            STRIDE
-          </Link>
+          {sidebarOpen && (
+            <Link href="/app" dir="ltr" className="truncate bg-clip-text font-black text-transparent" style={{ backgroundImage: "linear-gradient(90deg, var(--stride-accent, #6366f1), #8b5cf6)" }}>
+              STRIDE
+            </Link>
+          )}
+          <Button variant="ghost" size="icon" className="hidden lg:inline-flex" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle sidebar">
+            {sidebarOpen ? <PanelLeftClose className="h-5 w-5 rtl:rotate-180" /> : <PanelLeftOpen className="h-5 w-5 rtl:rotate-180" />}
+          </Button>
           <Button variant="ghost" size="icon" className="lg:hidden" type="button" onClick={() => setSidebarOpen(false)}>
             <Menu className="h-5 w-5" />
           </Button>
         </div>
         <nav className="flex-1 space-y-1 p-2">
-          {NAV.map((n) => {
+          {sideNav.map((n) => {
             const Icon = n.icon;
-            const active = pathname === n.href;
+            const active = isActive(pathname, n.href);
             return (
               <Link
                 key={n.href}
@@ -144,9 +180,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         </header>
         <main className="flex-1 overflow-auto p-4 pb-24 lg:pb-6">{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0a0a12]/95 px-2 py-2 backdrop-blur lg:hidden">
-          {NAV.slice(0, 5).map((n) => {
+          {bottomNav.map((n) => {
             const Icon = n.icon;
-            const active = pathname === n.href;
+            const active = isActive(pathname, n.href);
             return (
               <Link
                 key={n.href}
