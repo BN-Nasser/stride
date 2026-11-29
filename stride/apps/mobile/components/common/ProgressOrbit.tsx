@@ -15,6 +15,7 @@ type Props = {
   subLabel?: string;
   accentColor?: string;
   trackColor?: string; // optional; defaults preserve existing callers
+  secondaryColor?: string; // optional inner-ring color
 };
 
 export function ProgressOrbit({
@@ -26,6 +27,7 @@ export function ProgressOrbit({
   subLabel = "Progress",
   accentColor = colors.primary,
   trackColor = colors.white10,
+  secondaryColor = colors.secondary,
 }: Props) { useTheme();
   const center = size / 2;
   const radius = (size - strokeWidth * 2) / 2;
@@ -77,7 +79,7 @@ export function ProgressOrbit({
           cx={center}
           cy={center}
           r={innerRadius}
-          stroke={colors.secondary}
+          stroke={secondaryColor}
           strokeWidth={strokeWidth - 4}
           strokeDasharray={innerCircumference}
           animatedProps={secondaryProps}
