@@ -327,13 +327,18 @@ export default function PomodoroProScreen() { useTheme();
 
   const finish = (m: ModeKey, endedAt: number) => {
     const late = Date.now() - endedAt > 3000;
-    // The scheduled local notification for this end time is moot the moment we finish; cancel it immediately
-    // (the sync effect below would only do so after this render) so a foreground finish never produces both
-    // the OS notification and the in-app sound. The auto-started next session re-schedules via that effect.
-    if (Platform.OS !== "web") syncPomoNotification(null, null, { title: "", body: "" });
+    // Foreground finish: the in-app sound is the alert, so cancel the scheduled OS notification for this
+    // end time immediately (the sync effect below would only do so after this render). Background finish:
+    // do NOT cancel here - the scheduled OS notification is the intended background alert, JS may still be
+    // briefly alive on Android, and canceling before delivery would leave the user with no alert at all.
+    // If JS was suspended, the notification already fired and the resume-time finish runs with late=true.
+    const foreground = AppState.currentState === "active";
+    if (Platform.OS !== "web" && foreground) syncPomoNotification(null, null, { title: "", body: "" });
     if (!late) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      if (soundOn) {
+      // In-app sound and the 10s repeat only in the foreground: expo-av can otherwise play while the
+      // app is backgrounded, doubling or replacing the OS notification.
+      if (soundOn && (foreground || Platform.OS === "web")) {
         void playAlertSound(soundIdRef.current, volumeRef.current);
         stopRepeat();
         if (repeatRef.current) {
