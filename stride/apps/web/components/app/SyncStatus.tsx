@@ -8,6 +8,7 @@ export function SyncStatus() {
   const { signedIn, status, pending, dirty, error, conflict, requestSync } = useSyncUi();
   const st = useSyncStatusText();
   const [online, setOnline] = useState(true);
+  const [showDetail, setShowDetail] = useState(false);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     update();
@@ -56,7 +57,18 @@ export function SyncStatus() {
       {fullError ? (
         <>
           <span className="sr-only" data-testid="sync-status-label">{fullError}</span>
-          <span aria-hidden="true" title={fullError} className="min-w-0 max-w-[16rem] truncate">{fullError}</span>
+          <span aria-hidden="true" title={fullError} className="min-w-0 max-w-[16rem] truncate">{label}{": "}{error}</span>
+          <button
+            type="button"
+            aria-expanded={showDetail}
+            onClick={() => setShowDetail((v) => !v)}
+            className="rounded border border-slate-600 px-2 py-1 text-slate-200 hover:bg-slate-800"
+          >
+            {showDetail ? st("hideDetails") : st("showDetails")}
+          </button>
+          {showDetail && (
+            <p aria-hidden="true" className="w-full whitespace-pre-wrap break-words text-slate-400" data-testid="sync-error-detail">{fullError}</p>
+          )}
         </>
       ) : (
         <span data-testid="sync-status-label" className="min-w-0 break-words">{label}</span>
