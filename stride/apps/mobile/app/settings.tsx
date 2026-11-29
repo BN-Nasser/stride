@@ -13,11 +13,12 @@ import {
 } from "react-native";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { LinearGradient } from "expo-linear-gradient";
-import { STRIDE_DEVELOPER, useStrideStore, type GraphSettings, type StrideSettings } from "@stride/shared";
+import { STRIDE_DEVELOPER, useStrideStore, clearSyncBaselines, type GraphSettings, type StrideSettings } from "@stride/shared";
 import { useT, useLang, useAccent, ACCENT_PRESETS, type Lang } from "@/lib/prefs";
 import { MMKV } from "react-native-mmkv";
 import { router } from "expo-router";
 import { auth } from "@/lib/firebase";
+import { resetExtras } from "@/lib/extrasMirror";
 import { useSyncUi } from "@/lib/sync-ui";
 import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
@@ -105,6 +106,8 @@ export default function SettingsScreen() { useTheme();
         onPress: () => {
           storage.delete("stride-sync");
           storage.delete("onboarding_done");
+          clearSyncBaselines();
+          resetExtras();
           useStrideStore.getState().resetToDefaults();
           router.replace("/onboarding");
         },
