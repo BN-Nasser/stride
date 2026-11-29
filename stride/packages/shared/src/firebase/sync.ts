@@ -311,6 +311,20 @@ export function clearSyncBaselines(): void {
   }
 }
 
+// Cloud choice on a device that belongs to ANOTHER account: before any local data is replaced, durably record that the device no longer
+// belongs to its previous owner ("pending:<uid>" matches nobody, so both accounts are gated until the choice completes). Without this,
+// a failed owner write AFTER the apply leaves the new account's data under the old owner's marker, and the old account signing back in
+// would upload that data into its own cloud. Returns false (nothing changed) when the marker cannot be read back.
+function markOwnerPending(uid: string): boolean {
+  try {
+    const kv = kvStore(); if (!kv) return false;
+    kv.setItem(OWNER_KEY, "pending:" + uid);
+    return kv.getItem(OWNER_KEY) === "pending:" + uid;
+  } catch {
+    return false;
+  }
+}
+
 function readOwner(): string {
   try {
     return kvStore()?.getItem(OWNER_KEY) || "";
@@ -876,6 +890,7 @@ export function useStrideCloudSync({
             if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
             // Keep this device's CURRENT data (including edits made after any failed apply) before the cloud copy replaces it.
             if (!saveLocalBackupVerified(uid, extrasOn ? { ...(payloadRef.current as any), extras: localE } : payloadRef.current, "devicebeforecloud")) throw new Error("Could not save a copy of this device's data before replacing it with the cloud copy. Nothing was changed.");
+            { const prevOwner = readOwner(); if (prevOwner !== "" && prevOwner !== uid && !markOwnerPending(uid)) throw new Error("Could not record that this device now belongs to this account. Nothing was changed."); }
             // Domains the cloud copy does not hold must not keep this device's values: after the choice the device must equal the cloud
             // copy (empty where the cloud has nothing), or old values would be uploaded next as if they were chosen.
             const absentCore = CORE_DOMAIN_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(c.rec, k));
