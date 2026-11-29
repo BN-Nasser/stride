@@ -70,25 +70,41 @@ export default function NotesScreen() { useTheme();
   const selectedHtml = String((selected as any)?.html || (selected as any)?.body || "");
   const [editorSeedHtml, setEditorSeedHtml] = useState(selectedHtml);
   const [draftHtml, setDraftHtml] = useState(selectedHtml);
+  // The last html the editor itself emitted (typed or seeded). Lets the seed effect below tell an
+  // external store change (cloud adoption / conflict resolution) apart from the editor's own
+  // autosave echo, so a remote change re-seeds the mounted editor instead of leaving a stale
+  // visible draft that the next keystroke would silently push back over the adopted content.
+  const lastEditorHtmlRef = useRef(selectedHtml);
+  // Live mirrors read by the autosave timer at fire time, so a timer scheduled before a remote
+  // adoption cannot write a stale draft afterwards: the adoption updates both refs (via the
+  // re-seed) and the fired timer then sees draft == store and skips.
+  const draftHtmlLiveRef = useRef(draftHtml);
+  useEffect(() => { draftHtmlLiveRef.current = draftHtml; }, [draftHtml]);
+  const selectedHtmlLiveRef = useRef(selectedHtml);
+  useEffect(() => { selectedHtmlLiveRef.current = selectedHtml; }, [selectedHtml]);
 
   useEffect(() => {
     if (!active && list[0]?.id) setActive(list[0].id);
   }, [active, list]);
 
   useEffect(() => {
-    // Reset editor content only when switching note, to avoid cursor-jump loops.
+    // Re-seed when switching note or when the store copy of the open note changes from outside
+    // the editor (remote adoption, conflict resolution). Skipping the autosave echo (store html
+    // equals what the editor last emitted) avoids cursor-jump loops on local typing.
     const htmlForCurrent = String((selected as any)?.html || (selected as any)?.body || "");
+    if (htmlForCurrent === lastEditorHtmlRef.current) return;
+    lastEditorHtmlRef.current = htmlForCurrent;
     setEditorSeedHtml(htmlForCurrent);
     setDraftHtml(htmlForCurrent);
-  }, [selected?.id]);
+  }, [selected?.id, selectedHtml]);
 
   useEffect(() => {
     if (!selected) return;
     const t = setTimeout(() => {
-      const normalizedBody = stripHtml(draftHtml);
-      const currentHtml = String((selected as any)?.html || (selected as any)?.body || "");
-      if (draftHtml !== currentHtml) {
-        updateNote(selected.id, { html: draftHtml, body: normalizedBody, updatedAt: Date.now() } as any);
+      const d = draftHtmlLiveRef.current;
+      const cur = selectedHtmlLiveRef.current;
+      if (d !== cur && d === lastEditorHtmlRef.current) {
+        updateNote(selected.id, { html: d, body: stripHtml(d), updatedAt: Date.now() } as any);
       }
     }, 350);
     return () => clearTimeout(t);
@@ -456,7 +472,10 @@ export default function NotesScreen() { useTheme();
             <NotesWebViewEditor
               initialHtml={editorSeedHtml}
               rtlUi={isAr}
-              onChange={(html) => setDraftHtml(html)}
+              onChange={(html) => {
+                lastEditorHtmlRef.current = html;
+                setDraftHtml(html);
+              }}
             />
           </View>
 
