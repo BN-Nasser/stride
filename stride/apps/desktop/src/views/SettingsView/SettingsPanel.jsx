@@ -1,5 +1,5 @@
 import { clearSyncBaselines } from "@stride/shared";
-import { freezeStorageForReset } from "../../hooks/useStorage";
+import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
@@ -1601,6 +1601,7 @@ export function SettingsPanel({
                   // finishes after this cannot push the emptied state or re-persist an old baseline. Cloud is untouched.
                   try { freezeStorageForReset(); } catch { }
                   try { clearSyncBaselines(); } catch { }
+                  try { await drainPendingWrites(); } catch { }
                   let failed = false;
                   try {
                     const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" && typeof window.storage.delete === "function" ? window.storage : null;
@@ -1621,6 +1622,8 @@ export function SettingsPanel({
                     try { window.alert(settings.lang === "ar" ? "تعذّر مسح كل البيانات. تم إيقاف الحفظ مؤقتًا. أعد تحميل التطبيق ثم حاول إعادة الضبط مرة أخرى." : "Reset could not clear all saved data. Saving is paused. Reload the app, then try Reset again."); } catch { }
                     return;
                   }
+                  // Only after every data key is gone: drop the two app-owned migration flags so boot takes the fresh-install path.
+                  try { ["folder_pages_refactored_v22", "independent_progress_v24"].forEach((k) => window.localStorage.removeItem(k)); } catch { }
                   window.location.reload();
                 }} style={{ flex: 1, background: "#ef4444", border: "none", borderRadius: 8, color: "#fff", padding: "8px", cursor: "pointer", fontWeight: 700 }}>Reset</button>
                 <button onClick={() => setResetConfirm(false)} style={{ flex: 1, background: "#1a2235", border: "none", borderRadius: 8, color: "#94a3b8", padding: "8px", cursor: "pointer" }}>{t.cancel}</button>
