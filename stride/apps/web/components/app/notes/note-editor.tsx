@@ -42,7 +42,6 @@ const NOTE_EDITOR_FORMATS = [
   "underline",
   "strike",
   "list",
-  "bullet",
   "blockquote",
   "code-block",
   "link",
