@@ -244,6 +244,16 @@ function writeExtrasBaseline(uid: string, local: string, remote: string): void {
   }
 }
 
+// Forget the extras baseline for an account whose cloud has NO extras document. A baseline describes a document that exists; keeping the
+// old one after a "use the cloud copy" choice would make a later, unrelated cloud extras write look like a conflict with local edits.
+function removeExtrasBaseline(uid: string): void {
+  try {
+    kvStore()?.removeItem(EXTRAS_BASELINE_PREFIX + uid);
+  } catch {
+    /* best effort */
+  }
+}
+
 function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
   if (!remoteObj) return localHasAny ? "push" : "none";
   if (remoteStr === localStr) return "none";
@@ -882,9 +892,10 @@ export function useStrideCloudSync({
             const exA = extrasOn && c.extras && applyExtrasRef.current ? c.extras : null;
             await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
             if (exA) finishExtrasBaseline(stableStringify(exA), stableStringify(exA));
+            else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { removeExtrasBaseline(uid); clearExtrasPending(uid); }
           } else {
           applyRemoteDataCb(c.rec);
-            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); }
+            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { removeExtrasBaseline(uid); clearExtrasPending(uid); } }
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
             // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
