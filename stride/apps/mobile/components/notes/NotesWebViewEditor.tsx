@@ -247,7 +247,43 @@ const quillHtml = (ar = false): string => `
     }, true);
 
     // Send data to React Native
-    quill.on('text-change', function() {
+    // Per-block direction follows the first strong character of the block (Arabic -> rtl/right,
+    // Latin -> ltr/left), matching the desktop editor. Explicit alignment and list lines are left alone.
+    var AR_CHAR = /[\u0600-\u06FF]/;
+    var STRONG_CHAR = /[\u0600-\u06FFa-zA-Z]/;
+    quill.on('text-change', function(delta, oldDelta, source) {
+      if (source === 'user') {
+        setTimeout(function() {
+          try {
+            var range = quill.getSelection();
+            if (!range) return;
+            var line = quill.getLine(range.index);
+            var node = line && line[0] && line[0].domNode;
+            if (!node) return;
+            var text = node.innerText || "";
+            if (text.length === 0) return;
+            var fmt = quill.getFormat(range.index, 1);
+            if (fmt.align === 'right' || fmt.align === 'center' || fmt.align === 'justify') return;
+            if (fmt.list) return;
+            var m = text.match(STRONG_CHAR);
+            if (!m) return;
+            var targetDir = AR_CHAR.test(m[0]) ? 'rtl' : 'ltr';
+            if (fmt.direction === targetDir) return;
+            if (targetDir === 'rtl') {
+              node.style.direction = '';
+              node.style.textAlign = '';
+              quill.formatLine(range.index, 1, { direction: 'rtl', align: 'right' }, 'silent');
+            } else {
+              // The Arabic UI sets direction:rtl on .ql-editor as a whole; Quill's direction
+              // attributor only carries an rtl class, so an ltr block inside that container
+              // needs explicit inline overrides (desktop does the same when normalizing blocks).
+              quill.formatLine(range.index, 1, { direction: false, align: false }, 'silent');
+              node.style.direction = 'ltr';
+              node.style.textAlign = 'left';
+            }
+          } catch (e) {}
+        }, 0);
+      }
       var html = quill.root.innerHTML;
       if (window.ReactNativeWebView) {
         window.ReactNativeWebView.postMessage(JSON.stringify({
