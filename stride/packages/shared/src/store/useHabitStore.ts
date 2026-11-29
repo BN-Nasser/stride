@@ -22,6 +22,12 @@ export function useHabitStore() {
       useStrideStore.setState((st) => ({ habitDefs: [...st.habitDefs, habitOps.createHabit(h)] })),
     updateHabit: (id: string, patch: Partial<HabitDefinition>) =>
       useStrideStore.setState((st) => ({ habitDefs: habitOps.updateHabit(st.habitDefs, id, patch) })),
+    deleteHabit: (habitId: string) =>
+      useStrideStore.setState((st) => ({
+        habitDefs: st.habitDefs.filter((h) => h.id !== habitId),
+        habits: habitOps.deleteHabitFromMaps(st.habits, habitId),
+        habHist: habitOps.deleteHabitFromMaps(st.habits, habitId),
+      })),
     markHabitDone: (habitId: string, dayKey: string, done: boolean) =>
       useStrideStore.setState((st) => ({
         habits: habitOps.markHabitDone(st.habits as HabitDayMap, habitId, dayKey, done),
