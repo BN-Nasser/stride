@@ -54,13 +54,13 @@ export class NoteDraftSaver {
   /** Writes every unheld draft of the current owner. Drafts of other owners are left alone. */
   flush(): void {
     this.stopTimer();
-    for (const d of [...this.drafts.values()]) if (this.isCurrent(d) && d.hold === null) this.commit(d);
+    for (const d of Array.from(this.drafts.values())) if (this.isCurrent(d) && d.hold === null) this.commit(d);
   }
 
   /** The owner changed (or came back): the current owner's retained drafts wait for an explicit retry or discard. */
   adoptOwner(): void {
     this.stopTimer();
-    for (const d of this.drafts.values()) {
+    for (const d of Array.from(this.drafts.values())) {
       if (this.isCurrent(d) && d.hold === null) {
         d.hold = "restored";
         this.o.onStatus(d.id, "error");
