@@ -4,7 +4,7 @@
   "description": "Isolated jsdom component checks for apps/web. Test-only; nothing in the app imports this folder.",
   "scripts": {
     "test": "node build.js && node .out/sync-status.component.test.cjs && node .out/note-editor.component.test.cjs",
-    "test:quill": "node build-real-quill.js && node -r ./real-quill.setup.js .out/real-quill.component.test.cjs"
+    "test:quill": "node build-real-quill.js && node -r ./real-quill.setup.js .out/real-quill.component.test.cjs && node -r ./real-quill.setup.js .out/real-quill-formats.component.test.cjs"
   },
   "devDependencies": {
     "@testing-library/react": "14.3.1",
