@@ -13,6 +13,7 @@ import {
   ScrollView,
   Switch,
   Alert,
+  Dimensions,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useT, useAccent, useLang } from "@/lib/prefs";
@@ -217,6 +218,35 @@ export default function TasksScreen() { useTheme();
   const langCode = useLang();
   const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
   const rowH = useRef<Record<string, number>>({});
+  // Edge auto-scroll during drag-reorder: while the pointer is held near the top/bottom edge of the
+  // list viewport, a timer scrolls the list and folds the scrolled distance into the dragged row's
+  // offset, so a drop after scrolling lands on the row under the pointer. The timer always stops on
+  // release/terminate (via onEnd) or when the pointer leaves the edge zone; offsets reconcile against
+  // the real scroll position every tick, so no timer or drift can outlive the gesture.
+  const listScrollRef = useRef<ScrollView | null>(null);
+  const scrollYRef = useRef(0);
+  const listViewHRef = useRef(0);
+  const contentHRef = useRef(0);
+  const autoRef = useRef<{ scrolled: number; timer: ReturnType<typeof setInterval> | null; dir: number }>({ scrolled: 0, timer: null, dir: 0 });
+  const stopAutoScroll = () => {
+    if (autoRef.current.timer) { clearInterval(autoRef.current.timer); autoRef.current.timer = null; }
+    autoRef.current.dir = 0;
+  };
+  const ensureAutoScroll = (dir: number) => {
+    if (autoRef.current.timer && autoRef.current.dir === dir) return;
+    stopAutoScroll();
+    autoRef.current.dir = dir;
+    autoRef.current.timer = setInterval(() => {
+      const maxY = Math.max(0, contentHRef.current - listViewHRef.current);
+      const next = Math.max(0, Math.min(maxY, scrollYRef.current + dir * 14));
+      const actual = next - scrollYRef.current;
+      if (!actual) { stopAutoScroll(); return; }
+      autoRef.current.scrolled += actual;
+      scrollYRef.current = next; // programmatic scrolls do not reliably fire onScroll on web
+      (listScrollRef.current as any)?.scrollTo?.({ y: next, animated: false });
+      setDrag((d) => (d ? { ...d, dy: d.dy + actual } : d));
+    }, 50);
+  };
   const [view, setView] = useState<"list" | "calendar">("list");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [pill, setPill] = useState<PillKey>("open");
@@ -681,17 +711,27 @@ export default function TasksScreen() { useTheme();
             {depth === 0 && items.length > 1 ? (
               <DragHandle
                 label={langCode === "ar" ? "اسحب لإعادة الترتيب" : "Drag to reorder"}
-                onStart={() => setDrag({ id: t.id, dy: 0 })}
-                onMove={(dy) => {
+                onStart={() => { stopAutoScroll(); autoRef.current.scrolled = 0; setDrag({ id: t.id, dy: 0 }); }}
+                onMove={(dy, moveY) => {
                   const k = rootIds.indexOf(t.id);
                   let up = 0, down = 0;
                   for (let j = 0; j < k; j++) up += rowH.current[rootIds[j]] || 64;
                   for (let j = k + 1; j < rootIds.length; j++) down += rowH.current[rootIds[j]] || 64;
-                  setDrag({ id: t.id, dy: Math.max(-up, Math.min(down, dy)) });
+                  const eff = dy + autoRef.current.scrolled;
+                  const clamped = Math.max(-up, Math.min(down, eff));
+                  autoRef.current.scrolled = clamped - dy;
+                  setDrag({ id: t.id, dy: clamped });
+                  const winH = Dimensions.get("window").height;
+                  if (moveY > winH - 110) ensureAutoScroll(1);
+                  else if (moveY < 150) ensureAutoScroll(-1);
+                  else stopAutoScroll();
                 }}
                 onEnd={(dy) => {
+                  stopAutoScroll();
+                  const eff = dy + autoRef.current.scrolled;
+                  autoRef.current.scrolled = 0;
                   setDrag(null);
-                  commitReorder(rootIds, t.id, dy);
+                  commitReorder(rootIds, t.id, eff);
                 }}
               />
             ) : null}
@@ -1042,7 +1082,15 @@ export default function TasksScreen() { useTheme();
           header={headerBlock}
         />
       ) : (
-      <ScrollView contentContainerStyle={styles.listPad} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={listScrollRef as any}
+        contentContainerStyle={styles.listPad}
+        showsVerticalScrollIndicator={false}
+        onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={32}
+        onLayout={(e) => { listViewHRef.current = e.nativeEvent.layout.height; }}
+        onContentSizeChange={(_w, h) => { contentHRef.current = h; }}
+      >
         {activeFolder && currentFolderPage?.pageType === "courses" ? (
           <>
             <View style={styles.compose}>
