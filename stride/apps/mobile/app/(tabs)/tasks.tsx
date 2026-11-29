@@ -1113,7 +1113,7 @@ export default function TasksScreen() { useTheme();
               </View>
             )}
           </>
-        ) : activeFolder && currentFolderPage?.pageType === "habits" && !isCustomPage ? (
+        ) : activeFolder && currentFolderPage?.pageType === "habits" ? (
           <>
             <View style={styles.compose}>
               <TextInput
@@ -1158,7 +1158,7 @@ export default function TasksScreen() { useTheme();
               </View>
             )}
           </>
-        ) : activeFolder && currentFolderPage?.pageType === "notes" && !isCustomPage ? (
+        ) : activeFolder && currentFolderPage?.pageType === "notes" ? (
           <View style={styles.empty}>
             <LucideIcon name="file-pen-line" size={40} color={colors.muted} />
             <Text style={styles.emptyTitle}>{tr("pgForNotes")}</Text>
