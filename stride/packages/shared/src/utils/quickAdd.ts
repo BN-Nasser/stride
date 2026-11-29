@@ -5,11 +5,11 @@
  * exact character spans of each recognised phrase (in the ORIGINAL text) so a UI can highlight them and let the user cancel one
  * (pass its kind in `disable` and parse again; the phrase then stays in the title).
  *
- * Defaults that are choices, not facts (each is an option; none is approved product behaviour yet):
+ * Defaults that are choices, not facts (each is an option; all are provisional, pending the product owner's confirmation):
  *  - a bare weekday name means today when today is that weekday, else the next one; "next <weekday>" is strictly after today.
  *  - English "every weekday" means Monday to Friday (same as the legacy repeat value). The Arabic "كل ايام العمل" (every work day) uses
- *    `workWeek`, default Sunday to Thursday (Egypt); the owner has been told it should become a setting.
- *  - slash dates like 5/12 are read day first ("dmy") by default (decided by the product owner's side); pass dateOrder "mdy" to flip it
+ *    `workWeek`, provisional default Sunday to Thursday (Egypt); it is expected to become a setting.
+ *  - slash dates like 5/12 are read day first ("dmy") by default (provisional default, pending confirmation); pass dateOrder "mdy" to flip it
  *    or "none" to not parse them at all. ISO dates always work.
  *  - a bare "at 5" without am/pm or a colon is NOT parsed as a time.
  */
