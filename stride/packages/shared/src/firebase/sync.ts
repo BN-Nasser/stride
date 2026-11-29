@@ -652,6 +652,15 @@ export function useStrideCloudSync({
         const localPayload = payloadRef.current;
         const cycleHash = payloadHashRef.current;
         const localStable = stringifySafe(localPayload);
+        // A local reset (clearSyncBaselines) while this cycle is in flight must not be undone by the cycle
+        // finishing later and re-persisting an old baseline, which the next cycle would read as "cloud
+        // unchanged, local changed" and push the emptied device over the cloud.
+        const cycleEpoch = baselineEpoch;
+        const commitBase = (bl: { uid: string; local: string; remote: string }) => {
+          if (cycleEpoch !== baselineEpoch) return;
+          baselineRef.current = bl;
+          writeBaseline(uid, bl.local, bl.remote, user?.email || "");
+        };
         if (baselineEpochRef.current !== baselineEpoch) { baselineEpochRef.current = baselineEpoch; baselineRef.current = null; }
         if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
         const durable = baselineRef.current?.uid === uid ? baselineRef.current : (() => { const b = readBaseline(uid); return b ? { uid, ...b } : null; })();
@@ -669,7 +678,7 @@ export function useStrideCloudSync({
         const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
         if (!isMounted) return;
         const eBase = readExtrasBaseline(uid);
-        const finishExtrasBaseline = (l: string, r: string) => { writeExtrasBaseline(uid, l, r); };
+        const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) writeExtrasBaseline(uid, l, r); };
 
         // Resolve a pending user decision first
         const decision = decisionRef.current;
@@ -681,7 +690,7 @@ export function useStrideCloudSync({
           if (decision === "cloud") {
             applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
-            { const bl = { uid, local: c.hash, remote: c.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+            { const bl = { uid, local: c.hash, remote: c.hash }; commitBase(bl); }
             { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
@@ -772,7 +781,7 @@ export function useStrideCloudSync({
           if (extrasOn && localEHas) { finishExtrasBaseline(localEStr, localEStr); }
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          { const bl = { uid, local: localStable, remote: after.hash }; commitBase(bl); }
           { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
           return;
@@ -828,15 +837,15 @@ export function useStrideCloudSync({
         }
         if (action === "apply") {
           applyRemoteDataCb(remote.rec);
-          { const bl = { uid, local: remote.hash, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          { const bl = { uid, local: remote.hash, remote: remote.hash }; commitBase(bl); }
         } else if (action === "noop") {
-          { const bl = { uid, local: localStable, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          { const bl = { uid, local: localStable, remote: remote.hash }; commitBase(bl); }
         } else {
           setStatus("saving");
           await pushLocal(localPayload);
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          { const bl = { uid, local: localStable, remote: after.hash }; commitBase(bl); }
         }
         if (!isMounted) return;
         if (extrasOn) {
