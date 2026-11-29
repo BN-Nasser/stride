@@ -1,12 +1,11 @@
 import { toDateKey } from "./helpers";
-import { TODAY } from "../config/appData";
 
 export const getTaskStatus = (task) => task?.status || (task?.done ? "done" : "open");
 export const isTaskDone = (task) => getTaskStatus(task) === "done";
 export const isTaskOpen = (task) => getTaskStatus(task) === "open";
-export const isToday = (d) => d === TODAY;
-export const isUpcoming = (d) => d > TODAY;
-export const isOverdue = (d) => (d || "") < TODAY;
+export const isToday = (d) => d === toDateKey();
+export const isUpcoming = (d) => d > toDateKey();
+export const isOverdue = (d) => (d || "") < toDateKey();
 
 export const nextDateFromRepeat = (dateStr, repeatRule) => {
   if (!dateStr || repeatRule === "none") return dateStr;
@@ -22,8 +21,7 @@ export const nextDateFromRepeat = (dateStr, repeatRule) => {
   return toDateKey(d);
 };
 
-export const next7DateKey = toDateKey(new Date(Date.now() + 7 * 86400000));
-export const isWithinNext7 = (d) => Boolean(d) && d >= TODAY && d <= next7DateKey;
+export const isWithinNext7 = (d) => Boolean(d) && d >= toDateKey() && d <= toDateKey(new Date(Date.now() + 7 * 86400000));
 
 export const isDueSoon = (task) => {
   if (!task?.dueDate || !isTaskOpen(task)) return false;
