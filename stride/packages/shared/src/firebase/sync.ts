@@ -209,9 +209,14 @@ function setExtrasPending(uid: string, val: string = "1"): boolean {
 }
 const EXTRAS_SNAPSHOT_MAX = 200000;
 const ABSENT = "~absent~";
-function parseAllowed(v: string | null): Record<string, string[]> | null {
-  if (!v || !v.startsWith("j:")) return null;
-  try { const o = JSON.parse(v.slice(2)); return o && typeof o === "object" ? o : null; } catch { return null; }
+// Marker "k:" + JSON {allowed, st, prov}. allowed: per key, the values this device may legitimately hold mid-apply (pre-apply + every
+// cloud value tried): the value-only fallback for a host that reports no provenance. st: with a provenance host, the exact per-key
+// state: "p" = not applied (must still hold v, the pre-apply value), "a" = applied (must still hold v, the cloud value we wrote),
+// "e" = a non-apply writer touched it while its apply was in flight (always a conflict). prov = a provenance result was seen.
+type ExMarker = { allowed: Record<string, string[]>; st: Record<string, { s: "p" | "a" | "e"; v: string }>; prov: boolean };
+function parseExMarker(v: string | null): ExMarker | null {
+  if (!v || !v.startsWith("k:")) return null;
+  try { const o = JSON.parse(v.slice(2)); return o && typeof o === "object" && o.allowed && o.st ? o : null; } catch { return null; }
 }
 function clearExtrasPending(uid: string): void {
   try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
@@ -739,6 +744,7 @@ export function useStrideCloudSync({
         let extrasSkippedOnReplace = false;
         // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
         // A failure throws here, before the baseline write, so a retry or restart still sees the old baseline and cannot push stale/default data.
+        let curMarker: ExMarker | null = null;
         const applyExtrasAck = async (items: Record<string, unknown>) => {
           const f = applyExtrasRef.current; if (!f) return;
           if (cycleEpoch === baselineEpoch) {
@@ -750,14 +756,26 @@ export function useStrideCloudSync({
             // Ownership boundary (no timing): before ANY extras key is written, durably record, per key, the only values this device may
             // legitimately hold while the apply is unfinished: the pre-apply value and every cloud value we try to write. Any other value
             // later is a genuine user edit. Written before every attempt; a failed write aborts before anything is changed (fail closed).
-            const allowed = parseAllowed(extrasPendingVal) || {};
-            const add = (k: string, v: unknown) => { const a = allowed[k] || (allowed[k] = []); const sv = v === undefined ? ABSENT : stableStringify(v); if (!a.includes(sv)) a.push(sv); };
+            const mk: ExMarker = parseExMarker(extrasPendingVal) || { allowed: {}, st: {}, prov: false };
+            const add = (k: string, v: unknown) => { const a = mk.allowed[k] || (mk.allowed[k] = []); const sv = v === undefined ? ABSENT : stableStringify(v); if (!a.includes(sv)) a.push(sv); };
             if (!extrasPending) for (const k of EXTRAS_KEYS) add(k, localE[k]);
             for (const k of EXTRAS_KEYS) if (items[k] !== undefined) add(k, items[k]);
-            const mv = "j:" + JSON.stringify(allowed);
+            for (const k of Object.keys(items)) if (!mk.st[k]) mk.st[k] = { s: "p", v: localE[k] === undefined ? ABSENT : stableStringify(localE[k]) };
+            const mv = "k:" + JSON.stringify(mk);
             if (mv.length > EXTRAS_SNAPSHOT_MAX || !setExtrasPending(uid, mv)) throw new Error("Could not record the extras download on this device. Custom lists and tags were not changed.");
+            curMarker = mk;
           }
-          let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
+          let ok: unknown = true; let res: any = undefined; try { res = await f(items); ok = res; } catch { ok = false; }
+          if (res && typeof res === "object" && res.provenance === true && curMarker && cycleEpoch === baselineEpoch) {
+            // Provenance host: record per key what really happened, even on failure, so a retry can tell unapplied/applied/edited keys apart.
+            curMarker.prov = true;
+            for (const k of (res.applied || []) as string[]) if (items[k] !== undefined) curMarker.st[k] = { s: "a", v: stableStringify(items[k]) };
+            for (const k of (res.edited || []) as string[]) curMarker.st[k] = { s: "e", v: "" };
+            const wrote = setExtrasPending(uid, "k:" + JSON.stringify(curMarker));
+            if ((res.edited || []).length) throw new Error("Custom lists or tags were changed on this device while the cloud copy was being downloaded. Nothing was marked as synced.");
+            if (!wrote) throw new Error("Could not record the extras download on this device. Nothing was marked as synced.");
+            ok = res.ok;
+          }
           if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
         };
         const confirmCoreAck = async () => {
@@ -922,9 +940,11 @@ export function useStrideCloudSync({
         if (extrasPending) {
           if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
           else {
-            const al = parseAllowed(extrasPendingVal);
-            // every local extras value must be one this device legitimately holds mid-apply (pre-apply or a cloud value we wrote)
-            const clean = !!al && EXTRAS_KEYS.every((k) => { const cur = localE[k] === undefined ? ABSENT : stableStringify(localE[k]); const a = al[k]; return !a || a.includes(cur); });
+            const mk = parseExMarker(extrasPendingVal);
+            const cur = (k: string) => (localE[k] === undefined ? ABSENT : stableStringify(localE[k]));
+            let clean = false;
+            if (mk && mk.prov) clean = Object.keys(mk.st).every((k) => mk.st[k].s !== "e" && cur(k) === mk.st[k].v) && EXTRAS_KEYS.every((k) => mk.st[k] || mk.allowed[k]?.includes(cur(k)) !== false);
+            else if (mk) clean = EXTRAS_KEYS.every((k) => { const a = mk.allowed[k]; return !a || a.includes(cur(k)); });
             extrasAct = clean ? "apply" : "conflict";
           }
         }
