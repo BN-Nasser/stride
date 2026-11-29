@@ -27,14 +27,28 @@ export function TaskDetails({ task }: { task: StrideTask }) {
   const [subTitle, setSubTitle] = useState("");
   // A sync update must not overwrite text the user is typing right now. While a field has focus, incoming values are
   // ignored; the blur handler saves the typed value, and the store value then flows back in.
-  const tagsFocused = useRef(false);
-  const noteFocused = useRef(false);
+  // Each ref holds the text the field had when it got focus (null = not focused). A blur only saves when the user
+  // changed the text from that baseline, so an untouched field never overwrites a newer remote value.
+  const tagsFocused = useRef<string | null>(null);
+  const noteFocused = useRef<string | null>(null);
+  const taskIdRef = useRef(task.id);
+
+  // Another task was selected: drop focus state and drafts so the old task's text is never applied to the new one.
+  useEffect(() => {
+    if (taskIdRef.current === task.id) return;
+    taskIdRef.current = task.id;
+    tagsFocused.current = null;
+    noteFocused.current = null;
+    setTagsText((task.tags ?? []).join(", "));
+    setNoteText(task.note ?? "");
+    setSubTitle("");
+  }, [task.id, task.tags, task.note]);
 
   useEffect(() => {
-    if (!tagsFocused.current) setTagsText((task.tags ?? []).join(", "));
+    if (tagsFocused.current === null) setTagsText((task.tags ?? []).join(", "));
   }, [task.tags]);
   useEffect(() => {
-    if (!noteFocused.current) setNoteText(task.note ?? "");
+    if (noteFocused.current === null) setNoteText(task.note ?? "");
   }, [task.note]);
 
   const options = folderOptions(folders, lang);
@@ -114,11 +128,16 @@ export function TaskDetails({ task }: { task: StrideTask }) {
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
             onFocus={() => {
-              tagsFocused.current = true;
+              tagsFocused.current = tagsText;
             }}
             onBlur={() => {
-              tagsFocused.current = false;
-              updateTask(task.id, { tags: parseTags(tagsText) });
+              const base = tagsFocused.current;
+              tagsFocused.current = null;
+              if (base !== null && tagsText !== base && taskIdRef.current === task.id) {
+                updateTask(task.id, { tags: parseTags(tagsText) });
+              } else {
+                setTagsText((task.tags ?? []).join(", "));
+              }
             }}
           />
         </label>
@@ -131,12 +150,16 @@ export function TaskDetails({ task }: { task: StrideTask }) {
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           onFocus={() => {
-            noteFocused.current = true;
+            noteFocused.current = noteText;
           }}
           onBlur={() => {
-            noteFocused.current = false;
-            if (noteText !== (task.note ?? "")) updateTask(task.id, { note: noteText });
-            else setNoteText(task.note ?? "");
+            const base = noteFocused.current;
+            noteFocused.current = null;
+            if (base !== null && noteText !== base && taskIdRef.current === task.id) {
+              updateTask(task.id, { note: noteText });
+            } else {
+              setNoteText(task.note ?? "");
+            }
           }}
         />
       </label>
