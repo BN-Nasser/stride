@@ -1,7 +1,7 @@
 "use client";
 
 import { NOTES_ROOT_FOLDER_ID, getNotes, getNotesFolderList, notePreview, useNotesStore } from "@stride/shared";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NoteEditor } from "@/components/app/notes/note-editor";
 import { FolderToolbar, NotesFolderTree } from "@/components/app/notes/NotesFolderTree";
@@ -19,6 +19,14 @@ export default function NotesPage() {
   const [title, setTitle] = useState("");
   const [folderId, setFolderId] = useState<string>(NOTES_ROOT_FOLDER_ID);
   const [active, setActive] = useState<string | null>(all[0]?.id ?? null);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+
+  // On narrow screens the editor sits below the list, so bring it into view after a note is picked or created.
+  const showEditor = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+      window.setTimeout(() => editorRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0);
+    }
+  };
 
   // A deleted folder falls back to the root.
   const currentFolder = folderId === NOTES_ROOT_FOLDER_ID || folders.some((f) => f.id === folderId) ? folderId : NOTES_ROOT_FOLDER_ID;
@@ -44,6 +52,7 @@ export default function NotesPage() {
     });
     setActive(id);
     setTitle("");
+    showEditor();
   };
 
   const addFolder = (name: string) => {
@@ -76,7 +85,11 @@ export default function NotesPage() {
             <li key={n.id}>
               <button
                 type="button"
-                onClick={() => setActive(n.id)}
+                onClick={() => {
+                  setActive(n.id);
+                  showEditor();
+                }}
+                aria-current={active === n.id ? "true" : undefined}
                 className={`w-full rounded-lg px-2 py-2 text-start text-sm transition-colors ${active === n.id ? "text-white" : "text-slate-400 hover:bg-white/5"}`}
                 style={active === n.id ? { backgroundColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 22%, transparent)" } : undefined}
               >
@@ -88,7 +101,7 @@ export default function NotesPage() {
         </ul>
         {list.length === 0 && <p className="text-xs text-slate-500">{ft("noNotesHere")}</p>}
       </div>
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <div ref={editorRef} className="scroll-mt-16 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         {selected ? (
           <>
             <input
@@ -117,7 +130,9 @@ export default function NotesPage() {
               <button
                 type="button"
                 className="text-sm text-red-400/90 hover:text-red-300 hover:underline"
-                onClick={() => deleteNote(selected.id)}
+                onClick={() => {
+                  if (window.confirm(ft("confirmDeleteNote"))) deleteNote(selected.id);
+                }}
               >
                 {t("deleteNote")}
               </button>
