@@ -372,7 +372,13 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
         const out = JSON.stringify(selectSyncPayload(s));
         storage.set(LS_KEY, out);
         if (storage.getString(LS_KEY) !== out) throw new Error("readback mismatch");
-        syncKv.set(HAD_DATA_KEY, "1");
+        // The "this device held data" marker is what tells a wiped data instance apart from a fresh install, so its write is read back too.
+        let markerOk = true;
+        try { syncKv.set(HAD_DATA_KEY, "1"); markerOk = syncKv.getString(HAD_DATA_KEY) === "1"; } catch { markerOk = false; }
+        if (!markerOk) {
+          useSyncUi.getState().set({ localSaveError: "Your changes are saved, but this device could not record its local-data safety marker. Storage may be unreliable." });
+          return;
+        }
         if (useSyncUi.getState().localSaveError) useSyncUi.getState().set({ localSaveError: "" });
       } catch {
         useSyncUi.getState().set({ localSaveError: "This device could not save your changes locally. Changes are only in memory until sync succeeds." });
