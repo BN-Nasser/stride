@@ -77,8 +77,8 @@ export function useAppState({
   const [progress, setProgress, pL] = useStorage("mlpv4_prog", {});
   const [subProg, setSubProg, spL] = useStorage("mlpv4_sub", {});
   const [habits, setHabits, hL] = useStorage("mlpv4_hab", {});
-  const [habHist, setHabHist] = useStorage("mlpv4_hist", {});
-  const [notes, setNotes] = useStorage("mlpv4_notes", []);
+  const [habHist, setHabHist, hhL, hhF] = useStorage("mlpv4_hist", {});
+  const [notes, setNotes, nsL, nsF] = useStorage("mlpv4_notes", []);
   const noteCount = Array.isArray(notes) ? notes.length : Array.isArray(notes?.notes) ? notes.notes.length : 0;
 
   useEffect(() => {
@@ -1117,7 +1117,8 @@ export function useAppState({
   const cloudSync = useStrideCloudSync({
     db,
     user,
-    ready: loaded && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
+    // notes/habHist must be hydrated and readable: an unread key is init [], which would push as an intentional deletion.
+    ready: loaded && hhL && nsL && !hhF && !nsF && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
     extras: extrasMirror,
     applyExtras,
     enabled: Boolean(user) && configured && isSyncPending,
@@ -1339,7 +1340,8 @@ export function useAppState({
   const folderPageList = useMemo(() => folderPageItems[folderPageKey] || [], [folderPageItems, folderPageKey]);
 
   return {
-    storageHealth,
+    // A key that exists but cannot be read is reported through the existing storage-health banner (and keeps cloud sync gated).
+    storageHealth: { ...storageHealth, blocked: storageHealth.blocked || hhF || nsF },
     user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
