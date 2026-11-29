@@ -195,6 +195,19 @@ function readBaseline(uid: string): { local: string; remote: string } | null {
 }
 
 const EXTRAS_BASELINE_PREFIX = "stride_sync_extras_baseline_";
+// Durable "extras apply unresolved" marker. Set BEFORE downloaded extras are written and cleared only after every key was acked and the
+// extras baseline advanced. While it exists, this device's extras are a mix of old and cloud values and are NEVER uploaded (not by a
+// normal push, not by "use this device"); the next cycle re-applies the cloud extras instead of prompting.
+const EXTRAS_PENDING_PREFIX = "stride_sync_extras_pending_";
+function readExtrasPending(uid: string): boolean {
+  try { return !!kvStore()?.getItem(EXTRAS_PENDING_PREFIX + uid); } catch { return true; } // unreadable: fail closed
+}
+function setExtrasPending(uid: string): void {
+  try { kvStore()?.setItem(EXTRAS_PENDING_PREFIX + uid, "1"); } catch { /* best effort */ }
+}
+function clearExtrasPending(uid: string): void {
+  try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
+}
 // Optional "extras" layer (user content that is not part of the core payload) is stored in its OWN document
 // users/{uid}/apps/my-life-pro/extras/v1 so older clients, which only read the data/ shards, never see it.
 const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs"];
@@ -267,7 +280,7 @@ export function clearSyncBaselines(): void {
     const drop: string[] = [];
     for (let i = 0; i < kv.length; i++) {
       const k = kv.key(i);
-      if (k && (k.startsWith(BASELINE_KEY_PREFIX) || k.startsWith(EXTRAS_BASELINE_PREFIX) || k === OWNER_KEY || k === OWNER_EMAIL_KEY)) drop.push(k);
+      if (k && (k.startsWith(BASELINE_KEY_PREFIX) || k.startsWith(EXTRAS_BASELINE_PREFIX) || k.startsWith(EXTRAS_PENDING_PREFIX) || k === OWNER_KEY || k === OWNER_EMAIL_KEY)) drop.push(k);
     }
     drop.forEach((k) => kv.removeItem(k));
   } catch {
@@ -712,11 +725,13 @@ export function useStrideCloudSync({
         const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
         if (!isMounted) return;
         const eBase = readExtrasBaseline(uid);
-        const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) writeExtrasBaseline(uid, l, r); };
+        const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) { writeExtrasBaseline(uid, l, r); clearExtrasPending(uid); } };
+        const extrasPending = extrasOn && readExtrasPending(uid);
         // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
         // A failure throws here, before the baseline write, so a retry or restart still sees the old baseline and cannot push stale/default data.
         const applyExtrasAck = async (items: Record<string, unknown>) => {
           const f = applyExtrasRef.current; if (!f) return;
+          if (cycleEpoch === baselineEpoch) setExtrasPending(uid);
           let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
           if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
         };
@@ -807,7 +822,7 @@ export function useStrideCloudSync({
                 if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
                 for (const w of writes) tx.set(doc(dataColTx, w.id), { ...w.content, updatedAt: serverTimestamp() }, { merge: true });
                 tx.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
-                if (extrasOn && localEHas) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
+                if (extrasOn && localEHas && !extrasPending) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
               });
             } catch (e: any) {
               replaceError = e && e.message === "stride-reset-abort" ? "reset" : e && e.message === "stride-cloud-moved" ? "moved" : "failed";
@@ -839,7 +854,8 @@ export function useStrideCloudSync({
             }
             return;
           }
-          if (extrasOn && localEHas) { await finishExtrasAck(localEStr, localEStr); }
+          if (extrasOn && localEHas && !extrasPending) { await finishExtrasAck(localEStr, localEStr); }
+          else if (extrasPending && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
@@ -867,7 +883,9 @@ export function useStrideCloudSync({
           reason = "other-account";
         }
 
-        const extrasAct = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        let extrasAct: "none" | "push" | "apply" | "conflict" = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
+        if (extrasPending) extrasAct = remoteX.items ? (remoteX.str === localEStr ? "none" : "apply") : "none";
         if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
 
         if (action === "apply" || action === "conflict") {
