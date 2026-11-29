@@ -44,7 +44,7 @@ function settingsDiff(ex: { device: any; cloud: any } | null, ar: boolean): stri
   return out.slice(0, 8);
 }
 
-export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void; getExports?: () => { device: any; cloud: any } }) { useTheme();
+export function SyncConflictModal({ c, ar, accent, resolve, getExports, gated }: { gated?: boolean; c: Conflict | null; ar: boolean; accent: string; resolve: (w: "cloud" | "device") => void; getExports?: () => { device: any; cloud: any } }) { useTheme();
   const [confirming, setConfirming] = useState(false);
   // A conflict object that changes while the modal is open means the cloud moved and the snapshot was
   // refreshed: reset any armed destructive confirmation and say so before the user confirms again.
@@ -71,7 +71,7 @@ export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: C
   const btn = { paddingVertical: 13, paddingHorizontal: 14, borderRadius: radius.md, marginTop: 10, alignItems: "center" as const };
   return (
     <Modal visible={Boolean(c)} transparent animationType="fade" onRequestClose={() => {}}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 }}>
+      <View style={{ flex: 1, backgroundColor: gated ? colors.bg : "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 }}>
         <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: "rgba(148,163,184,0.25)", padding: 18, maxHeight: "88%" }}>
           <ScrollView>
             <Text style={[txt, { fontSize: 18, fontWeight: "700", marginBottom: 8 }]}>
@@ -79,16 +79,16 @@ export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: C
             </Text>
             {other ? (
               <Text style={[txt, { padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#f59e0b", marginBottom: 8 }]}>
-                {L(`The data on this device was last synced with ${c?.deviceOwnerEmail || "a different account"}. You are signed in as ${c?.signedInEmail || "another account"}. Nothing was uploaded.`, `بيانات هذا الجهاز كانت مرتبطة بحساب ${c?.deviceOwnerEmail || "مختلف"}. أنت مسجل الدخول بحساب ${c?.signedInEmail || "آخر"}. لم يتم رفع أي شيء.`)}
+                {L("This device holds data that was not synced with the account you are signed in to. It is hidden until you choose. Nothing was uploaded.", "هذا الجهاز يحتوي على بيانات لم تتم مزامنتها مع الحساب الذي سجّلت الدخول به. هي مخفية حتى تختار. لم يتم رفع أي شيء.")}
               </Text>
             ) : null}
             <Text style={[muted, { marginBottom: 10 }]}>{L("Nothing has been changed. Sync is paused until you choose.", "لم يتم تغيير أي شيء. المزامنة متوقفة حتى تختار.")}</Text>
-            <View style={{ flexDirection: ar ? "row-reverse" : "row", paddingBottom: 4 }}>
+            {!other ? <View style={{ flexDirection: ar ? "row-reverse" : "row", paddingBottom: 4 }}>
               <Text style={[muted, { flex: 2, fontWeight: "700" }]}>{L("Category", "الفئة")}</Text>
               <Text style={[muted, { flex: 1, fontWeight: "700" }]}>{L("Cloud", "السحابة")}</Text>
               <Text style={[muted, { flex: 1, fontWeight: "700" }]}>{L("This device", "هذا الجهاز")}</Text>
-            </View>
-            {c?.categories.map((x) => {
+            </View> : null}
+            {(other ? [] : c?.categories || []).map((x) => {
               const diff = x.key === "settings" && getExports ? settingsDiff(getExports(), ar) : [];
               return (
                 <View key={x.key} style={{ paddingVertical: 3 }}>
@@ -132,7 +132,7 @@ export function SyncConflictModal({ c, ar, accent, resolve, getExports }: { c: C
               <View style={{ marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.danger }}>
                 <Text style={txt}>
                   {other
-                    ? L(`This copies the data of ${c?.deviceOwnerEmail || "the previous account"} INTO ${c?.signedInEmail || "this account"} and replaces its cloud data. Only continue if both accounts are yours.`, "سيتم نسخ بيانات الحساب السابق إلى هذا الحساب واستبدال بياناته على السحابة. تابع فقط إذا كان الحسابان لك.")
+                    ? L("This copies the data on this device into the account you are signed in to and replaces that account's cloud data. Only continue if both accounts are yours.", "سيتم نسخ بيانات هذا الجهاز إلى الحساب الذي سجّلت الدخول به واستبدال بياناته على السحابة. تابع فقط إذا كان الحسابان لك.")
                     : L("This replaces the cloud copy with this device's data. A copy of the cloud data is kept on this device.", "سيتم استبدال نسخة السحابة ببيانات هذا الجهاز. تُحفظ نسخة من بيانات السحابة على هذا الجهاز.")}
                 </Text>
                 <Pressable onPress={() => resolve("device")} style={[btn, { backgroundColor: colors.danger }]}>
