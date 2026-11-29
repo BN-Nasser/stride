@@ -901,7 +901,7 @@ export default function TasksScreen() { useTheme();
               return (
                 <Pressable key={p.id} onPress={() => setActiveFolderPageId(p.id)} style={[styles.folderCard, on && styles.folderCardOn]}>
                   <LucideIcon
-                    name={p.pageType === "habits" ? "flame" : p.pageType === "notes" ? "file-text" : "list"}
+                    name={p.pageType === "habits" ? "flame" : (p.pageType === "notes" || p.pageType === "notebook") ? "file-text" : "list"}
                     size={16}
                     color={on ? colors.text : colors.muted}
                   />
@@ -1187,7 +1187,7 @@ export default function TasksScreen() { useTheme();
               </View>
             )}
           </>
-        ) : activeFolder && currentFolderPage?.pageType === "notes" ? (
+        ) : activeFolder && (currentFolderPage?.pageType === "notes" || currentFolderPage?.pageType === "notebook") ? (
           <View style={{ flex: 1, gap: 12 }}>
             <PageNotebook pageId={currentFolderPage.id} colors={colors} tr={tr} lang={langCode} />
             <Pressable onPress={() => router.push("/notes")} style={styles.secondaryBtn}>
@@ -1557,7 +1557,7 @@ export default function TasksScreen() { useTheme();
       </Modal>
 
       {/* In calendar mode the calendar's own selected-day add replaces the FAB, which would otherwise cover interactive day cells. */}
-      {activeFolder && currentFolderPage && view !== "calendar" ? (
+      {activeFolder && currentFolderPage && view !== "calendar" && currentFolderPage.pageType !== "notes" && currentFolderPage.pageType !== "notebook" ? (
         <>
           <Pressable onPress={() => setFabOpen(true)} style={styles.fab}>
             <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.fabGrad}>
