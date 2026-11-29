@@ -139,16 +139,16 @@ export default function SettingsScreen() { useTheme();
 
       <View style={styles.links}>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(`mailto:${STRIDE_DEVELOPER.email}`)}>
-          <Text style={[styles.linkText, { color: accent }]}>{t("email")}</Text>
+          <Text style={[styles.linkText, { color: colors.text }]}>{t("email")}</Text>
         </Pressable>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(STRIDE_DEVELOPER.github)}>
-          <Text style={[styles.linkText, { color: accent }]}>{t("github")}</Text>
+          <Text style={[styles.linkText, { color: colors.text }]}>{t("github")}</Text>
         </Pressable>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(STRIDE_DEVELOPER.linkedin)}>
-          <Text style={[styles.linkText, { color: accent }]}>{t("linkedin")}</Text>
+          <Text style={[styles.linkText, { color: colors.text }]}>{t("linkedin")}</Text>
         </Pressable>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(STRIDE_DEVELOPER.githubRepo)}>
-          <Text style={[styles.linkText, { color: accent }]}>{t("repo")}</Text>
+          <Text style={[styles.linkText, { color: colors.text }]}>{t("repo")}</Text>
         </Pressable>
       </View>
 
@@ -327,8 +327,8 @@ const styles = lazySheet(() => ({
   avatarTxt: { fontFamily: fontFamily.extrabold, fontSize: 22, color: "#fff" },
   profileText: { flex: 1 },
   name: { fontSize: 16, fontFamily: fontFamily.bold, color: colors.text },
-  title: { fontSize: 13, fontFamily: fontFamily.regular, color: "#94a3b8", marginTop: 4, marginBottom: 4 },
-  account: { fontSize: 13, fontFamily: fontFamily.semibold, color: "#a5b4fc", marginBottom: 8 },
+  title: { fontSize: 13, fontFamily: fontFamily.regular, color: colors.muted, marginTop: 4, marginBottom: 4 },
+  account: { fontSize: 13, fontFamily: fontFamily.semibold, color: colors.text, marginBottom: 8 },
   accountMuted: { fontSize: 12, fontFamily: fontFamily.regular, color: colors.muted, marginBottom: 8 },
   links: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 20 },
   linkBtn: {
