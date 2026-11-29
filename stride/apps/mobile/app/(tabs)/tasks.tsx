@@ -232,6 +232,8 @@ export default function TasksScreen() { useTheme();
     if (autoRef.current.timer) { clearInterval(autoRef.current.timer); autoRef.current.timer = null; }
     autoRef.current.dir = 0;
   };
+  // A drag that ends by unmount (navigating away mid-gesture) never reaches onEnd; never leave the timer running.
+  useEffect(() => () => stopAutoScroll(), []);
   const ensureAutoScroll = (dir: number) => {
     if (autoRef.current.timer && autoRef.current.dir === dir) return;
     stopAutoScroll();
@@ -586,9 +588,14 @@ export default function TasksScreen() { useTheme();
     });
   };
   const targetIndex = (ids: string[], from: number, dy: number) => {
+    // Swap rule: the dragged row's leading edge (its top) must cross the neighbor row's midpoint.
+    // Going down, the next row's midpoint sits h(from) + h(next)/2 below the dragged row's original
+    // top, so the dragged row's own height must seed the accumulator; going up, the previous row's
+    // midpoint is h(prev)/2 above the dragged top, no offset. Omitting h(from) made downward drops
+    // land one row too far.
     let i = from, acc = 0;
     const h = (k: number) => rowH.current[ids[k]] || 64;
-    if (dy > 0) while (i < ids.length - 1 && dy > acc + h(i + 1) / 2) { acc += h(i + 1); i++; }
+    if (dy > 0) { acc = h(from); while (i < ids.length - 1 && dy > acc + h(i + 1) / 2) { acc += h(i + 1); i++; } }
     else while (i > 0 && -dy > acc + h(i - 1) / 2) { acc += h(i - 1); i--; }
     return i;
   };
@@ -1826,7 +1833,9 @@ const styles = lazySheet(() => ({
     color: colors.mutedDark,
     textDecorationLine: "line-through",
   },
-  taskNodeContainer: { marginBottom: 2 },
+  // Padding, not margin: the drag-reorder math measures this container with onLayout, and margins
+  // are invisible to onLayout, which made drops land one row off after long drags.
+  taskNodeContainer: { paddingBottom: 2 },
   metaRow: { flexDirection: "row", alignItems: "center", marginTop: 2 },
   treeMeta: {
     fontFamily: fontFamily.medium,
