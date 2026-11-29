@@ -11,7 +11,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { MMKV } from "react-native-mmkv";
 import { useLang } from "@/lib/prefs";
 import { useExtras, getExtras, patchExtras, migrateLegacyPomodoro } from "@/lib/extrasMirror";
-import { readableRecords, makeRecord, addRecord, bumpDaily } from "@/lib/pomoRecords";
+import { readableRecords, makeRecord, addRecord, bumpDaily, utcDayKey } from "@/lib/pomoRecords";
 
 const { width } = Dimensions.get("window");
 
@@ -185,6 +185,8 @@ function fmt(sec: number): string {
   const s = sec % 60;
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
+
+const chartW = Math.min(Dimensions.get("window").width - 64, 460);
 
 function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -408,6 +410,56 @@ export default function PomodoroProScreen() { useTheme();
     migrateLegacyPomodoro();
   }, []);
   const recs = useMemo(() => readableRecords(extras.focusRecords), [extras.focusRecords]);
+  const [showStats, setShowStats] = useState(false);
+  const [statsPeriod, setStatsPeriod] = useState<"day" | "week" | "month">("week");
+  // Real-data statistics. Sources: focusRecords (sessions) and focusDailyLog (UTC-day -> seconds),
+  // the same desktop-shaped extras the timer already writes and syncs. No invented metrics.
+  const stats = useMemo(() => {
+    const log: Record<string, unknown> = (extras.focusDailyLog && typeof extras.focusDailyLog === "object" && !Array.isArray(extras.focusDailyLog)) ? extras.focusDailyLog as Record<string, unknown> : {};
+    const days = Object.keys(log).filter((k) => Number(log[k]) > 0).sort();
+    const daySecs = (k: string) => { const v = Number(log[k]); return Number.isFinite(v) ? v : 0; };
+    const nowMs = Date.now();
+    const utcDayMs = 86400000;
+    const todayUtc = utcDayKey(nowMs);
+    // period window: day = today, week = last 7 UTC days incl today, month = last 30
+    const span = statsPeriod === "day" ? 1 : statsPeriod === "week" ? 7 : 30;
+    const windowKeys: string[] = [];
+    for (let i = 0; i < span; i++) windowKeys.push(utcDayKey(nowMs - i * utcDayMs));
+    const keySet = new Set(windowKeys);
+    const workRecs = recs.filter((r) => r.mode === "work");
+    const inWindow = (r: { startedAt: number; durationSec: number }) => keySet.has(utcDayKey(Number(r.startedAt) + Number(r.durationSec) * 1000));
+    const periodFocusSecs = workRecs.filter(inWindow).reduce((a, r) => a + Number(r.durationSec), 0);
+    const periodSessions = workRecs.filter(inWindow).length;
+    const periodSwSecs = recs.filter((r) => r.mode === "stopwatch" && inWindow(r)).reduce((a, r) => a + Number(r.durationSec), 0);
+    const totalFocusSecs = workRecs.reduce((a, r) => a + Number(r.durationSec), 0);
+    const totalSwSecs = recs.filter((r) => r.mode === "stopwatch").reduce((a, r) => a + Number(r.durationSec), 0);
+    // streak: consecutive UTC days with any focus seconds, ending today or yesterday
+    let streak = 0;
+    let cursor = daySecs(todayUtc) > 0 ? nowMs : nowMs - utcDayMs;
+    while (daySecs(utcDayKey(cursor)) > 0) { streak++; cursor -= utcDayMs; }
+    // last 7 days chart (always 7 bars, real minutes, zeros shown as flat)
+    const week: { key: string; mins: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const k = utcDayKey(nowMs - i * utcDayMs);
+      week.push({ key: k, mins: Math.round(daySecs(k) / 60) });
+    }
+    const recent = recs.slice(0, 10);
+    return {
+      days: days.length, streak, week,
+      periodFocusSecs, periodSessions, periodSwSecs,
+      totalFocusSecs, totalSwSecs,
+      totalSessions: workRecs.length,
+      recent,
+      todaySecs: daySecs(todayUtc),
+    };
+  }, [extras.focusDailyLog, recs, statsPeriod]);
+  const fmtDur = (secs: number) => {
+    const v = Math.max(0, Math.floor(Number(secs) || 0));
+    const h = Math.floor(v / 3600), mnt = Math.floor((v % 3600) / 60);
+    if (h > 0) return L(`${h}h ${mnt}m`, `${h}س ${mnt}د`);
+    if (mnt > 0) return L(`${mnt}m`, `${mnt}د`);
+    return L(`${v}s`, `${v}ث`);
+  };
   const running = endAt !== null;
 
   const total = dur[mode] * 60;
@@ -608,6 +660,9 @@ export default function PomodoroProScreen() { useTheme();
               <Pressable onPress={swSave} style={styles.iconAction} accessibilityLabel={L("Save stopwatch session", "حفظ الجلسة")}>
                 <LucideIcon name="check" size={24} color={swElapsed > 0 ? colors.accent : colors.muted} />
               </Pressable>
+              <Pressable onPress={() => setShowStats(true)} style={styles.iconAction} accessibilityLabel={L("Statistics", "الإحصائيات")}>
+                <LucideIcon name="bar-chart-2" size={24} color={colors.muted} />
+              </Pressable>
               <Pressable onPress={() => setShowSettings((v) => !v)} style={[styles.iconAction, showSettings && { borderColor: colors.primary }]} accessibilityLabel={L("Stopwatch settings", "إعدادات ساعة الإيقاف")}>
                 <LucideIcon name="settings" size={24} color={showSettings ? colors.primary : colors.muted} />
               </Pressable>
@@ -635,6 +690,9 @@ export default function PomodoroProScreen() { useTheme();
             </Pressable>
             <Pressable onPress={toggle} style={[styles.playBtn, { backgroundColor: meta.color }]} accessibilityLabel={running ? L("Pause", "إيقاف مؤقت") : L("Start", "ابدأ")}>
               <LucideIcon name={running ? "pause" : "play"} size={32} color="#fff" />
+            </Pressable>
+            <Pressable onPress={() => setShowStats(true)} style={styles.iconAction} accessibilityLabel={L("Statistics", "الإحصائيات")}>
+              <LucideIcon name="bar-chart-2" size={24} color={colors.muted} />
             </Pressable>
             <Pressable onPress={() => setShowSettings((v) => !v)} style={[styles.iconAction, showSettings && { borderColor: colors.primary }]} accessibilityLabel={L("Timer settings", "إعدادات المؤقت")}>
               <LucideIcon name="settings" size={24} color={showSettings ? colors.primary : colors.muted} />
@@ -813,6 +871,95 @@ export default function PomodoroProScreen() { useTheme();
           </View>
         </GlassCard>
       </ScrollView>
+
+      {showStats && (
+        <View style={styles.statsOverlay}>
+          <View style={styles.statsHeader}>
+            <Text style={styles.statsTitle}>{L("Statistics", "الإحصائيات")}</Text>
+            <Pressable onPress={() => setShowStats(false)} style={styles.iconAction} accessibilityLabel={L("Close statistics", "إغلاق الإحصائيات")}>
+              <LucideIcon name="x" size={22} color={colors.muted} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: 60 }}>
+            <View style={[styles.modeTabs, { alignSelf: "center" }]}>
+              {(["day", "week", "month"] as const).map((per) => (
+                <Pressable key={per} onPress={() => setStatsPeriod(per)} style={[styles.modeTab, statsPeriod === per && { backgroundColor: colors.primary + "22", borderColor: colors.primary }]} accessibilityLabel={per === "day" ? L("Today", "اليوم") : per === "week" ? L("Last 7 days", "آخر 7 أيام") : L("Last 30 days", "آخر 30 يوم")}>
+                  <Text style={[styles.modeTabTxt, statsPeriod === per && { color: colors.text, fontFamily: fontFamily.bold }]}>{per === "day" ? L("Today", "اليوم") : per === "week" ? L("7 days", "7 أيام") : L("30 days", "30 يوم")}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.statsRow}>
+              <View style={styles.statCard}>
+                <Text style={styles.statVal}>{stats.periodSessions}</Text>
+                <Text style={styles.statLbl}>{L("Focus sessions", "جلسات التركيز")}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statVal}>{fmtDur(stats.periodFocusSecs)}</Text>
+                <Text style={styles.statLbl}>{L("Focus time", "وقت التركيز")}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statVal}>{fmtDur(stats.periodSwSecs)}</Text>
+                <Text style={styles.statLbl}>{L("Stopwatch", "ساعة الإيقاف")}</Text>
+              </View>
+            </View>
+
+            <View style={styles.statsRow}>
+              <View style={styles.statCard}>
+                <Text style={styles.statVal}>{stats.totalSessions}</Text>
+                <Text style={styles.statLbl}>{L("Total sessions", "إجمالي الجلسات")}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statVal}>{stats.days}</Text>
+                <Text style={styles.statLbl}>{L("Active days", "أيام النشاط")}</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statVal}>{stats.streak}</Text>
+                <Text style={styles.statLbl}>{L("Day streak", "أيام متتالية")}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.skinSection}>{L("Last 7 days (minutes)", "آخر 7 أيام (دقائق)")}</Text>
+            <View style={styles.chartCard}>
+              {stats.week.every((d) => d.mins === 0) ? (
+                <Text style={styles.emptyTxt}>{L("Nothing recorded yet this week.", "لا يوجد نشاط مسجل هذا الأسبوع بعد.")}</Text>
+              ) : (
+                <Svg width={chartW} height={140}>
+                  {stats.week.map((d, i) => {
+                    const max = Math.max(...stats.week.map((x) => x.mins), 1);
+                    const h = Math.max(2, (d.mins / max) * 110);
+                    const bw = (chartW - 6 * 10) / 7;
+                    return <Rect key={d.key} x={i * (bw + 10)} y={120 - h} width={bw} height={h} rx={4} fill={d.mins > 0 ? colors.primary : colors.white10} />;
+                  })}
+                </Svg>
+              )}
+              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
+                {stats.week.map((d) => (
+                  <Text key={d.key} style={styles.chartDay}>{new Date(d.key + "T00:00:00Z").getUTCDate()}</Text>
+                ))}
+              </View>
+            </View>
+
+            <Text style={styles.skinSection}>{L("Recent sessions", "الجلسات الأخيرة")}</Text>
+            {stats.recent.length === 0 ? (
+              <Text style={styles.emptyTxt}>{L("No sessions yet. Finish a focus session or save a stopwatch run and it shows here.", "لا توجد جلسات بعد. أنهِ جلسة تركيز أو احفظ جلسة ساعة إيقاف وستظهر هنا.")}</Text>
+            ) : (
+              stats.recent.map((r) => (
+                <View key={String(r.id)} style={styles.recRow}>
+                  <View style={[styles.recIcon, { backgroundColor: (r.mode === "work" ? colors.primary : colors.accent) + "15", borderColor: (r.mode === "work" ? colors.primary : colors.accent) + "22" }]}>
+                    <LucideIcon name={r.mode === "work" ? "book-open" : "check-circle"} size={18} color={r.mode === "work" ? colors.primary : colors.accent} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={styles.recTitle}>{String(r.label || L("Focus session", "جلسة تركيز"))}</Text>
+                    <Text style={styles.recSub}>{utcDayKey(Number(r.startedAt))} · {new Date(Number(r.startedAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</Text>
+                  </View>
+                  <Text style={styles.recDur}>{fmtDur(Number(r.durationSec))}</Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      )}
     </View>
   );
 }
@@ -867,5 +1014,20 @@ const styles = lazySheet(() => ({
   tipCard: { marginHorizontal: 24, marginBottom: 16, flexDirection: "row", gap: 16, padding: 16, alignItems: "center" },
   tipTitle: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 15 },
   tipDesc: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 18 },
+  statsOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bg, zIndex: 40 },
+  statsHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: 60, paddingHorizontal: 24, paddingBottom: 12 },
+  statsTitle: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.5 },
+  statsRow: { flexDirection: "row", gap: 10, paddingHorizontal: 20, marginTop: 12 },
+  statCard: { flex: 1, backgroundColor: colors.white05, borderRadius: 16, paddingVertical: 16, alignItems: "center", borderWidth: 1, borderColor: colors.white10 },
+  statVal: { fontFamily: fontFamily.extrabold, fontSize: 22, color: colors.text },
+  statLbl: { fontFamily: fontFamily.semibold, fontSize: 10, color: colors.muted, marginTop: 4, textTransform: "uppercase", letterSpacing: 0.5 },
+  chartCard: { marginHorizontal: 20, backgroundColor: colors.white05, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.white10 },
+  chartDay: { flex: 1, textAlign: "center", fontFamily: fontFamily.medium, fontSize: 10, color: colors.muted },
+  emptyTxt: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted, textAlign: "center", paddingVertical: 24, paddingHorizontal: 24 },
+  recRow: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, backgroundColor: colors.white05, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: colors.white10 },
+  recIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  recTitle: { fontFamily: fontFamily.bold, fontSize: 14, color: colors.text },
+  recSub: { fontFamily: fontFamily.medium, fontSize: 11, color: colors.muted, marginTop: 2 },
+  recDur: { fontFamily: fontFamily.extrabold, fontSize: 13, color: colors.primary },
 }));
 
