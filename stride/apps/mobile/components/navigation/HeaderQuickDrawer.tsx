@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
-import { useStrideStore, habitDoneAt, type StrideFolder } from "@stride/shared";
+import { useStrideStore, habitDoneAt, coursesProgressPercent, type StrideFolder } from "@stride/shared";
 import { useT } from "@/lib/prefs";
 
 type Props = {
@@ -36,6 +36,7 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
   const progress = useStrideStore((s) => s.progress);
+  const courseDefs = useStrideStore((s) => s.courseDefs);
   const habits = useStrideStore((s) => s.habits);
   const folders = useStrideStore((s) => s.folders);
 
@@ -52,13 +53,10 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
     const doneHabits = habitDefs.filter(h => habitDoneAt(habits, h.id, today)).length;
     const habitPct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
 
-    const courseIds = Object.keys(progress);
-    const coursePct = courseIds.length > 0
-      ? Math.round(courseIds.reduce((acc, id) => acc + ((progress[id] as any)?.percent || 0), 0) / courseIds.length)
-      : 0;
+    const coursePct = coursesProgressPercent(courseDefs, progress as any);
 
     return { openTasks, tasksToday, habitPct, coursePct };
-  }, [tasks, habitDefs, habits, progress]);
+  }, [tasks, habitDefs, habits, progress, courseDefs]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
