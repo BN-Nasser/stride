@@ -1601,11 +1601,12 @@ export function SettingsPanel({
                   // finishes after this cannot push the emptied state or re-persist an old baseline. Cloud is untouched.
                   try { freezeStorageForReset(); } catch { }
                   try { clearSyncBaselines(); } catch { }
-                  try { await drainPendingWrites(); } catch { }
-                  let failed = false;
+                  let drained = false;
+                  try { drained = await drainPendingWrites(); } catch { }
+                  let failed = !drained; // a write that never settled could still land after deletion: do not delete
                   try {
                     const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" && typeof window.storage.delete === "function" ? window.storage : null;
-                    if (artifactStore) {
+                    if (artifactStore && drained) {
                       const res = await artifactStore.list();
                       if (!res || res.error) failed = true;
                       for (const k of ((res && res.keys) || [])) {
@@ -1614,7 +1615,7 @@ export function SettingsPanel({
                         if (ok === false) failed = true;
                       }
                     }
-                    Object.keys(window.localStorage)
+                    if (drained) Object.keys(window.localStorage)
                       .filter((k) => /^mlpv\d+_/.test(k))
                       .forEach((k) => window.localStorage.removeItem(k));
                   } catch { failed = true; }
