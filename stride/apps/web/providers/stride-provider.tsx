@@ -8,6 +8,8 @@ import { auth, db, ensureFirestorePersistence } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 
 const LS_KEY = "stride-web-hydrated";
+// Raw stored value that could not be parsed. While set, local persistence is blocked so the value is never overwritten.
+let unreadableLocalRaw: string | null = null;
 
 function cloudSettersFromStore() {
   return {
@@ -148,11 +150,20 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = typeof window !== "undefined" ? localStorage.getItem(LS_KEY) : null;
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<StrideSyncPayload>;
-        useStrideStore.getState().hydrate(parsed);
+        try {
+          const parsed = JSON.parse(raw) as Partial<StrideSyncPayload>;
+          if (!parsed || typeof parsed !== "object") throw new Error("not an object");
+          useStrideStore.getState().hydrate(parsed);
+        } catch {
+          // Fail closed: the stored value exists but cannot be read. Never overwrite it. Keep it in this tab, try a best-effort
+          // evidence copy, and tell the UI that local saving is off.
+          unreadableLocalRaw = raw;
+          try { localStorage.setItem(`${LS_KEY}-unreadable-${Date.now()}`, raw); } catch { /* evidence copy is best effort */ }
+          useSyncUi.getState().set({ localSaveError: "This browser's saved copy could not be read. It was not overwritten. Changes made now are not saved on this device." });
+        }
       }
     } catch {
-      /* ignore */
+      /* storage not readable at all: treated as nothing stored, writes below are verified */
     }
     const st = useStrideStore.getState();
     if (!st.folders?.length) {
@@ -166,10 +177,14 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const unsub = useStrideStore.subscribe((s) => {
+      if (unreadableLocalRaw !== null) return; // fail closed: never overwrite a stored value we could not read
       try {
-        localStorage.setItem(LS_KEY, JSON.stringify(selectSyncPayload(s)));
+        const out = JSON.stringify(selectSyncPayload(s));
+        localStorage.setItem(LS_KEY, out);
+        if (localStorage.getItem(LS_KEY) !== out) throw new Error("readback mismatch");
+        if (useSyncUi.getState().localSaveError) useSyncUi.getState().set({ localSaveError: "" });
       } catch {
-        /* ignore */
+        useSyncUi.getState().set({ localSaveError: "This browser could not save your changes on this device (storage full or blocked). Changes are only in this tab until sync succeeds." });
       }
     });
     return () => unsub();
