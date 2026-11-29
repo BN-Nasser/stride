@@ -105,7 +105,62 @@ export function priorityTone(priority: string | undefined): "high" | "medium" | 
   return priority === "high" ? "high" : priority === "medium" ? "medium" : "normal";
 }
 
-/** Due tasks first by time then title, so the day list is stable. dueTime is only used for display order. */
+/**
+ * Minutes after midnight for a stored dueTime, or null when it is missing or malformed.
+ * Desktop writes "HH:MM" in 24h (TaskBoard.jsx line 153 moveTaskToDateTime, and the time input on lines 39/124,
+ * TaskSidebar.jsx line 133). A time input can also yield "HH:MM:SS", and older values may be 12h ("h:mm AM/PM"),
+ * so those shapes are read too. Anything else is ignored. No timezone is applied.
+ */
+export function dueMinutes(raw: unknown): number | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  const h12 = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp])\.?[Mm]\.?$/.exec(s);
+  if (h12) {
+    const h = Number(h12[1]);
+    const mi = Number(h12[2]);
+    if (h < 1 || h > 12 || mi > 59) return null;
+    const pm = h12[3].toLowerCase() === "p";
+    return ((h % 12) + (pm ? 12 : 0)) * 60 + mi;
+  }
+  const h24 = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s);
+  if (h24) {
+    const h = Number(h24[1]);
+    const mi = Number(h24[2]);
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+  return null;
+}
+
+/** "2:05 PM" style label for a valid stored dueTime, otherwise null (omit it). */
+export function formatDueTime(raw: unknown): string | null {
+  const mins = dueMinutes(raw);
+  if (mins === null) return null;
+  const h = Math.floor(mins / 60);
+  const mi = mins % 60;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** Due tasks first by valid time then title, so the day list is stable. Tasks without a valid time come last. */
 export function sortDue<T extends CalTask>(list: readonly T[]): T[] {
-  return [...list].sort((a, b) => (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99") || a.title.localeCompare(b.title));
+  const key = (t: T) => dueMinutes(t.dueTime) ?? 24 * 60;
+  return [...list].sort((a, b) => key(a) - key(b) || a.title.localeCompare(b.title));
+}
+
+export type HabitLike = { id: string };
+
+/**
+ * Habits completed on one day, in definition order. `doneAt` is the shared habitDoneAt (injected so this stays pure).
+ * Only habits that still exist are listed. Habits are kept apart from tasks: they never add to task counts.
+ */
+export function habitsDoneOn<H extends HabitLike>(defs: readonly H[], doneAt: (habitId: string, key: string) => boolean, key: string): H[] {
+  return defs.filter((h) => doneAt(h.id, key));
+}
+
+/** Total habit completions in a month (one per habit per day). */
+export function monthHabitDone<H extends HabitLike>(defs: readonly H[], doneAt: (habitId: string, key: string) => boolean, year: number, month0: number): number {
+  const days = new Date(year, month0 + 1, 0).getDate();
+  let n = 0;
+  for (let d = 1; d <= days; d++) n += habitsDoneOn(defs, doneAt, dayKey(year, month0, d)).length;
+  return n;
 }
