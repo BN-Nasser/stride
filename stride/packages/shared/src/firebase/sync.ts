@@ -246,9 +246,14 @@ function writeExtrasBaseline(uid: string, local: string, remote: string): void {
 
 // Forget the extras baseline for an account whose cloud has NO extras document. A baseline describes a document that exists; keeping the
 // old one after a "use the cloud copy" choice would make a later, unrelated cloud extras write look like a conflict with local edits.
-// Failure handling: if the key cannot be removed, a neutral baseline is written instead (local = this device's extras after the reset,
-// remote = ""), which gives the same outcome (a later cloud extras write is applied when the device is unchanged, asked about when it was
-// edited). If neither works the old baseline stays: the worst case is one extra "different-data" prompt for extras, never a lost or
+// Two shapes, by host:
+//  - keepNeutral (desktop: the reset stores default values, so the device is not empty): the baseline is rewritten as the real post-reset
+//    local text with remote "". The next cycle reads the device as unchanged since the reset, does not upload the defaults, and a later
+//    cloud extras write is applied silently. If that write cannot be read back, the removal path below runs and the next cycle uploads the
+//    reset defaults once (no value is lost or overwritten; case 7g in the QA harness pins this fallback).
+//  - default (mobile and web: the reset removes the extras keys, localAfterReset is "{}"): the baseline key is removed. If removal fails, a
+//    neutral baseline (local = localAfterReset, remote "") is written, which matches the device after the reset and gives the same outcome.
+// If nothing can be written the old baseline stays: the worst case is one extra "different-data" prompt for extras, never a lost or
 // overwritten value, and the failure is logged. Returns whether the baseline is now consistent.
 function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string, keepNeutral: boolean = false): boolean {
   try {
@@ -348,6 +353,8 @@ function markOwnerPending(uid: string): boolean {
   try {
     const kv = kvStore(); if (!kv) return false;
     kv.setItem(OWNER_KEY, "pending:" + uid);
+    // The stored owner email names the previous owner; once the marker no longer does, it must not be shown for this device.
+    try { kv.removeItem(OWNER_EMAIL_KEY); } catch { /* best effort */ }
     return kv.getItem(OWNER_KEY) === "pending:" + uid;
   } catch {
     return false;
@@ -538,11 +545,11 @@ export function useStrideCloudSync({
   resetLocalToEmpty,
   beginAtomic,
   applyAtomic,
-}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
+}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; nonce: number } | null>(null);
+  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean; nonce: number } | null>(null);
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
   // A captured cloud document for replace validation: id is "" (root), "data/<shard>", or "extras/v1";
@@ -955,6 +962,8 @@ export function useStrideCloudSync({
             setLastSync(new Date().toISOString());
             return;
           }
+          // A device whose marker is "pending:<other uid>" holds data that belongs to that other account's switch: never copy it into this one.
+          { const o = readOwner(); if (o.startsWith("pending:") && o !== "pending:" + uid) throw new Error("This device holds data from another account's unfinished switch, so it cannot be copied into this account. Nothing was uploaded."); }
           // decision === "device": conditional replace. The cloud must still equal the exact snapshot
           // the user was shown and that was backed up locally; any cloud write since then - core,
           // notes or extras - aborts the transaction before any write, and the conflict is re-detected
@@ -1116,7 +1125,8 @@ export function useStrideCloudSync({
           // A reset during the awaited reads makes this pre-reset snapshot stale: do not publish a conflict from it.
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
-          localExportRef.current = extrasOn ? { ...(localPayload as any), extras: localE } : localPayload;
+          // No device export while the marker is pending for another uid: that data belongs to the other account and must not be handed to this one.
+          localExportRef.current = (() => { const o = readOwner(); return o.startsWith("pending:") && o !== "pending:" + uid ? null : (extrasOn ? { ...(localPayload as any), extras: localE } : localPayload); })();
           const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
           const extraCats: ConflictCategory[] = [];
           if (extrasOn) for (const k of EXTRAS_KEYS) {
@@ -1125,7 +1135,11 @@ export function useStrideCloudSync({
             if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
           }
           conflictReasonRef.current = reason;
-          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "", nonce: Date.now() });
+          // Marker "pending:<other uid>": the device data belongs to that account's unfinished switch. Copying it into this account is not offered,
+          // and the stored owner email (the previous owner's) is not shown.
+          const ownerNow = readOwner();
+          const devicePendingOther = ownerNow.startsWith("pending:") && ownerNow !== "pending:" + uid;
+          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk && !devicePendingOther, devicePendingOther, deviceOwnerEmail: reason === "other-account" && !ownerNow.startsWith("pending:") ? readOwnerEmail() : "", signedInEmail: user?.email || "", nonce: Date.now() });
           setStatus("conflict");
           return;
         }
@@ -1184,7 +1198,12 @@ export function useStrideCloudSync({
   // User-initiated retry after an error: re-runs one cycle. Never called automatically, so a persistent failure cannot loop.
   const retry = useCallback(() => { setTick((n) => n + 1); }, []);
 
-  const getConflictExports = useCallback(() => ({ device: localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null }), []);
+  // The marker is re-read at export time: another tab may have turned it into "pending:<other uid>" after the conflict was built.
+  const getConflictExports = useCallback(() => {
+    const o = readOwner();
+    const pendingOther = o.startsWith("pending:") && o !== "pending:" + (user?.uid || "");
+    return { device: pendingOther ? null : localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null };
+  }, [user?.uid]);
 
   return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports, retry };
 }
