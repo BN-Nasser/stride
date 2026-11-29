@@ -11,6 +11,8 @@ export type SyncUiState = {
   dirty: boolean;
   error: string;
   conflict: boolean;
+  /** Non-empty when this browser could not save (or could not read) its local copy. Local data is then NOT durable. */
+  localSaveError: string;
   requestSync: () => void;
   set: (p: Partial<Omit<SyncUiState, "set">>) => void;
 };
@@ -23,6 +25,7 @@ export const useSyncUi = create<SyncUiState>((set) => ({
   dirty: false,
   error: "",
   conflict: false,
+  localSaveError: "",
   requestSync: () => {},
   set: (p) => set(p),
 }));
