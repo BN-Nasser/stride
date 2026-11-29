@@ -63,7 +63,7 @@ export function useAppState({
     autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
   }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
-  const [icons, setIcons, iL, iF, iP] = useStorage("mlpv5_icons", DEFAULT_ICONS);
+  const [icons, setIcons, iL, iF, iP] = useStorage("mlpv5_icons", DEFAULT_ICONS, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [iconLibrary, setIconLibrary, ilL, ilF, ilP] = useStorage("mlpv6_icon_library", [], (v) => Array.isArray(v));
   const [courseDefs, setCourseDefs, cdL, cdF, cdP] = useStorage("mlpv5_course_defs", COURSES_BASE, (v) => Array.isArray(v));
   const [habitDefs, setHabitDefs, hdL, hdF, hdP] = useStorage("mlpv5_habit_defs", HABITS_BASE, (v) => Array.isArray(v));
@@ -135,7 +135,7 @@ export function useAppState({
     if (!id) return;
     setNotificationLog(prev => (prev || []).map(item => String(item.id) === String(id) ? { ...item, read: true, readAt: item.readAt || Date.now() } : item));
   };
-  const [coreFolderPages, setCoreFolderPages, cfpL, cfpF, cfpP] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
+  const [coreFolderPages, setCoreFolderPages, cfpL, cfpF, cfpP] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [folderPages, setFolderPages, fpL, fpF, fpP] = useStorage("mlpv4_folder_pages", [
     { id: "courses", name: "Courses", nameAr: "كورسَات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
     { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }
@@ -1147,6 +1147,15 @@ export function useAppState({
       const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
     } catch { return undefined; }
   };
+  // Export path: a read or parse failure must abort the backup instead of silently leaving that key out.
+  const readStoreKeyStrict = async (key) => {
+    if (window.storage && typeof window.storage.get === "function") {
+      const r = await window.storage.get(key);
+      if (r && r.error) throw new Error("storage read failed: " + key);
+      return r && r.value != null ? JSON.parse(r.value) : undefined;
+    }
+    const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
+  };
   const writeStoreKey = async (key, value) => {
     const str = JSON.stringify(value);
     if (window.storage && typeof window.storage.set === "function") await window.storage.set(key, str); else window.localStorage.setItem(key, str);
@@ -1160,13 +1169,13 @@ export function useAppState({
   };
   const buildBackupObject = async () => {
     const extras = {};
-    for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKey(key); if (v !== undefined) extras[name] = v; }
+    for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKeyStrict(key); if (v !== undefined) extras[name] = v; }
     return { format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data: syncPayload, extras };
   };
   const handleExportBackup = async () => {
     // A backup built while some saved data could not be read would silently omit it and look complete.
     if (anyReadFailed) { try { window.alert(settings?.lang === "ar" ? "تعذّرت قراءة بعض بياناتك المحفوظة، لذلك لم يتم إنشاء نسخة احتياطية كاملة." : "Some of your saved data could not be read, so a complete backup cannot be made right now."); } catch {} return; }
-    try { downloadJson(`stride-backup-${new Date().toISOString().slice(0, 10)}.json`, await buildBackupObject()); } catch { /* ignore */ }
+    try { downloadJson(`stride-backup-${new Date().toISOString().slice(0, 10)}.json`, await buildBackupObject()); } catch { try { window.alert(settings?.lang === "ar" ? "تعذّر إنشاء النسخة الاحتياطية لأن بعض البيانات لم تُقرأ." : "The backup was not created because some saved data could not be read."); } catch {} }
   };
   const typeOk = (kind, v) => (kind === "array" ? Array.isArray(v) : kind === "object" ? (v && typeof v === "object" && !Array.isArray(v)) : v !== undefined && v !== null);
   const coreTypeOk = (k, v) => (["tasks","courseDefs","habitDefs","folders","folderPages","iconLibrary"].includes(k) ? Array.isArray(v) : k === "recStart" ? typeof v === "string" : k === "notes" ? (Array.isArray(v) || (v && typeof v === "object")) : v && typeof v === "object");

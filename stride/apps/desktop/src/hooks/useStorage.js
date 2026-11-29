@@ -100,21 +100,27 @@ function useStorage(key, init, validate) {
 
     const onStorage = (event) => {
       if (event.key !== key) return;
+      // Once a key is unresolved it stays unresolved for this session: a later valid value from another window does
+      // not lift it (the next start re-reads the disk and decides).
+      if (writesPausedRef.current) return;
       let next;
-      try {
-        next = event.newValue == null ? initRef.current : JSON.parse(event.newValue);
-        if (event.newValue != null && typeof validateRef.current === "function" && !validateRef.current(next)) throw new Error("unexpected shape");
-      } catch {
-        // Another window wrote something unreadable. Keep our in-memory value, stop writing this key, keep the text.
+      let bad = false;
+      if (event.newValue == null) {
+        // Removed elsewhere. Do not swap in defaults (they could be pushed over cloud data): keep memory, stop writing.
+        bad = true;
+      } else {
+        try {
+          next = JSON.parse(event.newValue);
+          if (typeof validateRef.current === "function" && !validateRef.current(next)) bad = true;
+        } catch { bad = true; }
+      }
+      if (bad) {
         setReadFailed(true);
         writesPausedRef.current = true;
         setWritesPaused(true);
-        if (typeof event.newValue === "string") {
-          preserveRaw(key, event.newValue, false).then((ok) => { if (ok) return; });
-        }
+        if (typeof event.newValue === "string") preserveRaw(key, event.newValue, false);
         return;
       }
-      if (event.newValue != null) { setReadFailed(false); writesPausedRef.current = false; setWritesPaused(false); }
       setValState(next);
     };
 
