@@ -2,7 +2,7 @@
 
 import { habitDoneAt, toDateKey, useHabitStore, useStrideStore, useTaskStore } from "@stride/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { buildEventMap, buildMonthCells, dayCount, eventsFor, formatDueTime, habitsDoneOn, monthHabitDone, monthStats, shiftMonth, sortDue } from "@/components/app/calendar/calendarModel";
 import { dayTitle, monthTitle, useCalendarText, weekdayLabels } from "@/components/app/calendar/calendarText";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,15 @@ export default function CalendarPage() {
     return { year: n.getFullYear(), month0: n.getMonth() };
   });
   const [selected, setSelected] = useState(todayKey);
+  const detailRef = useRef<HTMLDivElement | null>(null);
+
+  // On narrow screens the day list sits below the 6-row grid: bring it into view after a day is picked.
+  const pick = (key: string) => {
+    setSelected(key);
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+      window.setTimeout(() => detailRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }), 0);
+    }
+  };
 
   const map = useMemo(() => buildEventMap(tasks), [tasks]);
   const cells = useMemo(() => buildMonthCells(view.year, view.month0), [view]);
@@ -78,7 +87,7 @@ export default function CalendarPage() {
               <button
                 key={c.key}
                 type="button"
-                onClick={() => setSelected(c.key as string)}
+                onClick={() => pick(c.key as string)}
                 aria-pressed={isSel}
                 aria-current={isToday ? "date" : undefined}
                 aria-label={`${dayTitle(c.key, lang)}, ${n} ${tx("items")}`}
@@ -124,7 +133,7 @@ export default function CalendarPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div ref={detailRef} className="scroll-mt-16 rounded-2xl border border-white/10 bg-white/5 p-4" aria-live="polite">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{dayTitle(selected, lang)}</h2>
             <span className="rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300">
