@@ -1,4 +1,5 @@
 import type { StrideTask, HabitDayMap } from "../types";
+import { habitDoneAt, habitDoneDays } from "../firebase/habits";
 import { toDateKey } from "./dates";
 import { longestStreakFromDates } from "./streaks";
 
@@ -21,18 +22,13 @@ export function calculateProductivityScore(input: ProductivityInput): number {
   let habitMax = 0;
   for (const hid of habitIds) {
     habitMax += 1;
-    const days = habitHistory?.[hid] ? Object.keys(habitHistory[hid]).filter((d) => habitHistory[hid][d]) : [];
-    if (days.includes(today)) habitPoints += 1;
+    if (habitDoneAt(habitHistory, hid, today)) habitPoints += 1;
   }
   const habitRatio = habitMax === 0 ? 0.5 : habitPoints / habitMax;
 
   const allDates: string[] = [];
   for (const hid of habitIds) {
-    const h = habitHistory?.[hid];
-    if (!h) continue;
-    Object.keys(h).forEach((d) => {
-      if (h[d]) allDates.push(d);
-    });
+    allDates.push(...habitDoneDays(habitHistory, hid));
   }
   const streak = longestStreakFromDates(allDates);
   const streakScore = Math.min(1, streak / 30);
