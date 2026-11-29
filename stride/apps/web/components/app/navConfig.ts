@@ -47,21 +47,19 @@ function applyConfig(order: unknown, visible: unknown): { ids: string[]; wantsMo
   return { ids, wantsMore, configured: ord.length > 0 || vis.length > 0 };
 }
 
-export function resolveNav(settings: NavSettings | undefined): { side: string[]; bottom: string[]; showMore: boolean } {
+export function resolveNav(settings: NavSettings | undefined): { side: string[]; extra: string[]; bottom: string[]; showMore: boolean } {
   const s = settings ?? {};
 
   // Side menu / drawer. Settings always stays reachable.
   const sideCfg = applyConfig(s.sideNavOrder, s.sideNavVisible);
   let side = sideCfg.ids;
   if (side.length === 0) side = [...DEFAULT_SIDE_IDS];
-  else {
-    // Courses is not part of the shared default id lists, so without this it could never be opened from the web shell.
-    if (!side.includes("courses")) {
-      const at = side.indexOf("settings");
-      side = at >= 0 ? [...side.slice(0, at), "courses", ...side.slice(at)] : [...side, "courses"];
-    }
-    if (!side.includes("settings")) side = [...side, "settings"];
-  }
+  else if (!side.includes("settings")) side = [...side, "settings"];
+  // Pages the configuration does not list (for example courses, which is not in the shared default ids) are
+  // never inserted into the configured list. They are offered separately as "available pages" in the drawer.
+  // A page the user explicitly hid (named in the order list but not visible) stays hidden.
+  const mentioned = new Set([...strings(s.sideNavOrder), ...strings(s.sideNavVisible)]);
+  const extra = SUPPORTED_NAV_IDS.filter((id) => !side.includes(id) && !mentioned.has(id));
 
   // Bottom bar.
   const bottomCfg = applyConfig(s.bottomNavOrder, s.bottomNavVisible);
@@ -78,7 +76,7 @@ export function resolveNav(settings: NavSettings | undefined): { side: string[];
     bottom = bottom.slice(0, BOTTOM_SLOTS - 1);
     showMore = true;
   }
-  return { side, bottom, showMore };
+  return { side, extra, bottom, showMore };
 }
 
 export function isActiveRoute(pathname: string | null, href: string): boolean {
