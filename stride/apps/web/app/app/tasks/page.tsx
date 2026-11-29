@@ -43,13 +43,17 @@ export default function TasksPage() {
   // The user's pick wins while that folder still exists; otherwise fall back to the default folder.
   const effectiveFolder = folderPick && (folders.length === 0 || folderById.has(folderPick)) ? folderPick : defaultFolderId(folders);
 
+  // A folder filter on a folder that no longer exists (for example deleted on another device) is ignored, so the list
+  // cannot go empty behind a select that no longer offers that folder.
+  const effectiveFilter = folderFilter && folderById.has(folderFilter) ? folderFilter : "";
+
   const list = useMemo(() => {
     let arr = tasks;
     if (filter === "open") arr = arr.filter((x) => !x.done);
     if (filter === "done") arr = arr.filter((x) => x.done);
-    if (folderFilter) arr = arr.filter((x) => x.folderId === folderFilter);
+    if (effectiveFilter) arr = arr.filter((x) => x.folderId === effectiveFilter);
     return sortTasks(arr);
-  }, [tasks, filter, folderFilter]);
+  }, [tasks, filter, effectiveFilter]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -119,14 +123,14 @@ export default function TasksPage() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {(["all", "open", "done"] as const).map((f) => (
-          <Button key={f} variant={filter === f ? "accent" : "outline"} size="sm" type="button" onClick={() => setFilter(f)}>
+          <Button key={f} variant={filter === f ? "accent" : "outline"} size="sm" type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {t(f === "all" ? "fAll" : f === "open" ? "fOpen" : "fDone")}
           </Button>
         ))}
         {options.length > 0 && (
           <select
             className={`${INPUT_CLASS} ms-auto py-1`}
-            value={folderFilter}
+            value={effectiveFilter}
             onChange={(e) => setFolderFilter(e.target.value)}
             aria-label={tt("folder")}
           >
@@ -146,7 +150,8 @@ export default function TasksPage() {
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); }}
             placeholder={t("newTask")}
-            className={`${INPUT_CLASS} flex-1`}
+            aria-label={t("newTask")}
+            className={`${INPUT_CLASS} min-w-0 flex-1`}
           />
           <Button variant="accent" type="button" onClick={add}>
             {t("add")}
@@ -206,7 +211,7 @@ export default function TasksPage() {
                 task={tk}
                 folderLabel={labelFor(tk)}
                 onToggle={() => updateTask(tk.id, { done: !tk.done, completedOn: !tk.done ? toDateKey() : null })}
-                onDelete={() => deleteTask(tk.id)}
+                onDelete={() => { if (window.confirm(tt("confirmDeleteTask"))) deleteTask(tk.id); }}
               />
             ))}
           </ul>
