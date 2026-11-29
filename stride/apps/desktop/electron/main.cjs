@@ -90,10 +90,59 @@ if (!gotTheLock) {
   // (temp file + fsync + rename) and the previous good copy is kept as a .bak. A torn or
   // unparseable primary falls back to the last good copy. If primary AND backup are both unusable
   // the store is blocked: nothing is written over the evidence and nothing reads as "empty data".
+  // Parsed-storage cache. Valid only while the primary file keeps the exact on-disk identity
+  // (dev:ino:mtimeMs:ctimeMs:size) captured at fill time: an external atomic replacement changes
+  // ino, an in-place edit changes mtimeMs, and an in-place edit with a restored mtime still
+  // changes ctimeMs on Linux/macOS (change time cannot be set back). Own successful writes
+  // refresh it; any failed write drops it. The cached object is frozen before it is ever
+  // returned, so no caller can mutate cached truth (strict mode throws, sloppy mode no-ops);
+  // the one mutating caller (storage:set) writes a copy. Maps containing nested objects are
+  // never cached, so a shallow freeze is always sufficient.
+  // Windows caveat: ctime there is creation time, so a same-size in-place edit with a restored
+  // mtime could be missed; atomic replacements and normal edits are still caught.
+  let storageCacheKey = null;
+  let storageCacheMap = null;
+
+  function storageIdentity(file) {
+    const st = fs.statSync(file);
+    return st.dev + ":" + st.ino + ":" + st.mtimeMs + ":" + st.ctimeMs + ":" + st.size;
+  }
+
+  function dropStorageCache() {
+    storageCacheKey = null;
+    storageCacheMap = null;
+  }
+
+  // Cache only flat maps (all values primitives). Returns the frozen cached object or null.
+  function fillStorageCache(map) {
+    try {
+      if (!Object.values(map).every((v) => v === null || typeof v !== "object")) {
+        dropStorageCache();
+        return null;
+      }
+      storageCacheKey = storageIdentity(STORAGE_FILE);
+      storageCacheMap = Object.freeze(map);
+      return storageCacheMap;
+    } catch {
+      dropStorageCache();
+      return null;
+    }
+  }
+
   function readStorageMap() {
     if (storageBlocked) return {};
+    if (storageCacheMap) {
+      try {
+        if (storageIdentity(STORAGE_FILE) === storageCacheKey) return storageCacheMap;
+      } catch {}
+      dropStorageCache();
+    }
     const p = tryParse(STORAGE_FILE);
-    if (p) return p;
+    if (p) {
+      fillStorageCache(p);
+      return p;
+    }
+    dropStorageCache();
     const b = tryParse(STORAGE_BAK);
     if (p === null) {
       if (b) return b;
@@ -132,8 +181,12 @@ if (!gotTheLock) {
         try { fs.rmSync(STORAGE_BAK + ".tmp", { force: true }); } catch {}
       }
       fs.renameSync(STORAGE_TMP, STORAGE_FILE);
+      // The written map is cached frozen; storage:set hands us a private copy, so freezing it
+      // cannot affect any caller-held state.
+      fillStorageCache(map);
       return true;
     } catch {
+      dropStorageCache();
       return false;
     }
   }
@@ -450,8 +503,10 @@ if (!gotTheLock) {
   ipcMain.handle("storage:set", async (_event, key, value) => {
     try {
       const map = readStorageMap();
-      map[String(key)] = String(value);
-      return writeStorageMap(map);
+      // readStorageMap may return the frozen cache; never mutate it, write a copy.
+      const next = Object.assign({}, map);
+      next[String(key)] = String(value);
+      return writeStorageMap(next);
     } catch {
       return false;
     }
