@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
+import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -163,7 +164,8 @@ export function TaskBoard({
   const quickDateLabel = quickDate === LIVE_TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
   const emptyArtStyle = { width: 74, height: 74, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center", background: `radial-gradient(circle at 30% 30%, ${accent}33, ${bg.surface})`, border: `1px solid ${bg.border}`, boxShadow: `0 10px 30px ${accent}22`, margin: "0 auto 10px", fontSize: 30 };
   const priorityColor = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
-  const weekLabels = isRTL ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const weekStart = weekStartFromSetting(settings?.weekStart);
+  const weekLabels = orderedWeekdays(weekStart).map(i => (isRTL ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"])[i]);
   const calendarAnchorDate = selectedCalendarDate || LIVE_TODAY;
   const showTimeGrid = ["day", "week", "multi-day"].includes(calendarMode);
   const slotMinutes = [15, 30, 60].includes(calendarSlotMinutes) ? calendarSlotMinutes : 30;
@@ -235,7 +237,7 @@ export function TaskBoard({
           bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile} iconBtnBase={iconBtnBase} priorityColor={priorityColor}
           tasks={tasks} folders={folders} filtered={filtered} calendarMode={calendarMode} setCalendarMode={setCalendarMode}
           calendarSpanDays={calendarSpanDays} setCalendarSpanDays={setCalendarSpanDays} showTimeGrid={showTimeGrid} slotMinutes={slotMinutes}
-          calendarVisibleOpen={true} calendarVisibleDone={true} weekLabels={weekLabels} calendarMonth={calendarMonth} setCalendarMonth={setCalendarMonth}
+          calendarVisibleOpen={true} calendarVisibleDone={true} weekLabels={weekLabels} weekStart={weekStart} calendarMonth={calendarMonth} setCalendarMonth={setCalendarMonth}
           selectedCalendarDate={selectedCalendarDate} setSelectedCalendarDate={setSelectedCalendarDate}
           calendarDragTaskId={calendarDragTaskId} setCalendarDragTaskId={setCalendarDragTaskId} calendarResizeTaskId={calendarResizeTaskId}
           prevMonth={prevMonth} nextMonth={nextMonth} goToday={goToday} toggleTask={toggleTask} onSelectTask={onSelectTask}
