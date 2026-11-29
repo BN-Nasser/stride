@@ -8,7 +8,7 @@ Needs Node 22. From this folder:
     npm install
     npm test
 
-`npm test` bundles each `*.component.test.jsx` with esbuild into `.out/` and runs it. Pinned: react 18.3.1, react-dom 18.3.1, jsdom 31.0.1, @testing-library/react 14.3.1, esbuild 0.28.2.
+`npm test` runs the stub-based suites. `npm run test:quill` runs the real-Quill suite (below). `npm test` bundles each `*.component.test.jsx` with esbuild into `.out/` and runs it. Pinned: react 18.3.1, react-dom 18.3.1, jsdom 31.0.1, @testing-library/react 14.3.1, esbuild 0.28.2.
 
 ## What runs
 - `note-editor.component.test.jsx`: real `components/app/notes/note-editor.tsx` (with its real `noteDraftSaver.ts` and `noteSaveText.ts`). 9 tests: debounce save, note switch, unmount flush, remote update while typing, failed save with page-session wording and Apply edit, account A to B, return to A, sign out, Use current version.
@@ -20,3 +20,10 @@ Needs Node 22. From this folder:
 - react-quill-new is NOT loaded. The editor is a `<textarea>`, so real Quill behavior (for example onChange on programmatic setContents, toolbar, RTL) is untested.
 - No next build, no type check (`.jsx`/`.js` files, outside tsc and next lint), no real browser, no layout or visual check.
 - jsdom only. Debounce tests use real timers (about 600 ms waits), and React may print act() warnings from them.
+
+## Real-Quill suite (`npm run test:quill`)
+`real-quill.component.test.jsx` mounts the real `note-editor.tsx` with the real `react-quill-new` 3.8.3 and `quill` 2.0.3. These are the versions the repo declares in apps/web/package.json (`react-quill-new ^3.8.3`, `quill ^2.0.2`) and resolves in pnpm-lock.yaml (read from branch rafiq/web-parity; quill-delta 5.1.0). Pinned exactly in this folder's package.json. 7 tests: mount without an edit, a value-prop change and `setContents(..., "api")` probe, observed `setContents` behavior, user edit, remote update, a pending edit across a note switch inside the debounce window, pending edit then unmount.
+
+Observed with the pinned versions: a value-prop change does not call onChange; a direct `quill.setContents(..., "api")` does call onChange (source "api") and the editor saves it as an edit. The app never calls setContents, it only passes the value prop. Quill also logs `Cannot register "bullet" specified in "formats" config` on mount (NOTE_EDITOR_FORMATS lists "bullet"); this is recorded, not changed.
+
+jsdom shims (see real-quill.setup.js, loaded with `node -r` because quill touches `document` at import): window, document, navigator, Node, Element, HTMLElement, Text, Range, Event, KeyboardEvent, MutationObserver, getSelection, getComputedStyle, requestAnimationFrame, cancelAnimationFrame, DOMParser, all copied from jsdom 31. Edits are made with Quill's own API (`insertText(..., "user")`), not real keystrokes. jsdom has no layout, selection geometry, IME, paste, toolbar clicks or RTL rendering, so this is not equivalent to a browser. Quill's CSS is stubbed out.
