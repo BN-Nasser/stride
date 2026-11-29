@@ -572,6 +572,9 @@ export function useStrideCloudSync({
 
     // The complete shard/notes write set for a local payload. Shared by the batched push and the
     // transactional conflict replace so both write identical content.
+    // True when this device has a durable synced baseline for this uid (set per cycle). Lets an emptied notes blob
+    // (delete-all-notes) propagate on the first cycle of a session; a reset clears the baseline so it cannot.
+    let durableBaseOk = false;
     const buildLocalWrites = (localPayload: StrideSyncPayload): Array<{ id: string; content: Record<string, unknown> }> => {
       const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
       const shards = {
@@ -596,14 +599,16 @@ export function useStrideCloudSync({
       };
       Object.entries(shards).forEach(([id, content]) => writes.push({ id, content }));
       const normalizedLocalNotes = normalizeNotesBlob(localPayload.notes);
-      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid) {
+      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid || durableBaseOk) {
         makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => writes.push(entry));
       }
       return writes;
     };
 
-    const pushLocal = async (localPayload: StrideSyncPayload) => {
-      if (!isMounted) throw new Error("Sync cancelled");
+    const pushLocal = async (localPayload: StrideSyncPayload, pushEpoch: number = baselineEpoch) => {
+      // A reset (clearSyncBaselines) landing mid-cycle must stop this stale pre-reset snapshot from being written.
+      const cancelled = () => !isMounted || pushEpoch !== baselineEpoch;
+      if (cancelled()) throw new Error("Sync cancelled");
       const dataCol = collection(docRef, "data");
       const writes = buildLocalWrites(localPayload);
       let batch = writeBatch(db);
@@ -612,7 +617,7 @@ export function useStrideCloudSync({
       for (const entry of writes) {
         const est = utf8ByteLength(stableStringify(entry.content)) + utf8ByteLength(entry.id) + 512;
         if (opCount > 0 && (opCount >= MAX_BATCH_OPS || bytes + est > MAX_BATCH_BYTES_ESTIMATE)) {
-          if (!isMounted) throw new Error("Sync cancelled");
+          if (cancelled()) throw new Error("Sync cancelled");
           await batch.commit();
           batch = writeBatch(db);
           opCount = 0;
@@ -623,11 +628,12 @@ export function useStrideCloudSync({
         bytes += est;
       }
       if (opCount > 0 && bytes + 1024 > MAX_BATCH_BYTES_ESTIMATE) {
+        if (cancelled()) throw new Error("Sync cancelled");
         await batch.commit();
         batch = writeBatch(db);
         opCount = 0;
       }
-      if (!isMounted) throw new Error("Sync cancelled");
+      if (cancelled()) throw new Error("Sync cancelled");
       batch.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
       await batch.commit();
     };
@@ -665,6 +671,7 @@ export function useStrideCloudSync({
         if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
         const durable = baselineRef.current?.uid === uid ? baselineRef.current : (() => { const b = readBaseline(uid); return b ? { uid, ...b } : null; })();
         const base = durable;
+        durableBaseOk = Boolean(base);
         const owner = readOwner();
 
         const remote = await fetchRemote();
@@ -688,7 +695,8 @@ export function useStrideCloudSync({
           decisionRef.current = null;
           setConflict(null);
           if (decision === "cloud") {
-            applyRemoteDataCb(c.rec);
+            if (cycleEpoch !== baselineEpoch) return;
+          applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
             { const bl = { uid, local: c.hash, remote: c.hash }; commitBase(bl); }
             { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
@@ -836,13 +844,15 @@ export function useStrideCloudSync({
           return;
         }
         if (action === "apply") {
+          if (cycleEpoch !== baselineEpoch) return;
           applyRemoteDataCb(remote.rec);
           { const bl = { uid, local: remote.hash, remote: remote.hash }; commitBase(bl); }
         } else if (action === "noop") {
           { const bl = { uid, local: localStable, remote: remote.hash }; commitBase(bl); }
         } else {
           setStatus("saving");
-          await pushLocal(localPayload);
+          if (cycleEpoch !== baselineEpoch) return;
+          await pushLocal(localPayload, cycleEpoch);
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; commitBase(bl); }
