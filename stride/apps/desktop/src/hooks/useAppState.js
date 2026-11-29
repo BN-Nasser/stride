@@ -438,7 +438,8 @@ export function useAppState({
       setLiveTodayKey(prev => {
         if (prev === nextKey) return prev;
         didCenterDayRef.current = false;
-        setTodayFocusDate(nextKey);
+        // Follow the live day only when the selection was following it; keep a day the user picked on purpose.
+        setTodayFocusDate((f) => (f === prev ? nextKey : f));
         return nextKey;
       });
     };
@@ -799,7 +800,9 @@ export function useAppState({
     didCenterDayRef.current = false;
     setTodayFocusDate(todayDateKey);
     setDayCenterTick(v => v + 1);
-  }, [tab, todayDateKey]);
+    // Runs on entering the Today tab only (not on day rollover, which syncDay handles without dropping a chosen day).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   const todayFocusTasks = useMemo(() => (tasks || [])
     .filter((task) => task.dueDate === todayFocusDate)
