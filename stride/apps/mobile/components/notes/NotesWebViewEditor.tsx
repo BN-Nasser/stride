@@ -36,7 +36,8 @@ const quillHtml = (ar = false): string => `
     .ql-toolbar .ql-stroke { stroke: ${colors.muted}; }
     .ql-toolbar .ql-fill { fill: ${colors.muted}; }
     .ql-toolbar .ql-picker { color: ${colors.muted}; }
-    .ql-editor.ql-blank::before { color: ${colors.mutedDark}; }
+    .ql-editor.ql-blank::before { color: ${colors.mutedDark}; ${ar ? "right: 15px; left: auto; font-style: normal; text-align: right;" : ""} }
+    .ql-editor { ${ar ? "direction: rtl; text-align: right;" : ""} }
     /* Desktop parity for RTL */
     .ql-align-right { text-align: right; direction: rtl; }
     .ql-align-center { text-align: center; }
