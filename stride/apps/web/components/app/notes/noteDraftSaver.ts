@@ -1,92 +1,113 @@
 /**
- * Debounced note saving that cannot lose or misplace an edit. Each draft keeps the note id and the sync scope it was
- * typed under, so a flush after the user switched notes (or signed out) still targets the original note, never the newly
- * selected one, and never writes into another scope. A failed save keeps the draft and is retried only on request.
- * Pure logic with injected timers so it runs in node tests.
+ * Debounced note saving that cannot lose or misplace an edit. A draft belongs to the owner (Firebase uid, or null when
+ * nobody is signed in) that was current when the user typed it, and to one note id. It is only ever written, shown or
+ * restored while that same owner is current, so an edit never lands in another account's data. Drafts of other owners
+ * are kept (not dropped) and come back as an explicit "restored" hold when their owner returns, because the stored note
+ * may have changed meanwhile. A failed write also keeps the draft. Pure logic with injected timers, runs in node tests.
+ *
+ * What this cannot know: whether `save` is durable. `save` is the store's updateNote, an in-memory change; the
+ * component gets no persistence acknowledgement.
+ * Owner null is not proof of a deliberate guest workspace: it is also the value before auth resolves. A draft typed
+ * under null is only written while the owner is still null, and is held (never written) once a uid appears.
  */
 export type NoteSaveStatus = "pending" | "saved" | "error";
+export type DraftHold = "error" | "restored";
 
 export type NoteDraftSaverOptions = {
   /** Writes html for a note. May throw. */
   save: (id: string, html: string) => void;
-  /** True while the note still exists in the current store (a deleted note or another account's store drops the draft). */
+  /** True while the note still exists in the current store. */
   exists: (id: string) => boolean;
-  /** Identifies the current account or session (for example signed-in or not). A draft only saves under the scope it started in. */
-  scope: () => string;
+  /** The current owner: uid, or null when nobody is signed in. */
+  owner: () => string | null;
   onStatus: (id: string, status: NoteSaveStatus) => void;
+  /** Where drafts live. Pass a module-level map to keep drafts after the editor unmounts. */
+  store?: Map<string, NoteDraft>;
   delayMs?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
 };
 
-type Draft = { html: string; scope: string };
+export type NoteDraft = { id: string; owner: string | null; html: string; hold: DraftHold | null };
+
+const keyOf = (owner: string | null, id: string) => `${owner === null ? "~" : "u:" + owner}\u0000${id}`;
+
+/** Drafts kept for the whole page session, shared by editor instances. */
+export const sharedNoteDrafts = new Map<string, NoteDraft>();
 
 export class NoteDraftSaver {
-  private drafts = new Map<string, Draft>();
-  private failed = new Set<string>();
-  private timer: unknown = null;
   private o: NoteDraftSaverOptions;
+  private drafts: Map<string, NoteDraft>;
+  private timer: unknown = null;
   constructor(o: NoteDraftSaverOptions) {
     this.o = o;
+    this.drafts = o.store ?? new Map();
   }
 
   edit(id: string, html: string): void {
-    const prev = this.drafts.get(id);
-    this.drafts.set(id, { html, scope: prev?.scope ?? this.o.scope() });
-    this.failed.delete(id);
+    const owner = this.o.owner();
+    this.drafts.set(keyOf(owner, id), { id, owner, html, hold: null });
     this.o.onStatus(id, "pending");
     this.schedule();
   }
 
-  /** Saves every draft that has not already failed. Safe to call on note switch and unmount. */
+  /** Writes every unheld draft of the current owner. Drafts of other owners are left alone. */
   flush(): void {
     this.stopTimer();
-    for (const id of [...this.drafts.keys()]) if (!this.failed.has(id)) this.commit(id);
+    for (const d of [...this.drafts.values()]) if (this.isCurrent(d) && d.hold === null) this.commit(d);
   }
 
-  /** The user asked to try again: the draft adopts the current scope and is written. */
+  /** The owner changed (or came back): the current owner's retained drafts wait for an explicit retry or discard. */
+  adoptOwner(): void {
+    this.stopTimer();
+    for (const d of this.drafts.values()) {
+      if (this.isCurrent(d) && d.hold === null) {
+        d.hold = "restored";
+        this.o.onStatus(d.id, "error");
+      }
+    }
+  }
+
   retry(id: string): void {
-    const d = this.drafts.get(id);
+    const d = this.mine(id);
     if (!d) return;
-    d.scope = this.o.scope();
-    this.failed.delete(id);
-    this.commit(id);
+    d.hold = null;
+    this.commit(d);
   }
 
   discard(id: string): void {
-    this.drafts.delete(id);
-    this.failed.delete(id);
+    this.drafts.delete(keyOf(this.o.owner(), id));
   }
 
-  /** Unsaved text for a note (pending or failed), or undefined. */
+  /** Unsaved text for a note under the current owner, or undefined. Never returns another owner's draft. */
   draft(id: string): string | undefined {
-    return this.drafts.get(id)?.html;
+    return this.mine(id)?.html;
   }
-  hasFailed(id: string): boolean {
-    return this.failed.has(id);
+  holdReason(id: string): DraftHold | null {
+    return this.mine(id)?.hold ?? null;
   }
 
-  private commit(id: string): void {
-    const d = this.drafts.get(id);
-    if (!d) return;
-    if (!this.o.exists(id)) {
-      this.discard(id);
-      return;
-    }
-    if (d.scope !== this.o.scope()) {
-      this.failed.add(id);
-      this.o.onStatus(id, "error");
+  private mine(id: string): NoteDraft | undefined {
+    return this.drafts.get(keyOf(this.o.owner(), id));
+  }
+  private isCurrent(d: NoteDraft): boolean {
+    return d.owner === this.o.owner();
+  }
+
+  private commit(d: NoteDraft): void {
+    if (!this.o.exists(d.id)) {
+      this.drafts.delete(keyOf(d.owner, d.id));
       return;
     }
     try {
-      this.o.save(id, d.html);
+      this.o.save(d.id, d.html);
     } catch {
-      this.failed.add(id);
-      this.o.onStatus(id, "error");
+      d.hold = "error";
+      this.o.onStatus(d.id, "error");
       return;
     }
-    this.drafts.delete(id);
-    this.o.onStatus(id, "saved");
+    this.drafts.delete(keyOf(d.owner, d.id));
+    this.o.onStatus(d.id, "saved");
   }
 
   private schedule(): void {
@@ -105,7 +126,7 @@ export class NoteDraftSaver {
   }
 }
 
-/** Whether a store value for the open note may replace the editor text. Unsaved or failed local text always wins. */
+/** Whether a store value for the open note may replace the editor text. Unsaved or held local text always wins. */
 export function shouldAdoptStoreHtml(args: { hasUnsavedDraft: boolean; draftHtml: string; storeHtml: string }): boolean {
   return !args.hasUnsavedDraft && args.storeHtml !== args.draftHtml;
 }
