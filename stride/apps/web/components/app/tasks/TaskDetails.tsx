@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flatSubsDeep, useStrideStore, useTaskStore } from "@stride/shared";
 import type { StrideTask } from "@stride/shared";
 import { folderOptions } from "./taskFolders";
@@ -25,12 +25,16 @@ export function TaskDetails({ task }: { task: StrideTask }) {
   const [tagsText, setTagsText] = useState((task.tags ?? []).join(", "));
   const [noteText, setNoteText] = useState(task.note ?? "");
   const [subTitle, setSubTitle] = useState("");
+  // A sync update must not overwrite text the user is typing right now. While a field has focus, incoming values are
+  // ignored; the blur handler saves the typed value, and the store value then flows back in.
+  const tagsFocused = useRef(false);
+  const noteFocused = useRef(false);
 
   useEffect(() => {
-    setTagsText((task.tags ?? []).join(", "));
+    if (!tagsFocused.current) setTagsText((task.tags ?? []).join(", "));
   }, [task.tags]);
   useEffect(() => {
-    setNoteText(task.note ?? "");
+    if (!noteFocused.current) setNoteText(task.note ?? "");
   }, [task.note]);
 
   const options = folderOptions(folders, lang);
@@ -109,7 +113,13 @@ export function TaskDetails({ task }: { task: StrideTask }) {
             className={`${INPUT_CLASS} w-full`}
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
-            onBlur={() => updateTask(task.id, { tags: parseTags(tagsText) })}
+            onFocus={() => {
+              tagsFocused.current = true;
+            }}
+            onBlur={() => {
+              tagsFocused.current = false;
+              updateTask(task.id, { tags: parseTags(tagsText) });
+            }}
           />
         </label>
       </div>
@@ -120,8 +130,13 @@ export function TaskDetails({ task }: { task: StrideTask }) {
           className={`${INPUT_CLASS} w-full`}
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
+          onFocus={() => {
+            noteFocused.current = true;
+          }}
           onBlur={() => {
+            noteFocused.current = false;
             if (noteText !== (task.note ?? "")) updateTask(task.id, { note: noteText });
+            else setNoteText(task.note ?? "");
           }}
         />
       </label>
