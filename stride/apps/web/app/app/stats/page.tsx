@@ -2,7 +2,7 @@
 
 import { useStrideStore, useStatsStore } from "@stride/shared";
 import { eachDayOfInterval, subDays } from "date-fns";
-import { toDateKey } from "@stride/shared";
+import { toDateKey, habitDoneDays } from "@stride/shared";
 import {
   LineChart,
   Line,
@@ -41,7 +41,7 @@ export default function StatsPage() {
 
   const barData = habitDefs.slice(0, 8).map((h) => ({
     name: (h.nameEn || h.name || h.id).slice(0, 12),
-    n: Object.values(habits?.[h.id] || {}).filter(Boolean).length,
+    n: habitDoneDays(habits, h.id).length,
   }));
 
   const pieData = [
