@@ -11,6 +11,8 @@ const EN = {
   syncing: "Syncing",
   unsaved: "Unsaved changes",
   syncNow: "Sync now",
+  showDetails: "Show details",
+  hideDetails: "Hide details",
 };
 
 const AR: Record<keyof typeof EN, string> = {
@@ -23,6 +25,8 @@ const AR: Record<keyof typeof EN, string> = {
   syncing: "جارٍ المزامنة",
   unsaved: "تغييرات غير محفوظة",
   syncNow: "زامن الآن",
+  showDetails: "عرض التفاصيل",
+  hideDetails: "إخفاء التفاصيل",
 };
 
 export type SyncStatusTextKey = keyof typeof EN;
