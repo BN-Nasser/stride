@@ -202,8 +202,8 @@ const EXTRAS_PENDING_PREFIX = "stride_sync_extras_pending_";
 function readExtrasPending(uid: string): boolean {
   try { return !!kvStore()?.getItem(EXTRAS_PENDING_PREFIX + uid); } catch { return true; } // unreadable: fail closed
 }
-function setExtrasPending(uid: string): void {
-  try { kvStore()?.setItem(EXTRAS_PENDING_PREFIX + uid, "1"); } catch { /* best effort */ }
+function setExtrasPending(uid: string): boolean {
+  try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, "1"); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === "1"; } catch { return false; }
 }
 function clearExtrasPending(uid: string): void {
   try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
@@ -731,7 +731,14 @@ export function useStrideCloudSync({
         // A failure throws here, before the baseline write, so a retry or restart still sees the old baseline and cannot push stale/default data.
         const applyExtrasAck = async (items: Record<string, unknown>) => {
           const f = applyExtrasRef.current; if (!f) return;
-          if (cycleEpoch === baselineEpoch) setExtrasPending(uid);
+          if (cycleEpoch === baselineEpoch) {
+            // First apply attempt only: keep the device's own extras aside before cloud values overwrite them (later retries must not
+            // rotate this copy out). The marker must be durably set BEFORE any extras key is written, or a crash mid-apply would look clean.
+            if (!extrasPending) {
+              if (localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Nothing was changed.");
+              if (!setExtrasPending(uid)) throw new Error("Could not record the extras download on this device. Nothing was changed.");
+            }
+          }
           let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
           if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
         };
