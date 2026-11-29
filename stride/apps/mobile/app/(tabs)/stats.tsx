@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useStatsStore, useStrideStore, normalizeHabitMap } from "@stride/shared";
+import { useStatsStore, useStrideStore, normalizeHabitMap, doneSessionIndices } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import { useEffect, useState } from "react";
@@ -37,7 +37,7 @@ export default function StatsScreen() { useTheme();
   const open = tasks.filter((t) => !t.done).length;
   const pct = summary.productivityScore;
   const totalSessions = courseDefs.reduce((n, c) => n + (c.sessions?.length || 0), 0);
-  const doneSessions = courseDefs.reduce((n, c) => n + Math.min(progress[c.id] ?? 0, c.sessions?.length || 0), 0);
+  const doneSessions = courseDefs.reduce((n, c) => n + doneSessionIndices(progress[c.id]).filter((i) => i < (c.sessions?.length || 0)).length, 0);
 
   const last7 = Array.from({ length: 7 }).map((_, idx) => {
     const d = new Date();
