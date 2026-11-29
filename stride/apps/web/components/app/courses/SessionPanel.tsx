@@ -54,7 +54,8 @@ export function SessionPanel({ course, sessionIndex }: { course: CourseDefinitio
           <span className="flex-1" />
           <button
             type="button"
-            className="text-xs text-slate-400 hover:text-white hover:underline"
+            className="p-1 text-xs text-slate-400 hover:text-white hover:underline"
+            aria-label={`${tt("rename")}: ${session.name || `${tt("untitledSession")} ${sessionIndex + 1}`}`}
             onClick={() => {
               setDraft(session.name || "");
               setRenaming(true);
@@ -64,7 +65,8 @@ export function SessionPanel({ course, sessionIndex }: { course: CourseDefinitio
           </button>
           <button
             type="button"
-            className="text-xs text-red-400 hover:underline"
+            className="p-1 text-xs text-red-400 hover:underline"
+            aria-label={`${tt("deleteSession")}: ${session.name || `${tt("untitledSession")} ${sessionIndex + 1}`}`}
             onClick={() => {
               if (window.confirm(tt("confirmDeleteSession"))) deleteSession(course.id, sessionIndex);
             }}
@@ -82,16 +84,17 @@ export function SessionPanel({ course, sessionIndex }: { course: CourseDefinitio
               onChange={() => toggleSessionSub(course.id, sessionIndex, node.id)}
               aria-label={node.title}
             />
-            <span className={`flex-1 ${node.done ? "text-slate-500 line-through" : "text-slate-200"}`}>{node.title}</span>
+            <span className={`min-w-0 flex-1 break-words ${node.done ? "text-slate-500 line-through" : "text-slate-200"}`}>{node.title}</span>
             <button
               type="button"
-              className={`text-xs hover:underline ${childOf === node.id ? "text-white" : "text-slate-400"}`}
+              className={`p-1 text-xs hover:underline ${childOf === node.id ? "text-white" : "text-slate-400"}`}
               aria-pressed={childOf === node.id}
+              aria-label={`${tt("subItem")}: ${node.title}`}
               onClick={() => setChildOf((cur) => (cur === node.id ? null : node.id))}
             >
               {tt("subItem")}
             </button>
-            <button type="button" className="text-xs text-red-400 hover:underline" onClick={() => removeSessionSub(course.id, sessionIndex, node.id)}>
+            <button type="button" className="p-1 text-xs text-red-400 hover:underline" aria-label={`${tt("remove")}: ${node.title}`} onClick={() => removeSessionSub(course.id, sessionIndex, node.id)}>
               {tt("remove")}
             </button>
           </li>
@@ -105,7 +108,8 @@ export function SessionPanel({ course, sessionIndex }: { course: CourseDefinitio
             if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
           }}
           placeholder={childOf ? `${tt("subItem")}…` : tt("newLesson")}
-          className={`${COURSE_FIELD} flex-1 py-1.5`}
+          aria-label={childOf ? tt("subItem") : tt("newLesson")}
+          className={`${COURSE_FIELD} min-w-0 flex-1 py-1.5`}
         />
         <button type="button" className="rounded-lg border border-white/10 px-3 text-xs text-slate-200 hover:bg-white/5" onClick={add}>
           {tt("addLesson")}
