@@ -417,7 +417,7 @@ export function useStrideCloudSync({
   extras,
   applyExtras,
   confirmApplied,
-}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
+}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
@@ -946,8 +946,11 @@ export function useStrideCloudSync({
     setTick((n) => n + 1);
   }, [conflict]);
 
+  // User-initiated retry after an error: re-runs one cycle. Never called automatically, so a persistent failure cannot loop.
+  const retry = useCallback(() => { setTick((n) => n + 1); }, []);
+
   const getConflictExports = useCallback(() => ({ device: localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null }), []);
 
-  return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports };
+  return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports, retry };
 }
 
