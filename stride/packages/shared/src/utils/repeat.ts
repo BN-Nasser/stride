@@ -8,6 +8,7 @@
  * so an older client that does not know the field neither repeats it wrongly nor spawns a same-day copy.
  * (Not verified: whether older clients keep an unknown task field when they re-save the task.)
  */
+import { DEFAULT_WEEK_START } from "./weekStart";
 
 export type RepeatFreq = "daily" | "weekly" | "monthly" | "yearly";
 /** 0 = Sunday ... 6 = Saturday (same as Date.getDay). */
@@ -192,7 +193,7 @@ export function nextDateAfter(ruleIn: RepeatRule, base: string, opts: RepeatOpti
   if (freq === "daily") return addDays(base, interval);
   if (freq === "weekly") {
     if (!rule.byWeekday) return addDays(base, 7 * interval);
-    const ws = opts.weekStart ?? 1;
+    const ws = opts.weekStart ?? DEFAULT_WEEK_START;
     const baseDn = dayNumber(base);
     const weekStartDn = baseDn - ((weekdayOf(base) - ws + 7) % 7);
     for (let i = 1; i <= 7 * interval + 7; i++) {

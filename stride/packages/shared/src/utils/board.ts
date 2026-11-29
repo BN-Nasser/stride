@@ -2,6 +2,7 @@
 // No UI, no storage, no Date.now: callers pass `now`. Every function returns new objects and never mutates its input.
 // Backward compatible: a task with no `columnId` and no `boardOrder` behaves exactly as today (column derived from `status`/`done`).
 import { addDays, isDateKey } from "./repeat";
+import { DEFAULT_WEEK_START } from "./weekStart";
 
 export type BoardTask = {
   id: string; title?: string; done?: boolean; status?: string; priority?: string;
@@ -183,8 +184,8 @@ export function nudgeCard(allTasks: BoardTask[], cfg: BoardConfig, taskId: strin
 export type Zoom = "day" | "week" | "month";
 export type ZoomView = { zoom: Zoom; startKey: string; endKey: string; days: number };
 
-/** Visible window for a zoom level around `anchorKey`. week starts on `weekStart` (0=Sun). */
-export function zoomWindow(zoom: Zoom, anchorKey: string, weekStart = 0): ZoomView {
+/** Visible window for a zoom level around `anchorKey`. week starts on `weekStart` (0=Sun; default Saturday). */
+export function zoomWindow(zoom: Zoom, anchorKey: string, weekStart = DEFAULT_WEEK_START): ZoomView {
   if (!isDateKey(anchorKey)) throw new Error("bad date key");
   if (zoom === "day") return { zoom, startKey: anchorKey, endKey: anchorKey, days: 1 };
   if (zoom === "week") {
