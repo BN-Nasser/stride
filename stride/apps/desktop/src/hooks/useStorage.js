@@ -44,6 +44,7 @@ function useStorage(key, init, validate) {
   const selfDispatchRef = useRef(false);
   // Latest value, updated synchronously, so setVal can persist at call time (and be acknowledged) instead of inside a lazy updater.
   const valRef = useRef(init);
+  const genRef = useRef(0);
   // Stable reference for init to avoid effect re-runs when init is an object/array literal
   const initRef = useRef(init);
   const validateRef = useRef(validate);
@@ -142,6 +143,7 @@ function useStorage(key, init, validate) {
   // Persists a value and resolves true only when the store acknowledges it. Failure, refusal (paused key, Reset running) and
   // a missing store all leave a per-key obligation whose retry re-persists the latest memory value.
   const persist=useCallback((next)=>{
+    const gen = ++genRef.current;
     if (writesPausedRef.current || resetFrozen) { registerObligation(key, () => (writesPausedRef.current || resetFrozen) ? Promise.resolve(false) : persist(valRef.current)); return Promise.resolve(false); }
     let ack = Promise.resolve(true);
     try {
@@ -158,8 +160,9 @@ function useStorage(key, init, validate) {
       }
     } catch { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); return Promise.resolve(false); }
     return ack.then((ok) => {
-      if (ok) { if (valRef.current === next) clearObligation(key); }
-      else registerObligation(key, () => persist(valRef.current));
+      // Only the NEWEST write of this key may clear or set its obligation: a stale ack must not erase a newer failure.
+      if (gen === genRef.current) { if (ok) clearObligation(key); else registerObligation(key, () => persist(valRef.current)); }
+      else if (!ok) registerObligation(key, () => persist(valRef.current));
       return ok;
     });
   },[key]);
@@ -192,7 +195,8 @@ async function writesDurableSince() {
   for (const [key, retry] of [...obligations]) {
     let r = false;
     try { r = await retry(); } catch { r = false; }
-    if (r === true) clearObligation(key); else ok = false;
+    // persist() clears the obligation itself, and only for the newest write of that key; never clear here.
+    if (r !== true) ok = false;
   }
   return ok && obligations.size === 0;
 }

@@ -1189,7 +1189,7 @@ export function useAppState({
     };
     if (isStorageFrozenForReset()) { registerObligation(key, () => Promise.resolve(false)); throw new Error("storage frozen: " + key); }
     if (await attempt()) { clearObligation(key); return; }
-    registerObligation(key, async () => !isStorageFrozenForReset() && (await attempt()));
+    registerObligation(key, async () => { if (isStorageFrozenForReset()) return false; const ok = await attempt(); if (ok) clearObligation(key); return ok; });
     throw new Error("storage write failed: " + key);
   };
   const downloadJson = (name, obj) => {
@@ -1297,6 +1297,8 @@ export function useAppState({
   const syncIcon = isDemoMode ? "save" : isSyncPending && cloudSync.status === "saving" ? "refresh-cw" : isSyncPending && cloudSync.status === "pulling" ? "cloud" : cloudSync.status === "error" ? "alert-triangle" : isDirty && !isSyncPending ? "save" : cloudSync.status === "synced" || !isSyncPending ? "check" : "cloud";
   const manualSync = () => {
     // Step 4: Manual trigger for Ctrl+S — enables sync for one cycle
+    // After an error the cycle does not re-run by itself (isSyncPending stays true). A deliberate user action retries once.
+    if (cloudSync.status === "error" && isSyncPending) { cloudSync.retry?.(); return; }
     if (!isDirty) return; // Nothing to sync
     setIsSyncPending(true);
   };
