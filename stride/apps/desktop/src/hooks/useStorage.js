@@ -135,7 +135,7 @@ function useStorage(key, init, validate) {
   const setVal=useCallback((up)=>{
     setValState(prev=>{
       const next=typeof up==="function"?up(prev):up;
-      if (writesPausedRef.current) return next;
+      if (writesPausedRef.current || resetFrozen) return next;
       try {
         const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
         if (artifactStore) {
@@ -155,4 +155,13 @@ function useStorage(key, init, validate) {
   return[val,setVal,loaded,readFailed,writesPaused];
 }
 
-export { useStorage };
+// Reset latch: once a Reset starts, no useStorage write reaches disk until the window is reloaded. A failed or partial Reset
+// therefore cannot be undone by mounted effects re-persisting defaults or in-memory state over keys that were just deleted.
+let resetFrozen = false;
+const RESET_FROZEN_EVENT = "mlpv4-reset-frozen";
+function freezeStorageForReset() {
+  resetFrozen = true;
+  try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
+}
+function isStorageFrozenForReset() { return resetFrozen; }
+export { useStorage, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };

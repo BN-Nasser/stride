@@ -1,6 +1,6 @@
 import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage } from "./useStorage";
+import { useStorage, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1048,6 +1048,8 @@ export function useAppState({
   // Extras layer: user content outside the core sync payload. Mirrors the stored keys (only keys that exist on this device).
   const [extrasMirror, setExtrasMirror] = useState({});
   const [extrasLoaded, setExtrasLoaded] = useState(false);
+  const [resetFrozenState, setResetFrozenState] = useState(isStorageFrozenForReset());
+  useEffect(() => { const f = () => setResetFrozenState(true); window.addEventListener(RESET_FROZEN_EVENT, f); return () => window.removeEventListener(RESET_FROZEN_EVENT, f); }, []);
   // Storage health (desktop): blocked when both the data file and its backup are unreadable.
   // While unknown or blocked, cloud sync stays off so empty defaults can never be synced.
   const otherFailed = sF || iF || ilF || cdF || hdF || fdF || tkF || gsF || pF || spF || hF || cfpF || fpF || fpiF || rF;
@@ -1128,7 +1130,7 @@ export function useAppState({
     db,
     user,
     // notes/habHist must be hydrated and readable: an unread key is init [], which would push as an intentional deletion.
-    ready: loaded && hhL && nsL && !anyReadFailed && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
+    ready: loaded && hhL && nsL && !resetFrozenState && !anyReadFailed && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
     extras: extrasMirror,
     applyExtras,
     enabled: Boolean(user) && configured && isSyncPending,
