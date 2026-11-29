@@ -17,6 +17,8 @@ const EN = {
   priorityHigh: "High priority",
   grid: "Calendar month",
   completedOn: "Completed this day",
+  habitsDone: "Habits done",
+  habits: "Habit",
 };
 
 const AR: Record<keyof typeof EN, string> = {
@@ -35,6 +37,8 @@ const AR: Record<keyof typeof EN, string> = {
   priorityHigh: "أولوية عالية",
   grid: "شهر التقويم",
   completedOn: "اكتملت في هذا اليوم",
+  habitsDone: "عادات تمت",
+  habits: "عادة",
 };
 
 export type CalendarTextKey = keyof typeof EN;
