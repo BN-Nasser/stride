@@ -1,6 +1,6 @@
 import { BACKUP_KEYS, BACKUP_EXTRAS, CORE_STORAGE_KEYS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
+import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1123,7 +1123,7 @@ export function useAppState({
   // returns undefined and sync keeps using the per-key path.
   const syncedStorageKeys = useMemo(() => [...Object.values(CORE_STORAGE_KEYS), ...Object.values(BACKUP_EXTRAS).map((d) => d[0])], []);
   const beginAtomic = useCallback(() => (typeof window !== "undefined" && window.storage && typeof window.storage.setMany === "function" ? beginApplyCtx(syncedStorageKeys) : undefined), [syncedStorageKeys]);
-  const applyAtomic = useCallback((ctx, applyCore, items, isCurrent) => applyBatch(ctx, (stageDirect) => {
+  const applyAtomic = useCallback(async (ctx, applyCore, items, isCurrent) => { const r = await applyBatch(ctx, (stageDirect) => {
     if (applyCore) applyCore();
     for (const [name, value] of Object.entries(items || {})) {
       const def = BACKUP_EXTRAS[name];
@@ -1131,15 +1131,30 @@ export function useAppState({
       if (value === undefined || value === null || checkShape(name, value) || isStorageFrozenForReset()) throw new Error("extras value not storable: " + name);
       stageDirect(def[0], value);
     }
-  }, isCurrent), []);
+  }, isCurrent);
+    // Revision evidence, not time: the apply wrote no user-write sequence numbers (applies bypass markUser). If the user-write counter is still
+    // at this value when the applied content renders, that content is the applied remote data. Any user write moves the counter and
+    // permanently disowns the claim, so an edit made during or after the apply stays "Unsaved".
+    if (r && r.ok && Array.isArray(r.applied) && r.applied.length > 0 && Array.isArray(r.touched) && r.touched.length === 0) applyClaimRef.current = { seq: userSeqNow(), confirmed: false };
+    return r;
+  }, []);
 
+  const applyClaimRef = useRef(null);
   const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
-    syncPayloadVersionRef.current += 1;
-    return String(syncPayloadVersionRef.current);
+    // The canonical JSON text itself is the identity: dirty is decided by full equality, so two different payloads can never look the same.
+    // Key order changes read as "changed" (the safe side). On a serialize failure fall back to a fresh counter (always "changed").
+    try {
+      return "j" + JSON.stringify([syncPayload, extrasMirror]);
+    } catch {
+      syncPayloadVersionRef.current += 1;
+      return "v" + syncPayloadVersionRef.current;
+    }
   }, [syncPayload, extrasMirror]);
 
-  const cloudSetters = useMemo(
+  // Applied remote data is stored through these setters, in one synchronous run. The user-write counter after each call is the last write that
+  // belongs to the apply; any later user write moves the counter and disowns the claim (revision evidence, not time).
+  const cloudSettersRaw = useMemo(
     () => ({
       setSettings,
       setIcons,
@@ -1159,6 +1174,11 @@ export function useAppState({
     }),
     [setSettings, setIcons, setIconLibrary, setCourseDefs, setHabitDefs, setFolders, setTasks, setGraphSettings, setProgress, setSubProg, setHabits, setHabHist, setNotes, setRecStart, setFolderPages]
   );
+  const cloudSetters = useMemo(() => {
+    const out = {};
+    for (const [name, fn] of Object.entries(cloudSettersRaw)) out[name] = (...args) => { const r = fn(...args); applyClaimRef.current = { seq: userSeqNow(), confirmed: false }; return r; };
+    return out;
+  }, [cloudSettersRaw]);
 
   // Step 4: cloudSync only when user explicitly presses Ctrl+S (isSyncPending=true)
   const cloudSync = useStrideCloudSync({
@@ -1256,7 +1276,7 @@ export function useAppState({
       } catch { return backupErr; }
       try { downloadJson(`stride-before-import-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, before); } catch { return backupErr; }
       const map = { settings: "setSettings", icons: "setIcons", iconLibrary: "setIconLibrary", courseDefs: "setCourseDefs", habitDefs: "setHabitDefs", folders: "setFolders", folderPages: "setFolderPages", tasks: "setTasks", graphSettings: "setGraphSettings", progress: "setProgress", subProg: "setSubProg", habits: "setHabits", habHist: "setHabHist", notes: "setNotes", recStart: "setRecStart" };
-      parsed.core.forEach((k) => cloudSetters[map[k]]?.(parsed.data[k]));
+      parsed.core.forEach((k) => cloudSettersRaw[map[k]]?.(parsed.data[k]));
       for (const k of parsed.ext) await writeStoreKey(BACKUP_EXTRAS[k][0], parsed.extras[k]);
       // Extras live in hooks that only read storage at start: reload so they pick the restored values up.
       if (parsed.ext.length) setTimeout(() => { try { window.location.reload(); } catch { /* ignore */ } }, 1200);
@@ -1278,11 +1298,19 @@ export function useAppState({
   useEffect(() => {
     if (cloudSync.status === "synced" && isSyncPending) {
       // Mark clean only up to the snapshot this cycle actually pushed/read (edits made mid-cycle stay dirty)
+      // Only a cycle that ended synced (durable apply acknowledged) confirms an apply claim, and only if no user write happened since the apply.
+      { const c = applyClaimRef.current; if (c && userSeqNow() === c.seq) c.confirmed = true; }
       lastSyncedPayloadHashRef.current = cloudSync.syncedPayloadHash || syncPayloadHash;
       setIsDirty((cloudSync.syncedPayloadHash || syncPayloadHash) !== syncPayloadHash);
       setIsSyncPending(false);
     }
   }, [cloudSync.status, cloudSync.syncedPayloadHash, isSyncPending, syncPayloadHash]);
+
+  // Claim lifecycle: it never outlives an error, a new cycle (pending going true), an account change or a Reset.
+  useEffect(() => { if (cloudSync.status === "error") applyClaimRef.current = null; }, [cloudSync.status]);
+  useEffect(() => { if (isSyncPending) { const c = applyClaimRef.current; if (c && c.confirmed) applyClaimRef.current = null; } }, [isSyncPending]);
+  useEffect(() => { applyClaimRef.current = null; }, [user?.uid]);
+  useEffect(() => { const f = () => { applyClaimRef.current = null; }; window.addEventListener(RESET_FROZEN_EVENT, f); return () => window.removeEventListener(RESET_FROZEN_EVENT, f); }, []);
 
   // Step 4: Initialize sync baseline when local state is fully loaded
   useEffect(() => {
@@ -1296,11 +1324,13 @@ export function useAppState({
   // Step 4: Mark as dirty only when payload diverges from last synced baseline
   useEffect(() => {
     if (!loaded) return;
+    const claim = applyClaimRef.current;
+    if (claim && claim.confirmed && userSeqNow() === claim.seq && lastSyncedPayloadHashRef.current && syncPayloadHash !== lastSyncedPayloadHashRef.current) lastSyncedPayloadHashRef.current = syncPayloadHash;
     const nextDirty = Boolean(syncPayloadHash) && syncPayloadHash !== lastSyncedPayloadHashRef.current;
     if (nextDirty !== isDirty) {
       setIsDirty(nextDirty);
     }
-  }, [loaded, syncPayloadHash, isDirty]);
+  }, [loaded, syncPayloadHash, isDirty, isSyncPending, cloudSync.status]);
 
   // Step 4: Show "Unsaved" when dirty or actively syncing
   const syncIcon = isDemoMode ? "save" : isSyncPending && cloudSync.status === "saving" ? "refresh-cw" : isSyncPending && cloudSync.status === "pulling" ? "cloud" : cloudSync.status === "error" ? "alert-triangle" : isDirty && !isSyncPending ? "save" : cloudSync.status === "synced" || !isSyncPending ? "check" : "cloud";

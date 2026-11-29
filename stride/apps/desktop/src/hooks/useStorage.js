@@ -127,6 +127,8 @@ function useStorage(key, init, validate) {
         if (typeof event.newValue === "string") preserveRaw(key, event.newValue, false);
         return;
       }
+      // A write from another window is not a sync apply: count it as a user-side write so it is never mistaken for applied cloud data.
+      markUser(key);
       valRef.current = next;
       setValState(next);
     };
@@ -196,6 +198,7 @@ const latestDirect = new Map();
 const userSeqs = new Map(); let userSeqCtr = 0;
 function markUser(k) { userSeqs.set(k, ++userSeqCtr); }
 function userSeqOf(k) { return userSeqs.get(k) || 0; }
+function userSeqNow() { return userSeqCtr; }
 function nextGen(k) { const g = (keyGens.get(k) || 0) + 1; keyGens.set(k, g); return g; }
 function isNewest(k, g) { return keyGens.get(k) === g; }
 function serialWrite(key, str) {
@@ -308,4 +311,4 @@ function freezeStorageForReset() {
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
