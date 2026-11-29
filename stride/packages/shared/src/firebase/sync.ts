@@ -575,7 +575,10 @@ export function useStrideCloudSync({
     // True when this device has a durable synced baseline for this uid (set per cycle). Lets an emptied notes blob
     // (delete-all-notes) propagate on the first cycle of a session; a reset clears the baseline so it cannot.
     let durableBaseOk = false;
-    const buildLocalWrites = (localPayload: StrideSyncPayload): Array<{ id: string; content: Record<string, unknown> }> => {
+    // forceNotes: an explicit, backup-verified "use this device" replace must write the notes docs even when the device
+    // has no notes and no baseline, otherwise the confirmed replace leaves cloud notes behind and a later routine
+    // cycle (which then has a baseline) deletes them silently.
+    const buildLocalWrites = (localPayload: StrideSyncPayload, forceNotes = false): Array<{ id: string; content: Record<string, unknown> }> => {
       const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
       const shards = {
         core: {
@@ -599,7 +602,7 @@ export function useStrideCloudSync({
       };
       Object.entries(shards).forEach(([id, content]) => writes.push({ id, content }));
       const normalizedLocalNotes = normalizeNotesBlob(localPayload.notes);
-      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid || durableBaseOk) {
+      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid || durableBaseOk || forceNotes) {
         makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => writes.push(entry));
       }
       return writes;
@@ -723,7 +726,7 @@ export function useStrideCloudSync({
           } catch {
             backupVerified = false;
           }
-          const writes = buildLocalWrites(localPayload);
+          const writes = buildLocalWrites(localPayload, true);
           // A transaction cannot be chunked; refuse rather than replace non-atomically.
           const MAX_REPLACE_TX_WRITES = 450;
           const totalWrites = writes.length + 1 + (extrasOn && localEHas ? 1 : 0);
