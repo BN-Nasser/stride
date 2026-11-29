@@ -8,7 +8,7 @@ import type QuillType from "quill";
 import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useSyncUi } from "@/lib/sync-ui";
-import { NoteDraftSaver, shouldAdoptStoreHtml } from "./noteDraftSaver";
+import { NoteDraftSaver, sharedNoteDrafts, shouldAdoptStoreHtml } from "./noteDraftSaver";
 import { useNoteSaveText } from "./noteSaveText";
 import "react-quill-new/dist/quill.snow.css";
 import "./note-editor-quill.css";
@@ -115,7 +115,7 @@ function noteExists(blob: unknown, id: string): boolean {
 
 export function NoteEditor({ note }: { note: StrideNote }) {
   const { updateNote } = useNotesStore();
-  const signedIn = useSyncUi((s) => s.signedIn);
+  const uid = useSyncUi((s) => s.uid);
   const [html, setHtml] = useState(() => note.html ?? note.body ?? "");
   const t = useT();
   const nt = useNoteSaveText();
@@ -126,19 +126,21 @@ export function NoteEditor({ note }: { note: StrideNote }) {
   // Latest values for the saver's callbacks, which outlive a render.
   const updateRef = useRef(updateNote);
   updateRef.current = updateNote;
-  const scopeRef = useRef(String(signedIn));
-  scopeRef.current = String(signedIn);
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
   const idRef = useRef(note.id);
   idRef.current = note.id;
 
-  // One saver per editor. Each pending draft keeps its own note id, so a save after a switch or unmount still goes to the
-  // note it was typed in, a deleted note's draft is dropped, and a draft started under another sign-in state is held.
+  // One saver per editor, drafts kept in a page-wide map. Each draft keeps its note id and its owner uid (null when nobody is
+  // signed in), so a save after a switch or unmount goes to the note it was typed in, and a draft is only written, shown or
+  // restored while its owner is current. Another owner's drafts are kept, never written or displayed under this one.
   const saverRef = useRef<NoteDraftSaver | null>(null);
   if (!saverRef.current) {
     saverRef.current = new NoteDraftSaver({
       save: (id, nextHtml) => updateRef.current(id, { html: nextHtml, body: stripHtmlToPlain(nextHtml), updatedAt: Date.now() }),
       exists: (id) => noteExists(useStrideStore.getState().notes, id),
-      scope: () => scopeRef.current,
+      owner: () => uidRef.current,
+      store: sharedNoteDrafts,
       onStatus: (id, status) => {
         if (id === idRef.current) setSaveState(status);
       },
@@ -156,21 +158,26 @@ export function NoteEditor({ note }: { note: StrideNote }) {
     return () => window.removeEventListener("pagehide", onHide);
   }, [saver]);
 
-  // Show the store value, except where this note has unsaved or failed local text: that text wins and is restored when
-  // the user comes back to the note. Once a save succeeds the draft is gone and remote changes flow in again.
+  // Show the store value, except where this note has unsaved or held local text for the current owner: that text wins.
+  // When the owner changes (account switch, sign-out, sign-in) the editor never keeps what the previous owner was typing:
+  // it shows this owner's own retained draft if there is one (held until the user applies or drops it), else the store.
   const lastIdRef = useRef(note.id);
+  const lastUidRef = useRef(uid);
   useEffect(() => {
     const switched = lastIdRef.current !== note.id;
+    const ownerChanged = lastUidRef.current !== uid;
     lastIdRef.current = note.id;
+    lastUidRef.current = uid;
+    if (ownerChanged) saver.adoptOwner();
     const draft = saver.draft(note.id);
     if (draft !== undefined) {
       setHtml(draft);
-      setSaveState(saver.hasFailed(note.id) ? "error" : "pending");
+      setSaveState(saver.holdReason(note.id) ? "error" : "pending");
       return;
     }
-    if (switched) setSaveState("idle");
-    setHtml((prev) => (switched || shouldAdoptStoreHtml({ hasUnsavedDraft: false, draftHtml: prev, storeHtml }) ? storeHtml : prev));
-  }, [note.id, storeHtml, saver]);
+    if (switched || ownerChanged) setSaveState("idle");
+    setHtml((prev) => (switched || ownerChanged || shouldAdoptStoreHtml({ hasUnsavedDraft: false, draftHtml: prev, storeHtml }) ? storeHtml : prev));
+  }, [note.id, uid, storeHtml, saver]);
 
   const onChange = useCallback(
     (value: string) => {
@@ -205,12 +212,12 @@ export function NoteEditor({ note }: { note: StrideNote }) {
         {saveState === "saved" && (
           <span className="inline-flex items-center gap-1 text-emerald-400/90">
             <Check className="h-3.5 w-3.5" aria-hidden />
-            {nt("savedLocal")}
+            {nt("accepted")}
           </span>
         )}
         {saveState === "error" && (
           <>
-            <span className="text-red-400">{nt("saveFailed")}</span>
+            <span className="text-red-400">{saver.holdReason(note.id) === "restored" ? nt("restored") : nt("saveFailed")}</span>
             <button type="button" className="rounded border border-slate-600 px-2 py-1 text-slate-200 hover:bg-slate-800" onClick={() => saver.retry(note.id)}>
               {nt("retry")}
             </button>
