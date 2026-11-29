@@ -16,6 +16,7 @@ const EN = {
   confirmDeleteFolder: "Delete this folder and its subfolders? Notes inside move to All Notes.",
   noteFolder: "Folder",
   noNotesHere: "No notes in this folder.",
+  confirmDeleteNote: "Delete this note? This cannot be undone.",
 };
 
 const AR: Record<keyof typeof EN, string> = {
@@ -33,6 +34,7 @@ const AR: Record<keyof typeof EN, string> = {
   confirmDeleteFolder: "حذف هذا المجلد ومجلداته الفرعية؟ الملاحظات بداخله تنتقل إلى كل الملاحظات.",
   noteFolder: "المجلد",
   noNotesHere: "لا توجد ملاحظات في هذا المجلد.",
+  confirmDeleteNote: "حذف هذه الملاحظة؟ لا يمكن التراجع.",
 };
 
 export type NoteFolderTextKey = keyof typeof EN;
