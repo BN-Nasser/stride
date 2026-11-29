@@ -1,56 +1,90 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useCourseStore, useStrideStore } from "@stride/shared";
+import { useMemo, useState } from "react";
+import { doneSessionIndices, useCourseStore, useStrideStore } from "@stride/shared";
 import { Button } from "@/components/ui/button";
 import { CourseCard } from "@/components/app/courses/CourseCard";
 import { SessionPanel } from "@/components/app/courses/SessionPanel";
-import { COURSE_FIELD, useCourseText } from "@/components/app/courses/courseText";
+import { COURSE_FIELD, finishedSessionCount, useCourseText } from "@/components/app/courses/courseText";
 import { folderName, folderOptions } from "@/components/app/tasks/taskFolders";
 
 export default function CoursesPage() {
   const tt = useCourseText();
-  const { courseDefs, createCourse, deleteCourse, addSession } = useCourseStore();
+  const { courseDefs, progress, createCourse, deleteCourse, renameCourse, addSession } = useCourseStore();
   const folders = useStrideStore((s) => s.folders);
   const lang = useStrideStore((s) => s.settings.lang);
   const [name, setName] = useState("");
   const [folderId, setFolderId] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [sessionName, setSessionName] = useState("");
-  const [pendingNew, setPendingNew] = useState<{ before: number } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState("");
 
   const options = useMemo(() => folderOptions(folders, lang), [folders, lang]);
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
   const opened = courseDefs.find((c) => c.id === openId) ?? null;
 
-  // createCourse returns nothing, so after adding one, open the newest entry once it shows up in the list.
-  useEffect(() => {
-    if (pendingNew && courseDefs.length > pendingNew.before) {
-      setOpenId(courseDefs[courseDefs.length - 1].id);
-      setPendingNew(null);
-    }
-  }, [courseDefs, pendingNew]);
-
   const add = () => {
     const v = name.trim();
     if (!v) return;
-    setPendingNew({ before: courseDefs.length });
-    createCourse(v, folderId || undefined);
+    // createCourse returns the new id: open exactly that course.
+    const id = createCourse(v, folderId || undefined);
     setName("");
+    setRenaming(false);
+    setOpenId(id);
   };
 
   if (opened) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <button type="button" className="text-sm text-slate-400 hover:text-white" onClick={() => setOpenId(null)}>
+        <button type="button" className="text-sm text-slate-400 hover:text-white" onClick={() => {
+            setRenaming(false);
+            setOpenId(null);
+          }}
+        >
           ← {tt("back")}
         </button>
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-white">{opened.name || opened.title || opened.id}</h1>
+          <div className="min-w-0 flex-1">
+            {renaming ? (
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (draft.trim()) renameCourse(opened.id, draft);
+                  setRenaming(false);
+                }}
+              >
+                <input value={draft} onChange={(e) => setDraft(e.target.value)} className={`${COURSE_FIELD} min-w-[12rem] flex-1`} aria-label={tt("rename")} autoFocus />
+                <Button variant="accent" type="submit">
+                  {tt("save")}
+                </Button>
+                <button type="button" className="text-sm text-slate-400 hover:text-white" onClick={() => setRenaming(false)}>
+                  {tt("cancel")}
+                </button>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-bold text-white">{opened.name || opened.title || opened.id}</h1>
+                <button
+                  type="button"
+                  className="text-sm text-slate-400 hover:text-white hover:underline"
+                  onClick={() => {
+                    setDraft(opened.name || opened.title || "");
+                    setRenaming(true);
+                  }}
+                >
+                  {tt("rename")}
+                </button>
+                {opened.locked && <span className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-slate-400">{tt("locked")}</span>}
+              </div>
+            )}
             {opened.folderId && folderById.get(opened.folderId) && (
               <p className="text-xs text-slate-500">{folderName(folderById.get(opened.folderId)!, lang)}</p>
             )}
+            <p className="text-xs text-slate-500">
+              {finishedSessionCount(doneSessionIndices(progress[opened.id]), (opened.sessions ?? []).length)}/{(opened.sessions ?? []).length} {tt("sessionsDone")}
+            </p>
           </div>
           <button
             type="button"
@@ -58,6 +92,7 @@ export default function CoursesPage() {
             onClick={() => {
               if (window.confirm(tt("confirmDeleteCourse"))) {
                 deleteCourse(opened.id);
+                setRenaming(false);
                 setOpenId(null);
               }
             }}
@@ -137,7 +172,10 @@ export default function CoursesPage() {
             key={c.id}
             course={c}
             folderLabel={c.folderId && folderById.get(c.folderId) ? folderName(folderById.get(c.folderId)!, lang) : undefined}
-            onOpen={() => setOpenId(c.id)}
+            onOpen={() => {
+              setRenaming(false);
+              setOpenId(c.id);
+            }}
           />
         ))}
       </ul>
