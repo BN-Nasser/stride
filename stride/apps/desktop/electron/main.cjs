@@ -58,6 +58,10 @@ if (!gotTheLock) {
   let corruptCopied = false;
   let storageBlocked = false;
   let backupDegraded = false;
+  // In-process durable-write revision: bumped by every acknowledged write (set, delete, setMany). A caller reads it BEFORE
+  // reading the keys it will base a batch on, and storage:setMany refuses the batch if any write landed since. Not persisted:
+  // it only has to be meaningful between a read and the apply inside one session.
+  let storageRev = 0;
 
   function parseStorageFile(file) {
     const raw = fs.readFileSync(file, "utf8");
@@ -184,6 +188,7 @@ if (!gotTheLock) {
       // The written map is cached frozen; storage:set hands us a private copy, so freezing it
       // cannot affect any caller-held state.
       fillStorageCache(map);
+      storageRev += 1;
       return true;
     } catch {
       dropStorageCache();
@@ -487,7 +492,7 @@ if (!gotTheLock) {
   });
   ipcMain.handle("storage:status", async () => {
     try { readStorageMap(); } catch {}
-    return { blocked: storageBlocked, backupDegraded };
+    return { blocked: storageBlocked, backupDegraded, rev: storageRev };
   });
   ipcMain.handle("storage:get", async (_event, key) => {
     try {
@@ -536,6 +541,26 @@ if (!gotTheLock) {
       return writeStorageMap(next);
     } catch {
       return false;
+    }
+  });
+  // Atomic multi-key apply. All entries land in ONE temp+fsync+rename of the primary file, or none do. Refused (nothing
+  // written) when the caller's expected revision is stale, i.e. some other write was acknowledged after the caller read its
+  // base, or when the store is blocked. Values must be strings, like storage:set.
+  ipcMain.handle("storage:setMany", async (_event, expectedRev, entries) => {
+    try {
+      if (storageBlocked) return { ok: false, reason: "blocked", rev: storageRev };
+      if (!entries || typeof entries !== "object" || Array.isArray(entries)) return { ok: false, reason: "bad-args", rev: storageRev };
+      const keys = Object.keys(entries);
+      if (!keys.length || keys.some((k) => typeof entries[k] !== "string")) return { ok: false, reason: "bad-args", rev: storageRev };
+      const map = readStorageMap();
+      if (storageBlocked) return { ok: false, reason: "blocked", rev: storageRev };
+      if (expectedRev !== storageRev) return { ok: false, reason: "stale", rev: storageRev };
+      const next = Object.assign({}, map);
+      for (const k of keys) next[k] = entries[k];
+      if (!writeStorageMap(next)) return { ok: false, reason: "write", rev: storageRev };
+      return { ok: true, rev: storageRev };
+    } catch {
+      return { ok: false, reason: "write", rev: storageRev };
     }
   });
   ipcMain.handle("app:savePdf", async (_event, payload = {}) => {

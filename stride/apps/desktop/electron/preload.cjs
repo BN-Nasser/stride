@@ -35,5 +35,6 @@ contextBridge.exposeInMainWorld("storage", {
   status: () => ipcRenderer.invoke("storage:status"),
   list: () => ipcRenderer.invoke("storage:list"),
   delete: (key) => ipcRenderer.invoke("storage:delete", key),
+  setMany: (expectedRev, entries) => ipcRenderer.invoke("storage:setMany", expectedRev, entries),
 });
 
