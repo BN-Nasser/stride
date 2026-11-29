@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, FlatList, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useTaskStore, useHabitStore, toDateKey, getHabits, type StrideTask } from "@stride/shared";
+import { useTaskStore, useHabitStore, toDateKey, getHabits, habitDoneAt, type StrideTask } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import { useT, useAccent } from "@/lib/prefs";
 
@@ -50,7 +50,7 @@ export default function TodayScreen() { useTheme();
         keyExtractor={(h) => h.id}
         scrollEnabled={false}
         renderItem={({ item: h }) => {
-          const done = Boolean(habitMap[h.id]?.[today]);
+          const done = habitDoneAt(habitMap, h.id, today);
           return (
             <Pressable
               onPress={() => {
