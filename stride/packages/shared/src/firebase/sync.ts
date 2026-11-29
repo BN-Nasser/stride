@@ -466,7 +466,7 @@ export interface UseStrideCloudSyncParams {
    */
   resetLocalToEmpty?: (scope: { core: boolean; extras: boolean }) => void;
   beginAtomic?: () => unknown;
-  applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean) => Promise<{ ok: boolean; reason?: string }>;
+  applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean, resetScope?: { core: boolean; extras: string[] }) => Promise<{ ok: boolean; reason?: string }>;
 }
 
 export function useStrideCloudSync({
@@ -801,11 +801,11 @@ export function useStrideCloudSync({
         const useAtomic = () => atomicCtx !== undefined && typeof applyAtomicRef.current === "function";
         // One all-or-nothing local apply. A refusal changes nothing and ends this cycle in an error; it never retries by itself, so the
         // next attempt (the user's Sync) starts from a fresh read of the device and of the cloud.
-        const atomicApplyAck = async (rec: Record<string, any> | null, items: Record<string, unknown> | null) => {
+        const atomicApplyAck = async (rec: Record<string, any> | null, items: Record<string, unknown> | null, resetScope?: { core: boolean; extras: string[] }) => {
           const f = applyAtomicRef.current; if (!f) throw new Error("Could not save the downloaded data on this device. Nothing was changed or marked as synced.");
           if (items && !extrasPending && localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Nothing was changed.");
           let r: { ok: boolean; reason?: string } = { ok: false, reason: "error" };
-          try { r = await f(atomicCtx, rec ? () => applyRemoteDataCb(rec) : null, items, () => cycleEpoch === baselineEpoch); } catch { r = { ok: false, reason: "error" }; }
+          try { r = await f(atomicCtx, rec ? () => applyRemoteDataCb(rec) : null, items, () => cycleEpoch === baselineEpoch, resetScope); } catch { r = { ok: false, reason: "error" }; }
           if (!r || r.ok !== true) throw new Error(r && r.reason === "edited" ? "Your data changed on this device while the cloud copy was being downloaded. Nothing was replaced or marked as synced. Press Sync to try again." : "Could not save the downloaded data on this device. Nothing was changed or marked as synced.");
         };
         // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
@@ -872,13 +872,15 @@ export function useStrideCloudSync({
             // Same for the extras layer: a key the cloud copy lacks must not stay on the device next to it (it would be uploaded later).
             const absentExtras = extrasOn ? EXTRAS_KEYS.filter((k) => localE[k] !== undefined && (!c.extras || c.extras[k] === undefined || c.extras[k] === null)) : [];
             const resetFn = resetLocalRef.current;
-            if (absentCore.length > 0 || absentExtras.length > 0) {
+            // Atomic hosts stage the reset inside the same all-or-nothing write as the cloud data (see atomicApplyAck's scope argument).
+            const atomicScope = { core: absentCore.length > 0, extras: absentExtras as string[] };
+            if ((absentCore.length > 0 || absentExtras.length > 0) && !useAtomic()) {
               if (resetFn) resetFn({ core: absentCore.length > 0, extras: absentExtras.length > 0 });
               else if (conflictReasonRef.current === "other-account") throw new Error("This device cannot switch to this account's cloud copy safely yet. Nothing was changed, and a copy of this device's data is saved on this device.");
             }
           if (useAtomic()) {
             const exA = extrasOn && c.extras && applyExtrasRef.current ? c.extras : null;
-            await atomicApplyAck(c.rec, exA); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+            await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
             if (exA) finishExtrasBaseline(stableStringify(exA), stableStringify(exA));
           } else {
           applyRemoteDataCb(c.rec);
