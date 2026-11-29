@@ -188,6 +188,7 @@ import I_wifi from "lucide-react-native/dist/esm/icons/wifi.js";
 import I_wind from "lucide-react-native/dist/esm/icons/wind.js";
 import I_wine from "lucide-react-native/dist/esm/icons/wine.js";
 import I_wrench from "lucide-react-native/dist/esm/icons/wrench.js";
+import I_x from "lucide-react-native/dist/esm/icons/x.js";
 import I_zap from "lucide-react-native/dist/esm/icons/zap.js";
 
 export const ICON_REGISTRY: Record<string, any> = {
@@ -377,6 +378,7 @@ export const ICON_REGISTRY: Record<string, any> = {
   "Wind": I_wind,
   "Wine": I_wine,
   "Wrench": I_wrench,
+  "X": I_x,
   "XCircle": I_circle_x,
   "Zap": I_zap,
   "activity": I_activity,
@@ -565,6 +567,7 @@ export const ICON_REGISTRY: Record<string, any> = {
   "wind": I_wind,
   "wine": I_wine,
   "wrench": I_wrench,
+  "x": I_x,
   "x-circle": I_circle_x,
   "zap": I_zap,
 };
