@@ -1053,6 +1053,12 @@ export function useAppState({
   const otherFailed = sF || iF || ilF || cdF || hdF || fdF || tkF || gsF || pF || spF || hF || cfpF || fpF || fpiF || rF;
   const anyReadFailed = !!(hhF || nsF || otherFailed);
   const anyWritesPaused = !!(hhP || nsP || sP || iP || ilP || cdP || hdP || fdP || tkP || gsP || pP || spP || hP || cfpP || fpP || fpiP || rP);
+  const [writeFailed, setWriteFailed] = useState(false);
+  useEffect(() => {
+    const onFail = () => setWriteFailed(true);
+    window.addEventListener("mlpv4-storage-write-failed", onFail);
+    return () => window.removeEventListener("mlpv4-storage-write-failed", onFail);
+  }, []);
   const [storageHealth, setStorageHealth] = useState(() => (typeof window !== "undefined" && window.storage && typeof window.storage.status === "function") ? { checked: false, blocked: false, backupDegraded: false } : { checked: true, blocked: false, backupDegraded: false });
   useEffect(() => {
     if (typeof window === "undefined" || !window.storage || typeof window.storage.status !== "function") return undefined;
@@ -1348,7 +1354,7 @@ export function useAppState({
 
   return {
     // A key that exists but cannot be read is reported through the existing storage-health banner (and keeps cloud sync gated).
-    storageHealth: { ...storageHealth, blocked: storageHealth.blocked || anyReadFailed, readIssue: anyReadFailed ? { notes: !!nsF, history: !!hhF, other: !!(otherFailed), writesPaused: !!anyWritesPaused } : null },
+    storageHealth: { ...storageHealth, writeFailed, blocked: storageHealth.blocked || anyReadFailed, readIssue: anyReadFailed ? { notes: !!nsF, history: !!hhF, other: !!(otherFailed), writesPaused: !!anyWritesPaused } : null },
     user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,

@@ -23,6 +23,10 @@ async function preserveRaw(key, rawText, usingArtifact) {
   return false;
 }
 
+function notifyWriteFailed(key) {
+  try { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mlpv4-storage-write-failed", { detail: { key } })); } catch {}
+}
+
 function useStorage(key, init, validate) {
   const [val, setValState] = useState(init);
   const [loaded, setLoaded] = useState(false);
@@ -70,8 +74,12 @@ function useStorage(key, init, validate) {
         // Keep the unreadable text in the same store it came from, and only let writes resume once that copy is
         // confirmed. A read that threw gave no text to keep, so writes stay paused for this key.
         const saved = typeof rawText === "string" ? await preserveRaw(key, rawText, usingArtifact) : false;
-        writesPausedRef.current = !saved;
-        setWritesPaused(!saved);
+        // Writes stay paused for this key even when the copy is confirmed: replacing the unreadable value with defaults
+        // would make the next start look healthy (valid but empty) and let sync push it over the cloud. The original
+        // stays in place, so the failure repeats until the data is repaired or restored.
+        void saved;
+        writesPausedRef.current = true;
+        setWritesPaused(true);
         setValState(initRef.current);
       }
       setLoaded(true);
@@ -125,7 +133,7 @@ function useStorage(key, init, validate) {
       try {
         const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
         if (artifactStore) {
-          artifactStore.set(key,JSON.stringify(next)).catch(()=>{});
+          Promise.resolve(artifactStore.set(key,JSON.stringify(next))).then((ok)=>{ if (ok === false) notifyWriteFailed(key); }).catch(()=>notifyWriteFailed(key));
         } else if (typeof window !== "undefined") {
           window.localStorage.setItem(key, JSON.stringify(next));
         }
