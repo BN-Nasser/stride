@@ -64,7 +64,7 @@ export default function NotesScreen() { useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("folders");
   const drawerW = Math.round(SCREEN_W * 0.75);
-  const drawerX = useRef(new Animated.Value(-drawerW)).current;
+  const drawerX = useRef(new Animated.Value(isAr ? drawerW : -drawerW)).current;
 
   const selected = list.find((n) => n.id === active) || null;
   const selectedHtml = String((selected as any)?.html || (selected as any)?.body || "");
@@ -162,7 +162,7 @@ export default function NotesScreen() { useTheme();
     Animated.timing(drawerX, { toValue: 0, duration: 220, useNativeDriver: true }).start();
   };
   const closeDrawer = () => {
-    Animated.timing(drawerX, { toValue: -drawerW, duration: 200, useNativeDriver: true }).start(() => {
+    Animated.timing(drawerX, { toValue: isAr ? drawerW : -drawerW, duration: 200, useNativeDriver: true }).start(() => {
       setDrawerOpen(false);
     });
   };
@@ -172,13 +172,13 @@ export default function NotesScreen() { useTheme();
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dy) < 14,
       onPanResponderMove: (_, g) => {
         if (!drawerOpen) return;
-        if (g.dx < 0) {
-          drawerX.setValue(Math.max(-drawerW, g.dx));
+        if (isAr ? g.dx > 0 : g.dx < 0) {
+          drawerX.setValue(isAr ? Math.min(drawerW, g.dx) : Math.max(-drawerW, g.dx));
         }
       },
       onPanResponderRelease: (_, g) => {
         if (!drawerOpen) return;
-        if (g.dx < -48) closeDrawer();
+        if (isAr ? g.dx > 48 : g.dx < -48) closeDrawer();
         else Animated.timing(drawerX, { toValue: 0, duration: 140, useNativeDriver: true }).start();
       },
     })
@@ -500,6 +500,9 @@ export default function NotesScreen() { useTheme();
                 width: drawerW,
                 transform: [{ translateX: drawerX }],
               },
+              isAr
+                ? { right: 0, borderLeftWidth: 1, borderLeftColor: colors.border }
+                : { left: 0, borderRightWidth: 1, borderRightColor: colors.border },
             ]}
           >
             <View style={styles.drawerTop}>
@@ -964,10 +967,7 @@ const styles = lazySheet(() => ({
     position: "absolute",
     top: 0,
     bottom: 0,
-    left: 0,
     backgroundColor: colors.surface,
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
     paddingTop: 46,
   },
   drawerTop: { flexDirection: "row", paddingHorizontal: 12, gap: 8, marginBottom: 10 },
@@ -985,7 +985,7 @@ const styles = lazySheet(() => ({
   drawerTabTxtOn: { color: colors.primary },
   drawerBody: { paddingHorizontal: 12 },
   drawerSectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, marginBottom: 6, paddingHorizontal: 6 },
-  drawerSection: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.mutedDark, textTransform: "uppercase", letterSpacing: 0.6 },
+  drawerSection: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.muted, textTransform: "uppercase", letterSpacing: 0.6 },
 
   noteRowCard: {
     marginHorizontal: 8,

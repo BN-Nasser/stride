@@ -306,7 +306,7 @@ const styles = lazySheet(() => ({
     borderTopWidth: 1,
     borderTopColor: colors.white05
   },
-  historyLbl: { fontFamily: fontFamily.semibold, fontSize: 10, color: colors.mutedDark, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
+  historyLbl: { fontFamily: fontFamily.semibold, fontSize: 10, color: colors.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
   heatRow: { flexDirection: "row", gap: 6 },
   heatCell: {
     flex: 1,

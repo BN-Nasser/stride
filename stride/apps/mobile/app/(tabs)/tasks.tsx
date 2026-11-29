@@ -1495,7 +1495,7 @@ export default function TasksScreen() { useTheme();
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.folderStrip}>
               {(["tasks", "habits", "notes"] as const).map((tp) => (
                 <Pressable key={tp} onPress={() => setNewPageType(tp)} style={[styles.folderChip, newPageType === tp && styles.folderChipOn]}>
-                  <Text style={styles.folderChipTxt}>{tp}</Text>
+                  <Text style={styles.folderChipTxt}>{tp === "tasks" ? tr("tdTasks") : tp === "habits" ? tr("tdHabits") : tr("ntNotes")}</Text>
                 </Pressable>
               ))}
             </ScrollView>
