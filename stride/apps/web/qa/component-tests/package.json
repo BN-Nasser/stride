@@ -1,0 +1,15 @@
+{
+  "name": "stride-web-component-tests",
+  "private": true,
+  "description": "Isolated jsdom component checks for apps/web. Test-only; nothing in the app imports this folder.",
+  "scripts": {
+    "test": "node build.js && node .out/sync-status.component.test.cjs && node .out/note-editor.component.test.cjs"
+  },
+  "devDependencies": {
+    "@testing-library/react": "14.3.1",
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}
