@@ -356,7 +356,9 @@ function saveLocalBackup(uid: string, payload: unknown, kind: string = "presync"
       if (k && k.startsWith(prefix)) keys.push(k);
     }
     keys.sort();
-    while (keys.length > 3) kv.removeItem(keys.shift() as string);
+    // The copy kept before a cloud choice may be the only copy of unsynced edits: retries and account switching must not push it out.
+    const keep = kind === "devicebeforecloud" ? 25 : 3;
+    while (keys.length > keep) kv.removeItem(keys.shift() as string);
     return true;
   } catch {
     return false;
@@ -462,7 +464,7 @@ export interface UseStrideCloudSyncParams {
    * lacks domains this device holds, so no value of another account (or of an older state) survives next to the cloud copy and is
    * later uploaded as if the user had chosen it. Without it, such a choice is refused when the data belongs to another account.
    */
-  resetLocalToEmpty?: () => void;
+  resetLocalToEmpty?: (scope: { core: boolean; extras: boolean }) => void;
   beginAtomic?: () => unknown;
   applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean) => Promise<{ ok: boolean; reason?: string }>;
 }
@@ -867,9 +869,11 @@ export function useStrideCloudSync({
             // Domains the cloud copy does not hold must not keep this device's values: after the choice the device must equal the cloud
             // copy (empty where the cloud has nothing), or old values would be uploaded next as if they were chosen.
             const absentCore = CORE_DOMAIN_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(c.rec, k));
+            // Same for the extras layer: a key the cloud copy lacks must not stay on the device next to it (it would be uploaded later).
+            const absentExtras = extrasOn ? EXTRAS_KEYS.filter((k) => localE[k] !== undefined && (!c.extras || c.extras[k] === undefined || c.extras[k] === null)) : [];
             const resetFn = resetLocalRef.current;
-            if (absentCore.length > 0) {
-              if (resetFn) resetFn();
+            if (absentCore.length > 0 || absentExtras.length > 0) {
+              if (resetFn) resetFn({ core: absentCore.length > 0, extras: absentExtras.length > 0 });
               else if (conflictReasonRef.current === "other-account") throw new Error("This device cannot switch to this account's cloud copy safely yet. Nothing was changed, and a copy of this device's data is saved on this device.");
             }
           if (useAtomic()) {
