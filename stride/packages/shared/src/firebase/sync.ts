@@ -725,6 +725,11 @@ export function useStrideCloudSync({
           let ok: unknown = true; try { ok = await f(cycleStartMs); } catch { ok = false; }
           if (ok === false) throw new Error("Could not save the downloaded data on this device. Nothing was marked as synced.");
         };
+        // EVERY baseline write (apply, noop, push, extras none/push) goes through these: a device whose memory holds data that never
+        // reached disk (failed apply, same-session retry that finds "no change") must not baseline it. The ack retries each unresolved
+        // key's persistence from the latest memory value and only passes on a positive store ack.
+        const commitBaseAck = async (bl: { uid: string; local: string; remote: string }): Promise<boolean> => { await confirmCoreAck(); return commitBase(bl); };
+        const finishExtrasAck = async (l: string, r: string) => { await confirmCoreAck(); finishExtrasBaseline(l, r); };
 
         // Resolve a pending user decision first
         const decision = decisionRef.current;
@@ -737,7 +742,7 @@ export function useStrideCloudSync({
             if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); }
-            { const bl = { uid, local: c.hash, remote: c.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+            { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
             { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
@@ -834,10 +839,10 @@ export function useStrideCloudSync({
             }
             return;
           }
-          if (extrasOn && localEHas) { finishExtrasBaseline(localEStr, localEStr); }
+          if (extrasOn && localEHas) { await finishExtrasAck(localEStr, localEStr); }
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+          { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
           { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
           return;
@@ -898,23 +903,23 @@ export function useStrideCloudSync({
           applyRemoteDataCb(remote.rec);
           await confirmCoreAck();
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-          { const bl = { uid, local: remote.hash, remote: remote.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+          { const bl = { uid, local: remote.hash, remote: remote.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
         } else if (action === "noop") {
-          { const bl = { uid, local: localStable, remote: remote.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+          { const bl = { uid, local: localStable, remote: remote.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
         } else {
           setStatus("saving");
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           await pushLocal(localPayload, cycleEpoch);
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+          { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
         }
         if (!isMounted) return;
         if (extrasOn) {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-          if (extrasAct === "push") { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
+          if (extrasAct === "push") { await pushExtras(localE); await finishExtrasAck(localEStr, localEStr); }
           else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { await applyExtrasAck(remoteX.items); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(remoteX.str, remoteX.str); }
-          else if (extrasAct === "none" && remoteX.items) finishExtrasBaseline(remoteX.str, remoteX.str);
+          else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(remoteX.str, remoteX.str);
           if (!isMounted) return;
         }
         { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
