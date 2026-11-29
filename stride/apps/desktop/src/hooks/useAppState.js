@@ -1492,7 +1492,7 @@ export function useAppState({
     activeHabitWeekDone, getHabitWeekDone,
     pushNotificationEntry, markNotificationsRead, markNotificationRead,
     ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID, ROOT_CONTENT_FOLDER_NAME,
-    GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY,
+    GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY: liveTodayKey,
     THEMES, ACCENTS, FONTS, toDateKey, reorderByIds,
     flattenSubtasks, normalizeSubtasks,
   };
