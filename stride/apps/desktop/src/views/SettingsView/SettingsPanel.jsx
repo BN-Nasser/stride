@@ -1,3 +1,4 @@
+import { clearSyncBaselines } from "@stride/shared";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
@@ -1595,19 +1596,29 @@ export function SettingsPanel({
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: "#fca5a5", marginBottom: 10 }}>{t.resetConfirm}</div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={async () => {
+                  // Fence in-flight sync cycles and forget baselines BEFORE any data is removed, so a cycle that
+                  // finishes after this cannot push the emptied state or re-persist an old baseline. Cloud is untouched.
+                  try { clearSyncBaselines(); } catch { }
+                  let failed = false;
                   try {
-                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" ? window.storage : null;
+                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" && typeof window.storage.delete === "function" ? window.storage : null;
                     if (artifactStore) {
-                      const keys = await artifactStore.list();
-                      for (const k of (keys.keys || [])) {
-                        await artifactStore.delete(k);
+                      const res = await artifactStore.list();
+                      if (!res || res.error) failed = true;
+                      for (const k of ((res && res.keys) || [])) {
+                        if (!/^mlpv\d+_/.test(k)) continue; // only the app's own key families (data and unresolved markers)
+                        const ok = await artifactStore.delete(k);
+                        if (ok === false) failed = true;
                       }
-                    } else if (typeof window !== "undefined") {
-                      Object.keys(window.localStorage)
-                        .filter((k) => k.startsWith("mlpv4_"))
-                        .forEach((k) => window.localStorage.removeItem(k));
                     }
-                  } catch { }
+                    Object.keys(window.localStorage)
+                      .filter((k) => /^mlpv\d+_/.test(k))
+                      .forEach((k) => window.localStorage.removeItem(k));
+                  } catch { failed = true; }
+                  if (failed) {
+                    try { window.alert(settings.lang === "ar" ? "تعذّر مسح كل البيانات. لم تتم إعادة التشغيل." : "Reset could not clear all saved data. Nothing was restarted."); } catch { }
+                    return;
+                  }
                   window.location.reload();
                 }} style={{ flex: 1, background: "#ef4444", border: "none", borderRadius: 8, color: "#fff", padding: "8px", cursor: "pointer", fontWeight: 700 }}>Reset</button>
                 <button onClick={() => setResetConfirm(false)} style={{ flex: 1, background: "#1a2235", border: "none", borderRadius: 8, color: "#94a3b8", padding: "8px", cursor: "pointer" }}>{t.cancel}</button>
