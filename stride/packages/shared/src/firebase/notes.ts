@@ -1,6 +1,8 @@
 import type { NotesBlob, StrideNote, NotesFolder, NotesStateV2 } from "../types";
 
-const ROOT_ID = "notes_root";
+/** Id of the root "All Notes" folder (desktop ROOT_NOTES_FOLDER_ID, mobile notes tab). Notes without a folderId live here. */
+export const NOTES_ROOT_FOLDER_ID = "notes_root";
+const ROOT_ID = NOTES_ROOT_FOLDER_ID;
 const DEFAULT_FOLDER_COLOR = "#3b82f6";
 
 function ensureV2(notes: NotesBlob): NotesStateV2 {
@@ -67,6 +69,7 @@ export function renameNotesFolder(state: NotesBlob, id: string, name: string): N
 function collectDescendantFolderIds(folders: NotesFolder[], rootId: string): Set<string> {
   const ids = new Set<string>();
   const visit = (id: string) => {
+    if (ids.has(id)) return; // guard against parentId cycles in imported/synced data
     ids.add(id);
     for (const f of folders) {
       if (f.parentId === id) visit(f.id);
