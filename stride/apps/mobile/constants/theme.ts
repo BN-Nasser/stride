@@ -19,6 +19,8 @@ export const colors = {
   text: "#ffffff",
   muted: "#94a3b8",
   mutedDark: "#475569",
+  onAccent: "#ffffff",
+  accentStrong: "#6366f1",
   white10: "rgba(255, 255, 255, 0.1)",
   white05: "rgba(255, 255, 255, 0.05)",
   glass: "rgba(255, 255, 255, 0.03)",
@@ -55,6 +57,36 @@ function withAlpha(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
+function hexLum(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+}
+function contrast(h1: string, h2: string): number {
+  const l1 = hexLum(h1), l2 = hexLum(h2);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+/** Nudge a hex color darker/lighter, preserving hue, until it reads against the given background. */
+export function ensureContrast(fg: string, bg: string, min: number, darken: boolean): string {
+  let n = parseInt(fg.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  let out = fg;
+  for (let i = 0; i < 24 && contrast(out, bg) < min; i++) {
+    const step = (c: number) => darken ? Math.max(0, Math.round(c * 0.92)) : Math.min(255, Math.round(c + (255 - c) * 0.08));
+    r = step(r); g = step(g); b = step(b);
+    out = "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  return out;
+}
+/** Best text color (white or slate-900) on a given accent. */
+export function accentTextOn(accent: string): string {
+  return contrast("#ffffff", accent) >= contrast("#0f172a", accent) ? "#ffffff" : "#0f172a";
+}
+/** Accent nudged darker/lighter (hue preserved) until accentTextOn(accent) reaches 4.5 on it. */
+export function accentStrongFor(accent: string): string {
+  const on = accentTextOn(accent);
+  return ensureContrast(accent, on, 4.5, on === "#ffffff");
+}
 function paint(): void {
   Object.assign(colors as any, BASE_COLORS);
   if (!activeTheme) return;
@@ -69,13 +101,16 @@ function paint(): void {
     cardHover: activeTheme.hover,
     border: activeTheme.border,
     text: activeTheme.text,
-    muted: activeTheme.muted,
+    // Captions render on bg, surface and card depending on the screen; floor muted against all three.
+    muted: ensureContrast(ensureContrast(ensureContrast(activeTheme.muted, activeTheme.card, 4.5, light), activeTheme.bg, 4.5, light), activeTheme.surface, 4.5, light),
     mutedDark: light ? "#94a3b8" : activeTheme.border,
     white10: ov(0.1),
     white05: ov(0.05),
     glass: ov(0.03),
     glassBorder: ov(0.08),
     warning: light ? "#b45309" : "#f59e0b",
+    onAccent: accentTextOn(activeTheme.accent),
+    accentStrong: accentStrongFor(activeTheme.accent),
   });
 }
 paint();
