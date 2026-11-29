@@ -1,30 +1,73 @@
 "use client";
 
-import { getNotes, notePreview, useNotesStore } from "@stride/shared";
-import { useState } from "react";
+import { NOTES_ROOT_FOLDER_ID, getNotes, getNotesFolderList, notePreview, useNotesStore } from "@stride/shared";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NoteEditor } from "@/components/app/notes/note-editor";
+import { FolderToolbar, NotesFolderTree } from "@/components/app/notes/NotesFolderTree";
+import { flattenFolders, noteCounts, noteFolderId, notesForFolder } from "@/components/app/notes/noteFolders";
+import { useNoteFolderText } from "@/components/app/notes/noteFolderText";
 import { useT } from "@/lib/i18n";
 
 export default function NotesPage() {
   const t = useT();
-  const { notes, createNote, updateNote, deleteNote } = useNotesStore();
-  const list = getNotes(notes);
+  const ft = useNoteFolderText();
+  const { notes, createNote, updateNote, deleteNote, createFolder, renameFolder, moveFolder, deleteFolder } = useNotesStore();
+  const all = getNotes(notes);
+  const folders = useMemo(() => getNotesFolderList(notes), [notes]);
+  const counts = useMemo(() => noteCounts(all, NOTES_ROOT_FOLDER_ID), [all]);
   const [title, setTitle] = useState("");
-  const [active, setActive] = useState<string | null>(list[0]?.id ?? null);
+  const [folderId, setFolderId] = useState<string>(NOTES_ROOT_FOLDER_ID);
+  const [active, setActive] = useState<string | null>(all[0]?.id ?? null);
 
-  const selected = list.find((n) => n.id === active);
+  // A deleted folder falls back to the root.
+  const currentFolder = folderId === NOTES_ROOT_FOLDER_ID || folders.some((f) => f.id === folderId) ? folderId : NOTES_ROOT_FOLDER_ID;
+  const list = notesForFolder(all, currentFolder, NOTES_ROOT_FOLDER_ID);
+  const selected = all.find((n) => n.id === active);
+  const folderChoices = flattenFolders(folders, NOTES_ROOT_FOLDER_ID);
+
+  const selectFolder = (id: string) => {
+    setFolderId(id);
+    const next = notesForFolder(all, id, NOTES_ROOT_FOLDER_ID);
+    if (!next.some((n) => n.id === active)) setActive(next[0]?.id ?? null);
+  };
 
   const add = () => {
     const id = `note_${Date.now()}`;
-    createNote({ id, title: title || t("untitled"), body: "", updatedAt: Date.now(), createdAt: Date.now() });
+    createNote({
+      id,
+      title: title || t("untitled"),
+      body: "",
+      folderId: currentFolder,
+      updatedAt: Date.now(),
+      createdAt: Date.now(),
+    });
     setActive(id);
     setTitle("");
   };
 
+  const addFolder = (name: string) => {
+    const id = `folder_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    createFolder({ id, name, parentId: currentFolder, createdAt: new Date().toISOString() });
+    setFolderId(id);
+    setActive(null);
+  };
+
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_1fr]">
-      <div className="space-y-2">
+    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[240px_1fr]">
+      <div className="space-y-3">
+        <NotesFolderTree folders={folders} selectedId={currentFolder} counts={counts} onSelect={selectFolder} />
+        <FolderToolbar
+          folders={folders}
+          selectedId={currentFolder}
+          onCreate={addFolder}
+          onRename={renameFolder}
+          onMove={moveFolder}
+          onDelete={(id) => {
+            deleteFolder(id);
+            setFolderId(NOTES_ROOT_FOLDER_ID);
+          }}
+        />
         <Button variant="accent" className="w-full" type="button" onClick={add}>
           {t("newNote")}
         </Button>
@@ -43,6 +86,7 @@ export default function NotesPage() {
             </li>
           ))}
         </ul>
+        {list.length === 0 && <p className="text-xs text-slate-500">{ft("noNotesHere")}</p>}
       </div>
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         {selected ? (
@@ -53,6 +97,21 @@ export default function NotesPage() {
               className="mb-3 w-full border-b border-white/10 bg-transparent py-2 text-xl font-semibold text-white outline-none focus:border-indigo-500/50"
               aria-label={t("noteTitle")}
             />
+            <label className="mb-3 flex items-center gap-2 text-xs text-slate-400">
+              <span>{ft("noteFolder")}</span>
+              <select
+                className="rounded-lg border border-white/10 bg-black/30 px-2 py-1 text-xs text-white"
+                value={noteFolderId(selected, NOTES_ROOT_FOLDER_ID)}
+                onChange={(e) => updateNote(selected.id, { folderId: e.target.value })}
+              >
+                <option value={NOTES_ROOT_FOLDER_ID}>{ft("allNotes")}</option>
+                {folderChoices.map((r) => (
+                  <option key={r.folder.id} value={r.folder.id}>
+                    {`${"– ".repeat(r.depth - 1)}${r.folder.name || r.folder.id}`}
+                  </option>
+                ))}
+              </select>
+            </label>
             <NoteEditor note={selected} />
             <div className="mt-4 flex justify-end border-t border-white/5 pt-3">
               <button
@@ -71,4 +130,3 @@ export default function NotesPage() {
     </div>
   );
 }
-
