@@ -128,11 +128,11 @@ test("sortDue: valid times first by minutes, then no/invalid time by title", () 
   assert.equal(list[0].id, "zeta", "input is not mutated");
 });
 
-test("priorityTone: high red, medium amber, everything else normal (desktop parity)", () => {
+test("priorityTone: high and urgent red, medium amber, everything else normal", () => {
   assert.equal(priorityTone("high"), "high");
   assert.equal(priorityTone("medium"), "medium");
   assert.equal(priorityTone("low"), "normal");
-  assert.equal(priorityTone("urgent"), "normal");
+  assert.equal(priorityTone("urgent"), "high");
   assert.equal(priorityTone(undefined), "normal");
 });
 
