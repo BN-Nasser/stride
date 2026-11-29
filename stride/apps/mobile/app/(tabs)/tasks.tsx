@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useT, useAccent, useLang } from "@/lib/prefs";
+import { useExtras, getExtras, patchExtras } from "@/lib/extrasMirror";
 import { TaskCalendar } from "@/components/tasks/TaskCalendar";
 import { DragHandle } from "@/components/tasks/DragHandle";
 import * as Haptics from "expo-haptics";
@@ -170,6 +171,34 @@ function SubtaskTree({
         </View>
       ))}
     </>
+  );
+}
+
+function PageNotebook({ pageId, colors, tr, lang }: { pageId: string; colors: any; tr: (k: any) => string; lang: string }) {
+  const extras = useExtras();
+  const books = (extras.folderPageNotebooks && typeof extras.folderPageNotebooks === "object" ? extras.folderPageNotebooks : {}) as Record<string, string>;
+  const value = typeof books[pageId] === "string" ? books[pageId] : "";
+  return (
+    <TextInput
+      value={value}
+      onChangeText={(v) => patchExtras({ folderPageNotebooks: { ...((getExtras().folderPageNotebooks as Record<string, string>) || {}), [pageId]: v } })}
+      placeholder={tr("pgNotebookPh")}
+      placeholderTextColor={colors.muted}
+      multiline
+      textAlignVertical="top"
+      style={{
+        minHeight: 300,
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border + "22",
+        borderRadius: 16,
+        padding: 20,
+        color: colors.text,
+        fontSize: 16,
+        lineHeight: 26,
+        textAlign: lang === "ar" ? "right" : "left",
+      }}
+    />
   );
 }
 
@@ -1159,9 +1188,8 @@ export default function TasksScreen() { useTheme();
             )}
           </>
         ) : activeFolder && currentFolderPage?.pageType === "notes" ? (
-          <View style={styles.empty}>
-            <LucideIcon name="file-pen-line" size={40} color={colors.muted} />
-            <Text style={styles.emptyTitle}>{tr("pgForNotes")}</Text>
+          <View style={{ flex: 1, gap: 12 }}>
+            <PageNotebook pageId={currentFolderPage.id} colors={colors} tr={tr} lang={langCode} />
             <Pressable onPress={() => router.push("/notes")} style={styles.secondaryBtn}>
               <Text style={styles.secondaryTxt}>{tr("pgOpenNotes")}</Text>
             </Pressable>
