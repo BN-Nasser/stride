@@ -1,5 +1,6 @@
 "use client";
 
+import { initKeys, reconcileKeys, sessionSignature, type KeyState } from "@/components/app/courses/sessionKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { doneSessionIndices, useCourseStore, useStrideStore } from "@stride/shared";
 import { Button } from "@/components/ui/button";
@@ -23,19 +24,19 @@ export default function CoursesPage() {
   const options = useMemo(() => folderOptions(folders, lang), [folders, lang]);
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
   const opened = courseDefs.find((c) => c.id === openId) ?? null;
-  // Sessions have no ids, so SessionPanel is keyed by index. When a session is removed the panels below it would keep
-  // the previous session's local state (rename, draft, parent pick). Bump a generation on any shrink to remount them.
-  const sessionGen = useRef({ id: "", len: 0, gen: 0 });
+  // Sessions have no stored id, so panel keys are derived by matching session content between snapshots (see
+  // sessionKeys.ts). A panel's local state (rename, draft, parent pick) then follows its session when another one is
+  // deleted, inserted or reordered, and unrelated drafts survive.
+  const keyState = useRef<{ courseId: string; state: KeyState }>({ courseId: "", state: initKeys([]) });
   {
-    const g = sessionGen.current;
-    const n = opened?.sessions?.length ?? 0;
-    if (g.id !== (opened?.id ?? "")) {
-      g.id = opened?.id ?? "";
-      g.gen = 0;
-    } else if (n < g.len) {
-      g.gen += 1;
+    const sigs = (opened?.sessions ?? []).map(sessionSignature);
+    const k = keyState.current;
+    if (k.courseId !== (opened?.id ?? "")) {
+      k.courseId = opened?.id ?? "";
+      k.state = initKeys(sigs, k.state.counter);
+    } else {
+      k.state = reconcileKeys(k.state, sigs);
     }
-    g.len = n;
   }
   // A folder picked for new courses that no longer exists (deleted elsewhere) is not used.
   const effectiveFolderId = folderId && folderById.has(folderId) ? folderId : "";
@@ -124,7 +125,7 @@ export default function CoursesPage() {
         <h2 className="text-sm font-semibold text-slate-300">{tt("sessions")}</h2>
         <div className="space-y-3">
           {(opened.sessions ?? []).map((_, i) => (
-            <SessionPanel key={`${sessionGen.current.gen}-${i}`} course={opened} sessionIndex={i} />
+            <SessionPanel key={keyState.current.state.keys[i] ?? `i${i}`} course={opened} sessionIndex={i} />
           ))}
           {(opened.sessions ?? []).length === 0 && <p className="text-sm text-slate-500">{tt("noSessions")}</p>}
         </div>
