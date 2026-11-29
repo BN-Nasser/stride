@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform, PanResponder, AppState } from "react-native";
+import { View, Text, TextInput, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform, PanResponder, AppState, Animated } from "react-native";
 import Svg, { Circle as SvgCircle, Rect, Polygon, Defs, LinearGradient as SvgLinearGradient, RadialGradient, Stop, ClipPath, G } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -341,6 +341,9 @@ export default function PomodoroProScreen() { useTheme();
   const [repeatAlert, setRepeatAlert] = useState<boolean>(() => kv.getBoolean("repeatAlert") ?? false);
   const [pomoSkin, setPomoSkin] = useState<string>(() => kv.getString("pomoSkin") || "midnight_ring");
   const [swSkin, setSwSkin] = useState<string>(() => kv.getString("swSkin") || "nebula");
+  const [swPrimary, setSwPrimaryOvr] = useState<string>(() => kv.getString("swPrimary") || "");
+  const [swSecondary, setSwSecondaryOvr] = useState<string>(() => kv.getString("swSecondary") || "");
+  const [swAnimated, setSwAnimated] = useState<boolean>(() => kv.getBoolean("swAnimated") ?? true);
   const soundIdRef = useRef(soundId); soundIdRef.current = soundId;
   const volumeRef = useRef(volume); volumeRef.current = volume;
   const repeatRef = useRef(repeatAlert); repeatRef.current = repeatAlert;
@@ -521,10 +524,27 @@ export default function PomodoroProScreen() { useTheme();
   const activeSwSkin = SW_SKINS.find((sk) => sk.id === swSkin) || SW_SKINS[0];
   const skinMode: SkinMode = view === "stopwatch" ? activeSwSkin.mode : activePomoSkin.mode;
   const pomoWork = activePomoSkin.work || colors.primary;
-  const skinRing = view === "stopwatch" ? activeSwSkin.primary : mode === "focus" ? pomoWork : activePomoSkin.brk;
-  const skinC1 = view === "stopwatch" ? activeSwSkin.primary : pomoWork;
-  const skinC2 = view === "stopwatch" ? activeSwSkin.secondary : activePomoSkin.brk;
+  const validHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
+  const swC1 = validHex(swPrimary) ? swPrimary : activeSwSkin.primary;
+  const swC2 = validHex(swSecondary) ? swSecondary : activeSwSkin.secondary;
+  const skinRing = view === "stopwatch" ? swC1 : mode === "focus" ? pomoWork : activePomoSkin.brk;
+  const skinC1 = view === "stopwatch" ? swC1 : pomoWork;
+  const skinC2 = view === "stopwatch" ? swC2 : activePomoSkin.brk;
   const skinTrack = activePomoSkin.id === "midnight_ring" && view !== "stopwatch" ? undefined : hexA(skinRing, 0.16);
+
+  const shellPulse = useRef(new Animated.Value(1)).current;
+  const swRunning = view === "stopwatch" && !!swStart;
+  useEffect(() => {
+    if (!(swRunning && swAnimated)) { shellPulse.setValue(1); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(shellPulse, { toValue: 0.72, duration: 1300, useNativeDriver: true }),
+        Animated.timing(shellPulse, { toValue: 1, duration: 1300, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => { loop.stop(); shellPulse.setValue(1); };
+  }, [swRunning, swAnimated]);
   return (
     <View style={styles.screen}>
       <LinearGradient colors={[colors.bg, colors.surface]} style={styles.bg} />
@@ -548,13 +568,16 @@ export default function PomodoroProScreen() { useTheme();
 
         <View style={[styles.orbitWrap, { height: orbit + 24 }]}>
           <View style={{ width: orbit + 24, height: orbit + 24, justifyContent: "center", alignItems: "center", shadowColor: skinRing, shadowOpacity: (view === "stopwatch" ? !!swStart : running) ? 0.55 : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } }}>
-            <SkinShell size={orbit + 24} mode={skinMode} c1={skinC1} c2={skinC2} />
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: shellPulse }]}>
+              <SkinShell size={orbit + 24} mode={skinMode} c1={skinC1} c2={skinC2} />
+            </Animated.View>
             <ProgressOrbit
               size={orbit}
               primaryPct={view === "stopwatch" ? Math.round(((swElapsed % 3600) / 3600) * 100) : pct}
               secondaryPct={view === "stopwatch" ? (swElapsed > 0 ? 100 : 0) : pct > 0 ? 100 : 0}
               accentColor={skinRing}
               trackColor={skinTrack}
+              secondaryColor={view === "stopwatch" ? swC2 : undefined}
               label={view === "stopwatch" ? fmt(swElapsed) : fmt(left)}
               subLabel={view === "stopwatch" ? L("Stopwatch", "ساعة إيقاف") : ar ? meta.ar : meta.en}
             />
@@ -715,7 +738,11 @@ export default function PomodoroProScreen() { useTheme();
                     <Pressable
                       key={sk.id}
                       accessibilityLabel={(ar ? sk.ar : sk.en) + (active ? L(" (selected)", " (محدد)") : "")}
-                      onPress={() => { setSwSkin(sk.id); kv.set("swSkin", sk.id); }}
+                      onPress={() => {
+                        setSwSkin(sk.id); kv.set("swSkin", sk.id);
+                        setSwPrimaryOvr(""); kv.set("swPrimary", "");
+                        setSwSecondaryOvr(""); kv.set("swSecondary", "");
+                      }}
                       style={[styles.sndCell, active && { borderColor: sk.primary, backgroundColor: sk.primary + "15" }]}
                     >
                       <View style={[styles.skinDot, { backgroundColor: sk.primary, borderColor: sk.secondary, borderWidth: 2 }]} />
@@ -727,6 +754,53 @@ export default function PomodoroProScreen() { useTheme();
                   );
                 })}
               </View>
+              <View style={styles.setRow}>
+                <Text style={styles.setLbl}>{L("Random skin", "مظهر عشوائي")}</Text>
+                <Pressable
+                  accessibilityLabel={L("Random skin", "مظهر عشوائي")}
+                  onPress={() => {
+                    const rnd = SW_SKINS[Math.floor(Math.random() * SW_SKINS.length)];
+                    if (!rnd) return;
+                    setSwSkin(rnd.id); kv.set("swSkin", rnd.id);
+                    setSwPrimaryOvr(""); kv.set("swPrimary", "");
+                    setSwSecondaryOvr(""); kv.set("swSecondary", "");
+                  }}
+                  style={[styles.randBtn, { borderColor: colors.primary + "88", backgroundColor: colors.primary + "22" }]}
+                >
+                  <Text style={[styles.randBtnTxt, { color: colors.primary }]}>{L("Random", "عشوائي")}</Text>
+                </Pressable>
+              </View>
+              <View style={styles.setRow}>
+                <Text style={styles.setLbl}>{L("Animated while running", "الحركة أثناء التشغيل")}</Text>
+                <Switch value={swAnimated} onValueChange={(v) => { setSwAnimated(v); kv.set("swAnimated", v); }} />
+              </View>
+              {([["Primary color", "اللون الأساسي", swPrimary, swC1, setSwPrimaryOvr, "swPrimary"], ["Secondary color", "اللون الثانوي", swSecondary, swC2, setSwSecondaryOvr, "swSecondary"]] as const).map(([en, arLbl, ovr, effective, setter, key]) => (
+                <View key={key} style={styles.setRow}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <View style={[styles.skinDot, { backgroundColor: effective, marginBottom: 0 }]} />
+                    <Text style={styles.setLbl}>{L(en as string, arLbl as string)}</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <TextInput
+                      value={ovr as string}
+                      placeholder={effective}
+                      placeholderTextColor={colors.muted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      accessibilityLabel={L((en as string) + " hex", "قيمة اللون الست عشرية")}
+                      onChangeText={(t) => {
+                        const v = t.trim();
+                        if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v)) { (setter as (x: string) => void)(v); kv.set(key as string, v); }
+                        else (setter as (x: string) => void)(v); // keep typing; only valid/empty persists
+                      }}
+                      style={[styles.hexInput, { color: colors.text, borderColor: colors.muted + "55" }]}
+                    />
+                    <Pressable accessibilityLabel={L("Reset to skin default", "الافتراضي")} onPress={() => { (setter as (x: string) => void)(""); kv.set(key as string, ""); }} style={styles.defaultBtn}>
+                      <Text style={styles.defaultBtnTxt}>{L("Default", "افتراضي")}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
             </GlassCard>
           )}
         </View>
@@ -753,6 +827,11 @@ const styles = lazySheet(() => ({
   orbitWrap: { justifyContent: "center", alignItems: "center", marginVertical: 12 },
   skinSection: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.text, marginTop: 14, marginBottom: 8 },
   skinDot: { width: 18, height: 18, borderRadius: 9, alignSelf: "center", marginBottom: 6 },
+  randBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
+  randBtnTxt: { fontFamily: fontFamily.extrabold, fontSize: 11 },
+  hexInput: { width: 92, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, fontFamily: fontFamily.medium, fontSize: 12 },
+  defaultBtn: { borderWidth: 1, borderColor: "#ffffff22", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
+  defaultBtnTxt: { fontFamily: fontFamily.bold, fontSize: 10, color: colors.muted },
   statsLine: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.text, marginTop: 10 },
   localNote: { fontFamily: fontFamily.medium, fontSize: 11, color: colors.muted, marginTop: 2 },
   settingsCard: { marginTop: 20, padding: 14, gap: 10 },
