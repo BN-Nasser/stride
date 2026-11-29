@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useCourseStore } from "@stride/shared";
+import { isSessionMarkedDone, useCourseStore } from "@stride/shared";
 import type { CourseDefinition } from "@stride/shared";
 import { itemRows, sessionItems } from "./sessionTree";
 import { COURSE_FIELD, useCourseText } from "./courseText";
@@ -9,7 +9,9 @@ import { COURSE_FIELD, useCourseText } from "./courseText";
 /** One session of a course: checklist of items with add, toggle and remove, all through the store actions. */
 export function SessionPanel({ course, sessionIndex }: { course: CourseDefinition; sessionIndex: number }) {
   const tt = useCourseText();
-  const { toggleSessionSub, addSessionSub, removeSessionSub } = useCourseStore();
+  const { progress, toggleSessionSub, addSessionSub, removeSessionSub, renameSession, deleteSession } = useCourseStore();
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState("");
   const [title, setTitle] = useState("");
   const [childOf, setChildOf] = useState<string | null>(null);
   const session = course.sessions[sessionIndex];
@@ -26,7 +28,51 @@ export function SessionPanel({ course, sessionIndex }: { course: CourseDefinitio
 
   return (
     <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-      <h3 className="mb-2 text-sm font-semibold text-white">{session.name || `${tt("untitledSession")} ${sessionIndex + 1}`}</h3>
+      {renaming ? (
+        <form
+          className="mb-2 flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) renameSession(course.id, sessionIndex, draft);
+            setRenaming(false);
+          }}
+        >
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} className={`${COURSE_FIELD} flex-1 py-1.5`} aria-label={tt("rename")} autoFocus />
+          <button type="submit" className="rounded-lg border border-white/10 px-3 text-xs text-slate-200 hover:bg-white/5">
+            {tt("save")}
+          </button>
+          <button type="button" className="text-xs text-slate-400 hover:text-white" onClick={() => setRenaming(false)}>
+            {tt("cancel")}
+          </button>
+        </form>
+      ) : (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h3 className="text-sm font-semibold text-white">{session.name || `${tt("untitledSession")} ${sessionIndex + 1}`}</h3>
+          {isSessionMarkedDone(progress[course.id], sessionIndex) && (
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">{tt("sessionDone")}</span>
+          )}
+          <span className="flex-1" />
+          <button
+            type="button"
+            className="text-xs text-slate-400 hover:text-white hover:underline"
+            onClick={() => {
+              setDraft(session.name || "");
+              setRenaming(true);
+            }}
+          >
+            {tt("rename")}
+          </button>
+          <button
+            type="button"
+            className="text-xs text-red-400 hover:underline"
+            onClick={() => {
+              if (window.confirm(tt("confirmDeleteSession"))) deleteSession(course.id, sessionIndex);
+            }}
+          >
+            {tt("deleteSession")}
+          </button>
+        </div>
+      )}
       <ul className="space-y-1">
         {rows.map(({ node, depth }) => (
           <li key={node.id} className="flex items-center gap-2 text-sm" style={{ paddingInlineStart: depth * 16 }}>
