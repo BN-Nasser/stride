@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform, PanResponder } from "react-native";
+import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform, PanResponder, AppState } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useFocusEffect } from "expo-router";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
@@ -257,6 +257,13 @@ export default function PomodoroProScreen() { useTheme();
     if (repeatTimer.current) { clearInterval(repeatTimer.current); repeatTimer.current = null; }
   };
   useEffect(() => stopRepeat, []);
+  // Leaving the screen (even when the mounted tab survives navigation) or backgrounding the app stops the
+  // repeat loop; the scheduled local notification remains the background completion path.
+  useFocusEffect(React.useCallback(() => () => stopRepeat(), []));
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => { if (st !== "active") stopRepeat(); });
+    return () => sub.remove();
+  }, []);
   const [showSettings, setShowSettings] = useState(false);
   // Stopwatch (counts up). Same local-only storage as the timer; survives a remount because it keeps the start time.
   const savedSw = useMemo(() => readJson<{ base?: number; start?: number | null }>("sw", {}), []);
@@ -320,6 +327,10 @@ export default function PomodoroProScreen() { useTheme();
 
   const finish = (m: ModeKey, endedAt: number) => {
     const late = Date.now() - endedAt > 3000;
+    // The scheduled local notification for this end time is moot the moment we finish; cancel it immediately
+    // (the sync effect below would only do so after this render) so a foreground finish never produces both
+    // the OS notification and the in-app sound. The auto-started next session re-schedules via that effect.
+    if (Platform.OS !== "web") syncPomoNotification(null, null, { title: "", body: "" });
     if (!late) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (soundOn) {
@@ -540,6 +551,7 @@ export default function PomodoroProScreen() { useTheme();
                       );
                     })}
                   </View>
+                  {/* Volume applies to the in-app alert only; the OS notification uses the system volume. */}
                   <View style={styles.setRow}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <LucideIcon name={volume === 0 ? "volume-x" : volume < 0.5 ? "volume-1" : "volume-2"} size={16} color={colors.muted} />
