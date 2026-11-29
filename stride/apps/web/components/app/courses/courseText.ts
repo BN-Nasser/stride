@@ -24,6 +24,13 @@ const EN = {
   items: "items",
   untitledSession: "Session",
   subItem: "Add sub-item",
+  rename: "Rename",
+  save: "Save",
+  cancel: "Cancel",
+  deleteSession: "Delete session",
+  confirmDeleteSession: "Delete this session and its items? This cannot be undone.",
+  sessionsDone: "sessions done",
+  sessionDone: "Done",
 };
 
 const AR: Record<keyof typeof EN, string> = {
@@ -49,6 +56,13 @@ const AR: Record<keyof typeof EN, string> = {
   items: "عناصر",
   untitledSession: "جلسة",
   subItem: "إضافة عنصر فرعي",
+  rename: "إعادة تسمية",
+  save: "حفظ",
+  cancel: "إلغاء",
+  deleteSession: "حذف الجلسة",
+  confirmDeleteSession: "حذف هذه الجلسة وعناصرها؟ لا يمكن التراجع.",
+  sessionsDone: "جلسات مكتملة",
+  sessionDone: "مكتملة",
 };
 
 export type CourseTextKey = keyof typeof EN;
@@ -61,3 +75,8 @@ export function useCourseText(): (key: CourseTextKey) => string {
 
 export const COURSE_FIELD =
   "rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white";
+
+/** Number of finished sessions that still exist, for display only. Uses the shared helper on the stored value. */
+export function finishedSessionCount(finished: number[], sessionCount: number): number {
+  return finished.filter((i) => i < sessionCount).length;
+}
