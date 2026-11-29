@@ -205,7 +205,7 @@ export function NoteEditor({ note }: { note: StrideNote }) {
         {saveState === "saved" && (
           <span className="inline-flex items-center gap-1 text-emerald-400/90">
             <Check className="h-3.5 w-3.5" aria-hidden />
-            {t("savedState")}
+            {nt("savedLocal")}
           </span>
         )}
         {saveState === "error" && (
