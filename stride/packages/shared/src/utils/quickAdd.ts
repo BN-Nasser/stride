@@ -289,7 +289,7 @@ export function parseQuickAdd(input: string, opts: QuickAddOptions): QuickAddRes
       if (w === undefined) return;
       const kw = m[1] || "";
       if (!kw && !EN_FULL.has(m[2])) return;
-      const lead = m[0].length - m[0].trimStart().length;
+      const lead = m[0].length - m[0].replace(/^\s+/, "").length;
       cands.push({ kind: "date", start: m.index + lead, end: m.index + m[0].length, weight: 5, apply: (r) => { r.dueDate = upcomingWeekday(today, w, kw === "next"); } });
     });
     // arabic: definite form (السبت), or after "يوم"; optional "الجاي/القادم" means strictly after today
@@ -409,7 +409,7 @@ export function parseQuickAdd(input: string, opts: QuickAddOptions): QuickAddRes
   }
 
   // Title: the text with the matched spans removed (plus a connector word right before a date/time/repeat phrase), then tidied.
-  const CONNECTOR = /(?:^|\s)(?:on|at|in|by|from|until|due|يوم|في|الساعه|الساعة)\s*$/iu;
+  const CONNECTOR = /(?:^|\s)(?:on|at|in|by|from|until|due|يوم|في|الساعه|الساعة)\s*$/i;
   let title = "";
   let pos = 0;
   for (const m of res.matches) {
@@ -423,7 +423,7 @@ export function parseQuickAdd(input: string, opts: QuickAddOptions): QuickAddRes
     pos = m.end;
   }
   title += text.slice(pos);
-  res.title = title.replace(/\s+/g, " ").replace(/\s+([,.;:?،])/g, "$1").replace(/[\s,;،-]+$/u, "").replace(/^[\s,;،-]+/u, "").trim();
+  res.title = title.replace(/\s+/g, " ").replace(/\s+([,.;:?،])/g, "$1").replace(/[\s,;،-]+$/, "").replace(/^[\s,;،-]+/, "").trim();
   if (res.title === "" && text.trim() !== "") res.title = text.trim();
   if (res.dueDate && !isDateKey(res.dueDate)) delete res.dueDate;
   return res;

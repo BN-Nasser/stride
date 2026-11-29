@@ -95,7 +95,7 @@ function sortedUniqueWeekdays(a: unknown): WeekdayNum[] | undefined {
   if (!Array.isArray(a)) return undefined;
   const set = new Set<number>();
   for (const v of a) if (Number.isInteger(v) && v >= 0 && v <= 6) set.add(v as number);
-  return set.size ? ([...set].sort((x, y) => x - y) as WeekdayNum[]) : undefined;
+  return set.size ? (Array.from(set).sort((x, y) => x - y) as WeekdayNum[]) : undefined;
 }
 
 /** Returns a clean rule or null when the input is not a usable rule. Never throws. */

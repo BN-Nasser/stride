@@ -153,7 +153,7 @@ export function moveCard(allTasks: BoardTask[], cfg: BoardConfig, taskId: string
     const nt = t.id === taskId ? { ...moved, boardOrder: order } : (t.boardOrder === order ? t : { ...t, boardOrder: order });
     if (nt !== t) patch.set(t.id, nt);
   });
-  const changedIds = [...patch.keys()].filter(id => { const a = allTasks.find(t => t.id === id)!, b = patch.get(id)!; return JSON.stringify(a) !== JSON.stringify(b); });
+  const changedIds = Array.from(patch.keys()).filter(id => { const a = allTasks.find(t => t.id === id)!, b = patch.get(id)!; return JSON.stringify(a) !== JSON.stringify(b); });
   return { tasks: allTasks.map(t => patch.get(t.id) || t), changedIds, ok: true };
 }
 
