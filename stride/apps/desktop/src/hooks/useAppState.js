@@ -615,7 +615,7 @@ export function useAppState({
     .filter(Boolean);
   const MORE_TABS = ["notes", "stats"];
 
-  const todayH = habits[TODAY] || {};
+  const todayH = habits[liveTodayKey] || {};
   const focusDayHabits = habits[todayFocusDate] || {};
   const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
   const visibleTodayHabits = visibleHabitsForFolder;
@@ -670,7 +670,7 @@ export function useAppState({
   const selectedCourseForSidebar = selectedGenericItemForSidebar;
   const habDone = visibleTodayHabits.filter(h => focusDayHabits[h.id]).length;
   const statusOf = (task) => task?.status || (task?.done ? "done" : "open");
-  const tasksToday = (tasks || []).filter(x => x.dueDate === TODAY && statusOf(x) === "open").length;
+  const tasksToday = (tasks || []).filter(x => x.dueDate === liveTodayKey && statusOf(x) === "open").length;
   const todayDateKey = liveTodayKey;
   const quickPanelDate = tab === "today" ? todayFocusDate : todayDateKey;
   const quickPanelDateLabel = (tab === "today" && todayFocusDate !== todayDateKey)
@@ -837,7 +837,7 @@ export function useAppState({
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [tasks, activeFolderScope]);
 
   function getHabitWeekDone(hid) {
-    const base = new Date(`${TODAY}T00:00:00`);
+    const base = new Date(`${liveTodayKey}T00:00:00`);
     const day = base.getDay();
     const diffToMonday = (day + 6) % 7;
     const weekStart = new Date(base);
@@ -855,7 +855,7 @@ export function useAppState({
   const activeHabitWeekDone = useMemo(() => {
     const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
     return activeHabitEditor ? getHabitWeekDone(activeHabitEditor.id) : 0;
-  }, [HABITS, habitEditorId, habHist, TODAY]);
+  }, [HABITS, habitEditorId, habHist, liveTodayKey]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -1013,8 +1013,8 @@ export function useAppState({
   const totS = useMemo(() => allActiveCourses.reduce((a, c) => a + (c.sessions || []).length, 0), [allActiveCourses]);
   const donS = useMemo(() => allActiveCourses.reduce((a, c) => a + (progress[c.id] || 0), 0), [allActiveCourses, progress]);
   const ovPct = useMemo(() => totS ? Math.round(donS / totS * 100) : 0, [totS, donS]);
-  const recDays = Math.max(0, Math.floor((new Date(TODAY) - new Date(recStart || TODAY)) / (864e5)));
-  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5))), [TODAY]);
+  const recDays = Math.max(0, Math.floor((new Date(liveTodayKey) - new Date(recStart || liveTodayKey)) / (864e5)));
+  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5))), [liveTodayKey]);
 
   const quickUpcomingTasks = useMemo(() => allOpenTasks
     .filter(t => t.dueDate && t.dueDate > todayDateKey)
