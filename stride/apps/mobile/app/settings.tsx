@@ -21,7 +21,7 @@ import { auth } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
-import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
+import {colors, fontFamily, radius, lazySheet, useTheme, accentStrongFor, accentTextOn, ensureContrast } from "@/constants/theme";
 
 const storage = new MMKV({ id: "stride-mobile" });
 
@@ -116,7 +116,7 @@ export default function SettingsScreen() { useTheme();
     <ScrollView style={[styles.wrap, { direction: lang === "ar" ? "rtl" : "ltr" }]} contentContainerStyle={styles.content}>
       <Text style={styles.h1}>{t("settings")}</Text>
       <View style={styles.profileRow}>
-        <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.avatar}>
+        <LinearGradient colors={[ensureContrast(colors.primary, "#ffffff", 4.5, true), ensureContrast(colors.secondary, "#ffffff", 4.5, true)]} style={styles.avatar}>
           <Text style={styles.avatarTxt}>MNA</Text>
         </LinearGradient>
         <View style={styles.profileText}>
@@ -160,10 +160,10 @@ export default function SettingsScreen() { useTheme();
               key={id}
               accessibilityRole="radio"
               accessibilityState={{ selected: lang === id }}
-              style={[styles.chip, lang === id && { backgroundColor: accent, borderColor: accent }]}
+              style={[styles.chip, lang === id && { backgroundColor: accentStrongFor(accent), borderColor: accent }]}
               onPress={() => patchSettings({ lang: id })}
             >
-              <Text style={[styles.chipTxt, lang === id && { color: "#fff" }]}>{name}</Text>
+              <Text style={[styles.chipTxt, lang === id && { color: accentTextOn(accent) }]}>{name}</Text>
             </Pressable>
           ))}
         </View>
