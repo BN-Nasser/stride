@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { groupByColumn, defaultBoardConfig } from "@stride/shared";
 import { toDateKey } from "../utils/helpers";
 import { getTaskStatus, isTaskDone, isTaskOpen, isToday, isUpcoming, isOverdue, isDueSoon, isWithinNext7 } from "../utils/taskBoardHelpers";
 
@@ -55,12 +56,11 @@ export function useTaskFilters({
     });
   }, [tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, dayKey]);
 
-  const kanbanColumns = useMemo(() => [
-    { id: "todo", title: t.todo || "To Do", tasks: filtered.filter(x => !isTaskDone(x) && x.status !== "wontdo" && x.status !== "trash") },
-    { id: "in_progress", title: t.inProgress || "In Progress", tasks: filtered.filter(x => x.status === "in_progress") },
-    { id: "done", title: t.done || "Done", tasks: filtered.filter(x => isTaskDone(x)) },
-    { id: "wontdo", title: "Won't Do", tasks: filtered.filter(x => x.status === "wontdo") },
-  ], [filtered, t]);
+  // Each task lands in exactly one column. Before, an in_progress task also showed in To Do.
+  const kanbanColumns = useMemo(() => {
+    const titles = { todo: t.todo || "To Do", in_progress: t.inProgress || "In Progress", done: t.done || "Done", wontdo: "Won't Do" };
+    return groupByColumn(filtered, defaultBoardConfig()).map(g => ({ id: g.column.id, title: titles[g.column.id] || g.column.title, tasks: g.tasks }));
+  }, [filtered, t]);
 
   const timelineItems = useMemo(() => filtered.map(tk => {
     const s = new Date(`${tk.startDate || tk.dueDate || dayKey}T${tk.dueTime || "00:00"}:00`).getTime();
