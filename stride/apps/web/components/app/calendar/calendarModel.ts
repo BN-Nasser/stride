@@ -100,9 +100,13 @@ export function monthStats<T extends CalTask>(map: Map<string, DayEvents<T>>, ye
   return { items, done };
 }
 
-/** Priority colour as on desktop (line 91 and 140): high red, medium amber, otherwise the accent. */
+/**
+ * Priority colour: high and urgent red, medium amber, otherwise the accent. The web task form offers "urgent",
+ * TaskPriority in shared types includes it, and mobile (tasks.tsx, today.tsx) and web stats draw it in the danger red,
+ * so it must not fall back to the normal colour. Desktop line 91 and 140 only know high and medium.
+ */
 export function priorityTone(priority: string | undefined): "high" | "medium" | "normal" {
-  return priority === "high" ? "high" : priority === "medium" ? "medium" : "normal";
+  return priority === "high" || priority === "urgent" ? "high" : priority === "medium" ? "medium" : "normal";
 }
 
 /**
