@@ -1,6 +1,6 @@
 import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage, persistKey, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
+import { useStorage, persistKey, userSeqOf, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1097,21 +1097,22 @@ export function useAppState({
     return () => { alive = false; window.removeEventListener("mlpv4-storage-sync", onEvt); };
   }, []);
   // Resolves true only when every extras key was durably written. Sync awaits this before advancing the extras baseline.
+  // Returns a provenance result {provenance, applied, failed, edited} (names). "edited" = a non-apply writer (the user/app) touched that
+  // key while its apply was in flight, so the stored value is not provably the cloud one: sync must ask, never baseline it.
   const applyExtras = useCallback(async (items) => {
-    const writes = [];
+    const writes = [], applied = [], failed = [], edited = [];
     Object.entries(items || {}).forEach(([name, value]) => {
       const def = BACKUP_EXTRAS[name];
       if (!def) return; // an extras name this app version does not know (newer client): skipped by design, nothing to store here
-      // Known name with a null or malformed cloud value: never stored, and NOT a successful adoption. It resolves false so the
-      // cycle reports an error and no baseline claims these items were applied.
-      if (value === undefined || value === null || checkShape(name, value)) { writes.push(Promise.resolve(false)); return; }
-      if (isStorageFrozenForReset()) { writes.push(Promise.resolve(false)); return; }
-      // The mirror/UI event fires only AFTER the store acks: before that the value is not durable, and the sync mirror must not
-      // treat it as the device's data (it would be pushed as local).
-      writes.push(writeStoreKey(def[0], value).then(() => { try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ } return true; }).catch(() => false));
+      // Known name with a null or malformed cloud value: never stored, and NOT a successful adoption.
+      if (value === undefined || value === null || checkShape(name, value)) { failed.push(name); return; }
+      if (isStorageFrozenForReset()) { failed.push(name); return; }
+      const seq0 = userSeqOf(def[0]);
+      // The mirror/UI event fires only AFTER the store acks: before that the value is not durable.
+      writes.push(writeStoreKey(def[0], value, true).then(() => { try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ } if (userSeqOf(def[0]) !== seq0) edited.push(name); else applied.push(name); }).catch(() => { failed.push(name); }));
     });
-    const res = await Promise.all(writes);
-    return res.every(Boolean);
+    await Promise.all(writes);
+    return { provenance: true, ok: failed.length === 0 && edited.length === 0, applied, failed, edited };
   }, []);
   const confirmApplied = useCallback((sinceMs) => writesDurableSince(sinceMs), []);
 
@@ -1176,9 +1177,9 @@ export function useAppState({
     }
     const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
   };
-  const writeStoreKey = async (key, value) => {
+  const writeStoreKey = async (key, value, apply) => {
     if (isStorageFrozenForReset()) { registerObligation(key, () => Promise.resolve(false)); throw new Error("storage frozen: " + key); }
-    const ok = await persistKey(key, JSON.stringify(value));
+    const ok = await persistKey(key, JSON.stringify(value), apply ? { apply: true } : undefined);
     if (!ok) throw new Error("storage write failed: " + key);
   };
   const downloadJson = (name, obj) => {

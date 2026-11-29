@@ -142,6 +142,7 @@ function useStorage(key, init, validate) {
   // Persists a value and resolves true only when the store acknowledges it. Failure, refusal (paused key, Reset running) and
   // a missing store all leave a per-key obligation whose retry re-persists the latest memory value.
   const persist=useCallback((next)=>{
+    markUser(key);
     const gen = nextGen(key);
     if (writesPausedRef.current || resetFrozen) { registerObligation(key, () => (writesPausedRef.current || resetFrozen) ? Promise.resolve(false) : persist(valRef.current)); return Promise.resolve(false); }
     let str;
@@ -187,6 +188,11 @@ const WRITE_TIMEOUT_MS = 8000;
 const keyChains = new Map();
 const keyGens = new Map();
 const latestDirect = new Map();
+// Provenance: which writes came from the user/app (hook writes and direct non-apply writers) versus the sync apply path. A per-key
+// sequence that the apply path never bumps, so "did a non-apply writer touch this key since X" is answerable.
+const userSeqs = new Map(); let userSeqCtr = 0;
+function markUser(k) { userSeqs.set(k, ++userSeqCtr); }
+function userSeqOf(k) { return userSeqs.get(k) || 0; }
 function nextGen(k) { const g = (keyGens.get(k) || 0) + 1; keyGens.set(k, g); return g; }
 function isNewest(k, g) { return keyGens.get(k) === g; }
 function serialWrite(key, str) {
@@ -204,7 +210,8 @@ function serialWrite(key, str) {
 }
 function withTimeout(p) { return Promise.race([p, new Promise((r) => setTimeout(() => r(false), WRITE_TIMEOUT_MS))]); }
 // Direct writers (extras apply, import): same ownership, serialization and timeout as the hook.
-async function persistKey(key, str) {
+async function persistKey(key, str, opts) {
+  if (!(opts && opts.apply)) markUser(key);
   const gen = nextGen(key);
   latestDirect.set(key, str);
   if (resetFrozen) { registerObligation(key, () => Promise.resolve(false)); return false; }
@@ -252,4 +259,4 @@ function freezeStorageForReset() {
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, persistKey, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, persistKey, userSeqOf, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
