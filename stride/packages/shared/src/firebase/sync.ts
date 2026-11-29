@@ -666,7 +666,7 @@ export function useStrideCloudSync({
         // unchanged, local changed" and push the emptied device over the cloud.
         const cycleEpoch = baselineEpoch;
         const commitBase = (bl: { uid: string; local: string; remote: string }) => {
-          if (cycleEpoch !== baselineEpoch) return;
+          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
           baselineRef.current = bl;
           writeBaseline(uid, bl.local, bl.remote, user?.email || "");
         };
@@ -698,7 +698,7 @@ export function useStrideCloudSync({
           decisionRef.current = null;
           setConflict(null);
           if (decision === "cloud") {
-            if (cycleEpoch !== baselineEpoch) return;
+            if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
           applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
             { const bl = { uid, local: c.hash, remote: c.hash }; commitBase(bl); }
@@ -752,6 +752,8 @@ export function useStrideCloudSync({
                 if (!capturedIds.has("data/" + sd.id)) listingMoved = true;
               });
               if (listingMoved) throw new Error("stride-cloud-moved");
+              // A reset (clearSyncBaselines) landed during this cycle: the pre-reset snapshot must not replace the cloud.
+              if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
               await runTransaction(db, async (tx) => {
                 for (const d of c.docs) {
                   const ref = d.id === "" ? docRef : doc(docRef, d.id);
@@ -764,9 +766,10 @@ export function useStrideCloudSync({
                 if (extrasOn && localEHas) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
               });
             } catch (e: any) {
-              replaceError = e && e.message === "stride-cloud-moved" ? "moved" : "failed";
+              replaceError = e && e.message === "stride-reset-abort" ? "reset" : e && e.message === "stride-cloud-moved" ? "moved" : "failed";
             }
           }
+          if (replaceError === "reset") { setStatus("idle"); return; }
           if (replaceError) {
             // Fail closed: no cloud write happened (or, for backup/too-large, none was attempted).
             // Re-detect against fresh state so the user decides on current data with a fresh backup.
@@ -847,14 +850,14 @@ export function useStrideCloudSync({
           return;
         }
         if (action === "apply") {
-          if (cycleEpoch !== baselineEpoch) return;
+          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
           applyRemoteDataCb(remote.rec);
           { const bl = { uid, local: remote.hash, remote: remote.hash }; commitBase(bl); }
         } else if (action === "noop") {
           { const bl = { uid, local: localStable, remote: remote.hash }; commitBase(bl); }
         } else {
           setStatus("saving");
-          if (cycleEpoch !== baselineEpoch) return;
+          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
           await pushLocal(localPayload, cycleEpoch);
           const after = await fetchRemote();
           if (!isMounted) return;
@@ -862,6 +865,7 @@ export function useStrideCloudSync({
         }
         if (!isMounted) return;
         if (extrasOn) {
+          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
           if (extrasAct === "push") { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
           else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { applyExtrasRef.current(remoteX.items); finishExtrasBaseline(remoteX.str, remoteX.str); }
           else if (extrasAct === "none" && remoteX.items) finishExtrasBaseline(remoteX.str, remoteX.str);
@@ -872,6 +876,7 @@ export function useStrideCloudSync({
         setError("");
       } catch (err: any) {
         if (!isMounted) return;
+        if (err instanceof Error && err.message === "Sync cancelled") { setStatus("idle"); return; }
         setStatus("error");
         setError(err instanceof Error ? err.message : "Sync failed");
       }
