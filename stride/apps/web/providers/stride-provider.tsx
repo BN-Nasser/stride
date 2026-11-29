@@ -134,6 +134,7 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     useSyncUi.getState().set({
       signedIn: Boolean(user),
+      uid: user?.uid ?? null,
       status: cloud.status,
       pending: syncPending,
       dirty,
