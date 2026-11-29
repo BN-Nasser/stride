@@ -207,7 +207,12 @@ function readExtrasPendingVal(uid: string): string | null {
 function setExtrasPending(uid: string, val: string = "1"): boolean {
   try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, val); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === val; } catch { return false; }
 }
-const EXTRAS_SNAPSHOT_MAX = 100000;
+const EXTRAS_SNAPSHOT_MAX = 200000;
+const ABSENT = "~absent~";
+function parseAllowed(v: string | null): Record<string, string[]> | null {
+  if (!v || !v.startsWith("j:")) return null;
+  try { const o = JSON.parse(v.slice(2)); return o && typeof o === "object" ? o : null; } catch { return null; }
+}
 function clearExtrasPending(uid: string): void {
   try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
 }
@@ -741,23 +746,19 @@ export function useStrideCloudSync({
             // rotate this copy out). The marker must be durably set BEFORE any extras key is written, or a crash mid-apply would look clean.
             if (!extrasPending) {
               if (localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Custom lists and tags were not changed.");
-              if (!setExtrasPending(uid)) throw new Error("Could not record the extras download on this device. Custom lists and tags were not changed.");
             }
+            // Ownership boundary (no timing): before ANY extras key is written, durably record, per key, the only values this device may
+            // legitimately hold while the apply is unfinished: the pre-apply value and every cloud value we try to write. Any other value
+            // later is a genuine user edit. Written before every attempt; a failed write aborts before anything is changed (fail closed).
+            const allowed = parseAllowed(extrasPendingVal) || {};
+            const add = (k: string, v: unknown) => { const a = allowed[k] || (allowed[k] = []); const sv = v === undefined ? ABSENT : stableStringify(v); if (!a.includes(sv)) a.push(sv); };
+            if (!extrasPending) for (const k of EXTRAS_KEYS) add(k, localE[k]);
+            for (const k of EXTRAS_KEYS) if (items[k] !== undefined) add(k, items[k]);
+            const mv = "j:" + JSON.stringify(allowed);
+            if (mv.length > EXTRAS_SNAPSHOT_MAX || !setExtrasPending(uid, mv)) throw new Error("Could not record the extras download on this device. Custom lists and tags were not changed.");
           }
           let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
-          if (ok === false) {
-            // Failed apply boundary: record what this device's extras look like NOW (partly cloud, partly old) so any later difference is a
-            // genuine user edit. Re-taken after every failed attempt, so retries never mask user changes. Full content, no short hash.
-            // Yield so the app state can reflect the partial apply before it is read; a lagging read only causes a (safe) extra prompt.
-            await new Promise((r) => setTimeout(r, 150));
-            if (cycleEpoch === baselineEpoch) {
-              const cur: Record<string, unknown> = {};
-              if (extrasRef.current) for (const k of EXTRAS_KEYS) if (extrasRef.current[k] !== undefined) cur[k] = extrasRef.current[k];
-              const cs = stableStringify(cur);
-              setExtrasPending(uid, cs.length <= EXTRAS_SNAPSHOT_MAX ? "s:" + cs : "?");
-            }
-            throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
-          }
+          if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
         };
         const confirmCoreAck = async () => {
           const f = confirmAppliedRef.current; if (!f) return;
@@ -920,9 +921,12 @@ export function useStrideCloudSync({
         // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
         if (extrasPending) {
           if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
-          else if (extrasPendingVal === "1") { setExtrasPending(uid, localEStr.length <= EXTRAS_SNAPSHOT_MAX ? "s:" + localEStr : "?"); extrasAct = "apply"; } // no boundary snapshot (crash/write failure): weaker, first-retry snapshot
-          else if (extrasPendingVal === "s:" + localEStr) extrasAct = "apply";
-          else extrasAct = "conflict"; // extras were edited (or the marker is unreadable) after the partial apply: ask, never overwrite silently
+          else {
+            const al = parseAllowed(extrasPendingVal);
+            // every local extras value must be one this device legitimately holds mid-apply (pre-apply or a cloud value we wrote)
+            const clean = !!al && EXTRAS_KEYS.every((k) => { const cur = localE[k] === undefined ? ABSENT : stableStringify(localE[k]); const a = al[k]; return !a || a.includes(cur); });
+            extrasAct = clean ? "apply" : "conflict";
+          }
         }
         if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
 
