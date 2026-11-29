@@ -12,6 +12,9 @@ export const LABELS: Record<string, [string, string]> = {
   graphSettings: ["Graph settings", "إعدادات الرسم"], recStart: ["Start date", "تاريخ البداية"],
   customFilters: ["Custom filters", "الفلاتر المخصصة"], customTags: ["Custom tags", "الوسوم المخصصة"],
   coreFolderPages: ["Core list pages", "صفحات القوائم الأساسية"], quotesLibrary: ["Quotes library", "مكتبة الاقتباسات"],
+  folderPageItems: ["Page items", "عناصر الصفحات"], folderPageNotebooks: ["Page notebooks", "دفاتر الصفحات"],
+  focusRecords: ["Focus sessions", "جلسات التركيز"], focusDailyLog: ["Focus daily log", "سجل التركيز اليومي"],
+  quotesPrefs: ["Quotes settings", "إعدادات الاقتباسات"],
 };
 
 type Conflict = {
