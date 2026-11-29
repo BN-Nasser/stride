@@ -148,7 +148,7 @@ export function FolderToolbar({
               </button>
             </div>
           ) : (
-            <button type="button" className="text-xs text-slate-300 hover:underline" onClick={() => setRenaming(true)}>
+            <button type="button" className="py-1 text-xs text-slate-300 hover:underline" onClick={() => setRenaming(true)}>
               {tt("rename")}
             </button>
           )}
@@ -169,7 +169,7 @@ export function FolderToolbar({
           </label>
           <button
             type="button"
-            className="text-xs text-red-400/90 hover:text-red-300 hover:underline"
+            className="py-1 text-xs text-red-400/90 hover:text-red-300 hover:underline"
             onClick={() => {
               if (window.confirm(tt("confirmDeleteFolder"))) onDelete(selected.id);
             }}
