@@ -183,7 +183,7 @@ export default function TaskCalendarView({
                   const count = (byDate[cell] || []).length;
                   const done = (byDate[cell] || []).filter(x => x.done).length;
                   const selected = cell === selectedCalendarDate;
-                  const isTodayCell = cell === TODAY;
+                  const isTodayCell = cell === toDateKey();
                   const preview = (byDate[cell] || []).slice(0, 1)[0];
                   return (
                     <button key={cell} onClick={() => setSelectedCalendarDate(cell)} style={{ height: 82, textAlign: "left", padding: 6, borderRadius: 8, cursor: "pointer", background: selected ? accent + "22" : bg.surface, border: `1px solid ${selected ? accent : (isTodayCell ? accent + "88" : bg.border)}`, color: bg.text, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
@@ -251,7 +251,7 @@ export default function TaskCalendarView({
                         moveTaskToDate(droppedId, day.iso);
                         setCalendarDragTaskId(null);
                       }}
-                      style={{ background: day.isWeekend ? `${accent}12` : bg.surface, border: `1px solid ${calendarDragTaskId ? accent + "55" : bg.border}`, borderRadius: 10, padding: 8, minHeight: 220, minWidth: dayColumnMinWidth, boxShadow: day.iso === TODAY ? `inset 0 0 0 1px ${accent}66` : "none" }}
+                      style={{ background: day.isWeekend ? `${accent}12` : bg.surface, border: `1px solid ${calendarDragTaskId ? accent + "55" : bg.border}`, borderRadius: 10, padding: 8, minHeight: 220, minWidth: dayColumnMinWidth, boxShadow: day.iso === toDateKey() ? `inset 0 0 0 1px ${accent}66` : "none" }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
                         <div style={{ fontSize: 11, fontWeight: 800, color: accent }}>{day.label}</div>
@@ -301,7 +301,7 @@ export default function TaskCalendarView({
                             );
                           })}
 
-                          {day.iso === TODAY && (
+                          {day.iso === toDateKey() && (
                             <div style={{ position: "absolute", left: 0, right: 0, top: `${(nowMinutes / (24 * 60)) * 100}%`, borderTop: "1px solid #ef4444", zIndex: 22 }}>
                               <span style={{ position: "absolute", left: 4, top: -8, fontSize: 8, color: "#ef4444", background: bg.card, padding: "0 3px", fontWeight: 700 }}>Now</span>
                             </div>
