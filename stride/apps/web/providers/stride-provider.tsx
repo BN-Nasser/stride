@@ -135,7 +135,8 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     payloadHash,
     setters,
     // Choosing the cloud copy makes this device equal it: first back to this browser's empty state (with the default folder), then the cloud data.
-    resetLocalToEmpty: () => {
+    resetLocalToEmpty: (scope) => {
+      if (!scope.core) return;
       useStrideStore.getState().resetToDefaults();
       useStrideStore.setState({ folders: [{ id: "my_life", name: "My Life", color: "#3b82f6", parentId: null }] });
     },
