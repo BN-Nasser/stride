@@ -18,6 +18,7 @@ import {
   Settings,
   Menu,
   LogOut,
+  CalendarDays,
   GraduationCap,
   MoreHorizontal,
   PanelLeftClose,
@@ -30,10 +31,11 @@ import { isActiveRoute, resolveNav } from "./navConfig";
 
 type NavItem = { id: string; href: string; key?: Key; label?: { en: string; ar: string }; icon: typeof LayoutDashboard };
 
-/** `id` matches the ids stored in settings (sideNavOrder / bottomNavVisible ...). Web has no calendar, next7, pomodoro or more pages, so those ids are skipped. */
+/** `id` matches the ids stored in settings (sideNavOrder / bottomNavVisible ...). Web has no next7, pomodoro or more pages, so those ids are skipped. */
 const NAV: NavItem[] = [
   { id: "today", href: "/app", key: "dashboard", icon: LayoutDashboard },
   { id: "tasks", href: "/app/tasks", key: "tasks", icon: CheckSquare },
+  { id: "calendar", href: "/app/calendar", label: { en: "Calendar", ar: "التقويم" }, icon: CalendarDays },
   { id: "habits", href: "/app/habits", key: "habits", icon: Flame },
   { id: "notes", href: "/app/notes", key: "notes", icon: FileText },
   { id: "stats", href: "/app/stats", key: "stats", icon: BarChart2 },
