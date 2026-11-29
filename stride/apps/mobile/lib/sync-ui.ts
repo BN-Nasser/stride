@@ -7,6 +7,8 @@ export type SyncUiState = {
   dirty: boolean;
   error: string;
   conflict: boolean;
+  /** Non-empty when this device could not read or save its local copy. */
+  localSaveError: string;
   requestSync: () => void;
   set: (p: Partial<Omit<SyncUiState, "set">>) => void;
 };
@@ -18,6 +20,7 @@ export const useSyncUi = create<SyncUiState>((set) => ({
   dirty: false,
   error: "",
   conflict: false,
+  localSaveError: "",
   requestSync: () => {},
   set: (p) => set(p),
 }));
