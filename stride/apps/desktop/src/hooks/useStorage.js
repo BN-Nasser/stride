@@ -139,7 +139,7 @@ function useStorage(key, init, validate) {
       try {
         const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
         if (artifactStore) {
-          Promise.resolve(artifactStore.set(key,JSON.stringify(next))).then((ok)=>{ if (ok === false) notifyWriteFailed(key); }).catch(()=>notifyWriteFailed(key));
+          trackPending(Promise.resolve(artifactStore.set(key,JSON.stringify(next))).then((ok)=>{ if (ok === false) notifyWriteFailed(key); }).catch(()=>notifyWriteFailed(key)));
         } else if (typeof window !== "undefined") {
           window.localStorage.setItem(key, JSON.stringify(next));
         }
@@ -158,10 +158,14 @@ function useStorage(key, init, validate) {
 // Reset latch: once a Reset starts, no useStorage write reaches disk until the window is reloaded. A failed or partial Reset
 // therefore cannot be undone by mounted effects re-persisting defaults or in-memory state over keys that were just deleted.
 let resetFrozen = false;
+// Artifact-store writes already dispatched are tracked so Reset can wait for them before deleting (the latch cannot stop them).
+const pendingWrites = new Set();
+function trackPending(pr) { pendingWrites.add(pr); pr.finally(() => pendingWrites.delete(pr)); return pr; }
+async function drainPendingWrites() { while (pendingWrites.size) await Promise.allSettled([...pendingWrites]); }
 const RESET_FROZEN_EVENT = "mlpv4-reset-frozen";
 function freezeStorageForReset() {
   resetFrozen = true;
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
