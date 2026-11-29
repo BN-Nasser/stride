@@ -49,6 +49,7 @@ function navItems(ids: string[]): NavItem[] {
 }
 
 const MORE_LABEL = { en: "More", ar: "المزيد" } as const;
+const AVAILABLE_LABEL = { en: "Available pages", ar: "الصفحات المتاحة" } as const;
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   useApplyPrefs();
@@ -56,8 +57,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const navSettings = useStrideStore((st) => st.settings);
   const resolved = resolveNav(navSettings);
   const sideNav = navItems(resolved.side);
+  const extraNav = navItems(resolved.extra);
   const bottomNav = navItems(resolved.bottom);
   const navLabel = (n: NavItem): string => (n.key ? t(n.key) : navSettings.lang === "ar" ? n.label?.ar ?? n.id : n.label?.en ?? n.id);
+  const availableLabel = navSettings.lang === "ar" ? AVAILABLE_LABEL.ar : AVAILABLE_LABEL.en;
   const moreLabel = navSettings.lang === "ar" ? MORE_LABEL.ar : MORE_LABEL.en;
   const navRight = navSettings.sideNavPosition === "right";
   const pathname = usePathname();
@@ -150,6 +153,30 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+        {extraNav.length > 0 && (
+          <nav className="space-y-1 border-t border-white/10 p-2" aria-label={availableLabel}>
+            {sidebarOpen && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{availableLabel}</div>}
+            {extraNav.map((n) => {
+              const Icon = n.icon;
+              const active = isActiveRoute(pathname, n.href);
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
+                    active ? "text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"
+                  )}
+                  style={active ? { backgroundColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 22%, transparent)" } : undefined}
+                  aria-label={navLabel(n)}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="lg:inline">{sidebarOpen ? navLabel(n) : ""}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
         <div className="border-t border-white/10 p-3">
           <SyncStatus />
           {user && <div className="mt-2 truncate text-xs text-slate-500">{user.email}</div>}
