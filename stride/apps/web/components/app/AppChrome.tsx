@@ -18,14 +18,17 @@ import {
   Settings,
   Menu,
   LogOut,
+  GraduationCap,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SyncStatus } from "@/components/app/SyncStatus";
 import { useApplyPrefs, useT, type Key } from "@/lib/i18n";
+import { isActiveRoute, resolveNav } from "./navConfig";
 
-type NavItem = { id: string; href: string; key: Key; icon: typeof LayoutDashboard };
+type NavItem = { id: string; href: string; key?: Key; label?: { en: string; ar: string }; icon: typeof LayoutDashboard };
 
 /** `id` matches the ids stored in settings (sideNavOrder / bottomNavVisible ...). Web has no calendar, next7, pomodoro or more pages, so those ids are skipped. */
 const NAV: NavItem[] = [
@@ -35,33 +38,27 @@ const NAV: NavItem[] = [
   { id: "notes", href: "/app/notes", key: "notes", icon: FileText },
   { id: "stats", href: "/app/stats", key: "stats", icon: BarChart2 },
   { id: "graph", href: "/app/graph", key: "graph", icon: Share2 },
+  { id: "courses", href: "/app/courses", label: { en: "Courses", ar: "الكورسات" }, icon: GraduationCap },
   { id: "settings", href: "/app/settings", key: "settings", icon: Settings },
 ];
 
-const DEFAULT_SIDE = ["today", "tasks", "habits", "notes", "stats", "graph", "settings"];
-const DEFAULT_BOTTOM = ["today", "tasks", "habits", "notes", "stats"];
+const NAV_BY_ID = new Map(NAV.map((n) => [n.id, n]));
 
-function pickNav(order: string[] | undefined, visible: string[] | undefined, fallback: string[], keepId?: string): NavItem[] {
-  const ord = Array.isArray(order) && order.length > 0 ? order : fallback;
-  const vis = Array.isArray(visible) && visible.length > 0 ? new Set(visible) : null;
-  const ids = ord.filter((id) => !vis || vis.has(id));
-  if (keepId && !ids.includes(keepId)) ids.push(keepId);
-  const items = ids.map((id) => NAV.find((n) => n.id === id)).filter((n): n is NavItem => Boolean(n));
-  return items.length > 0 ? items : fallback.map((id) => NAV.find((n) => n.id === id)).filter((n): n is NavItem => Boolean(n));
+function navItems(ids: string[]): NavItem[] {
+  return ids.map((id) => NAV_BY_ID.get(id)).filter((n): n is NavItem => Boolean(n));
 }
 
-function isActive(pathname: string | null, href: string): boolean {
-  if (!pathname) return false;
-  if (href === "/app") return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
+const MORE_LABEL = { en: "More", ar: "المزيد" } as const;
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   useApplyPrefs();
   const t = useT();
   const navSettings = useStrideStore((st) => st.settings);
-  const sideNav = pickNav(navSettings.sideNavOrder, navSettings.sideNavVisible, DEFAULT_SIDE, "settings");
-  const bottomNav = pickNav(navSettings.bottomNavOrder, navSettings.bottomNavVisible, DEFAULT_BOTTOM).slice(0, 5);
+  const resolved = resolveNav(navSettings);
+  const sideNav = navItems(resolved.side);
+  const bottomNav = navItems(resolved.bottom);
+  const navLabel = (n: NavItem): string => (n.key ? t(n.key) : navSettings.lang === "ar" ? n.label?.ar ?? n.id : n.label?.en ?? n.id);
+  const moreLabel = navSettings.lang === "ar" ? MORE_LABEL.ar : MORE_LABEL.en;
   const navRight = navSettings.sideNavPosition === "right";
   const pathname = usePathname();
   const router = useRouter();
@@ -111,6 +108,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const shell = (
     <div className="stride-app flex min-h-screen bg-[#08080f] text-slate-100">
       <aside
+        id="stride-side-nav"
         className={cn(
           "fixed inset-y-0 z-40 flex w-60 flex-col border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
           navRight ? "end-0 border-s lg:order-last" : "start-0 border-e",
@@ -135,7 +133,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 space-y-1 p-2">
           {sideNav.map((n) => {
             const Icon = n.icon;
-            const active = isActive(pathname, n.href);
+            const active = isActiveRoute(pathname, n.href);
             return (
               <Link
                 key={n.href}
@@ -147,7 +145,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                 style={active ? { backgroundColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 22%, transparent)" } : undefined}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="lg:inline">{sidebarOpen ? t(n.key) : ""}</span>
+                <span className="lg:inline">{sidebarOpen ? navLabel(n) : ""}</span>
               </Link>
             );
           })}
@@ -182,7 +180,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0a0a12]/95 px-2 py-2 backdrop-blur lg:hidden">
           {bottomNav.map((n) => {
             const Icon = n.icon;
-            const active = isActive(pathname, n.href);
+            const active = isActiveRoute(pathname, n.href);
             return (
               <Link
                 key={n.href}
@@ -194,10 +192,23 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                 style={active ? { color: "var(--stride-accent, #818cf8)" } : undefined}
               >
                 <Icon className="h-5 w-5" />
-                {t(n.key)}
+                {navLabel(n)}
               </Link>
             );
           })}
+          {resolved.showMore && (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label={moreLabel}
+              aria-expanded={sidebarOpen}
+              aria-controls="stride-side-nav"
+              className="flex flex-1 flex-col items-center gap-1 rounded-lg py-1 text-[10px] text-slate-500"
+            >
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+              {moreLabel}
+            </button>
+          )}
         </nav>
       </div>
     </div>
