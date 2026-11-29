@@ -1,9 +1,9 @@
 "use client";
 
-import { toDateKey, useStrideStore, useTaskStore } from "@stride/shared";
+import { habitDoneAt, toDateKey, useHabitStore, useStrideStore, useTaskStore } from "@stride/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { buildEventMap, buildMonthCells, dayCount, eventsFor, monthStats, shiftMonth, sortDue } from "@/components/app/calendar/calendarModel";
+import { buildEventMap, buildMonthCells, dayCount, eventsFor, formatDueTime, habitsDoneOn, monthHabitDone, monthStats, shiftMonth, sortDue } from "@/components/app/calendar/calendarModel";
 import { dayTitle, monthTitle, useCalendarText, weekdayLabels } from "@/components/app/calendar/calendarText";
 import { Button } from "@/components/ui/button";
 
@@ -16,6 +16,7 @@ function tone(priority: string | undefined): string {
 /** Read-only month and day view of tasks by due date. Nothing here changes tasks. */
 export default function CalendarPage() {
   const { tasks } = useTaskStore();
+  const { habitDefs, habits } = useHabitStore();
   const lang = useStrideStore((s) => s.settings.lang);
   const tx = useCalendarText();
   const todayKey = toDateKey();
@@ -29,6 +30,9 @@ export default function CalendarPage() {
   const cells = useMemo(() => buildMonthCells(view.year, view.month0), [view]);
   const stats = useMemo(() => monthStats(map, view.year, view.month0), [map, view]);
   const day = eventsFor(map, selected);
+  const doneAt = (id: string, key: string) => habitDoneAt(habits, id, key);
+  const habitCount = useMemo(() => monthHabitDone(habitDefs, (id, key) => habitDoneAt(habits, id, key), view.year, view.month0), [habitDefs, habits, view]);
+  const dayHabits = habitsDoneOn(habitDefs, doneAt, selected);
   const dueSorted = useMemo(() => sortDue(day.due), [day]);
 
   const go = (delta: number) => setView((v) => shiftMonth(v.year, v.month0, delta));
@@ -104,7 +108,7 @@ export default function CalendarPage() {
       <aside className="space-y-3">
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{tx("insights")}</p>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-center">
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-white/5 p-2">
               <div className="text-lg font-bold">{stats.items}</div>
               <div className="text-[11px] text-slate-400">{tx("dueItems")}</div>
@@ -112,6 +116,10 @@ export default function CalendarPage() {
             <div className="rounded-xl bg-white/5 p-2">
               <div className="text-lg font-bold">{stats.done}</div>
               <div className="text-[11px] text-slate-400">{tx("doneItems")}</div>
+            </div>
+            <div className="rounded-xl bg-white/5 p-2">
+              <div className="text-lg font-bold">{habitCount}</div>
+              <div className="text-[11px] text-slate-400">{tx("habitsDone")}</div>
             </div>
           </div>
         </div>
@@ -131,7 +139,7 @@ export default function CalendarPage() {
                   <span className={`block truncate text-sm ${tk.done ? "text-slate-500 line-through" : ""}`}>{tk.title}</span>
                   <span className="block text-[10px] uppercase tracking-wide text-slate-500">
                     {tx("task")}
-                    {tk.dueTime ? ` · ${tx("dueAt")} ${tk.dueTime}` : ""}
+                    {formatDueTime(tk.dueTime) ? ` · ${tx("dueAt")} ${formatDueTime(tk.dueTime)}` : ""}
                     {tk.priority === "high" ? ` · ${tx("priorityHigh")}` : ""}
                   </span>
                 </span>
@@ -148,7 +156,20 @@ export default function CalendarPage() {
               </li>
             ))}
           </ul>
-          {dayCount(day) === 0 && <p className="py-6 text-center text-sm text-slate-500">{tx("noItems")}</p>}
+          {dayCount(day) === 0 && dayHabits.length === 0 && <p className="py-6 text-center text-sm text-slate-500">{tx("noItems")}</p>}
+          {dayHabits.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">{tx("habitsDone")}</h3>
+              <ul className="mt-2 space-y-1">
+                {dayHabits.map((h) => (
+                  <li key={h.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-sm">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${DOT.done}`} />
+                    <span className="truncate">{lang === "ar" ? h.nameAr || h.name || h.nameEn || h.id : h.nameEn || h.name || h.nameAr || h.id}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </aside>
     </div>
