@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
-import { useStrideStore, type StrideFolder } from "@stride/shared";
+import { useStrideStore, habitDoneAt, type StrideFolder } from "@stride/shared";
 import { useT } from "@/lib/prefs";
 
 type Props = {
@@ -49,7 +49,7 @@ export function HeaderQuickDrawer({ visible, onClose }: Props) { useTheme();
     const tasksToday = tasks.filter(t => !t.done && t.dueDate === today).length;
 
     const totalHabits = habitDefs.length;
-    const doneHabits = habitDefs.filter(h => habits[today]?.[h.id]).length;
+    const doneHabits = habitDefs.filter(h => habitDoneAt(habits, h.id, today)).length;
     const habitPct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
 
     const courseIds = Object.keys(progress);
