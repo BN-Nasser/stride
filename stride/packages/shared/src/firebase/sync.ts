@@ -508,6 +508,16 @@ export function useStrideCloudSync({
   // Baseline is kept per uid so switching accounts never mixes data.
   useEffect(() => {
     if (!enabled || !ready || !docRef || !db || !user?.uid) return;
+    // A reset since the conflict was detected makes its snapshot, backup and local payload stale: drop it and re-detect.
+    if (baselineEpochRef.current !== baselineEpoch) {
+      baselineEpochRef.current = baselineEpoch;
+      baselineRef.current = null;
+      if (conflictRef.current || decisionRef.current) {
+        conflictRef.current = null;
+        decisionRef.current = null;
+        setConflict(null);
+      }
+    }
     if (conflictRef.current && !decisionRef.current) {
       setStatus("conflict");
       return;
@@ -665,10 +675,15 @@ export function useStrideCloudSync({
         // finishing later and re-persisting an old baseline, which the next cycle would read as "cloud
         // unchanged, local changed" and push the emptied device over the cloud.
         const cycleEpoch = baselineEpoch;
-        const commitBase = (bl: { uid: string; local: string; remote: string }) => {
-          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
+        // A reset ended this cycle's authority: recover the hook (status idle + fresh cycle) instead of letting
+        // providers wait forever on a "synced" that never comes.
+        const cancelIdle = () => { setStatus("idle"); setTick((n) => n + 1); };
+        // Returns false when a reset invalidated this cycle; callers must stop (no "synced", no stale hash).
+        const commitBase = (bl: { uid: string; local: string; remote: string }): boolean => {
+          if (cycleEpoch !== baselineEpoch) return false;
           baselineRef.current = bl;
           writeBaseline(uid, bl.local, bl.remote, user?.email || "");
+          return true;
         };
         if (baselineEpochRef.current !== baselineEpoch) { baselineEpochRef.current = baselineEpoch; baselineRef.current = null; }
         if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
@@ -698,11 +713,11 @@ export function useStrideCloudSync({
           decisionRef.current = null;
           setConflict(null);
           if (decision === "cloud") {
-            if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
+            if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
-            { const bl = { uid, local: c.hash, remote: c.hash }; commitBase(bl); }
-            { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+            { const bl = { uid, local: c.hash, remote: c.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+            { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
           }
@@ -772,7 +787,7 @@ export function useStrideCloudSync({
               replaceError = e && e.message === "stride-reset-abort" ? "reset" : e && e.message === "stride-cloud-moved" ? "moved" : "failed";
             }
           }
-          if (replaceError === "reset") { setStatus("idle"); return; }
+          if (replaceError === "reset") { cancelIdle(); return; }
           if (replaceError) {
             // Fail closed: no cloud write happened (or, for backup/too-large, none was attempted).
             // Re-detect against fresh state so the user decides on current data with a fresh backup.
@@ -798,8 +813,8 @@ export function useStrideCloudSync({
           if (extrasOn && localEHas) { finishExtrasBaseline(localEStr, localEStr); }
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; commitBase(bl); }
-          { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+          { const bl = { uid, local: localStable, remote: after.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
+          { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
           return;
         }
@@ -853,33 +868,33 @@ export function useStrideCloudSync({
           return;
         }
         if (action === "apply") {
-          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           applyRemoteDataCb(remote.rec);
-          { const bl = { uid, local: remote.hash, remote: remote.hash }; commitBase(bl); }
+          { const bl = { uid, local: remote.hash, remote: remote.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
         } else if (action === "noop") {
-          { const bl = { uid, local: localStable, remote: remote.hash }; commitBase(bl); }
+          { const bl = { uid, local: localStable, remote: remote.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
         } else {
           setStatus("saving");
-          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           await pushLocal(localPayload, cycleEpoch);
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; commitBase(bl); }
+          { const bl = { uid, local: localStable, remote: after.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
         }
         if (!isMounted) return;
         if (extrasOn) {
-          if (cycleEpoch !== baselineEpoch) { setStatus("idle"); return; }
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           if (extrasAct === "push") { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
           else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { applyExtrasRef.current(remoteX.items); finishExtrasBaseline(remoteX.str, remoteX.str); }
           else if (extrasAct === "none" && remoteX.items) finishExtrasBaseline(remoteX.str, remoteX.str);
           if (!isMounted) return;
         }
-        { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+        { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
         setLastSync(new Date().toISOString());
         setError("");
       } catch (err: any) {
         if (!isMounted) return;
-        if (err instanceof Error && err.message === "Sync cancelled") { setStatus("idle"); return; }
+        if (err instanceof Error && err.message === "Sync cancelled") { setStatus("idle"); setTick((n) => n + 1); return; }
         setStatus("error");
         setError(err instanceof Error ? err.message : "Sync failed");
       }
