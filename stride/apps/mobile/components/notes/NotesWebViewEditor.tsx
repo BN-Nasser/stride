@@ -36,7 +36,7 @@ const quillHtml = (ar = false): string => `
     .ql-toolbar .ql-stroke { stroke: ${colors.muted}; }
     .ql-toolbar .ql-fill { fill: ${colors.muted}; }
     .ql-toolbar .ql-picker { color: ${colors.muted}; }
-    .ql-editor.ql-blank::before { color: ${colors.mutedDark}; ${ar ? "right: 15px; left: auto; font-style: normal; text-align: right;" : ""} }
+    .ql-editor.ql-blank::before { color: ${colors.muted}; ${ar ? "right: 15px; left: auto; font-style: normal; text-align: right;" : ""} }
     .ql-editor { ${ar ? "direction: rtl; text-align: right;" : ""} }
     /* Desktop parity for RTL */
     .ql-align-right { text-align: right; direction: rtl; }
@@ -208,7 +208,7 @@ const quillHtml = (ar = false): string => `
           if (bg && tx && bd && sf && mu && md) {
             var st = document.getElementById("theme-override");
             if (!st) { st = document.createElement("style"); st.id = "theme-override"; document.head.appendChild(st); }
-            st.textContent = "body{background-color:" + bg + ";color:" + tx + "}#toolbar-container{border-bottom:1px solid " + bd + " !important;background-color:" + sf + "}.ql-toolbar .ql-stroke{stroke:" + mu + "}.ql-toolbar .ql-fill{fill:" + mu + "}.ql-toolbar .ql-picker{color:" + mu + "}.ql-editor.ql-blank::before{color:" + md + "}";
+            st.textContent = "body{background-color:" + bg + ";color:" + tx + "}#toolbar-container{border-bottom:1px solid " + bd + " !important;background-color:" + sf + "}.ql-toolbar .ql-stroke{stroke:" + mu + "}.ql-toolbar .ql-fill{fill:" + mu + "}.ql-toolbar .ql-picker{color:" + mu + "}.ql-editor.ql-blank::before{color:" + mu + "}";
           }
           return;
         }
