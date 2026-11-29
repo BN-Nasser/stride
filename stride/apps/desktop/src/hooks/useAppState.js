@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
+import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
@@ -1123,7 +1124,16 @@ export function useAppState({
   // returns undefined and sync keeps using the per-key path.
   const syncedStorageKeys = useMemo(() => [...Object.values(CORE_STORAGE_KEYS), ...Object.values(BACKUP_EXTRAS).map((d) => d[0])], []);
   const beginAtomic = useCallback(() => (typeof window !== "undefined" && window.storage && typeof window.storage.setMany === "function" ? beginApplyCtx(syncedStorageKeys) : undefined), [syncedStorageKeys]);
-  const applyAtomic = useCallback(async (ctx, applyCore, items, isCurrent) => { const r = await applyBatch(ctx, (stageDirect) => {
+  const applyAtomic = useCallback(async (ctx, applyCore, items, isCurrent, resetScope) => { const r = await applyBatch(ctx, (stageDirect) => {
+    // Cloud choice: values the chosen cloud copy does not hold are reset in the SAME all-or-nothing write, never left next to it.
+    if (resetScope && resetScope.core) {
+      const emptyCore = { settings: {}, icons: DEFAULT_ICONS, iconLibrary: [], courseDefs: COURSES_BASE, habitDefs: HABITS_BASE, folders: [{ id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null }], folderPages: [{ id: "courses", name: "Courses", nameAr: "كورسَات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" }, { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }], tasks: [], graphSettings: GRAPH_SETTINGS_DEFAULT, progress: {}, subProg: {}, habits: {}, habHist: {}, notes: [], recStart: TODAY };
+      for (const [name, v] of Object.entries(emptyCore)) { const key = CORE_STORAGE_KEYS[name]; if (key) stageDirect(key, v); }
+    }
+    if (resetScope && Array.isArray(resetScope.extras)) {
+      const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, quotesLibrary: DEFAULT_QUOTES_LIBRARY };
+      for (const name of resetScope.extras) { const def = BACKUP_EXTRAS[name]; if (def && Object.prototype.hasOwnProperty.call(emptyExtras, name)) stageDirect(def[0], emptyExtras[name]); }
+    }
     if (applyCore) applyCore();
     for (const [name, value] of Object.entries(items || {})) {
       const def = BACKUP_EXTRAS[name];
