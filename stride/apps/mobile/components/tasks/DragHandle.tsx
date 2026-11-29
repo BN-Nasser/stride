@@ -4,7 +4,7 @@ import { colors, lazySheet, useTheme } from "@/constants/theme";
 
 type Props = {
   onStart: () => void;
-  onMove: (dy: number) => void;
+  onMove: (dy: number, moveY: number) => void;
   onEnd: (dy: number) => void;
   label: string;
 };
@@ -21,7 +21,7 @@ export function DragHandle({ onStart, onMove, onEnd, label }: Props) {
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => cb.current.onStart(),
-        onPanResponderMove: (_e, g) => cb.current.onMove(g.dy),
+        onPanResponderMove: (_e, g) => cb.current.onMove(g.dy, g.moveY),
         onPanResponderRelease: (_e, g) => cb.current.onEnd(g.dy),
         onPanResponderTerminate: (_e, g) => cb.current.onEnd(g.dy),
       }),
