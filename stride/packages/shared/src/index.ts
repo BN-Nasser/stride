@@ -11,6 +11,7 @@ export * from "./utils/repeat";
 export * from "./utils/quickAdd";
 export * from "./utils/board";
 export * from "./utils/occurrence";
+export * from "./utils/weekStart";
 export * from "./firebase/config";
 export * from "./firebase/auth";
 export * from "./firebase/sync";
