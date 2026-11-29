@@ -44,7 +44,6 @@ function useStorage(key, init, validate) {
   const selfDispatchRef = useRef(false);
   // Latest value, updated synchronously, so setVal can persist at call time (and be acknowledged) instead of inside a lazy updater.
   const valRef = useRef(init);
-  const genRef = useRef(0);
   // Stable reference for init to avoid effect re-runs when init is an object/array literal
   const initRef = useRef(init);
   const validateRef = useRef(validate);
@@ -143,28 +142,27 @@ function useStorage(key, init, validate) {
   // Persists a value and resolves true only when the store acknowledges it. Failure, refusal (paused key, Reset running) and
   // a missing store all leave a per-key obligation whose retry re-persists the latest memory value.
   const persist=useCallback((next)=>{
-    const gen = ++genRef.current;
+    const gen = nextGen(key);
     if (writesPausedRef.current || resetFrozen) { registerObligation(key, () => (writesPausedRef.current || resetFrozen) ? Promise.resolve(false) : persist(valRef.current)); return Promise.resolve(false); }
-    let ack = Promise.resolve(true);
+    let str;
+    try { str = JSON.stringify(next); } catch { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); return Promise.resolve(false); }
+    latestDirect.set(key, str);
+    const finish = (ok) => {
+      // Only the NEWEST write of this key (hook or direct, one counter per key) may clear or set its obligation.
+      if (isNewest(key, gen)) { if (ok) clearObligation(key); else { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); } }
+      else if (!ok) registerObligation(key, () => persist(valRef.current));
+      return ok;
+    };
+    let ack;
     try {
-      const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
-      if (artifactStore) {
-        ack = trackPending(Promise.resolve(artifactStore.set(key,JSON.stringify(next))).then((ok)=>{ if (ok === false) { notifyWriteFailed(key); return false; } return true; }).catch(()=>{ notifyWriteFailed(key); return false; }));
-      } else if (typeof window !== "undefined") {
-        window.localStorage.setItem(key, JSON.stringify(next));
-      }
+      ack = withTimeout(serialWrite(key, str));
       if (typeof window !== "undefined") {
         selfDispatchRef.current = true;
         window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { key, value: next } }));
         selfDispatchRef.current = false;
       }
-    } catch { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); return Promise.resolve(false); }
-    return ack.then((ok) => {
-      // Only the NEWEST write of this key may clear or set its obligation: a stale ack must not erase a newer failure.
-      if (gen === genRef.current) { if (ok) clearObligation(key); else registerObligation(key, () => persist(valRef.current)); }
-      else if (!ok) registerObligation(key, () => persist(valRef.current));
-      return ok;
-    });
+    } catch { return Promise.resolve(finish(false)); }
+    return ack.then(finish);
   },[key]);
   // Returns the durable-ack promise (true only on a positive store ack). Memory always updates.
   const setVal=useCallback((up)=>{
@@ -180,6 +178,40 @@ function useStorage(key, init, validate) {
 // Reset latch: once a Reset starts, no useStorage write reaches disk until the window is reloaded. A failed or partial Reset
 // therefore cannot be undone by mounted effects re-persisting defaults or in-memory state over keys that were just deleted.
 let resetFrozen = false;
+// ---- per-key write ownership --------------------------------------------------------------------------------------------
+// One generation counter per key (shared by the hook and direct writers) decides which write may clear or set that key's
+// obligation. Writes to a key are serialized: a new write starts only after the previous one actually settled, so a late
+// completion of an old (even timed-out) write can never land after, and overwrite, a newer one. A write that never settles
+// leaves the key blocked and unresolved, which is the safe outcome. A timeout only stops the caller from waiting.
+const WRITE_TIMEOUT_MS = 8000;
+const keyChains = new Map();
+const keyGens = new Map();
+const latestDirect = new Map();
+function nextGen(k) { const g = (keyGens.get(k) || 0) + 1; keyGens.set(k, g); return g; }
+function isNewest(k, g) { return keyGens.get(k) === g; }
+function serialWrite(key, str) {
+  const prev = keyChains.get(key) || Promise.resolve();
+  const p = prev.then(() => {
+    if (resetFrozen) return false; // a write queued behind an older one is dropped once Reset has started
+    try {
+      if (typeof window !== "undefined" && window.storage && typeof window.storage.set === "function") return Promise.resolve(window.storage.set(key, str)).then((ok) => ok !== false).catch(() => false);
+      window.localStorage.setItem(key, str); return true;
+    } catch { return false; }
+  });
+  keyChains.set(key, p);
+  trackPending(p);
+  return p;
+}
+function withTimeout(p) { return Promise.race([p, new Promise((r) => setTimeout(() => r(false), WRITE_TIMEOUT_MS))]); }
+// Direct writers (extras apply, import): same ownership, serialization and timeout as the hook.
+async function persistKey(key, str) {
+  const gen = nextGen(key);
+  latestDirect.set(key, str);
+  if (resetFrozen) { registerObligation(key, () => Promise.resolve(false)); return false; }
+  const ok = await withTimeout(serialWrite(key, str));
+  if (isNewest(key, gen)) { if (ok) clearObligation(key); else registerObligation(key, () => persistKey(key, latestDirect.get(key))); }
+  return ok;
+}
 // Per-key persistence obligations. A key enters when a write for it fails, is refused or is skipped; it leaves only when a
 // later write of that key is positively acknowledged. Each entry holds a retry that re-persists the latest in-memory value,
 // so a failed key cannot look recovered just because time passed or memory already holds the adopted value.
@@ -190,7 +222,7 @@ let lastWriteFailureAt = 0;
 // True when no store write failed (or was refused) after sinceMs and every dispatched write has settled. Sync awaits this
 // before advancing any baseline for data it just applied locally.
 async function writesDurableSince() {
-  await drainPendingWrites();
+  if (!(await drainPendingWrites())) return false;
   let ok = true;
   for (const [key, retry] of [...obligations]) {
     let r = false;
@@ -203,11 +235,21 @@ async function writesDurableSince() {
 // Artifact-store writes already dispatched are tracked so Reset can wait for them before deleting (the latch cannot stop them).
 const pendingWrites = new Set();
 function trackPending(pr) { pendingWrites.add(pr); pr.finally(() => pendingWrites.delete(pr)); return pr; }
-async function drainPendingWrites() { while (pendingWrites.size) await Promise.allSettled([...pendingWrites]); }
+// Resolves true when every dispatched write settled, false when some did not settle in time (Reset must then refuse to continue).
+async function drainPendingWrites(timeoutMs = 10000) {
+  const until = Date.now() + timeoutMs;
+  while (pendingWrites.size) {
+    const left = until - Date.now();
+    if (left <= 0) return false;
+    const done = await Promise.race([Promise.allSettled([...pendingWrites]).then(() => true), new Promise((r) => setTimeout(() => r(false), left))]);
+    if (!done) return false;
+  }
+  return true;
+}
 const RESET_FROZEN_EVENT = "mlpv4-reset-frozen";
 function freezeStorageForReset() {
   resetFrozen = true;
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, persistKey, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };

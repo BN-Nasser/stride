@@ -1,6 +1,6 @@
 import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage, trackPending, registerObligation, clearObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
+import { useStorage, persistKey, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1177,20 +1177,9 @@ export function useAppState({
     const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
   };
   const writeStoreKey = async (key, value) => {
-    const str = JSON.stringify(value);
-    const attempt = async () => {
-      try {
-        if (window.storage && typeof window.storage.set === "function") {
-          const ok = await trackPending(Promise.resolve(window.storage.set(key, str)).catch(() => false));
-          return ok !== false;
-        }
-        window.localStorage.setItem(key, str); return true;
-      } catch { return false; }
-    };
     if (isStorageFrozenForReset()) { registerObligation(key, () => Promise.resolve(false)); throw new Error("storage frozen: " + key); }
-    if (await attempt()) { clearObligation(key); return; }
-    registerObligation(key, async () => { if (isStorageFrozenForReset()) return false; const ok = await attempt(); if (ok) clearObligation(key); return ok; });
-    throw new Error("storage write failed: " + key);
+    const ok = await persistKey(key, JSON.stringify(value));
+    if (!ok) throw new Error("storage write failed: " + key);
   };
   const downloadJson = (name, obj) => {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
