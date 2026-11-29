@@ -1,18 +1,24 @@
 import { useStrideStore } from "@stride/shared";
 
-/** Web-only labels for the note save error row. Kept local because lib/i18n.ts is owned by another workstream. */
+/**
+ * Web-only labels for the note save row. Kept local because lib/i18n.ts is owned by another workstream.
+ * The editor gets no acknowledgement that anything is stored, only that the in-memory store accepted the edit,
+ * so no label claims a storage location or a sync.
+ */
 const EN = {
-  savedLocal: "Saved on this device",
-  saveFailed: "Could not save on this device. Your text is kept here.",
-  retry: "Retry",
-  useSaved: "Use saved version",
+  accepted: "Edit accepted",
+  saveFailed: "Edit not applied. Your text is kept here.",
+  restored: "An unsent edit from earlier was kept. Apply it, or use the current version.",
+  retry: "Apply edit",
+  useSaved: "Use current version",
 };
 
 const AR: Record<keyof typeof EN, string> = {
-  savedLocal: "تم الحفظ على هذا الجهاز",
-  saveFailed: "تعذر الحفظ على هذا الجهاز. نصك محفوظ هنا.",
-  retry: "إعادة المحاولة",
-  useSaved: "استخدام النسخة المحفوظة",
+  accepted: "تم قبول التعديل",
+  saveFailed: "لم يتم تطبيق التعديل. نصك محفوظ هنا.",
+  restored: "تم الاحتفاظ بتعديل لم يُرسل من قبل. طبّقه أو استخدم النسخة الحالية.",
+  retry: "تطبيق التعديل",
+  useSaved: "استخدام النسخة الحالية",
 };
 
 export type NoteSaveTextKey = keyof typeof EN;
