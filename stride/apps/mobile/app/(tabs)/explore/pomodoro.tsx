@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform } from "react-native";
+import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform, PanResponder } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
@@ -56,17 +56,18 @@ function loadNotifications(): any | null {
   }
 }
 
-function webChime() {
+function webChime(volume = 1) {
   try {
     const AC = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
     if (!AC) return;
     const ctx = new AC();
+    const peak = 0.25 * Math.max(0, Math.min(1, volume));
     [660, 880].forEach((f, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.25);
-      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.25 + 0.02);
+      g.gain.exponentialRampToValueAtTime(peak, ctx.currentTime + i * 0.25 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.25 + 0.22);
       o.connect(g);
       g.connect(ctx.destination);
@@ -81,6 +82,62 @@ function webNotify(title: string, body: string) {
   try {
     const N = (globalThis as any).Notification;
     if (N && N.permission === "granted") new N(title, { body, silent: true });
+  } catch {}
+}
+
+// Completion sound options. "chime" is the original synthesized two-tone (web); on native, where WebAudio does
+// not exist, it maps to the bundled "soft" chime through expo-av. The four bundled mp3s ship with the app, so
+// every option plays offline. expo-av is loaded lazily so a build without the native module cannot crash.
+const SOUND_ASSETS: Record<string, unknown> = {
+  tick: require("@/assets/sounds/tick.mp3"),
+  soft: require("@/assets/sounds/soft.mp3"),
+  focus: require("@/assets/sounds/focus.mp3"),
+  urgent: require("@/assets/sounds/urgent.mp3"),
+};
+const SOUND_OPTIONS: { id: string; en: string; ar: string }[] = [
+  { id: "chime", en: "Classic Chime", ar: "جرس كلاسيكي" },
+  { id: "tick", en: "Modern Pulse", ar: "نبض عصري" },
+  { id: "soft", en: "Crystal Chime", ar: "جرس كريستالي" },
+  { id: "focus", en: "Professional Flow", ar: "انسياب احترافي" },
+  { id: "urgent", en: "Emergency Alert", ar: "تنبيه طوارئ" },
+];
+let avModule: any;
+function loadAV(): any | null {
+  if (avModule !== undefined) return avModule;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    avModule = require("expo-av");
+  } catch {
+    avModule = null;
+  }
+  return avModule;
+}
+let activeSound: any = null;
+async function playAlertSound(id: string, volume: number) {
+  const vol = Math.max(0, Math.min(1, volume));
+  if (Platform.OS === "web" && id === "chime") {
+    webChime(vol);
+    return;
+  }
+  const AV = loadAV();
+  if (!AV) {
+    if (id === "chime") webChime(vol);
+    return;
+  }
+  const assetId = id === "chime" ? "soft" : id;
+  try {
+    if (activeSound) {
+      try { await activeSound.unloadAsync(); } catch {}
+      activeSound = null;
+    }
+    const { sound } = await AV.Audio.Sound.createAsync(SOUND_ASSETS[assetId] as never, { shouldPlay: true, volume: vol });
+    activeSound = sound;
+    sound.setOnPlaybackStatusUpdate((st: any) => {
+      if (st && st.didJustFinish) {
+        sound.unloadAsync().catch(() => {});
+        if (activeSound === sound) activeSound = null;
+      }
+    });
   } catch {}
 }
 
@@ -132,6 +189,47 @@ function dayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+// Compact premium volume slider: rounded track, accent fill and knob, drag anywhere on the track.
+function VolumeSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const latest = useRef(value);
+  latest.current = value;
+  const box = useRef<{ x: number; w: number }>({ x: 0, w: 0 });
+  const wrapRef = useRef<View>(null);
+  // Measure in window coordinates and compute from pageX: child targets make locationX unreliable, especially on web.
+  const apply = (pageX: number) => {
+    const el: any = wrapRef.current;
+    if (!el || !el.measureInWindow) return;
+    el.measureInWindow((x: number, _y: number, w: number) => {
+      box.current = { x, w };
+      if (!w) return;
+      const v = Math.max(0, Math.min(1, (pageX - x) / w));
+      if (Math.abs(v - latest.current) >= 0.01 || v === 0 || v === 1) onChange(Math.round(v * 100) / 100);
+    });
+  };
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => apply(e.nativeEvent.pageX),
+      onPanResponderMove: (e) => apply(e.nativeEvent.pageX),
+    })
+  ).current;
+  return (
+    <View ref={wrapRef} style={volStyles.wrap} {...pan.panHandlers} accessibilityLabel="Volume" accessibilityRole="adjustable">
+      <View style={volStyles.track}>
+        <View style={[volStyles.fill, { width: `${Math.round(value * 100)}%` }]} />
+      </View>
+      <View style={[volStyles.knob, { left: `${Math.round(value * 100)}%` }]} />
+    </View>
+  );
+}
+const volStyles = lazySheet(() => ({
+  wrap: { width: 140, height: 28, justifyContent: "center" },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.white10, overflow: "hidden" },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  knob: { position: "absolute", width: 16, height: 16, borderRadius: 8, backgroundColor: colors.primary, marginLeft: -8, borderWidth: 2, borderColor: colors.text },
+}));
+
 export default function PomodoroProScreen() { useTheme();
   const params = useLocalSearchParams();
   const ar = useLang() === "ar";
@@ -148,6 +246,17 @@ export default function PomodoroProScreen() { useTheme();
   const [left, setLeft] = useState(hasSaved && saved.left ? saved.left : dur[initialMode] * 60);
   const [endAt, setEndAt] = useState<number | null>(hasSaved && saved.endAt ? saved.endAt : null);
   const [soundOn, setSoundOn] = useState<boolean>(() => kv.getBoolean("sound") ?? true);
+  const [soundId, setSoundId] = useState<string>(() => kv.getString("soundId") || "chime");
+  const [volume, setVolume] = useState<number>(() => kv.getNumber("volume") ?? 1);
+  const [repeatAlert, setRepeatAlert] = useState<boolean>(() => kv.getBoolean("repeatAlert") ?? false);
+  const soundIdRef = useRef(soundId); soundIdRef.current = soundId;
+  const volumeRef = useRef(volume); volumeRef.current = volume;
+  const repeatRef = useRef(repeatAlert); repeatRef.current = repeatAlert;
+  const repeatTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopRepeat = () => {
+    if (repeatTimer.current) { clearInterval(repeatTimer.current); repeatTimer.current = null; }
+  };
+  useEffect(() => stopRepeat, []);
   const [showSettings, setShowSettings] = useState(false);
   // Stopwatch (counts up). Same local-only storage as the timer; survives a remount because it keeps the start time.
   const savedSw = useMemo(() => readJson<{ base?: number; start?: number | null }>("sw", {}), []);
@@ -165,6 +274,7 @@ export default function PomodoroProScreen() { useTheme();
     kv.set("sw", JSON.stringify({ base: swBase, start: swStart }));
   }, [swBase, swStart]);
   const switchView = (v: "timer" | "stopwatch") => {
+    stopRepeat();
     setView(v);
     kv.set("view", v);
   };
@@ -212,9 +322,15 @@ export default function PomodoroProScreen() { useTheme();
     const late = Date.now() - endedAt > 3000;
     if (!late) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      if (Platform.OS === "web" && soundOn) {
-        webChime();
-        webNotify(m === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"), L("Time for the next step.", "حان وقت الخطوة التالية."));
+      if (soundOn) {
+        void playAlertSound(soundIdRef.current, volumeRef.current);
+        stopRepeat();
+        if (repeatRef.current) {
+          repeatTimer.current = setInterval(() => void playAlertSound(soundIdRef.current, volumeRef.current), 10000);
+        }
+        if (Platform.OS === "web") {
+          webNotify(m === "focus" ? L("Focus done", "انتهى التركيز") : L("Break done", "انتهت الاستراحة"), L("Time for the next step.", "حان وقت الخطوة التالية."));
+        }
       }
     }
     // Always read the current stored list so a remount or a double call can never add the same session twice.
@@ -261,6 +377,7 @@ export default function PomodoroProScreen() { useTheme();
   }, [mode, endAt, endAt === null ? left : 0, dur]);
 
   const reset = (m: ModeKey) => {
+    stopRepeat();
     setEndAt(null);
     setMode(m);
     setLeft(dur[m] * 60);
@@ -268,6 +385,7 @@ export default function PomodoroProScreen() { useTheme();
   };
 
   const toggle = () => {
+    stopRepeat();
     if (running) {
       setEndAt(null); // pause: `left` already holds the remaining seconds
     } else {
@@ -394,8 +512,47 @@ export default function PomodoroProScreen() { useTheme();
               </View>
               <View style={styles.setRow}>
                 <Text style={styles.setLbl}>{L("Sound & notification", "الصوت والإشعار")}</Text>
-                <Switch value={soundOn} onValueChange={(v) => { setSoundOn(v); kv.set("sound", v); }} />
+                <Switch value={soundOn} onValueChange={(v) => { setSoundOn(v); kv.set("sound", v); if (!v) stopRepeat(); }} />
               </View>
+              {soundOn && (
+                <>
+                  <View style={styles.sndGrid}>
+                    {SOUND_OPTIONS.map((opt) => {
+                      const active = soundId === opt.id;
+                      return (
+                        <Pressable
+                          key={opt.id}
+                          accessibilityLabel={(ar ? opt.ar : opt.en) + (active ? L(" (selected)", " (محدد)") : "")}
+                          onPress={() => {
+                            setSoundId(opt.id);
+                            kv.set("soundId", opt.id);
+                            stopRepeat();
+                            void playAlertSound(opt.id, volumeRef.current);
+                          }}
+                          style={[styles.sndCell, active && { borderColor: colors.primary, backgroundColor: colors.primary + "15" }]}
+                        >
+                          <Text style={styles.sndTag}>{L("SOUND", "صوت")}</Text>
+                          <Text style={[styles.sndName, active && { color: colors.primary }]}>{ar ? opt.ar : opt.en}</Text>
+                          <View style={styles.sndIcon}>
+                            <LucideIcon name={active ? "check-circle-2" : "play"} size={14} color={active ? colors.primary : colors.muted} />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <View style={styles.setRow}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <LucideIcon name={volume === 0 ? "volume-x" : volume < 0.5 ? "volume-1" : "volume-2"} size={16} color={colors.muted} />
+                      <Text style={styles.setLbl}>{L("Volume", "مستوى الصوت")}</Text>
+                    </View>
+                    <VolumeSlider value={volume} onChange={(v) => { setVolume(v); kv.set("volume", v); }} />
+                  </View>
+                  <View style={styles.setRow}>
+                    <Text style={styles.setLbl}>{L("Repeat alert every 10s", "تنبيه متكرر كل 10 ثوان")}</Text>
+                    <Switch value={repeatAlert} onValueChange={(v) => { setRepeatAlert(v); kv.set("repeatAlert", v); if (!v) stopRepeat(); }} />
+                  </View>
+                </>
+              )}
             </GlassCard>
           )}
           </>
@@ -449,6 +606,11 @@ const styles = lazySheet(() => ({
     shadowRadius: 12,
   },
   iconAction: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.white05, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.white10 },
+  sndGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  sndCell: { width: "48%", padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.white10, backgroundColor: colors.white05, minHeight: 62 },
+  sndTag: { fontFamily: fontFamily.bold, fontSize: 9, color: colors.muted, letterSpacing: 1.2, marginBottom: 4 },
+  sndName: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.text },
+  sndIcon: { position: "absolute", right: 10, bottom: 10 },
   tipCard: { marginHorizontal: 24, marginBottom: 16, flexDirection: "row", gap: 16, padding: 16, alignItems: "center" },
   tipTitle: { fontFamily: fontFamily.bold, color: colors.text, fontSize: 15 },
   tipDesc: { fontFamily: fontFamily.medium, color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 18 },
