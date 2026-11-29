@@ -199,11 +199,19 @@ const EXTRAS_BASELINE_PREFIX = "stride_sync_extras_baseline_";
 // extras baseline advanced. While it exists, this device's extras are a mix of old and cloud values and are NEVER uploaded (not by a
 // normal push, not by "use this device"); the next cycle re-applies the cloud extras instead of prompting.
 const EXTRAS_PENDING_PREFIX = "stride_sync_extras_pending_";
-function readExtrasPending(uid: string): boolean {
-  try { return !!kvStore()?.getItem(EXTRAS_PENDING_PREFIX + uid); } catch { return true; } // unreadable: fail closed
+// Marker value: "1" = apply started/failed, no snapshot yet; "h:<hash>" = fingerprint of this device's extras after the partial apply
+// (taken at the first retry). A later fingerprint mismatch means the user edited extras since: that is a real local edit, so the cycle
+// asks instead of silently re-applying the cloud copy over it.
+function readExtrasPendingVal(uid: string): string | null {
+  try { const v = kvStore()?.getItem(EXTRAS_PENDING_PREFIX + uid); return v ? v : null; } catch { return "?"; } // unreadable: fail closed, no snapshot
 }
-function setExtrasPending(uid: string): boolean {
-  try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, "1"); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === "1"; } catch { return false; }
+function setExtrasPending(uid: string, val: string = "1"): boolean {
+  try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, val); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === val; } catch { return false; }
+}
+function fnvHash(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16) + ":" + str.length;
 }
 function clearExtrasPending(uid: string): void {
   try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
@@ -726,7 +734,9 @@ export function useStrideCloudSync({
         if (!isMounted) return;
         const eBase = readExtrasBaseline(uid);
         const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) { writeExtrasBaseline(uid, l, r); clearExtrasPending(uid); } };
-        const extrasPending = extrasOn && readExtrasPending(uid);
+        const extrasPendingVal = extrasOn ? readExtrasPendingVal(uid) : null;
+        const extrasPending = extrasPendingVal !== null;
+        let extrasSkippedOnReplace = false;
         // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
         // A failure throws here, before the baseline write, so a retry or restart still sees the old baseline and cannot push stale/default data.
         const applyExtrasAck = async (items: Record<string, unknown>) => {
@@ -735,8 +745,8 @@ export function useStrideCloudSync({
             // First apply attempt only: keep the device's own extras aside before cloud values overwrite them (later retries must not
             // rotate this copy out). The marker must be durably set BEFORE any extras key is written, or a crash mid-apply would look clean.
             if (!extrasPending) {
-              if (localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Nothing was changed.");
-              if (!setExtrasPending(uid)) throw new Error("Could not record the extras download on this device. Nothing was changed.");
+              if (localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Custom lists and tags were not changed.");
+              if (!setExtrasPending(uid)) throw new Error("Could not record the extras download on this device. Custom lists and tags were not changed.");
             }
           }
           let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
@@ -862,10 +872,17 @@ export function useStrideCloudSync({
             return;
           }
           if (extrasOn && localEHas && !extrasPending) { await finishExtrasAck(localEStr, localEStr); }
-          else if (extrasPending && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
+          else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
+          if (extrasSkippedOnReplace) {
+            // Core data now matches this device, but custom lists/tags were NOT uploaded (they were only partly downloaded earlier): never report whole-device adoption.
+            if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+            setError("Your data was uploaded, but custom lists and tags were not: they were only partly downloaded earlier, so the cloud copy of those was kept. A copy of this device's version is saved on this device.");
+            setStatus("error");
+            return;
+          }
           { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
           return;
@@ -892,7 +909,12 @@ export function useStrideCloudSync({
 
         let extrasAct: "none" | "push" | "apply" | "conflict" = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
         // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
-        if (extrasPending) extrasAct = remoteX.items ? (remoteX.str === localEStr ? "none" : "apply") : "none";
+        if (extrasPending) {
+          if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
+          else if (extrasPendingVal === "1") { setExtrasPending(uid, "h:" + fnvHash(localEStr)); extrasAct = "apply"; }
+          else if (extrasPendingVal === "h:" + fnvHash(localEStr)) extrasAct = "apply";
+          else extrasAct = "conflict"; // extras were edited (or the marker is unreadable) after the partial apply: ask, never overwrite silently
+        }
         if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
 
         if (action === "apply" || action === "conflict") {
