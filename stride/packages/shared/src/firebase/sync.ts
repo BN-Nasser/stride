@@ -309,6 +309,11 @@ function readOwner(): string {
   }
 }
 
+/** The uid this device's data was last synced with ("" when unknown). Lets a host hold back the previous account's content. */
+export function getDeviceSyncOwner(): string {
+  return readOwner();
+}
+
 const SUMMARY_KEYS = ["tasks", "courseDefs", "habitDefs", "folders", "folderPages", "notes", "iconLibrary", "progress", "subProg", "habits", "habHist", "settings", "icons", "graphSettings", "recStart"] as const;
 
 export interface ConflictCategory {
