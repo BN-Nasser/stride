@@ -563,6 +563,22 @@ if (!gotTheLock) {
       return { ok: false, reason: "write", rev: storageRev };
     }
   });
+  // Independent device backup (see deviceBackup.cjs): a scheduled one-way snapshot of this device's stored data into one chosen file.
+  // It reads only the local store and has no account, sync or network dependency.
+  const deviceBackup = require("./deviceBackup.cjs").createDeviceBackup({
+    userDataDir: app.getPath("userData"),
+    getSnapshot: () => { const map = readStorageMap(); return { blocked: storageBlocked, map }; },
+    protectedPaths: [STORAGE_FILE, STORAGE_BAK, STORAGE_TMP],
+    appVersion: app.getVersion(),
+  });
+  ipcMain.handle("backup:getConfig", async () => ({ config: deviceBackup.getConfig(), status: deviceBackup.getStatus() }));
+  ipcMain.handle("backup:setConfig", async (_event, cfg) => deviceBackup.setConfig(cfg));
+  ipcMain.handle("backup:runNow", async () => deviceBackup.runNow());
+  ipcMain.handle("backup:chooseFile", async () => {
+    const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
+    return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };
+  });
+  setTimeout(() => { try { const st = deviceBackup.start(); if (st && st.overdue) deviceBackup.runNow(); } catch {} }, 5000);
   ipcMain.handle("app:savePdf", async (_event, payload = {}) => {
     const html = String(payload.html || "").trim();
     const suggestedName = String(payload.suggestedName || "note.pdf");

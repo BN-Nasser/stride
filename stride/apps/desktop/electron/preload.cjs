@@ -29,6 +29,13 @@ contextBridge.exposeInMainWorld("electron", {
   }
 });
 
+contextBridge.exposeInMainWorld("deviceBackup", {
+  getConfig: () => ipcRenderer.invoke("backup:getConfig"),
+  setConfig: (cfg) => ipcRenderer.invoke("backup:setConfig", cfg),
+  runNow: () => ipcRenderer.invoke("backup:runNow"),
+  chooseFile: () => ipcRenderer.invoke("backup:chooseFile"),
+});
+
 contextBridge.exposeInMainWorld("storage", {
   get: (key) => ipcRenderer.invoke("storage:get", key),
   set: (key, value) => ipcRenderer.invoke("storage:set", key, value),
