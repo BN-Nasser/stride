@@ -88,6 +88,8 @@ export interface Subtaskish {
   subs?: unknown[];
 }
 
+export type CourseProgressMap = Record<string, number | number[]>;
+
 export interface CourseDefinition {
   id: string;
   name: string;
@@ -187,7 +189,8 @@ export interface StrideSyncPayload {
   folderPages: FolderPage[];
   tasks: StrideTask[];
   graphSettings: GraphSettings;
-  progress: Record<string, number>;
+  /** Per course: finished session indices (number[], what desktop writes) or a legacy count (number). Use doneSessionIndices() to read. */
+  progress: CourseProgressMap;
   subProg: Record<string, unknown>;
   habits: HabitDayMap;
   habHist: Record<string, unknown>;
