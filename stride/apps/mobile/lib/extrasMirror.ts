@@ -28,6 +28,11 @@ function commit(next: Record<string, unknown>) {
   listeners.forEach((l) => l());
 }
 
+/** Local reset: drop the device copy of the extras layer (cloud is untouched). */
+export function resetExtras() {
+  commit({});
+}
+
 export function getExtras(): Record<string, unknown> {
   return mirror;
 }
