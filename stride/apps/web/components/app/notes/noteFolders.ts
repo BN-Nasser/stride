@@ -27,6 +27,14 @@ export function flattenFolders(folders: NotesFolder[], rootId: string): FolderRo
     });
   };
   walk(rootId, 1);
+  // Corrupted data (for example A -> B -> A) is never reached from the root. Show those folders at the
+  // top level, one at a time, so they stay visible. Nothing is mutated and no loop can occur.
+  folders.forEach((f) => {
+    if (seen.has(f.id)) return;
+    seen.add(f.id);
+    out.push({ folder: f, depth: 1 });
+    walk(f.id, 2);
+  });
   return out;
 }
 
