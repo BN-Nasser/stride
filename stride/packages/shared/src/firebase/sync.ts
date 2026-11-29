@@ -755,12 +755,15 @@ export function useStrideCloudSync({
               // A reset (clearSyncBaselines) landed during this cycle: the pre-reset snapshot must not replace the cloud.
               if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
               await runTransaction(db, async (tx) => {
+                if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
                 for (const d of c.docs) {
                   const ref = d.id === "" ? docRef : doc(docRef, d.id);
                   const snapD = await tx.get(ref);
                   const tok = snapD.exists() ? stringifySafe(snapD.data()) : "";
                   if (tok !== d.token) throw new Error("stride-cloud-moved");
                 }
+                // Re-check after the awaited reads (and on every SDK contention retry) so a reset cannot commit the stale snapshot.
+                if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
                 for (const w of writes) tx.set(doc(dataColTx, w.id), { ...w.content, updatedAt: serverTimestamp() }, { merge: true });
                 tx.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
                 if (extrasOn && localEHas) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
