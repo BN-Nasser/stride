@@ -250,10 +250,21 @@ function writeExtrasBaseline(uid: string, local: string, remote: string): void {
 // remote = ""), which gives the same outcome (a later cloud extras write is applied when the device is unchanged, asked about when it was
 // edited). If neither works the old baseline stays: the worst case is one extra "different-data" prompt for extras, never a lost or
 // overwritten value, and the failure is logged. Returns whether the baseline is now consistent.
-function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string): boolean {
+function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string, keepNeutral: boolean = false): boolean {
   try {
     const kv = kvStore();
     if (kv) {
+      // keepNeutral: the host reset stores default values, so the device is not empty. Record exactly what it holds (remote "") so the next
+      // cycle sees "unchanged since the reset" and does not upload the defaults.
+      // KNOWN LIMITATION: if this write fails, the old path below runs and the next cycle uploads the reset defaults once (the previous behavior,
+      // no value is lost or overwritten). Case 7g in the QA harness pins this fallback.
+      if (keepNeutral) {
+        try {
+          kv.setItem(EXTRAS_BASELINE_PREFIX + uid, JSON.stringify({ local: localAfterReset, remote: "" }));
+          const v0 = readExtrasBaseline(uid);
+          if (v0 && v0.remote === "" && v0.local === localAfterReset) return true;
+        } catch { /* fall through to the removal path */ }
+      }
       kv.removeItem(EXTRAS_BASELINE_PREFIX + uid);
       if (kv.getItem(EXTRAS_BASELINE_PREFIX + uid) === null) return true;
       kv.setItem(EXTRAS_BASELINE_PREFIX + uid, JSON.stringify({ local: localAfterReset, remote: "" }));
@@ -268,7 +279,12 @@ function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string)
 }
 
 function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
-  if (!remoteObj) return localHasAny ? "push" : "none";
+  if (!remoteObj) {
+    // The cloud has no extras document. A neutral baseline (remote "") whose local text equals what this device holds now was written right
+    // after a cloud choice: the device holds only the host's reset values, which are not user data, so nothing is pushed until the user edits extras.
+    if (base && base.remote === "" && base.local === localStr) return "none";
+    return localHasAny ? "push" : "none";
+  }
   if (remoteStr === localStr) return "none";
   if (base) {
     if (remoteStr === base.remote) return "push";
@@ -503,7 +519,7 @@ export interface UseStrideCloudSyncParams {
    */
   resetLocalToEmpty?: (scope: { core: boolean; extras: boolean }) => void;
   beginAtomic?: () => unknown;
-  applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean, resetScope?: { core: boolean; extras: string[] }) => Promise<{ ok: boolean; reason?: string }>;
+  applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean, resetScope?: { core: boolean; extras: string[] }) => Promise<{ ok: boolean; reason?: string; /** Values the host stored for the extras names it reset (hosts whose reset stores defaults). Sync records them as the post-reset baseline. */ resetValues?: Record<string, unknown> }>;
 }
 
 export function useStrideCloudSync({
@@ -838,11 +854,13 @@ export function useStrideCloudSync({
         const useAtomic = () => atomicCtx !== undefined && typeof applyAtomicRef.current === "function";
         // One all-or-nothing local apply. A refusal changes nothing and ends this cycle in an error; it never retries by itself, so the
         // next attempt (the user's Sync) starts from a fresh read of the device and of the cloud.
+        let atomicResetValues: Record<string, unknown> | null = null;
         const atomicApplyAck = async (rec: Record<string, any> | null, items: Record<string, unknown> | null, resetScope?: { core: boolean; extras: string[] }) => {
           const f = applyAtomicRef.current; if (!f) throw new Error("Could not save the downloaded data on this device. Nothing was changed or marked as synced.");
           if (items && !extrasPending && localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Nothing was changed.");
-          let r: { ok: boolean; reason?: string } = { ok: false, reason: "error" };
+          let r: { ok: boolean; reason?: string; resetValues?: Record<string, unknown> } = { ok: false, reason: "error" };
           try { r = await f(atomicCtx, rec ? () => applyRemoteDataCb(rec) : null, items, () => cycleEpoch === baselineEpoch, resetScope); } catch { r = { ok: false, reason: "error" }; }
+          if (r && r.ok === true && r.resetValues && typeof r.resetValues === "object") atomicResetValues = r.resetValues;
           if (!r || r.ok !== true) throw new Error(r && r.reason === "edited" ? "Your data changed on this device while the cloud copy was being downloaded. Nothing was replaced or marked as synced. Press Sync to try again." : "Could not save the downloaded data on this device. Nothing was changed or marked as synced.");
         };
         // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
@@ -920,7 +938,12 @@ export function useStrideCloudSync({
             const exA = extrasOn && c.extras && applyExtrasRef.current ? c.extras : null;
             await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
             if (exA) finishExtrasBaseline(stableStringify(exA), stableStringify(exA));
-            else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); }
+            else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) {
+              // Host reset stored defaults: the baseline is the device's extras as they are after the reset (the scoped keys now hold the reset values).
+              if (atomicResetValues) { const after: Record<string, unknown> = { ...localE }; for (const k of atomicScope.extras) if (Object.prototype.hasOwnProperty.call(atomicResetValues, k)) after[k] = atomicResetValues[k]; resetExtrasBaselineForAbsentCloud(uid, stableStringify(after), true); }
+              else resetExtrasBaselineForAbsentCloud(uid, "{}");
+              clearExtrasPending(uid);
+            }
           } else {
           applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
