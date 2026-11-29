@@ -171,7 +171,9 @@ export function sessionLeavesAllDone(course: CourseDefinition | undefined, sessi
 /** Course after applying a new set of finished sessions: sets/clears done, completedOn, completedAt. Same reference when nothing changes. */
 export function courseWithCompletion(course: CourseDefinition, doneIdx: number[], todayKey: string): CourseDefinition {
   const n = (course.sessions || []).filter(Boolean).length;
-  const complete = n > 0 && Array.from({ length: n }, (_, i) => i).every((i) => doneIdx.includes(i));
+  // A course with no sessions keeps whatever completion metadata it has (ordinary edits must not erase history).
+  if (n === 0) return course;
+  const complete = Array.from({ length: n }, (_, i) => i).every((i) => doneIdx.includes(i));
   if (complete && !course.done) return { ...course, done: true, completedOn: todayKey, completedAt: Date.now() };
   if (!complete && course.done) return { ...course, done: false, completedOn: null, completedAt: null };
   return course;
@@ -187,4 +189,17 @@ export function renameCourseDefinition(courses: CourseDefinition[], courseId: st
   const clean = (name || "").trim();
   if (!clean) return courses;
   return courses.map((c) => (c.id === courseId ? { ...c, name: clean, nameEn: clean, nameAr: clean } as CourseDefinition : c));
+}
+
+/** Average completion percent (0-100) across courses that have sessions; works for array or legacy numeric progress. */
+export function coursesProgressPercent(courses: CourseDefinition[], progress: Record<string, unknown>): number {
+  const pcts = (courses || [])
+    .map((c) => {
+      const n = (c.sessions || []).filter(Boolean).length;
+      if (!n) return null;
+      const done = doneSessionIndices(progress?.[c.id]).filter((i) => i < n).length;
+      return (done / n) * 100;
+    })
+    .filter((x): x is number => x !== null);
+  return pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
 }
