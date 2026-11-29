@@ -47,7 +47,11 @@ export function patchExtras(patch: Record<string, unknown>) {
 export function applyCloudExtras(items: Record<string, unknown>) {
   const next = { ...mirror };
   for (const k of EXTRAS_KEYS) if (items && items[k] !== undefined && items[k] !== null) next[k] = items[k];
-  commit(next);
+  // Persist FIRST: if the store write throws, the in-memory mirror stays on the old device values, so the UI and a later push never
+  // see cloud values that never reached storage (the sync reports the throw as a failed apply).
+  kv.set("mirror", JSON.stringify(next));
+  mirror = next;
+  listeners.forEach((l) => l());
 }
 
 export function useExtras(): Record<string, unknown> {
