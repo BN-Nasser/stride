@@ -28,6 +28,14 @@ export function folderOptions(folders: StrideFolder[], lang: string): { id: stri
     });
   };
   walk(null, 0);
+  // Corrupted data (for example A -> B -> A) is never reached from a root. List those folders at the top
+  // level, one at a time, so they stay visible and selectable. Nothing is mutated and no loop can occur.
+  folders.forEach((f) => {
+    if (seen.has(f.id)) return;
+    seen.add(f.id);
+    out.push({ id: f.id, label: folderName(f, lang) });
+    walk(f.id, 1);
+  });
   return out;
 }
 
