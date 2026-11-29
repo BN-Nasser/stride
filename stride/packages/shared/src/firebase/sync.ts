@@ -397,7 +397,11 @@ export interface UseStrideCloudSyncParams {
   /** Optional extras layer: only keys that are actually stored on this device. Omit to disable. */
   extras?: Record<string, unknown>;
   /** Applies cloud extras (only the keys present in the cloud) to the device. */
-  applyExtras?: (items: Record<string, unknown>) => void;
+  // May return a promise; false (or a rejection) means the extras were not durably stored on this device.
+  applyExtras?: (items: Record<string, unknown>) => void | boolean | Promise<void | boolean>;
+  // Optional durability ack for applied cloud data: resolves false when a local write failed after sinceMs.
+  // Without it (web, mobile) behavior is unchanged.
+  confirmApplied?: (sinceMs: number) => boolean | Promise<boolean>;
 }
 
 export function useStrideCloudSync({
@@ -412,6 +416,7 @@ export function useStrideCloudSync({
   storage,
   extras,
   applyExtras,
+  confirmApplied,
 }: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
@@ -427,6 +432,8 @@ export function useStrideCloudSync({
   extrasRef.current = extras;
   const applyExtrasRef = useRef(applyExtras);
   applyExtrasRef.current = applyExtras;
+  const confirmAppliedRef = useRef(confirmApplied);
+  confirmAppliedRef.current = confirmApplied;
   if (storage) activeKv = storage;
   const deviceUntouchedRef = useRef(deviceUntouched);
   deviceUntouchedRef.current = deviceUntouched;
@@ -676,6 +683,7 @@ export function useStrideCloudSync({
         // finishing later and re-persisting an old baseline, which the next cycle would read as "cloud
         // unchanged, local changed" and push the emptied device over the cloud.
         const cycleEpoch = baselineEpoch;
+        const cycleStartMs = Date.now();
         // A reset ended this cycle's authority: recover the hook (status idle + fresh cycle) instead of letting
         // providers wait forever on a "synced" that never comes.
         const cancelIdle = () => { if (!isMounted) return; setStatus("idle"); setTick((n) => n + 1); };
@@ -705,6 +713,18 @@ export function useStrideCloudSync({
         if (!isMounted) return;
         const eBase = readExtrasBaseline(uid);
         const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) writeExtrasBaseline(uid, l, r); };
+        // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
+        // A failure throws here, before the baseline write, so a retry or restart still sees the old baseline and cannot push stale/default data.
+        const applyExtrasAck = async (items: Record<string, unknown>) => {
+          const f = applyExtrasRef.current; if (!f) return;
+          let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
+          if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
+        };
+        const confirmCoreAck = async () => {
+          const f = confirmAppliedRef.current; if (!f) return;
+          let ok: unknown = true; try { ok = await f(cycleStartMs); } catch { ok = false; }
+          if (ok === false) throw new Error("Could not save the downloaded data on this device. Nothing was marked as synced.");
+        };
 
         // Resolve a pending user decision first
         const decision = decisionRef.current;
@@ -716,7 +736,7 @@ export function useStrideCloudSync({
           if (decision === "cloud") {
             if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           applyRemoteDataCb(c.rec);
-            if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
+            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
             { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
@@ -876,6 +896,8 @@ export function useStrideCloudSync({
         if (action === "apply") {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           applyRemoteDataCb(remote.rec);
+          await confirmCoreAck();
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           { const bl = { uid, local: remote.hash, remote: remote.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
         } else if (action === "noop") {
           { const bl = { uid, local: localStable, remote: remote.hash }; if (!commitBase(bl)) { cancelIdle(); return; } }
@@ -891,7 +913,7 @@ export function useStrideCloudSync({
         if (extrasOn) {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           if (extrasAct === "push") { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
-          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { applyExtrasRef.current(remoteX.items); finishExtrasBaseline(remoteX.str, remoteX.str); }
+          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { await applyExtrasAck(remoteX.items); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(remoteX.str, remoteX.str); }
           else if (extrasAct === "none" && remoteX.items) finishExtrasBaseline(remoteX.str, remoteX.str);
           if (!isMounted) return;
         }
