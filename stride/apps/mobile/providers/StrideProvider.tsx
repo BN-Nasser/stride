@@ -416,7 +416,13 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
         <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: "center", padding: 24 }}>
           {!c ? (
             <>
-              <Text style={{ color: colors.text, fontSize: 16, marginBottom: 12 }}>{lang === "ar" ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data"}</Text>
+              <Text style={{ color: colors.text, fontSize: 16, marginBottom: 12 }}>{cloud.status === "error" ? (lang === "ar" ? "تعذّر فحص بيانات هذا الجهاز أو تبديلها" : "This device's data could not be checked or switched") : (lang === "ar" ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data")}</Text>
+              {cloud.status === "error" && cloud.error ? <Text style={{ color: colors.text, fontSize: 13, opacity: 0.85, marginBottom: 12 }}>{cloud.error}</Text> : null}
+              {cloud.status === "error" ? (
+                <Pressable onPress={() => cloud.retry()} style={{ padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "rgba(148,163,184,0.5)", alignItems: "center", marginBottom: 8 }}>
+                  <Text style={{ color: colors.text }}>{lang === "ar" ? "إعادة المحاولة" : "Try again"}</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => { if (auth) void signOut(auth); }} style={{ padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "rgba(148,163,184,0.5)", alignItems: "center" }}>
                 <Text style={{ color: colors.text }}>{lang === "ar" ? "تسجيل الخروج" : "Sign out"}</Text>
               </Pressable>
