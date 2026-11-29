@@ -52,6 +52,9 @@ function navItems(ids: string[]): NavItem[] {
 
 const MORE_LABEL = { en: "More", ar: "المزيد" } as const;
 const AVAILABLE_LABEL = { en: "Available pages", ar: "الصفحات المتاحة" } as const;
+const CLOSE_LABEL = { en: "Close menu", ar: "إغلاق القائمة" } as const;
+const MENU_LABEL = { en: "Menu", ar: "القائمة" } as const;
+const TOGGLE_LABEL = { en: "Toggle sidebar", ar: "تبديل الشريط الجانبي" } as const;
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   useApplyPrefs();
@@ -64,6 +67,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const navLabel = (n: NavItem): string => (n.key ? t(n.key) : navSettings.lang === "ar" ? n.label?.ar ?? n.id : n.label?.en ?? n.id);
   const availableLabel = navSettings.lang === "ar" ? AVAILABLE_LABEL.ar : AVAILABLE_LABEL.en;
   const moreLabel = navSettings.lang === "ar" ? MORE_LABEL.ar : MORE_LABEL.en;
+  const closeLabel = navSettings.lang === "ar" ? CLOSE_LABEL.ar : CLOSE_LABEL.en;
+  const menuLabel = navSettings.lang === "ar" ? MENU_LABEL.ar : MENU_LABEL.en;
+  const toggleLabel = navSettings.lang === "ar" ? TOGGLE_LABEL.ar : TOGGLE_LABEL.en;
   const navRight = navSettings.sideNavPosition === "right";
   const pathname = usePathname();
   const router = useRouter();
@@ -71,9 +77,21 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
+  // On small screens the drawer starts closed and closes again after every navigation, so a tapped link
+  // never leaves the menu covering the page it just opened.
   useEffect(() => {
     if (window.matchMedia("(max-width: 1023px)").matches) setSidebarOpen(false);
-  }, []);
+  }, [pathname]);
+
+  // Escape closes the drawer on small screens.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && window.matchMedia("(max-width: 1023px)").matches) setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
 
   useEffect(() => {
     if (!auth) {
@@ -112,14 +130,17 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
 
   const shell = (
     <div className="stride-app flex min-h-screen bg-[#08080f] text-slate-100">
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-[45] bg-black/50 lg:hidden" aria-hidden="true" onClick={() => setSidebarOpen(false)} />
+      )}
       <aside
         id="stride-side-nav"
         className={cn(
-          "fixed inset-y-0 z-40 flex w-60 flex-col border-white/10 bg-[#0f0f1a] transition-transform lg:static lg:translate-x-0",
+          "fixed inset-y-0 z-50 flex w-60 flex-col overflow-y-auto overflow-x-hidden border-white/10 bg-[#0f0f1a] transition-[transform,visibility] lg:static lg:translate-x-0",
           navRight ? "end-0 border-s lg:order-last" : "start-0 border-e",
           sidebarOpen
             ? "translate-x-0"
-            : cn(navRight ? "translate-x-full rtl:-translate-x-full" : "-translate-x-full rtl:translate-x-full", "lg:w-16 lg:translate-x-0")
+            : cn(navRight ? "translate-x-full rtl:-translate-x-full" : "-translate-x-full rtl:translate-x-full", "max-lg:invisible lg:w-16 lg:translate-x-0")
         )}
       >
         <div className="flex items-center justify-between border-b border-white/10 px-3 py-3">
@@ -128,10 +149,10 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
               STRIDE
             </Link>
           )}
-          <Button variant="ghost" size="icon" className="hidden lg:inline-flex" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label="Toggle sidebar">
+          <Button variant="ghost" size="icon" className="hidden lg:inline-flex" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label={toggleLabel} aria-expanded={sidebarOpen} aria-controls="stride-side-nav">
             {sidebarOpen ? <PanelLeftClose className="h-5 w-5 rtl:rotate-180" /> : <PanelLeftOpen className="h-5 w-5 rtl:rotate-180" />}
           </Button>
-          <Button variant="ghost" size="icon" className="lg:hidden" type="button" onClick={() => setSidebarOpen(false)}>
+          <Button variant="ghost" size="icon" className="lg:hidden" type="button" onClick={() => setSidebarOpen(false)} aria-label={closeLabel}>
             <Menu className="h-5 w-5" />
           </Button>
         </div>
@@ -148,6 +169,8 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                   active ? "text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"
                 )}
                 style={active ? { backgroundColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 22%, transparent)" } : undefined}
+                aria-label={navLabel(n)}
+                aria-current={active ? "page" : undefined}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span className="lg:inline">{sidebarOpen ? navLabel(n) : ""}</span>
@@ -171,6 +194,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                   )}
                   style={active ? { backgroundColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 22%, transparent)" } : undefined}
                   aria-label={navLabel(n)}
+                  aria-current={active ? "page" : undefined}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="lg:inline">{sidebarOpen ? navLabel(n) : ""}</span>
@@ -200,7 +224,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="flex flex-1 flex-col lg:pl-0">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/10 bg-[#08080f]/90 px-4 py-3 backdrop-blur lg:hidden">
-          <Button variant="ghost" size="icon" type="button" onClick={() => setSidebarOpen((v) => !v)}>
+          <Button variant="ghost" size="icon" type="button" onClick={() => setSidebarOpen((v) => !v)} aria-label={menuLabel} aria-expanded={sidebarOpen} aria-controls="stride-side-nav">
             <Menu className="h-5 w-5" />
           </Button>
           <span className="text-sm font-semibold">Stride</span>
@@ -219,6 +243,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                   active ? "" : "text-slate-500"
                 )}
                 style={active ? { color: "var(--stride-accent, #818cf8)" } : undefined}
+                aria-current={active ? "page" : undefined}
               >
                 <Icon className="h-5 w-5" />
                 {navLabel(n)}
