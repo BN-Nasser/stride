@@ -497,7 +497,8 @@ if (!gotTheLock) {
       }
       return { value: String(map[String(key)]) };
     } catch {
-      return null;
+      // A read error must not look like a missing key: the renderer would treat it as an empty fresh install.
+      return { error: true };
     }
   });
   ipcMain.handle("storage:set", async (_event, key, value) => {
