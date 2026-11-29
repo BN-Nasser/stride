@@ -261,10 +261,11 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     return (
       <div role="dialog" aria-modal="true" data-testid="account-gate" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", background: "#08080f" }}>
         <div style={gateBox}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{stuck ? "Could not check this device's data" : "Checking this device's data"}</h2>
+          <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{stuck ? "This device's data could not be checked or switched" : "Checking this device's data"}</h2>
           <p style={{ margin: "0 0 8px" }}>
-            This device holds data that was not synced with this account. It stays hidden until you choose what to do with it. Nothing has been changed or uploaded.
+            This device holds data that was not synced with this account. It stays hidden until you choose what to do with it.
           </p>
+          {stuck && cloud.error && <p data-testid="account-gate-error" style={{ margin: "0 0 8px" }}>{cloud.error}</p>}
           <div style={{ display: "flex", gap: 8 }}>
             {stuck && cloud.status === "error" && <button onClick={() => cloud.retry()} style={{ padding: "8px 14px" }}>Try again</button>}
             <button onClick={() => { if (auth) void signOut(auth); }} style={{ padding: "8px 14px" }}>Sign out</button>
