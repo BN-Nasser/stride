@@ -52,7 +52,8 @@ export default function HabitsPage() {
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); }}
           placeholder={t("newHabit")}
-          className="flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
+          aria-label={t("newHabit")}
+          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
         />
         <Button variant="accent" type="button" onClick={add}>
           {t("add")}
@@ -70,12 +71,13 @@ export default function HabitsPage() {
                   <div className="text-xs text-slate-500">{(h.frequency ?? "daily") === "daily" ? t("daily") : h.frequency}</div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button type="button" variant={done ? "accent" : "outline"} size="sm" onClick={() => markHabitDone(h.id, today, !done)}>
+                  <Button type="button" variant={done ? "accent" : "outline"} size="sm" aria-pressed={done} aria-label={`${done ? t("doneBtn") : t("markDone")}: ${label}`} onClick={() => markHabitDone(h.id, today, !done)}>
                     {done ? (<><Check className="me-1 h-4 w-4" aria-hidden="true" />{t("doneBtn")}</>) : t("markDone")}
                   </Button>
                   <button
                     type="button"
-                    className="text-xs text-red-400 hover:underline"
+                    className="p-1 text-xs text-red-400 hover:underline"
+                    aria-label={`${ht("remove")}: ${label}`}
                     onClick={() => {
                       if (window.confirm(ht("confirmDelete"))) deleteHabit(h.id);
                     }}
@@ -84,7 +86,7 @@ export default function HabitsPage() {
                   </button>
                 </div>
               </div>
-              <div className="mt-3 flex items-center gap-1" aria-label={ht("last7")}>
+              <div className="mt-3 flex items-center gap-1.5" role="group" aria-label={`${label}: ${ht("last7")}`}>
                 {days.map((day) => {
                   const on = habitDoneAt(habits, h.id, day);
                   return (
@@ -93,8 +95,9 @@ export default function HabitsPage() {
                       type="button"
                       title={`${day} · ${on ? ht("dayDone") : ht("dayMissed")}`}
                       aria-pressed={on}
+                      aria-label={`${label} · ${day} · ${on ? ht("dayDone") : ht("dayMissed")}`}
                       onClick={() => markHabitDone(h.id, day, !on)}
-                      className={`h-5 w-5 rounded-md border text-[9px] ${on ? "border-emerald-500 bg-emerald-500/30" : "border-white/10 bg-black/20"} ${day === today ? "ring-1 ring-white/30" : ""}`}
+                      className={`h-7 w-7 rounded-md border text-[9px] ${on ? "border-emerald-500 bg-emerald-500/30" : "border-white/10 bg-black/20"} ${day === today ? "ring-1 ring-white/30" : ""}`}
                     />
                   );
                 })}
