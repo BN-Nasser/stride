@@ -1,8 +1,9 @@
 "use client";
 
+import { doneSessionIndices, useCourseStore } from "@stride/shared";
 import type { CourseDefinition } from "@stride/shared";
 import { itemCounts, sessionItems } from "./sessionTree";
-import { useCourseText } from "./courseText";
+import { finishedSessionCount, useCourseText } from "./courseText";
 
 /** Course summary card. Counts are read from the item trees for display only. */
 export function CourseCard({
@@ -15,6 +16,7 @@ export function CourseCard({
   onOpen: () => void;
 }) {
   const tt = useCourseText();
+  const { progress } = useCourseStore();
   const sessions = course.sessions ?? [];
   let done = 0;
   let total = 0;
@@ -23,6 +25,8 @@ export function CourseCard({
     done += c.done;
     total += c.total;
   });
+
+  const finished = finishedSessionCount(doneSessionIndices(progress[course.id]), sessions.length);
 
   return (
     <li>
@@ -35,7 +39,7 @@ export function CourseCard({
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-white">{course.name || course.title || course.id}</span>
           <span className="block text-xs text-slate-500">
-            {sessions.length} {tt("sessions").toLowerCase()} · {done}/{total} {tt("items")}
+            {finished}/{sessions.length} {tt("sessionsDone")} · {done}/{total} {tt("items")}
             {folderLabel ? ` · ${folderLabel}` : ""}
             {course.locked ? ` · ${tt("locked")}` : ""}
           </span>
