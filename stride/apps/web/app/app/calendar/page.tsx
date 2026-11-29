@@ -3,14 +3,14 @@
 import { habitDoneAt, toDateKey, useHabitStore, useStrideStore, useTaskStore } from "@stride/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { buildEventMap, buildMonthCells, dayCount, eventsFor, formatDueTime, habitsDoneOn, monthHabitDone, monthStats, shiftMonth, sortDue } from "@/components/app/calendar/calendarModel";
+import { buildEventMap, buildMonthCells, dayCount, eventsFor, formatDueTime, habitsDoneOn, monthHabitDone, monthStats, priorityTone, shiftMonth, sortDue } from "@/components/app/calendar/calendarModel";
 import { dayTitle, monthTitle, useCalendarText, weekdayLabels } from "@/components/app/calendar/calendarText";
 import { Button } from "@/components/ui/button";
 
 const DOT: Record<string, string> = { high: "bg-red-500", medium: "bg-amber-500", normal: "bg-sky-400", done: "bg-emerald-500" };
 
 function tone(priority: string | undefined): string {
-  return priority === "high" ? DOT.high : priority === "medium" ? DOT.medium : DOT.normal;
+  return DOT[priorityTone(priority)];
 }
 
 /** Read-only month and day view of tasks by due date. Nothing here changes tasks. */
@@ -149,7 +149,7 @@ export default function CalendarPage() {
                   <span className="block text-[10px] uppercase tracking-wide text-slate-500">
                     {tx("task")}
                     {formatDueTime(tk.dueTime) ? ` · ${tx("dueAt")} ${formatDueTime(tk.dueTime)}` : ""}
-                    {tk.priority === "high" ? ` · ${tx("priorityHigh")}` : ""}
+                    {tk.priority === "high" ? ` · ${tx("priorityHigh")}` : tk.priority === "urgent" ? ` · ${tx("priorityUrgent")}` : ""}
                   </span>
                 </span>
                 {tk.done && <span className="text-xs text-emerald-400">{tx("completed")}</span>}
