@@ -1,3 +1,4 @@
+import { getDeviceSyncOwner } from "@stride/shared";
 import SyncConflictDialog from "./components/SyncConflictDialog";
 import React from "react";
 import "./App.css";
@@ -291,6 +292,12 @@ export default function App() {
             : ctx.storageHealth.writeFailed && !ctx.storageHealth.backupDegraded
             ? (isRTL ? "تحذير: تعذّر حفظ بعض التغييرات على القرص. قد تفقد آخر تعديلاتك عند إغلاق التطبيق." : "Warning: some changes could not be saved to disk. Your latest edits may be lost when the app closes.")
             : (isRTL ? "تحذير: تعذّر تحديث النسخة الاحتياطية المحلية. بياناتك تُحفظ لكن الحماية ناقصة." : "Warning: the local backup copy could not be updated. Your data is still saved, but protection is reduced.")}
+        </div>
+      )}
+      {ctx.user && !cloudSync.conflict && (() => { const o = getDeviceSyncOwner(); return o && o !== ctx.user.uid; })() && (
+        <div data-testid="owner-gate" style={{ position: "absolute", inset: 0, zIndex: 9998, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: cs.bg || "#0b1020", color: cs.text }}>
+          <div>{isRTL ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data"}</div>
+          <button data-testid="owner-gate-signout" onClick={() => logout && logout()} style={{ padding: "10px 16px", borderRadius: 10, cursor: "pointer", background: "transparent", color: cs.text, border: "1px solid " + (cs.border || "rgba(128,128,128,0.45)") }}>{isRTL ? "تسجيل الخروج" : "Sign out"}</button>
         </div>
       )}
       {cloudSync.conflict && <SyncConflictDialog cs={cs} accent={accent} isRTL={isRTL} cloudSync={cloudSync} />}
