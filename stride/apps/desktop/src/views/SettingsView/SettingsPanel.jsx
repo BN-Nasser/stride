@@ -659,7 +659,7 @@ export function SettingsPanel({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
             <label style={{ fontSize: 11, color: bg.muted }}>
               Week starts on
-              <select value={settings.weekStart || "monday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
+              <select value={settings.weekStart || "saturday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
                 <option value="sunday">Sunday</option>
                 <option value="monday">Monday</option>
                 <option value="saturday">Saturday</option>
