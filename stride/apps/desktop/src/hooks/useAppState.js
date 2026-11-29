@@ -1,6 +1,6 @@
 import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage, trackPending, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
+import { useStorage, trackPending, registerObligation, clearObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1101,10 +1101,14 @@ export function useAppState({
     const writes = [];
     Object.entries(items || {}).forEach(([name, value]) => {
       const def = BACKUP_EXTRAS[name];
-      if (!def || value === undefined || value === null || checkShape(name, value)) return; // malformed cloud value: skip, never store
+      if (!def) return; // an extras name this app version does not know (newer client): skipped by design, nothing to store here
+      // Known name with a null or malformed cloud value: never stored, and NOT a successful adoption. It resolves false so the
+      // cycle reports an error and no baseline claims these items were applied.
+      if (value === undefined || value === null || checkShape(name, value)) { writes.push(Promise.resolve(false)); return; }
       if (isStorageFrozenForReset()) { writes.push(Promise.resolve(false)); return; }
-      writes.push(writeStoreKey(def[0], value).then(() => true).catch(() => false));
-      try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ }
+      // The mirror/UI event fires only AFTER the store acks: before that the value is not durable, and the sync mirror must not
+      // treat it as the device's data (it would be pushed as local).
+      writes.push(writeStoreKey(def[0], value).then(() => { try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ } return true; }).catch(() => false));
     });
     const res = await Promise.all(writes);
     return res.every(Boolean);
@@ -1174,10 +1178,19 @@ export function useAppState({
   };
   const writeStoreKey = async (key, value) => {
     const str = JSON.stringify(value);
-    if (window.storage && typeof window.storage.set === "function") {
-      const ok = await trackPending(Promise.resolve(window.storage.set(key, str)).catch(() => false));
-      if (ok === false) throw new Error("storage write failed: " + key);
-    } else window.localStorage.setItem(key, str);
+    const attempt = async () => {
+      try {
+        if (window.storage && typeof window.storage.set === "function") {
+          const ok = await trackPending(Promise.resolve(window.storage.set(key, str)).catch(() => false));
+          return ok !== false;
+        }
+        window.localStorage.setItem(key, str); return true;
+      } catch { return false; }
+    };
+    if (isStorageFrozenForReset()) { registerObligation(key, () => Promise.resolve(false)); throw new Error("storage frozen: " + key); }
+    if (await attempt()) { clearObligation(key); return; }
+    registerObligation(key, async () => !isStorageFrozenForReset() && (await attempt()));
+    throw new Error("storage write failed: " + key);
   };
   const downloadJson = (name, obj) => {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });

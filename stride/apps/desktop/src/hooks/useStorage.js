@@ -139,14 +139,10 @@ function useStorage(key, init, validate) {
     };
   }, [key]);
 
-  // Returns a promise that resolves true only when the value is durably acknowledged by the store (false when the write
-  // was refused, failed, or skipped because this key is unresolved or a Reset is running). Memory always updates.
-  const setVal=useCallback((up)=>{
-    const prev=valRef.current;
-    const next=typeof up==="function"?up(prev):up;
-    valRef.current=next;
-    setValState(next);
-    if (writesPausedRef.current || resetFrozen) { lastWriteFailureAt = Date.now(); return Promise.resolve(false); }
+  // Persists a value and resolves true only when the store acknowledges it. Failure, refusal (paused key, Reset running) and
+  // a missing store all leave a per-key obligation whose retry re-persists the latest memory value.
+  const persist=useCallback((next)=>{
+    if (writesPausedRef.current || resetFrozen) { registerObligation(key, () => (writesPausedRef.current || resetFrozen) ? Promise.resolve(false) : persist(valRef.current)); return Promise.resolve(false); }
     let ack = Promise.resolve(true);
     try {
       const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.set === "function" ? window.storage : null;
@@ -160,19 +156,46 @@ function useStorage(key, init, validate) {
         window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { key, value: next } }));
         selfDispatchRef.current = false;
       }
-    } catch { notifyWriteFailed(key); return Promise.resolve(false); }
-    return ack;
+    } catch { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); return Promise.resolve(false); }
+    return ack.then((ok) => {
+      if (ok) { if (valRef.current === next) clearObligation(key); }
+      else registerObligation(key, () => persist(valRef.current));
+      return ok;
+    });
   },[key]);
+  // Returns the durable-ack promise (true only on a positive store ack). Memory always updates.
+  const setVal=useCallback((up)=>{
+    const prev=valRef.current;
+    const next=typeof up==="function"?up(prev):up;
+    valRef.current=next;
+    setValState(next);
+    return persist(next);
+  },[key,persist]);
   return[val,setVal,loaded,readFailed,writesPaused];
 }
 
 // Reset latch: once a Reset starts, no useStorage write reaches disk until the window is reloaded. A failed or partial Reset
 // therefore cannot be undone by mounted effects re-persisting defaults or in-memory state over keys that were just deleted.
 let resetFrozen = false;
+// Per-key persistence obligations. A key enters when a write for it fails, is refused or is skipped; it leaves only when a
+// later write of that key is positively acknowledged. Each entry holds a retry that re-persists the latest in-memory value,
+// so a failed key cannot look recovered just because time passed or memory already holds the adopted value.
+const obligations = new Map();
+function registerObligation(key, retry) { obligations.set(key, retry); lastWriteFailureAt = Date.now(); }
+function clearObligation(key) { obligations.delete(key); }
 let lastWriteFailureAt = 0;
 // True when no store write failed (or was refused) after sinceMs and every dispatched write has settled. Sync awaits this
 // before advancing any baseline for data it just applied locally.
-async function writesDurableSince(sinceMs) { await drainPendingWrites(); return lastWriteFailureAt < sinceMs; }
+async function writesDurableSince() {
+  await drainPendingWrites();
+  let ok = true;
+  for (const [key, retry] of [...obligations]) {
+    let r = false;
+    try { r = await retry(); } catch { r = false; }
+    if (r === true) clearObligation(key); else ok = false;
+  }
+  return ok && obligations.size === 0;
+}
 // Artifact-store writes already dispatched are tracked so Reset can wait for them before deleting (the latch cannot stop them).
 const pendingWrites = new Set();
 function trackPending(pr) { pendingWrites.add(pr); pr.finally(() => pendingWrites.delete(pr)); return pr; }
@@ -183,4 +206,4 @@ function freezeStorageForReset() {
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, trackPending, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
