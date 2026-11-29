@@ -178,6 +178,10 @@ import I_user from "lucide-react-native/dist/esm/icons/user.js";
 import I_user_check from "lucide-react-native/dist/esm/icons/user-check.js";
 import I_users from "lucide-react-native/dist/esm/icons/users.js";
 import I_utensils from "lucide-react-native/dist/esm/icons/utensils.js";
+import I_volume from "lucide-react-native/dist/esm/icons/volume.js";
+import I_volume_1 from "lucide-react-native/dist/esm/icons/volume-1.js";
+import I_volume_2 from "lucide-react-native/dist/esm/icons/volume-2.js";
+import I_volume_x from "lucide-react-native/dist/esm/icons/volume-x.js";
 import I_watch from "lucide-react-native/dist/esm/icons/watch.js";
 import I_waves from "lucide-react-native/dist/esm/icons/waves.js";
 import I_wifi from "lucide-react-native/dist/esm/icons/wifi.js";
@@ -363,6 +367,10 @@ export const ICON_REGISTRY: Record<string, any> = {
   "UserCheck": I_user_check,
   "Users": I_users,
   "Utensils": I_utensils,
+  "Volume": I_volume,
+  "Volume1": I_volume_1,
+  "Volume2": I_volume_2,
+  "VolumeX": I_volume_x,
   "Watch": I_watch,
   "Waves": I_waves,
   "Wifi": I_wifi,
@@ -547,6 +555,10 @@ export const ICON_REGISTRY: Record<string, any> = {
   "user-check": I_user_check,
   "users": I_users,
   "utensils": I_utensils,
+  "volume": I_volume,
+  "volume-1": I_volume_1,
+  "volume-2": I_volume_2,
+  "volume-x": I_volume_x,
   "watch": I_watch,
   "waves": I_waves,
   "wifi": I_wifi,
