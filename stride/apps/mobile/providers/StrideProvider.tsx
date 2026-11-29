@@ -288,6 +288,11 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
     }
   }, [cloud.status, requestSync]);
   useEffect(() => {
+    // A failed cycle never adopts: drop the marker so a later success cannot claim content whose apply was not confirmed.
+    if (cloud.status === "error") {
+      adoptedRef.current = null;
+      setAdoptedHash("");
+    }
     if (cloud.status === "synced" && adoptedRef.current !== null) {
       setAdoptedHash(adoptedRef.current);
       adoptedRef.current = null;
