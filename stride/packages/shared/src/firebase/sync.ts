@@ -807,6 +807,8 @@ export function useStrideCloudSync({
               setStatus("conflict");
               if (replaceError === "failed") setError("Replace did not complete; the cloud was not changed.");
             } catch (err2: any) {
+              if (!isMounted) return;
+              if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
               setStatus("error");
               setError(err2 instanceof Error ? err2.message : "Sync failed");
             }
