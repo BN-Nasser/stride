@@ -92,6 +92,9 @@ function cloudSettersFromStore() {
 
 export function StrideProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  // True when the stored local copy could not be loaded. The store then holds defaults, not this device's data, so NOTHING may be
+  // uploaded or compared: cloud sync stays off until the data is readable (or the user resolves it through a recovery path).
+  const [localLoadBlocked, setLocalLoadBlocked] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
   const configured = Boolean(auth && db);
@@ -109,8 +112,8 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const cloud = useStrideCloudSync({
     db,
     user,
-    ready,
-    enabled: Boolean(user) && configured && syncPending,
+    ready: ready && !localLoadBlocked,
+    enabled: Boolean(user) && configured && syncPending && !localLoadBlocked,
     payload,
     payloadHash,
     setters,
@@ -158,12 +161,16 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
           // Fail closed: the stored value exists but cannot be read. Never overwrite it. Keep it in this tab, try a best-effort
           // evidence copy, and tell the UI that local saving is off.
           unreadableLocalRaw = raw;
+          setLocalLoadBlocked(true);
           try { localStorage.setItem(`${LS_KEY}-unreadable-${Date.now()}`, raw); } catch { /* evidence copy is best effort */ }
-          useSyncUi.getState().set({ localSaveError: "This browser's saved copy could not be read. It was not overwritten. Changes made now are not saved on this device." });
+          useSyncUi.getState().set({ localSaveError: "This browser's saved copy could not be read. It was not overwritten. Cloud sync is paused so nothing in your account is overwritten. Changes made now are not saved on this device." });
         }
       }
     } catch {
-      /* storage not readable at all: treated as nothing stored, writes below are verified */
+      // Storage itself threw on read: we cannot tell "nothing stored" from "stored but unreadable", so fail closed.
+      unreadableLocalRaw = unreadableLocalRaw ?? "";
+      setLocalLoadBlocked(true);
+      useSyncUi.getState().set({ localSaveError: "This browser's storage could not be read. Cloud sync is paused so nothing on this device or in your account is overwritten." });
     }
     const st = useStrideStore.getState();
     if (!st.folders?.length) {
