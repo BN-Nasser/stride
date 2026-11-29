@@ -2,7 +2,7 @@ import { BACKUP_KEYS, BACKUP_EXTRAS, CORE_STORAGE_KEYS, checkShape, PREIMPORT_PR
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
-import { useStrideCloudSync } from "@stride/shared";
+import { useStrideCloudSync, weekStartFromSetting, weekColumn } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -843,9 +843,8 @@ export function useAppState({
   function getHabitWeekDone(hid) {
     const base = new Date(`${liveTodayKey}T00:00:00`);
     const day = base.getDay();
-    const diffToMonday = (day + 6) % 7;
-    const weekStart = new Date(base);
-    weekStart.setDate(base.getDate() - diffToMonday);
+    const weekStart = new Date(base); // first day of the week (Saturday by default)
+    weekStart.setDate(base.getDate() - weekColumn(day, weekStartFromSetting(settings.weekStart)));
     let done = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date(weekStart);
