@@ -667,6 +667,7 @@ export function useStrideCloudSync({
     };
 
     (async () => {
+      const startEpoch = baselineEpoch;
       try {
         const localPayload = payloadRef.current;
         const cycleHash = payloadHashRef.current;
@@ -677,7 +678,7 @@ export function useStrideCloudSync({
         const cycleEpoch = baselineEpoch;
         // A reset ended this cycle's authority: recover the hook (status idle + fresh cycle) instead of letting
         // providers wait forever on a "synced" that never comes.
-        const cancelIdle = () => { setStatus("idle"); setTick((n) => n + 1); };
+        const cancelIdle = () => { if (!isMounted) return; setStatus("idle"); setTick((n) => n + 1); };
         // Returns false when a reset invalidated this cycle; callers must stop (no "synced", no stale hash).
         const commitBase = (bl: { uid: string; local: string; remote: string }): boolean => {
           if (cycleEpoch !== baselineEpoch) return false;
@@ -799,6 +800,7 @@ export function useStrideCloudSync({
               if (!isMounted) return;
               const snapDocs: CloudDocSnap[] = remoteD.docs ? [...remoteD.docs] : [];
               if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
+              if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
               conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
               const freshBackupOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
               setConflict({ reason: replaceError === "moved" ? "different-data" : "different-data", categories: diffCategories(remoteD.rec, localPayload as any), canReplaceCloud: replaceError === "too-large" ? false : freshBackupOk, deviceOwnerEmail: "", signedInEmail: user?.email || "", nonce: Date.now() });
@@ -854,6 +856,8 @@ export function useStrideCloudSync({
           if (!isMounted) return;
           const snapDocs: CloudDocSnap[] = remoteD.docs ? [...remoteD.docs] : [];
           if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
+          // A reset during the awaited reads makes this pre-reset snapshot stale: do not publish a conflict from it.
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
           localExportRef.current = extrasOn ? { ...(localPayload as any), extras: localE } : localPayload;
           const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
@@ -894,7 +898,8 @@ export function useStrideCloudSync({
         setError("");
       } catch (err: any) {
         if (!isMounted) return;
-        if (err instanceof Error && err.message === "Sync cancelled") { setStatus("idle"); setTick((n) => n + 1); return; }
+        // A reset ended this cycle's authority: whatever threw (including a generic SDK error) must not become a sync error.
+        if ((err instanceof Error && err.message === "Sync cancelled") || startEpoch !== baselineEpoch) { setStatus("idle"); setTick((n) => n + 1); return; }
         setStatus("error");
         setError(err instanceof Error ? err.message : "Sync failed");
       }
