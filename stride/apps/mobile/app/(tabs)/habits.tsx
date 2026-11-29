@@ -10,7 +10,7 @@ import {
   type HabitDefinition,
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
-import {colors, fontFamily, radius, space, shadows, lazySheet, useTheme, accentStrongFor } from "@/constants/theme";
+import {colors, fontFamily, radius, space, shadows, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
@@ -146,7 +146,7 @@ export default function HabitsScreen() { useTheme();
         />
         <Pressable onPress={add} style={styles.addWrap}>
           <LinearGradient colors={[accentStrongFor(accentC), accentStrongFor(accentC)]} style={styles.addBtn}>
-            <Text style={styles.addTxt}>{tr("hbAdd")}</Text>
+            <Text style={[styles.addTxt, { color: accentTextOn(accentC) }]}>{tr("hbAdd")}</Text>
           </LinearGradient>
         </Pressable>
       </View>
