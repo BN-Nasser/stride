@@ -492,6 +492,8 @@ if (!gotTheLock) {
   ipcMain.handle("storage:get", async (_event, key) => {
     try {
       const map = readStorageMap();
+      // A blocked store (primary and backup unreadable) reports an empty map; that must not read as "key missing".
+      if (storageBlocked) return { error: true };
       if (!Object.prototype.hasOwnProperty.call(map, String(key))) {
         return null;
       }
@@ -507,6 +509,30 @@ if (!gotTheLock) {
       // readStorageMap may return the frozen cache; never mutate it, write a copy.
       const next = Object.assign({}, map);
       next[String(key)] = String(value);
+      return writeStorageMap(next);
+    } catch {
+      return false;
+    }
+  });
+  // Own-store maintenance for an explicit reset. Both go through the same read/atomic-write path as storage:set,
+  // and neither works while the store is blocked (unreadable data is never rewritten).
+  ipcMain.handle("storage:list", async () => {
+    try {
+      const map = readStorageMap();
+      if (storageBlocked) return { error: true, keys: [] };
+      return { keys: Object.keys(map) };
+    } catch {
+      return { error: true, keys: [] };
+    }
+  });
+  ipcMain.handle("storage:delete", async (_event, key) => {
+    try {
+      const map = readStorageMap();
+      if (storageBlocked) return false;
+      const k = String(key);
+      if (!Object.prototype.hasOwnProperty.call(map, k)) return true;
+      const next = Object.assign({}, map);
+      delete next[k];
       return writeStorageMap(next);
     } catch {
       return false;
