@@ -199,8 +199,7 @@ const EXTRAS_BASELINE_PREFIX = "stride_sync_extras_baseline_";
 // extras baseline advanced. While it exists, this device's extras are a mix of old and cloud values and are NEVER uploaded (not by a
 // normal push, not by "use this device"); the next cycle re-applies the cloud extras instead of prompting.
 const EXTRAS_PENDING_PREFIX = "stride_sync_extras_pending_";
-// Marker value: "1" = apply started/failed, no snapshot yet; "h:<hash>" = fingerprint of this device's extras after the partial apply
-// (taken at the first retry). A later fingerprint mismatch means the user edited extras since: that is a real local edit, so the cycle
+// Marker value: "1" = apply started/failed, no snapshot yet; "s:<content>" = this device's extras as of the failed apply boundary. A later fingerprint mismatch means the user edited extras since: that is a real local edit, so the cycle
 // asks instead of silently re-applying the cloud copy over it.
 function readExtrasPendingVal(uid: string): string | null {
   try { const v = kvStore()?.getItem(EXTRAS_PENDING_PREFIX + uid); return v ? v : null; } catch { return "?"; } // unreadable: fail closed, no snapshot
@@ -208,11 +207,7 @@ function readExtrasPendingVal(uid: string): string | null {
 function setExtrasPending(uid: string, val: string = "1"): boolean {
   try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, val); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === val; } catch { return false; }
 }
-function fnvHash(str: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16) + ":" + str.length;
-}
+const EXTRAS_SNAPSHOT_MAX = 100000;
 function clearExtrasPending(uid: string): void {
   try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
 }
@@ -750,7 +745,19 @@ export function useStrideCloudSync({
             }
           }
           let ok: unknown = true; try { ok = await f(items); } catch { ok = false; }
-          if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
+          if (ok === false) {
+            // Failed apply boundary: record what this device's extras look like NOW (partly cloud, partly old) so any later difference is a
+            // genuine user edit. Re-taken after every failed attempt, so retries never mask user changes. Full content, no short hash.
+            // Yield so the app state can reflect the partial apply before it is read; a lagging read only causes a (safe) extra prompt.
+            await new Promise((r) => setTimeout(r, 150));
+            if (cycleEpoch === baselineEpoch) {
+              const cur: Record<string, unknown> = {};
+              if (extrasRef.current) for (const k of EXTRAS_KEYS) if (extrasRef.current[k] !== undefined) cur[k] = extrasRef.current[k];
+              const cs = stableStringify(cur);
+              setExtrasPending(uid, cs.length <= EXTRAS_SNAPSHOT_MAX ? "s:" + cs : "?");
+            }
+            throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
+          }
         };
         const confirmCoreAck = async () => {
           const f = confirmAppliedRef.current; if (!f) return;
@@ -772,6 +779,8 @@ export function useStrideCloudSync({
           setConflict(null);
           if (decision === "cloud") {
             if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+            // Keep this device's CURRENT data (including edits made after any failed apply) before the cloud copy replaces it.
+            if (!saveLocalBackup(uid, extrasOn ? { ...(payloadRef.current as any), extras: localE } : payloadRef.current, "devicebeforecloud")) throw new Error("Could not save a copy of this device's data before replacing it with the cloud copy. Nothing was changed.");
           applyRemoteDataCb(c.rec);
             if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
@@ -911,8 +920,8 @@ export function useStrideCloudSync({
         // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
         if (extrasPending) {
           if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
-          else if (extrasPendingVal === "1") { setExtrasPending(uid, "h:" + fnvHash(localEStr)); extrasAct = "apply"; }
-          else if (extrasPendingVal === "h:" + fnvHash(localEStr)) extrasAct = "apply";
+          else if (extrasPendingVal === "1") { setExtrasPending(uid, localEStr.length <= EXTRAS_SNAPSHOT_MAX ? "s:" + localEStr : "?"); extrasAct = "apply"; } // no boundary snapshot (crash/write failure): weaker, first-retry snapshot
+          else if (extrasPendingVal === "s:" + localEStr) extrasAct = "apply";
           else extrasAct = "conflict"; // extras were edited (or the marker is unreadable) after the partial apply: ask, never overwrite silently
         }
         if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
