@@ -75,6 +75,7 @@ function paint(): void {
     white05: ov(0.05),
     glass: ov(0.03),
     glassBorder: ov(0.08),
+    warning: light ? "#b45309" : "#f59e0b",
   });
 }
 paint();
