@@ -169,6 +169,9 @@ function useStorage(key, init, validate) {
   const setVal=useCallback((up)=>{
     const prev=valRef.current;
     const next=typeof up==="function"?up(prev):up;
+    // Atomic apply in progress (applyBatch): collect the value for the single all-or-nothing store write. Memory is NOT touched
+    // here; it is published only after the store acknowledged the whole batch.
+    if (stageMap) { stageMap.set(key, { value: next }); return Promise.resolve(true); }
     valRef.current=next;
     setValState(next);
     return persist(next);
@@ -253,10 +256,56 @@ async function drainPendingWrites(timeoutMs = 10000) {
   }
   return true;
 }
+// ---- atomic batch apply ----------------------------------------------------------------------------------------------------
+// While stageMap is set (only ever inside applyBatch's synchronous staging callback) setVal collects instead of writing.
+let stageMap = null;
+function beginApplyCtx(keys) { return { seq: userSeqCtr, keys: [...keys] }; }
+// Stores every staged value in ONE store write, then publishes to memory. Returns {ok, reason}. ok:false always means nothing
+// was stored and nothing was published.
+//  edited   : synced data was changed by the user/app after ctx was taken, or before the write was sent
+//  stale    : the store's own write revision moved (a write landed that this apply did not account for)
+//  Memory stays untouched until the ack. A key the user changes after the batch was sent keeps the user's value (their write is
+//  ordered after the batch in the store); the cloud value is simply not published for that key.
+async function applyBatch(ctx, stageFn, isCurrent) {
+  const st = typeof window !== "undefined" ? window.storage : null;
+  if (!st || typeof st.setMany !== "function" || typeof st.status !== "function") return { ok: false, reason: "unsupported" };
+  if (!ctx || !Array.isArray(ctx.keys)) return { ok: false, reason: "no-context" };
+  const touched = (keys) => keys.some((k) => userSeqOf(k) > ctx.seq);
+  if (resetFrozen) return { ok: false, reason: "reset" };
+  if (typeof isCurrent === "function" && !isCurrent()) return { ok: false, reason: "superseded" };
+  if (touched(ctx.keys)) return { ok: false, reason: "edited" };
+  const staged = new Map();
+  stageMap = staged;
+  try { stageFn((key, value) => { staged.set(key, { value, direct: true }); }); }
+  catch { return { ok: false, reason: "stage-failed" }; }
+  finally { stageMap = null; }
+  if (!staged.size) return { ok: true, applied: [], touched: [] };
+  const entries = {};
+  for (const [k, v] of staged) { try { entries[k] = JSON.stringify(v.value); } catch { return { ok: false, reason: "serialize" }; } if (typeof entries[k] !== "string") return { ok: false, reason: "serialize" }; }
+  if (!(await drainPendingWrites())) return { ok: false, reason: "pending" };
+  let status;
+  try { status = await st.status(); } catch { return { ok: false, reason: "status" }; }
+  if (!status || status.blocked || typeof status.rev !== "number") return { ok: false, reason: "status" };
+  // Everything from here to the send is synchronous: no user edit can slip in between the final check and the store call.
+  if (resetFrozen || pendingWrites.size || touched([...ctx.keys, ...staged.keys()]) || (typeof isCurrent === "function" && !isCurrent())) return { ok: false, reason: "edited" };
+  const sentSeq = new Map([...staged.keys()].map((k) => [k, userSeqOf(k)]));
+  let r;
+  const sent = Promise.resolve().then(() => st.setMany(status.rev, entries));
+  trackPending(sent.catch(() => false));
+  try { r = await sent; } catch { return { ok: false, reason: "write" }; }
+  if (!r || r.ok !== true) return { ok: false, reason: (r && r.reason) || "write" };
+  const applied = [], skipped = [];
+  for (const [k, v] of staged) {
+    if (userSeqOf(k) !== sentSeq.get(k)) { skipped.push(k); continue; }
+    applied.push(k);
+    try { window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { key: k, value: v.value } })); } catch {}
+  }
+  return { ok: true, applied, touched: skipped, rev: r.rev };
+}
 const RESET_FROZEN_EVENT = "mlpv4-reset-frozen";
 function freezeStorageForReset() {
   resetFrozen = true;
   try { window.dispatchEvent(new CustomEvent(RESET_FROZEN_EVENT)); } catch {}
 }
 function isStorageFrozenForReset() { return resetFrozen; }
-export { useStorage, persistKey, userSeqOf, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };
+export { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, trackPending, registerObligation, clearObligation, writesDurableSince, drainPendingWrites, freezeStorageForReset, isStorageFrozenForReset, RESET_FROZEN_EVENT };

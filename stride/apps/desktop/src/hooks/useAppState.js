@@ -1,6 +1,6 @@
-import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
+import { BACKUP_KEYS, BACKUP_EXTRAS, CORE_STORAGE_KEYS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage, persistKey, userSeqOf, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
+import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync } from "@stride/shared";
 import { db } from "../auth/firebase";
@@ -1115,6 +1115,20 @@ export function useAppState({
     return { provenance: true, ok: failed.length === 0 && edited.length === 0, applied, failed, edited };
   }, []);
   const confirmApplied = useCallback((sinceMs) => writesDurableSince(sinceMs), []);
+  // Atomic apply (Electron store with setMany). The context is taken at the start of every sync cycle, before local data is read; any user
+  // change to synced data afterwards makes applyAtomic refuse with nothing stored or published. In a plain browser (no setMany) beginAtomic
+  // returns undefined and sync keeps using the per-key path.
+  const syncedStorageKeys = useMemo(() => [...Object.values(CORE_STORAGE_KEYS), ...Object.values(BACKUP_EXTRAS).map((d) => d[0])], []);
+  const beginAtomic = useCallback(() => (typeof window !== "undefined" && window.storage && typeof window.storage.setMany === "function" ? beginApplyCtx(syncedStorageKeys) : undefined), [syncedStorageKeys]);
+  const applyAtomic = useCallback((ctx, applyCore, items, isCurrent) => applyBatch(ctx, (stageDirect) => {
+    if (applyCore) applyCore();
+    for (const [name, value] of Object.entries(items || {})) {
+      const def = BACKUP_EXTRAS[name];
+      if (!def) continue; // extras name from a newer client: skipped by design
+      if (value === undefined || value === null || checkShape(name, value) || isStorageFrozenForReset()) throw new Error("extras value not storable: " + name);
+      stageDirect(def[0], value);
+    }
+  }, isCurrent), []);
 
   const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
@@ -1152,6 +1166,8 @@ export function useAppState({
     extras: extrasMirror,
     applyExtras,
     confirmApplied,
+    beginAtomic,
+    applyAtomic,
     enabled: Boolean(user) && configured && isSyncPending,
     payload: syncPayload,
     payloadHash: syncPayloadHash,
