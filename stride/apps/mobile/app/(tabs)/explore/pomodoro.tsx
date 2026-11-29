@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { View, Text, StyleSheet, Pressable, Dimensions, ScrollView, Switch, Platform, PanResponder, AppState } from "react-native";
+import Svg, { Circle as SvgCircle, Rect, Polygon, Defs, LinearGradient as SvgLinearGradient, RadialGradient, Stop, ClipPath, G } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
@@ -190,6 +191,95 @@ function dayKey(d = new Date()): string {
 }
 
 // Compact premium volume slider: rounded track, accent fill and knob, drag anywhere on the track.
+
+// Timer/stopwatch skins, ported from desktop (apps/desktop/src/features/pomodoro/Pomodoro.jsx).
+// Same ids, labels, colors and shape modes; polygon modes use the desktop clip-path geometry.
+type SkinMode = "ring" | "card" | "prism" | "hex" | "split" | "minimal" | "diamond";
+const POMO_SKINS: { id: string; en: string; ar: string; mode: SkinMode; work: string | null; brk: string }[] = [
+  { id: "midnight_ring", en: "Midnight Ring", ar: "حلقة منتصف الليل", mode: "ring", work: null, brk: "#22c55e" }, // work = theme accent
+  { id: "glass_card", en: "Glass Card", ar: "بطاقة زجاجية", mode: "card", work: "#7c3aed", brk: "#06b6d4" },
+  { id: "prism", en: "Prism", ar: "منشور", mode: "prism", work: "#f59e0b", brk: "#ec4899" },
+  { id: "hex_core", en: "Hex Core", ar: "نواة سداسية", mode: "hex", work: "#10b981", brk: "#14b8a6" },
+  { id: "split_dial", en: "Split Dial", ar: "قرص مقسوم", mode: "split", work: "#38bdf8", brk: "#f43f5e" },
+  { id: "minimal_luxury", en: "Minimal Luxury", ar: "فخامة بسيطة", mode: "minimal", work: "#e5e7eb", brk: "#94a3b8" },
+];
+const SW_SKINS: { id: string; en: string; ar: string; mode: SkinMode; primary: string; secondary: string }[] = [
+  { id: "nebula", en: "Nebula Ring", ar: "حلقة نيبولا", mode: "ring", primary: "#3b82f6", secondary: "#8b5cf6" },
+  { id: "obsidian", en: "Obsidian Edge", ar: "أوبسيديان", mode: "card", primary: "#64748b", secondary: "#0f172a" },
+  { id: "sunset", en: "Sunset Luxe", ar: "غروب لوكس", mode: "prism", primary: "#f59e0b", secondary: "#ec4899" },
+  { id: "emerald", en: "Emerald Pro", ar: "زمرد برو", mode: "hex", primary: "#10b981", secondary: "#14b8a6" },
+  { id: "diamond", en: "Diamond Cut", ar: "دايموند كت", mode: "diamond", primary: "#22d3ee", secondary: "#60a5fa" },
+  { id: "minimal", en: "Minimal Mono", ar: "مينيمال", mode: "split", primary: "#e5e7eb", secondary: "#94a3b8" },
+];
+
+function hexA(hex: string, a: number): string {
+  const h = (hex || "").replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return hex;
+  return "#" + h + Math.round(a * 255).toString(16).padStart(2, "0");
+}
+function polyPoints(list: [number, number][], S: number): string {
+  return list.map(([x, y]) => `${(x / 100) * S},${(y / 100) * S}`).join(" ");
+}
+const PRISM_PTS: [number, number][] = [[14, 0], [86, 0], [100, 22], [100, 78], [86, 100], [14, 100], [0, 78], [0, 22]];
+const HEX_PTS: [number, number][] = [[25, 4], [75, 4], [96, 50], [75, 96], [25, 96], [4, 50]];
+const DIAMOND_PTS: [number, number][] = [[50, 0], [90, 15], [100, 50], [90, 85], [50, 100], [10, 85], [0, 50], [10, 15]];
+
+// Shell drawn behind the progress orbit; mirrors the desktop per-mode shell backgrounds.
+function SkinShell({ size, mode, c1, c2 }: { size: number; mode: SkinMode; c1: string; c2: string }) {
+  const S = size;
+  const gid = `sh-${mode}`;
+  if (mode === "ring") {
+    return (
+      <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id={gid} cx="35%" cy="30%" rx="75%" ry="75%">
+            <Stop offset="0" stopColor={c1} stopOpacity="0.11" />
+            <Stop offset="0.62" stopColor={c1} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <SvgCircle cx={S / 2} cy={S / 2} r={S / 2} fill={`url(#${gid})`} />
+      </Svg>
+    );
+  }
+  if (mode === "split") {
+    return (
+      <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <ClipPath id={gid}><Rect x="0" y="0" width={S} height={S} rx="34" /></ClipPath>
+        </Defs>
+        <G clipPath={`url(#${gid})`}>
+          <Rect x="0" y="0" width={S / 2} height={S} fill={c1} opacity="0.18" />
+          <Rect x={S / 2} y="0" width={S / 2} height={S} fill={c2} opacity="0.18" />
+        </G>
+      </Svg>
+    );
+  }
+  const lin = (
+    <Defs>
+      <SvgLinearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+        <Stop offset="0" stopColor={c1} stopOpacity={mode === "prism" ? "0.24" : mode === "minimal" ? "0.05" : "0.20"} />
+        <Stop offset="1" stopColor={c2} stopOpacity={mode === "minimal" ? "0.08" : "0.12"} />
+      </SvgLinearGradient>
+    </Defs>
+  );
+  if (mode === "prism") {
+    return (<Svg width={S} height={S} style={StyleSheet.absoluteFill}>{lin}<Polygon points={polyPoints(PRISM_PTS, S)} fill={`url(#${gid})`} /></Svg>);
+  }
+  if (mode === "hex") {
+    return (<Svg width={S} height={S} style={StyleSheet.absoluteFill}>{lin}<Polygon points={polyPoints(HEX_PTS, S)} fill={`url(#${gid})`} /></Svg>);
+  }
+  if (mode === "diamond") {
+    return (<Svg width={S} height={S} style={StyleSheet.absoluteFill}>{lin}<Polygon points={polyPoints(DIAMOND_PTS, S)} fill={`url(#${gid})`} /></Svg>);
+  }
+  // card / minimal: rounded-rect shell
+  return (
+    <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
+      {lin}
+      <Rect x="0" y="0" width={S} height={S} rx={mode === "minimal" ? 28 : 34} fill={`url(#${gid})`} />
+    </Svg>
+  );
+}
+
 function VolumeSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const latest = useRef(value);
   latest.current = value;
@@ -249,6 +339,8 @@ export default function PomodoroProScreen() { useTheme();
   const [soundId, setSoundId] = useState<string>(() => kv.getString("soundId") || "chime");
   const [volume, setVolume] = useState<number>(() => kv.getNumber("volume") ?? 1);
   const [repeatAlert, setRepeatAlert] = useState<boolean>(() => kv.getBoolean("repeatAlert") ?? false);
+  const [pomoSkin, setPomoSkin] = useState<string>(() => kv.getString("pomoSkin") || "midnight_ring");
+  const [swSkin, setSwSkin] = useState<string>(() => kv.getString("swSkin") || "nebula");
   const soundIdRef = useRef(soundId); soundIdRef.current = soundId;
   const volumeRef = useRef(volume); volumeRef.current = volume;
   const repeatRef = useRef(repeatAlert); repeatRef.current = repeatAlert;
@@ -424,6 +516,15 @@ export default function PomodoroProScreen() { useTheme();
 
   const meta = MODE_META[mode];
   const orbit = Math.min(width * 0.62, 280);
+
+  const activePomoSkin = POMO_SKINS.find((sk) => sk.id === pomoSkin) || POMO_SKINS[0];
+  const activeSwSkin = SW_SKINS.find((sk) => sk.id === swSkin) || SW_SKINS[0];
+  const skinMode: SkinMode = view === "stopwatch" ? activeSwSkin.mode : activePomoSkin.mode;
+  const pomoWork = activePomoSkin.work || colors.primary;
+  const skinRing = view === "stopwatch" ? activeSwSkin.primary : mode === "focus" ? pomoWork : activePomoSkin.brk;
+  const skinC1 = view === "stopwatch" ? activeSwSkin.primary : pomoWork;
+  const skinC2 = view === "stopwatch" ? activeSwSkin.secondary : activePomoSkin.brk;
+  const skinTrack = activePomoSkin.id === "midnight_ring" && view !== "stopwatch" ? undefined : hexA(skinRing, 0.16);
   return (
     <View style={styles.screen}>
       <LinearGradient colors={[colors.bg, colors.surface]} style={styles.bg} />
@@ -446,14 +547,18 @@ export default function PomodoroProScreen() { useTheme();
         </View>
 
         <View style={[styles.orbitWrap, { height: orbit + 24 }]}>
-          <ProgressOrbit
-            size={orbit}
-            primaryPct={view === "stopwatch" ? Math.round(((swElapsed % 3600) / 3600) * 100) : pct}
-            secondaryPct={view === "stopwatch" ? (swElapsed > 0 ? 100 : 0) : pct > 0 ? 100 : 0}
-            accentColor={meta.color}
-            label={view === "stopwatch" ? fmt(swElapsed) : fmt(left)}
-            subLabel={view === "stopwatch" ? L("Stopwatch", "ساعة إيقاف") : ar ? meta.ar : meta.en}
-          />
+          <View style={{ width: orbit + 24, height: orbit + 24, justifyContent: "center", alignItems: "center", shadowColor: skinRing, shadowOpacity: (view === "stopwatch" ? !!swStart : running) ? 0.55 : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } }}>
+            <SkinShell size={orbit + 24} mode={skinMode} c1={skinC1} c2={skinC2} />
+            <ProgressOrbit
+              size={orbit}
+              primaryPct={view === "stopwatch" ? Math.round(((swElapsed % 3600) / 3600) * 100) : pct}
+              secondaryPct={view === "stopwatch" ? (swElapsed > 0 ? 100 : 0) : pct > 0 ? 100 : 0}
+              accentColor={skinRing}
+              trackColor={skinTrack}
+              label={view === "stopwatch" ? fmt(swElapsed) : fmt(left)}
+              subLabel={view === "stopwatch" ? L("Stopwatch", "ساعة إيقاف") : ar ? meta.ar : meta.en}
+            />
+          </View>
         </View>
 
         <View style={styles.controls}>
@@ -479,6 +584,9 @@ export default function PomodoroProScreen() { useTheme();
               </Pressable>
               <Pressable onPress={swSave} style={styles.iconAction} accessibilityLabel={L("Save stopwatch session", "حفظ الجلسة")}>
                 <LucideIcon name="check" size={24} color={swElapsed > 0 ? colors.accent : colors.muted} />
+              </Pressable>
+              <Pressable onPress={() => setShowSettings((v) => !v)} style={[styles.iconAction, showSettings && { borderColor: colors.primary }]} accessibilityLabel={L("Stopwatch settings", "إعدادات ساعة الإيقاف")}>
+                <LucideIcon name="settings" size={24} color={showSettings ? colors.primary : colors.muted} />
               </Pressable>
             </View>
           ) : (
@@ -510,8 +618,14 @@ export default function PomodoroProScreen() { useTheme();
             </Pressable>
           </View>
 
+
+          </>
+          )}
+
           {showSettings && (
             <GlassCard elevated style={styles.settingsCard}>
+              {view === "timer" && (
+              <>
               {(["focus", "short", "long"] as ModeKey[]).map((k) => (
                 <View key={k} style={styles.setRow}>
                   <Text style={styles.setLbl}>{ar ? MODE_META[k].ar : MODE_META[k].en}</Text>
@@ -570,9 +684,50 @@ export default function PomodoroProScreen() { useTheme();
                   </View>
                 </>
               )}
+              </>
+              )}
+              <Text style={styles.skinSection}>{L("Timer skin", "مظهر المؤقت")}</Text>
+              <View style={styles.sndGrid}>
+                {POMO_SKINS.map((sk) => {
+                  const active = pomoSkin === sk.id;
+                  const dot = sk.work || colors.primary;
+                  return (
+                    <Pressable
+                      key={sk.id}
+                      accessibilityLabel={(ar ? sk.ar : sk.en) + (active ? L(" (selected)", " (محدد)") : "")}
+                      onPress={() => { setPomoSkin(sk.id); kv.set("pomoSkin", sk.id); }}
+                      style={[styles.sndCell, active && { borderColor: dot, backgroundColor: dot + "15" }]}
+                    >
+                      <View style={[styles.skinDot, { backgroundColor: dot }]} />
+                      <Text style={[styles.sndName, active && { color: dot }]}>{ar ? sk.ar : sk.en}</Text>
+                      <View style={styles.sndIcon}>
+                        <LucideIcon name={active ? "check-circle-2" : "circle"} size={14} color={active ? dot : colors.muted} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.skinSection}>{L("Stopwatch skin", "مظهر ساعة الإيقاف")}</Text>
+              <View style={styles.sndGrid}>
+                {SW_SKINS.map((sk) => {
+                  const active = swSkin === sk.id;
+                  return (
+                    <Pressable
+                      key={sk.id}
+                      accessibilityLabel={(ar ? sk.ar : sk.en) + (active ? L(" (selected)", " (محدد)") : "")}
+                      onPress={() => { setSwSkin(sk.id); kv.set("swSkin", sk.id); }}
+                      style={[styles.sndCell, active && { borderColor: sk.primary, backgroundColor: sk.primary + "15" }]}
+                    >
+                      <View style={[styles.skinDot, { backgroundColor: sk.primary, borderColor: sk.secondary, borderWidth: 2 }]} />
+                      <Text style={[styles.sndName, active && { color: sk.primary }]}>{ar ? sk.ar : sk.en}</Text>
+                      <View style={styles.sndIcon}>
+                        <LucideIcon name={active ? "check-circle-2" : "circle"} size={14} color={active ? sk.primary : colors.muted} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </GlassCard>
-          )}
-          </>
           )}
         </View>
 
@@ -596,6 +751,8 @@ const styles = lazySheet(() => ({
   taskBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.white05, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full, marginTop: 12, maxWidth: "80%" },
   taskTitle: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted },
   orbitWrap: { justifyContent: "center", alignItems: "center", marginVertical: 12 },
+  skinSection: { fontFamily: fontFamily.bold, fontSize: 13, color: colors.text, marginTop: 14, marginBottom: 8 },
+  skinDot: { width: 18, height: 18, borderRadius: 9, alignSelf: "center", marginBottom: 6 },
   statsLine: { fontFamily: fontFamily.semibold, fontSize: 12, color: colors.text, marginTop: 10 },
   localNote: { fontFamily: fontFamily.medium, fontSize: 11, color: colors.muted, marginTop: 2 },
   settingsCard: { marginTop: 20, padding: 14, gap: 10 },
