@@ -1,13 +1,15 @@
 "use client";
 
 import type { StrideNote } from "@stride/shared";
-import { useNotesStore } from "@stride/shared";
+import { useNotesStore, useStrideStore } from "@stride/shared";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type QuillType from "quill";
-import { useDebouncedCallback } from "use-debounce";
 import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { useSyncUi } from "@/lib/sync-ui";
+import { NoteDraftSaver, shouldAdoptStoreHtml } from "./noteDraftSaver";
+import { useNoteSaveText } from "./noteSaveText";
 import "react-quill-new/dist/quill.snow.css";
 import "./note-editor-quill.css";
 
@@ -104,50 +106,86 @@ function stripHtmlToPlain(html: string): string {
   return (d.textContent || "").replace(/\s+/g, " ").trim();
 }
 
-type SaveState = "idle" | "pending" | "saved";
+type SaveState = "idle" | "pending" | "saved" | "error";
+
+function noteExists(blob: unknown, id: string): boolean {
+  const list = Array.isArray(blob) ? blob : (blob as { notes?: unknown[] } | null)?.notes;
+  return Array.isArray(list) && list.some((n) => (n as { id?: string })?.id === id);
+}
 
 export function NoteEditor({ note }: { note: StrideNote }) {
   const { updateNote } = useNotesStore();
+  const signedIn = useSyncUi((s) => s.signedIn);
   const [html, setHtml] = useState(() => note.html ?? note.body ?? "");
   const t = useT();
+  const nt = useNoteSaveText();
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const quillModules = useMemo(() => buildNoteEditorModules(), []);
+  const storeHtml = note.html ?? note.body ?? "";
 
+  // Latest values for the saver's callbacks, which outlive a render.
+  const updateRef = useRef(updateNote);
+  updateRef.current = updateNote;
+  const scopeRef = useRef(String(signedIn));
+  scopeRef.current = String(signedIn);
+  const idRef = useRef(note.id);
+  idRef.current = note.id;
+
+  // One saver per editor. Each pending draft keeps its own note id, so a save after a switch or unmount still goes to the
+  // note it was typed in, a deleted note's draft is dropped, and a draft started under another sign-in state is held.
+  const saverRef = useRef<NoteDraftSaver | null>(null);
+  if (!saverRef.current) {
+    saverRef.current = new NoteDraftSaver({
+      save: (id, nextHtml) => updateRef.current(id, { html: nextHtml, body: stripHtmlToPlain(nextHtml), updatedAt: Date.now() }),
+      exists: (id) => noteExists(useStrideStore.getState().notes, id),
+      scope: () => scopeRef.current,
+      onStatus: (id, status) => {
+        if (id === idRef.current) setSaveState(status);
+      },
+    });
+  }
+  const saver = saverRef.current;
+
+  // Switching notes or leaving the page writes the pending edit to its own note instead of dropping it.
   useEffect(() => {
-    setHtml(note.html ?? note.body ?? "");
-    setSaveState("idle");
-  }, [note.id, note.html, note.body]);
-
-  const debouncedPersist = useDebouncedCallback(
-    (id: string, nextHtml: string) => {
-      const plain = stripHtmlToPlain(nextHtml);
-      updateNote(id, {
-        html: nextHtml,
-        body: plain,
-        updatedAt: Date.now(),
-      });
-      setSaveState("saved");
-    },
-    450
-  );
-
+    return () => saver.flush();
+  }, [note.id, saver]);
   useEffect(() => {
-    debouncedPersist.cancel();
-  }, [note.id, debouncedPersist]);
+    const onHide = () => saver.flush();
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, [saver]);
+
+  // Show the store value, except where this note has unsaved or failed local text: that text wins and is restored when
+  // the user comes back to the note. Once a save succeeds the draft is gone and remote changes flow in again.
+  const lastIdRef = useRef(note.id);
+  useEffect(() => {
+    const switched = lastIdRef.current !== note.id;
+    lastIdRef.current = note.id;
+    const draft = saver.draft(note.id);
+    if (draft !== undefined) {
+      setHtml(draft);
+      setSaveState(saver.hasFailed(note.id) ? "error" : "pending");
+      return;
+    }
+    if (switched) setSaveState("idle");
+    setHtml((prev) => (switched || shouldAdoptStoreHtml({ hasUnsavedDraft: false, draftHtml: prev, storeHtml }) ? storeHtml : prev));
+  }, [note.id, storeHtml, saver]);
 
   const onChange = useCallback(
     (value: string) => {
       setHtml(value);
-      setSaveState("pending");
-      debouncedPersist(note.id, value);
+      // The editor also reports programmatic loads of the stored value: those are not edits.
+      if (saver.draft(note.id) === undefined && value === storeHtml) return;
+      saver.edit(note.id, value);
     },
-    [note.id, debouncedPersist]
+    [note.id, saver, storeHtml]
   );
 
   useEffect(() => {
     if (saveState !== "saved") return;
-    const t = setTimeout(() => setSaveState("idle"), 2000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSaveState("idle"), 2000);
+    return () => clearTimeout(timer);
   }, [saveState]);
 
   return (
@@ -162,7 +200,7 @@ export function NoteEditor({ note }: { note: StrideNote }) {
         placeholder={t("editorPlaceholder")}
         className="stride-note-quill rounded-xl border border-white/10 bg-transparent [&_.ql-container]:min-h-[min(420px,55vh)] [&_.ql-editor]:min-h-[min(400px,52vh)] [&_.ql-editor]:text-[15px] [&_.ql-editor]:leading-relaxed [&_.ql-editor]:text-slate-200 [&_.ql-toolbar]:rounded-t-xl [&_.ql-toolbar]:border-white/10 [&_.ql-toolbar]:bg-[#12121c] [&_.ql-container]:rounded-b-xl [&_.ql-container]:border-white/10 [&_.ql-container]:bg-[#0c0c14]"
       />
-      <div className="flex min-h-[1.25rem] justify-end text-xs text-slate-500" aria-live="polite">
+      <div className="flex min-h-[1.25rem] flex-wrap items-center justify-end gap-2 text-xs text-slate-500" role="status" aria-live="polite">
         {saveState === "pending" && <span>{t("saving")}</span>}
         {saveState === "saved" && (
           <span className="inline-flex items-center gap-1 text-emerald-400/90">
@@ -170,8 +208,26 @@ export function NoteEditor({ note }: { note: StrideNote }) {
             {t("savedState")}
           </span>
         )}
+        {saveState === "error" && (
+          <>
+            <span className="text-red-400">{nt("saveFailed")}</span>
+            <button type="button" className="rounded border border-slate-600 px-2 py-1 text-slate-200 hover:bg-slate-800" onClick={() => saver.retry(note.id)}>
+              {nt("retry")}
+            </button>
+            <button
+              type="button"
+              className="rounded border border-slate-600 px-2 py-1 text-slate-200 hover:bg-slate-800"
+              onClick={() => {
+                saver.discard(note.id);
+                setHtml(storeHtml);
+                setSaveState("idle");
+              }}
+            >
+              {nt("useSaved")}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
 }
-
