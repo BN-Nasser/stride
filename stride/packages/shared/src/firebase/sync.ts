@@ -246,12 +246,25 @@ function writeExtrasBaseline(uid: string, local: string, remote: string): void {
 
 // Forget the extras baseline for an account whose cloud has NO extras document. A baseline describes a document that exists; keeping the
 // old one after a "use the cloud copy" choice would make a later, unrelated cloud extras write look like a conflict with local edits.
-function removeExtrasBaseline(uid: string): void {
+// Failure handling: if the key cannot be removed, a neutral baseline is written instead (local = this device's extras after the reset,
+// remote = ""), which gives the same outcome (a later cloud extras write is applied when the device is unchanged, asked about when it was
+// edited). If neither works the old baseline stays: the worst case is one extra "different-data" prompt for extras, never a lost or
+// overwritten value, and the failure is logged. Returns whether the baseline is now consistent.
+function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string): boolean {
   try {
-    kvStore()?.removeItem(EXTRAS_BASELINE_PREFIX + uid);
+    const kv = kvStore();
+    if (kv) {
+      kv.removeItem(EXTRAS_BASELINE_PREFIX + uid);
+      if (kv.getItem(EXTRAS_BASELINE_PREFIX + uid) === null) return true;
+      kv.setItem(EXTRAS_BASELINE_PREFIX + uid, JSON.stringify({ local: localAfterReset, remote: "" }));
+      const v = readExtrasBaseline(uid);
+      if (v && v.remote === "" && v.local === localAfterReset) return true;
+    }
   } catch {
-    /* best effort */
+    /* fall through */
   }
+  try { console.warn("stride sync: could not reset the extras baseline after choosing the cloud copy; the next extras change may ask once."); } catch { /* no console */ }
+  return false;
 }
 
 function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
@@ -907,10 +920,10 @@ export function useStrideCloudSync({
             const exA = extrasOn && c.extras && applyExtrasRef.current ? c.extras : null;
             await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
             if (exA) finishExtrasBaseline(stableStringify(exA), stableStringify(exA));
-            else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { removeExtrasBaseline(uid); clearExtrasPending(uid); }
+            else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); }
           } else {
           applyRemoteDataCb(c.rec);
-            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { removeExtrasBaseline(uid); clearExtrasPending(uid); } }
+            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
             // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
