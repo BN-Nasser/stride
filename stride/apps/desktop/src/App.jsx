@@ -275,7 +275,7 @@ export default function App() {
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
-      {(ctx.storageHealth?.blocked || ctx.storageHealth?.backupDegraded) && (
+      {(ctx.storageHealth?.blocked || ctx.storageHealth?.backupDegraded || ctx.storageHealth?.writeFailed) && (
         <div role="alert" data-testid="storage-health-banner" style={{ padding: "8px 14px", background: ctx.storageHealth.blocked ? "#7f1d1d" : "#78350f", color: "#fff", fontSize: 13, fontWeight: 600 }}>
           {ctx.storageHealth.readIssue
             ? (() => {
@@ -283,11 +283,13 @@ export default function App() {
                 const partsEn = [ri.notes && "notes", ri.history && "habit history", ri.other && "other data"].filter(Boolean);
                 const partsAr = [ri.notes && "الملاحظات", ri.history && "سجل العادات", ri.other && "بيانات أخرى"].filter(Boolean);
                 return isRTL
-                  ? `تعذّرت قراءة جزء من بياناتك المحفوظة (${partsAr.join("، ")}). تم إيقاف المزامنة السحابية${ri.writesPaused ? "، ولا يتم حفظ التغييرات على هذا الجزء حاليًا" : "، وتم الاحتفاظ بنسخة من البيانات غير المقروءة"}.`
-                  : `Stride could not read part of your saved data (${partsEn.join(", ")}). Cloud sync is paused${ri.writesPaused ? ", and changes to that data are not being saved" : ", and a copy of the unreadable data was kept"}.`;
+                  ? `تعذّرت قراءة جزء من بياناتك المحفوظة (${partsAr.join("، ")}). تم إيقاف المزامنة السحابية ولا يتم حفظ التغييرات على هذا الجزء حاليًا.`
+                  : `Stride could not read part of your saved data (${partsEn.join(", ")}). Cloud sync is paused, and changes to that data are not being saved.`;
               })()
             : ctx.storageHealth.blocked
             ? (isRTL ? "تعذّرت قراءة بيانات ستورايد المحفوظة. تم إيقاف الحفظ والمزامنة حتى تختار الاسترداد." : "Stride cannot read its saved data. Saving and sync are stopped until you choose recovery.")
+            : ctx.storageHealth.writeFailed && !ctx.storageHealth.backupDegraded
+            ? (isRTL ? "تحذير: تعذّر حفظ بعض التغييرات على القرص. قد تفقد آخر تعديلاتك عند إغلاق التطبيق." : "Warning: some changes could not be saved to disk. Your latest edits may be lost when the app closes.")
             : (isRTL ? "تحذير: تعذّر تحديث النسخة الاحتياطية المحلية. بياناتك تُحفظ لكن الحماية ناقصة." : "Warning: the local backup copy could not be updated. Your data is still saved, but protection is reduced.")}
         </div>
       )}
