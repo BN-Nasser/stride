@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { Pressable, Text, View } from "react-native";
 import { doc, getDoc } from "firebase/firestore";
-import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
+import { useStrideCloudSync, useStrideStore, selectSyncPayload, getDeviceSyncOwner, type StrideSyncPayload } from "@stride/shared";
 import { auth, db } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 import { SyncConflictModal } from "@/components/SyncConflictModal";
 import { colors, lazySheet, useTheme } from "@/constants/theme";
 import { MMKV } from "react-native-mmkv";
-import { useExtras, applyCloudExtras, migrateLegacyPomodoro, getExtras } from "@/lib/extrasMirror";
+import { useExtras, applyCloudExtras, migrateLegacyPomodoro, getExtras, resetExtras } from "@/lib/extrasMirror";
 
 const storage = new MMKV({ id: "stride-mobile" });
 const LS_KEY = "stride-sync";
@@ -239,6 +240,11 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
     storage: syncStorage,
     extras,
     applyExtras: applyExtrasAndMark,
+    // Choosing the cloud copy makes this device equal it: the device's own values first go back to empty (same reset as Settings), then the cloud data is applied.
+    resetLocalToEmpty: (scope) => {
+      if (scope.extras) resetExtras();
+      if (scope.core) useStrideStore.getState().resetToDefaults();
+    },
   });
 
   useEffect(() => {
@@ -401,10 +407,24 @@ export function StrideProvider({ children }: { children: React.ReactNode }) { us
   }, []);
 
   const c = cloud.conflict;
+  // Account isolation: data last synced with a DIFFERENT account is not rendered for the signed-in account before an explicit choice.
+  const foreignOwner = user ? getDeviceSyncOwner() : "";
+  const gated = Boolean(user) && ((foreignOwner !== "" && foreignOwner !== user!.uid) || c?.reason === "other-account");
   return (
     <>
-      {children}
-      <SyncConflictModal c={c as any} ar={lang === "ar"} accent={colors.primary} resolve={(w) => cloud.resolveConflict(w)} getExports={() => cloud.getConflictExports() as any} />
+      {gated ? (
+        <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: "center", padding: 24 }}>
+          {!c ? (
+            <>
+              <Text style={{ color: colors.text, fontSize: 16, marginBottom: 12 }}>{lang === "ar" ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data"}</Text>
+              <Pressable onPress={() => { if (auth) void signOut(auth); }} style={{ padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "rgba(148,163,184,0.5)", alignItems: "center" }}>
+                <Text style={{ color: colors.text }}>{lang === "ar" ? "تسجيل الخروج" : "Sign out"}</Text>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+      ) : children}
+      <SyncConflictModal gated={gated} c={c as any} ar={lang === "ar"} accent={colors.primary} resolve={(w) => cloud.resolveConflict(w)} getExports={() => cloud.getConflictExports() as any} />
     </>
   );
 }
