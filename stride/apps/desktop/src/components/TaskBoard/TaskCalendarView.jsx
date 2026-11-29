@@ -3,6 +3,7 @@ import { TODAY } from "../../config/appData";
 import { toDateKey } from "../../utils/helpers";
 import { parseTimeToMinutes } from "../../utils/taskBoardHelpers";
 import { Glyph } from "../common/Glyph";
+import { weekColumn, DEFAULT_WEEK_START } from "@stride/shared";
 
 export default function TaskCalendarView({
   bg, accent, isRTL, t, isMobile, iconBtnBase, priorityColor,
@@ -11,7 +12,7 @@ export default function TaskCalendarView({
   calendarSpanDays, setCalendarSpanDays,
   showTimeGrid, slotMinutes, setCalendarSlotMinutes,
   overlapDensityMode, setOverlapDensityMode,
-  weekLabels, calendarMonth, setCalendarMonth,
+  weekLabels, weekStart = DEFAULT_WEEK_START, calendarMonth, setCalendarMonth,
   selectedCalendarDate, setSelectedCalendarDate,
   calendarDragTaskId, setCalendarDragTaskId,
   calendarResizeTaskId,
@@ -37,7 +38,7 @@ export default function TaskCalendarView({
     const month = calendarMonth.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    const startOffset = firstDay.getDay(); 
+    const startOffset = weekColumn(firstDay.getDay(), weekStart);
     const cells = [];
     for (let i = 0; i < startOffset; i++) cells.push(null);
     for (let d = 1; d <= lastDay.getDate(); d++) {
@@ -45,7 +46,7 @@ export default function TaskCalendarView({
     }
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
-  }, [calendarMonth]);
+  }, [calendarMonth, weekStart]);
 
   const timelineDates = useMemo(() => {
     const dates = [];
@@ -53,15 +54,13 @@ export default function TaskCalendarView({
     if (Number.isNaN(base.getTime())) return dates;
     let daysCount = 1;
     if (calendarMode === "week") {
-      const dayRaw = base.getDay();
-      const diffToStart = isRTL ? (dayRaw === 6 ? 0 : dayRaw + 1) : dayRaw; // Adjust depending on start of week
+      const diffToStart = weekColumn(base.getDay(), weekStart); // days since the week start (Saturday by default)
       base.setDate(base.getDate() - diffToStart);
       daysCount = 7;
     } else if (calendarMode === "multi-day") {
       daysCount = calendarSpanDays || 3;
     } else if (calendarMode === "multi-week") {
-      const dayRaw = base.getDay();
-      const diffToStart = isRTL ? (dayRaw === 6 ? 0 : dayRaw + 1) : dayRaw;
+      const diffToStart = weekColumn(base.getDay(), weekStart); // days since the week start (Saturday by default)
       base.setDate(base.getDate() - diffToStart);
       daysCount = (calendarSpanDays || 2) * 7;
     }
@@ -76,7 +75,7 @@ export default function TaskCalendarView({
       });
     }
     return dates;
-  }, [selectedCalendarDate, calendarMode, calendarSpanDays, isRTL]);
+  }, [selectedCalendarDate, calendarMode, calendarSpanDays, isRTL, weekStart]);
 
   const selectedDateTasks = useMemo(() => byDate[selectedCalendarDate] || [], [byDate, selectedCalendarDate]);
 
