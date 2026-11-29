@@ -7,6 +7,8 @@ import {
   toDateKey,
   longestStreakFromDates,
   getHabits,
+  habitDoneAt,
+  habitDoneDays,
   type HabitDefinition,
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
@@ -68,11 +70,9 @@ export default function HabitsScreen() { useTheme();
   };
 
   const renderHabit = ({ item: h }: { item: HabitDefinition }) => {
-    const done = Boolean(habitMap?.[h.id]?.[today]);
-    const byDay = habitMap[h.id] || {};
-    const dates = Object.entries(byDay)
-      .filter(([, v]) => v)
-      .map(([d]) => d);
+    const done = habitDoneAt(habitMap, h.id, today);
+    const dates = habitDoneDays(habitMap, h.id);
+    const byDay: Record<string, boolean> = Object.fromEntries(dates.map((d) => [d, true]));
     const best = longestStreakFromDates(dates);
     const cur = currentStreak(byDay);
 

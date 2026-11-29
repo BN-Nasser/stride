@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useStatsStore, useStrideStore } from "@stride/shared";
+import { useStatsStore, useStrideStore, normalizeHabitMap } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import { useEffect, useState } from "react";
@@ -44,7 +44,7 @@ export default function StatsScreen() { useTheme();
     d.setDate(d.getDate() - (6 - idx));
     const key = d.toISOString().slice(0, 10);
     const dayDone = tasks.filter((t) => t.completedOn === key).length;
-    const habitsDone = Object.values(habits || {}).filter((h: any) => Boolean(h?.[key])).length;
+    const habitsDone = Object.values(normalizeHabitMap(habits)[key] || {}).filter((v) => v === true).length;
     return { key, val: dayDone + habitsDone };
   });
   const peak = Math.max(1, ...last7.map((x) => x.val));

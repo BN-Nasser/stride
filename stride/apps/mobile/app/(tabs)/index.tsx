@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions } from "react
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useStrideStore, useHabitStore, toDateKey } from "@stride/shared";
+import { useStrideStore, useHabitStore, toDateKey, habitDoneAt } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
@@ -36,7 +36,7 @@ export default function HomeDashboard() { useTheme();
     const completedToday = tasks.filter(t => t.done && t.completedOn === today).length;
 
     const totalHabits = habitDefs.filter(h => !h.archived).length;
-    const doneHabits = habitDefs.filter(h => habits[today]?.[h.id]).length;
+    const doneHabits = habitDefs.filter(h => habitDoneAt(habits, h.id, today)).length;
     const habitPct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
 
     const courseIds = Object.keys(progress);

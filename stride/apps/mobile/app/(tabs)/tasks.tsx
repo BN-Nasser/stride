@@ -27,6 +27,7 @@ import {
   useStrideStore,
   useHabitStore,
   toDateKey,
+  habitDoneAt,
   calculateProgressDeep,
   type StrideTask,
   type TaskPriority,
@@ -1217,7 +1218,7 @@ export default function TasksScreen() { useTheme();
 
             {folderHabits.length ? (
               folderHabits.map((h) => {
-                const done = Boolean((habits as any)?.[h.id]?.[today]);
+                const done = habitDoneAt(habits, h.id, today);
                 return (
                   <View key={h.id} style={styles.courseCard}>
                     <Pressable
