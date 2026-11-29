@@ -1,9 +1,9 @@
 /** Pure navigation resolution for the web shell, kept free of React so it can be tested on its own. */
 
-/** Settings ids that have a web page. Other ids from desktop/mobile (calendar, next7, pomodoro, more ...) are skipped. */
-export const SUPPORTED_NAV_IDS = ["today", "tasks", "habits", "notes", "stats", "graph", "courses", "settings"] as const;
+/** Settings ids that have a web page. Other ids from desktop/mobile (next7, pomodoro, more ...) are skipped. */
+export const SUPPORTED_NAV_IDS = ["today", "tasks", "calendar", "habits", "notes", "stats", "graph", "courses", "settings"] as const;
 
-export const DEFAULT_SIDE_IDS: string[] = ["today", "tasks", "habits", "notes", "stats", "graph", "courses", "settings"];
+export const DEFAULT_SIDE_IDS: string[] = ["today", "tasks", "calendar", "habits", "notes", "stats", "graph", "courses", "settings"];
 export const DEFAULT_BOTTOM_IDS: string[] = ["today", "tasks", "habits", "settings"];
 
 export const MORE_ID = "more";
