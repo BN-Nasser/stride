@@ -24,6 +24,8 @@ const EN = {
   high: "High",
   urgent: "Urgent",
   noFolder: "No folder",
+  dragHandle: "Drag to reorder",
+  confirmDeleteTask: "Delete this task?",
 };
 
 const AR: Record<keyof typeof EN, string> = {
@@ -49,6 +51,8 @@ const AR: Record<keyof typeof EN, string> = {
   high: "عالية",
   urgent: "عاجلة",
   noFolder: "بدون مجلد",
+  dragHandle: "اسحب لإعادة الترتيب",
+  confirmDeleteTask: "حذف هذه المهمة؟",
 };
 
 export type TaskTextKey = keyof typeof EN;
