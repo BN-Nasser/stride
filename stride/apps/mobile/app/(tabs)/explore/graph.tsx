@@ -44,9 +44,7 @@ export default function GraphScreen() { useTheme();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
-      <Text style={styles.hint}>
-        Same task / habit / course data as desktop. Indigo = tasks, emerald = habits, violet = courses.
-      </Text>
+      <Text style={styles.hint}>{tr("grHint")}</Text>
       <View style={styles.canvas}>
         <Svg width={W} height={H}>
           {links.map((l, idx) => (

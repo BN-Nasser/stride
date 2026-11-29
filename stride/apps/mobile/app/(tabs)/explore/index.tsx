@@ -187,7 +187,7 @@ const styles = lazySheet(() => ({
   sectionTitle: { 
     fontFamily: fontFamily.bold, 
     fontSize: 12, 
-    color: colors.mutedDark, 
+    color: colors.muted, 
     letterSpacing: 1, 
     marginBottom: 16,
     marginTop: 8

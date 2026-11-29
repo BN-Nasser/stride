@@ -28,7 +28,7 @@ export default function TodayScreen() { useTheme();
         <Text style={styles.heroSub}>{tr("tdHeroSub")}</Text>
       </LinearGradient>
 
-      <Text style={styles.section}>{tr("tdTasks")} ({todayTasks.length})</Text>
+      <Text style={styles.section}>{tr("tdTasks")} ({"⁦"}{todayTasks.length}{"⁩"})</Text>
       <FlatList
         data={todayTasks}
         keyExtractor={(i) => i.id}
@@ -84,6 +84,7 @@ const styles = lazySheet(() => ({
   list: { maxHeight: 220, paddingHorizontal: space.lg },
   row: {
     flexDirection: "row",
+    gap: 12,
     alignItems: "center",
     backgroundColor: colors.card,
     padding: 14,
