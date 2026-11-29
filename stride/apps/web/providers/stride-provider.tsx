@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
 import { useShallow } from "zustand/react/shallow";
@@ -102,7 +102,24 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const rawPayload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
   // Firestore rejects undefined fields; a JSON round trip drops them (same shape local storage reloads).
   const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
-  const setters = useMemo(() => cloudSettersFromStore(), []);
+  // Setters run only when sync applies cloud data. A browser that just adopted the cloud copy holds that exact content, so it must not
+  // read as "Unsaved". The marker is the content of the store right after the setters ran (same tick), compared to the payload by
+  // full equality: an edit made after the apply changes the content and stays "Unsaved". It counts only after a cycle ends synced.
+  const adoptedRef = useRef<string | null>(null);
+  const [adoptedHash, setAdoptedHash] = useState("");
+  const setters = useMemo(() => {
+    const base = cloudSettersFromStore() as Record<string, (...a: any[]) => any>;
+    return Object.fromEntries(
+      Object.entries(base).map(([k, f]) => [
+        k,
+        (...a: any[]) => {
+          const r = f(...a);
+          adoptedRef.current = JSON.stringify(JSON.parse(JSON.stringify(selectSyncPayload(useStrideStore.getState()))));
+          return r;
+        },
+      ])
+    ) as ReturnType<typeof cloudSettersFromStore>;
+  }, []);
 
   // The shared sync hook runs one cycle each time it is (re)enabled. Like desktop, a cycle runs once on
   // sign-in (conflict check) and then only when the user asks (Sync now). Edits stay "Unsaved" until a
@@ -135,7 +152,22 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash;
+  useEffect(() => {
+    // A failed cycle never adopts: drop the marker so a later success cannot claim content whose apply was not confirmed.
+    if (cloud.status === "error") {
+      adoptedRef.current = null;
+      setAdoptedHash("");
+    }
+    if (cloud.status === "synced" && adoptedRef.current !== null) {
+      setAdoptedHash(adoptedRef.current);
+      adoptedRef.current = null;
+    }
+  }, [cloud.status, cloud.lastSync, payloadHash]);
+  useEffect(() => {
+    adoptedRef.current = null;
+    setAdoptedHash("");
+  }, [user?.uid]);
+  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash && adoptedHash !== payloadHash;
   useEffect(() => {
     useSyncUi.getState().set({
       signedIn: Boolean(user),
