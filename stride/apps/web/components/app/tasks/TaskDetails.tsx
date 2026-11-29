@@ -130,9 +130,9 @@ export function TaskDetails({ task }: { task: StrideTask }) {
         <ul className="space-y-1">
           {subs.map((s) => (
             <li key={s.id} className="flex items-center gap-2" style={{ paddingInlineStart: s._depth * 16 }}>
-              <input type="checkbox" checked={s.done} onChange={() => toggleSubtask(task.id, s.id)} />
+              <input type="checkbox" checked={s.done} onChange={() => toggleSubtask(task.id, s.id)} aria-label={s.title} />
               <span className={`flex-1 ${s.done ? "text-slate-500 line-through" : "text-slate-200"}`}>{s.title}</span>
-              <button type="button" className="text-xs text-red-400 hover:underline" onClick={() => removeSubtask(task.id, s.id)}>
+              <button type="button" className="p-1 text-xs text-red-400 hover:underline" aria-label={`${tt("remove")}: ${s.title}`} onClick={() => removeSubtask(task.id, s.id)}>
                 {tt("remove")}
               </button>
             </li>
@@ -143,6 +143,7 @@ export function TaskDetails({ task }: { task: StrideTask }) {
             className={`${INPUT_CLASS} flex-1`}
             value={subTitle}
             placeholder={tt("newSubtaskPlaceholder")}
+            aria-label={tt("newSubtaskPlaceholder")}
             onChange={(e) => setSubTitle(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) addSub();
