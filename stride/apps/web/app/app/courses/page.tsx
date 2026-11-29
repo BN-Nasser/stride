@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { doneSessionIndices, useCourseStore, useStrideStore } from "@stride/shared";
 import { Button } from "@/components/ui/button";
 import { CourseCard } from "@/components/app/courses/CourseCard";
@@ -23,12 +23,19 @@ export default function CoursesPage() {
   const options = useMemo(() => folderOptions(folders, lang), [folders, lang]);
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
   const opened = courseDefs.find((c) => c.id === openId) ?? null;
+  // A folder picked for new courses that no longer exists (deleted elsewhere) is not used.
+  const effectiveFolderId = folderId && folderById.has(folderId) ? folderId : "";
+
+  // Opening or closing a course swaps the whole view: start at the top instead of keeping the old scroll offset.
+  useEffect(() => {
+    if (typeof window !== "undefined") window.scrollTo?.({ top: 0 });
+  }, [openId]);
 
   const add = () => {
     const v = name.trim();
     if (!v) return;
     // createCourse returns the new id: open exactly that course.
-    const id = createCourse(v, folderId || undefined);
+    const id = createCourse(v, effectiveFolderId || undefined);
     setName("");
     setRenaming(false);
     setOpenId(id);
@@ -42,7 +49,7 @@ export default function CoursesPage() {
             setOpenId(null);
           }}
         >
-          ← {tt("back")}
+          <span aria-hidden="true" className="inline-block rtl:rotate-180">←</span> {tt("back")}
         </button>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -118,7 +125,8 @@ export default function CoursesPage() {
               }
             }}
             placeholder={tt("newSession")}
-            className={`${COURSE_FIELD} flex-1`}
+            aria-label={tt("newSession")}
+            className={`${COURSE_FIELD} min-w-0 flex-1`}
           />
           <Button
             variant="accent"
@@ -150,10 +158,11 @@ export default function CoursesPage() {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
           }}
           placeholder={tt("newCourse")}
+          aria-label={tt("newCourse")}
           className={`${COURSE_FIELD} min-w-[12rem] flex-1`}
         />
         {options.length > 0 && (
-          <select className={COURSE_FIELD} value={folderId} onChange={(e) => setFolderId(e.target.value)} aria-label={tt("folder")}>
+          <select className={COURSE_FIELD} value={effectiveFolderId} onChange={(e) => setFolderId(e.target.value)} aria-label={tt("folder")}>
             <option value="">{tt("noFolder")}</option>
             {options.map((o) => (
               <option key={o.id} value={o.id}>
