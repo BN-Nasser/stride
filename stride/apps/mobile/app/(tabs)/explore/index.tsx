@@ -12,7 +12,7 @@ import {
 } from "@stride/shared";
 import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
-import { useLang, useT } from "@/lib/prefs";
+import {useLang, useT, useAccent } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 const LINKS: {
@@ -40,6 +40,7 @@ export default function ExploreHomeScreen() { useTheme();
   const { tasks } = useTaskStore();
   const isAr = useLang() === "ar";
   const tr = useT();
+  const accent = useAccent();
   const { notes: notesBlob } = useNotesStore();
   const { habitDefs: habits } = useHabitStore();
   const { folders } = useStrideStore();
@@ -55,7 +56,7 @@ export default function ExploreHomeScreen() { useTheme();
     // Search Folders
     folders.forEach((f: any) => {
       if (f.name.toLowerCase().includes(needle)) {
-        out.push({ id: f.id, type: "Folder", title: f.name, icon: "folder", color: f.color || colors.primary, href: "/(tabs)/tasks" });
+        out.push({ id: f.id, type: "Folder", title: f.name, icon: "folder", color: f.color || accent, href: "/(tabs)/tasks" });
       }
     });
 

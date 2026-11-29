@@ -3,10 +3,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useTaskStore, useHabitStore, toDateKey, getHabits, type StrideTask } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
-import { useT } from "@/lib/prefs";
+import { useT, useAccent } from "@/lib/prefs";
 
 export default function TodayScreen() { useTheme();
   const tr = useT();
+  const accent = useAccent();
   const { tasks, updateTask } = useTaskStore();
   const { habitDefs, habits, markHabitDone } = useHabitStore();
   const today = toDateKey();
@@ -23,7 +24,7 @@ export default function TodayScreen() { useTheme();
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#1e1b4b", colors.bg]} style={styles.hero}>
+      <LinearGradient colors={[accent + "55", colors.bg]} style={styles.hero}>
         <Text style={styles.heroTitle}>{today}</Text>
         <Text style={styles.heroSub}>{tr("tdHeroSub")}</Text>
       </LinearGradient>
@@ -36,7 +37,7 @@ export default function TodayScreen() { useTheme();
         ListEmptyComponent={<Text style={styles.empty}>{tr("tdEmpty")}</Text>}
         renderItem={({ item }) => (
           <Pressable onPress={() => toggleTask(item)} style={styles.row}>
-            <View style={[styles.dot, item.priority === "urgent" && { backgroundColor: colors.danger }]} />
+            <View style={[styles.dot, { backgroundColor: accent }, item.priority === "urgent" && { backgroundColor: colors.danger }]} />
             <Text style={styles.rowTitle}>{item.title}</Text>
             <Text style={styles.doneHint}>{tr("tdTap")}</Text>
           </Pressable>

@@ -16,8 +16,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone } from "@stride/shared";
 import type { CourseDefinition, CourseSession } from "@stride/shared";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
-import { useT } from "@/lib/prefs";
+import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
+import {useT, useAccent } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -30,6 +30,7 @@ function sessionTree(sess: CourseSession) {
 
 export default function CoursesScreen() { useTheme();
   const tr = useT();
+  const accent = useAccent();
   const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, deleteCourse, addSession } =
     useCourseStore();
   const [editing, setEditing] = useState<CourseDefinition | null>(null);
@@ -219,7 +220,7 @@ export default function CoursesScreen() { useTheme();
                 }}
                 style={styles.actionBtnSecondary}
                 >
-                <LucideIcon name="plus-circle" size={16} color={colors.secondary} />
+                <LucideIcon name="plus-circle" size={16} color={accent} />
                 <Text style={styles.secondaryTxt}>{tr("crAddSession")}</Text>
                 </Pressable>
 
@@ -259,8 +260,8 @@ export default function CoursesScreen() { useTheme();
             value={newCourseName}
             onChangeText={setNewCourseName}
             />
-            <Pressable onPress={addRootCourse} style={styles.go}>
-                <LucideIcon name="plus" size={24} color="#fff" />
+            <Pressable onPress={addRootCourse} style={[styles.go, { backgroundColor: accentStrongFor(accent) }]}>
+                <LucideIcon name="plus" size={24} color={accentTextOn(accent)} />
             </Pressable>
         </View>
       </LinearGradient>
@@ -291,8 +292,8 @@ export default function CoursesScreen() { useTheme();
               onChangeText={setSessionModalName}
               autoFocus
             />
-            <Pressable onPress={commitSession} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>{tr("crCreateSession")}</Text>
+            <Pressable onPress={commitSession} style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("crCreateSession")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -330,9 +331,9 @@ export default function CoursesScreen() { useTheme();
                 }));
                 setEditing(null);
               }}
-              style={styles.modalOk}
+              style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}
             >
-              <Text style={styles.modalOkTxt}>{tr("crSaveChanges")}</Text>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("crSaveChanges")}</Text>
             </Pressable>
           </View>
         </View>
@@ -462,7 +463,7 @@ const styles = lazySheet(() => ({
   colorRow: { flexDirection: "row", gap: 10, flex: 1, justifyContent: "flex-end" },
   colorDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 3 },
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, alignItems: "center" },
-  modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
+  modalOkTxt: { fontFamily: fontFamily.bold, color: colors.onAccent, fontSize: 16 },
   emptySess: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.mutedDark, textAlign: "center", marginVertical: 10 }
 }));
 

@@ -13,8 +13,8 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, createFolderEntry, renameStrideFolder, deleteFolderCascade, type StrideFolder } from "@stride/shared";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
-import { useT } from "@/lib/prefs";
+import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
+import {useT, useAccent } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 
 function flattenFolders(list: StrideFolder[], parentId: string | null, depth: number): { f: StrideFolder; depth: number }[] {
@@ -29,6 +29,7 @@ function flattenFolders(list: StrideFolder[], parentId: string | null, depth: nu
 
 export default function LifeFoldersScreen() { useTheme();
   const tr = useT();
+  const accent = useAccent();
   const folders = useStrideStore((s) => s.folders);
   const rows = useMemo(() => flattenFolders(folders, null, 0), [folders]);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -93,8 +94,8 @@ export default function LifeFoldersScreen() { useTheme();
           setAddName("");
         }}
       >
-        <LucideIcon name="plus-circle" size={22} color={colors.primary} />
-        <Text style={styles.addRootTxt}>{tr("fdAddRoot")}</Text>
+        <LucideIcon name="plus-circle" size={22} color={accent} />
+        <Text style={[styles.addRootTxt, { color: accent }]}>{tr("fdAddRoot")}</Text>
       </Pressable>
       <FlatList
         data={rows}
@@ -103,7 +104,7 @@ export default function LifeFoldersScreen() { useTheme();
         ListEmptyComponent={<Text style={styles.empty}>{tr("fdEmpty")}</Text>}
         renderItem={({ item: { f, depth } }) => (
           <View style={[styles.row, { paddingLeft: 12 + depth * 18 }]}>
-            <View style={[styles.dot, { backgroundColor: f.color || colors.primary }]} />
+            <View style={[styles.dot, { backgroundColor: f.color || accent }]} />
             <View style={styles.rowBody}>
               <Text style={styles.name}>{f.name}</Text>
               <Text style={styles.id}>{f.id}</Text>
@@ -139,8 +140,8 @@ export default function LifeFoldersScreen() { useTheme();
               placeholder={tr("fdName")}
               placeholderTextColor={colors.muted}
             />
-            <Pressable onPress={commitRename} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>{tr("hbSave")}</Text>
+            <Pressable onPress={commitRename} style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("hbSave")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -158,8 +159,8 @@ export default function LifeFoldersScreen() { useTheme();
               placeholder={tr("ntFolderName")}
               placeholderTextColor={colors.muted}
             />
-            <Pressable onPress={commitAdd} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>{tr("ntCreate")}</Text>
+            <Pressable onPress={commitAdd} style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("ntCreate")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -206,6 +207,6 @@ const styles = lazySheet(() => ({
     marginBottom: 14,
   },
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
-  modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff" },
+  modalOkTxt: { fontFamily: fontFamily.bold, color: colors.onAccent },
 }));
 
