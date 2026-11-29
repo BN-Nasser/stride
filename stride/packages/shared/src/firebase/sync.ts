@@ -363,6 +363,26 @@ function saveLocalBackup(uid: string, payload: unknown, kind: string = "presync"
   }
 }
 
+/** Saves a backup and reads it back: true only when the newest stored copy is byte-identical to what was meant to be saved. */
+function saveLocalBackupVerified(uid: string, payload: unknown, kind: string): boolean {
+  try {
+    if (!saveLocalBackup(uid, payload, kind)) return false;
+    const kv = kvStore();
+    if (!kv) return false;
+    const prefix = `stride_${kind}_backup_${uid}_`;
+    let newest = "";
+    for (let i = 0; i < kv.length; i++) {
+      const k = kv.key(i);
+      if (k && k.startsWith(prefix) && k > newest) newest = k;
+    }
+    return newest !== "" && kv.getItem(newest) === JSON.stringify(payload);
+  } catch {
+    return false;
+  }
+}
+
+const CORE_DOMAIN_KEYS = ["settings", "icons", "iconLibrary", "courseDefs", "habitDefs", "folders", "folderPages", "tasks", "graphSettings", "progress", "subProg", "habits", "habHist", "notes", "recStart"] as const;
+
 function applyRemoteData(remote: Record<string, any>, setters: CloudSyncSetters): void {
   if (!remote || typeof remote !== "object") return;
   const r = remote;
@@ -437,6 +457,12 @@ export interface UseStrideCloudSyncParams {
   // returns an opaque context. applyAtomic() then stores core and extras as ONE all-or-nothing unit and refuses (ok:false, nothing
   // changed, nothing published) when the user changed synced data on this device after the context was taken, when the store refuses,
   // or when isCurrent() is false (reset/account switch). Without both, the per-key apply path below is used unchanged.
+  /**
+   * Host reset of the synced core data to its own canonical empty state. Used when the user chooses the cloud copy and the cloud
+   * lacks domains this device holds, so no value of another account (or of an older state) survives next to the cloud copy and is
+   * later uploaded as if the user had chosen it. Without it, such a choice is refused when the data belongs to another account.
+   */
+  resetLocalToEmpty?: () => void;
   beginAtomic?: () => unknown;
   applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean) => Promise<{ ok: boolean; reason?: string }>;
 }
@@ -454,6 +480,7 @@ export function useStrideCloudSync({
   extras,
   applyExtras,
   confirmApplied,
+  resetLocalToEmpty,
   beginAtomic,
   applyAtomic,
 }: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
@@ -477,6 +504,9 @@ export function useStrideCloudSync({
   beginAtomicRef.current = beginAtomic;
   const applyAtomicRef = useRef(applyAtomic);
   applyAtomicRef.current = applyAtomic;
+  const resetLocalRef = useRef(resetLocalToEmpty);
+  resetLocalRef.current = resetLocalToEmpty;
+  const conflictReasonRef = useRef("");
   if (storage) activeKv = storage;
   const deviceUntouchedRef = useRef(deviceUntouched);
   deviceUntouchedRef.current = deviceUntouched;
@@ -742,9 +772,13 @@ export function useStrideCloudSync({
         if (baselineEpochRef.current !== baselineEpoch) { baselineEpochRef.current = baselineEpoch; baselineRef.current = null; }
         if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
         const durable = baselineRef.current?.uid === uid ? baselineRef.current : (() => { const b = readBaseline(uid); return b ? { uid, ...b } : null; })();
-        const base = durable;
-        durableBaseOk = Boolean(base);
+        // Data on this device that was last synced with ANOTHER account is not this account's history: the baseline this account
+        // wrote earlier says nothing about it, so it must never be read as "this account's own unsynced edits" and pushed (that
+        // would overwrite this account's cloud with the other account's data). No baseline here means a conflict, decided by the user.
         const owner = readOwner();
+        const foreignDevice = owner !== "" && owner !== uid && !deviceUntouchedRef.current;
+        const base = foreignDevice ? null : durable;
+        durableBaseOk = Boolean(base);
 
         const remote = await fetchRemote();
         if (!isMounted) return;
@@ -756,7 +790,7 @@ export function useStrideCloudSync({
         const localEHas = Object.keys(localE).length > 0;
         const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
         if (!isMounted) return;
-        const eBase = readExtrasBaseline(uid);
+        const eBase = foreignDevice ? null : readExtrasBaseline(uid);
         const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) { writeExtrasBaseline(uid, l, r); clearExtrasPending(uid); } };
         const extrasPendingVal = extrasOn ? readExtrasPendingVal(uid) : null;
         const extrasPending = extrasPendingVal !== null;
@@ -829,7 +863,15 @@ export function useStrideCloudSync({
           if (decision === "cloud") {
             if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
             // Keep this device's CURRENT data (including edits made after any failed apply) before the cloud copy replaces it.
-            if (!saveLocalBackup(uid, extrasOn ? { ...(payloadRef.current as any), extras: localE } : payloadRef.current, "devicebeforecloud")) throw new Error("Could not save a copy of this device's data before replacing it with the cloud copy. Nothing was changed.");
+            if (!saveLocalBackupVerified(uid, extrasOn ? { ...(payloadRef.current as any), extras: localE } : payloadRef.current, "devicebeforecloud")) throw new Error("Could not save a copy of this device's data before replacing it with the cloud copy. Nothing was changed.");
+            // Domains the cloud copy does not hold must not keep this device's values: after the choice the device must equal the cloud
+            // copy (empty where the cloud has nothing), or old values would be uploaded next as if they were chosen.
+            const absentCore = CORE_DOMAIN_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(c.rec, k));
+            const resetFn = resetLocalRef.current;
+            if (absentCore.length > 0) {
+              if (resetFn) resetFn();
+              else if (conflictReasonRef.current === "other-account") throw new Error("This device cannot switch to this account's cloud copy safely yet. Nothing was changed, and a copy of this device's data is saved on this device.");
+            }
           if (useAtomic()) {
             const exA = extrasOn && c.extras && applyExtrasRef.current ? c.extras : null;
             await atomicApplyAck(c.rec, exA); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
@@ -839,6 +881,8 @@ export function useStrideCloudSync({
             if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); }
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
+            // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
+            if (readOwner() !== uid) { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setError("Could not record that this device now belongs to this account. Nothing was uploaded."); setStatus("error"); return; }
             { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
@@ -924,6 +968,7 @@ export function useStrideCloudSync({
               if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
               conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
               const freshBackupOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
+              conflictReasonRef.current = "different-data";
               setConflict({ reason: replaceError === "moved" ? "different-data" : "different-data", categories: diffCategories(remoteD.rec, localPayload as any), canReplaceCloud: replaceError === "too-large" ? false : freshBackupOk, deviceOwnerEmail: "", signedInEmail: user?.email || "", nonce: Date.now() });
               setStatus("conflict");
               if (replaceError === "failed") setError("Replace did not complete; the cloud was not changed.");
@@ -966,7 +1011,7 @@ export function useStrideCloudSync({
         }
         // Local data previously belonged to another account: never upload it into this one silently.
         let reason = "different-data";
-        if (remote.empty && !base && owner && owner !== uid && !deviceUntouchedRef.current) {
+        if (foreignDevice && remote.hash !== localStable) {
           action = "conflict";
           reason = "other-account";
         }
@@ -1011,6 +1056,7 @@ export function useStrideCloudSync({
             let same = false; try { same = stableStringify(cv ?? null) === stableStringify(dv ?? null); } catch { same = false; }
             if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
           }
+          conflictReasonRef.current = reason;
           setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "", nonce: Date.now() });
           setStatus("conflict");
           return;
