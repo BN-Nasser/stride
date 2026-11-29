@@ -251,6 +251,30 @@ function writeBaseline(uid: string, local: string, remote: string, email: string
   }
 }
 
+let baselineEpoch = 0;
+
+/**
+ * Forget every stored sync baseline (core, extras, owner) after a deliberate local reset, so the next
+ * cycle sees "device never synced, local pristine" and applies the cloud copy instead of reading the
+ * emptied local state as an intentional deletion to push. Local backups are kept. Mounted sync hooks
+ * also drop their in-memory baseline on the next cycle. Never touches the cloud.
+ */
+export function clearSyncBaselines(): void {
+  baselineEpoch++;
+  try {
+    const kv = kvStore();
+    if (!kv) return;
+    const drop: string[] = [];
+    for (let i = 0; i < kv.length; i++) {
+      const k = kv.key(i);
+      if (k && (k.startsWith(BASELINE_KEY_PREFIX) || k.startsWith(EXTRAS_BASELINE_PREFIX) || k === OWNER_KEY || k === OWNER_EMAIL_KEY)) drop.push(k);
+    }
+    drop.forEach((k) => kv.removeItem(k));
+  } catch {
+    /* best effort */
+  }
+}
+
 function readOwner(): string {
   try {
     return kvStore()?.getItem(OWNER_KEY) || "";
@@ -409,6 +433,7 @@ export function useStrideCloudSync({
   const localExportRef = useRef<unknown>(null);
   const decisionRef = useRef<"cloud" | "device" | null>(null);
   const baselineRef = useRef<{ uid: string; local: string; remote: string } | null>(null);
+  const baselineEpochRef = useRef(baselineEpoch);
   const lastRemoteHashRef = useRef("");
   const lastWrittenHashRef = useRef("");
   const recentWriteHashesRef = useRef(new Set<string>());
@@ -627,6 +652,7 @@ export function useStrideCloudSync({
         const localPayload = payloadRef.current;
         const cycleHash = payloadHashRef.current;
         const localStable = stringifySafe(localPayload);
+        if (baselineEpochRef.current !== baselineEpoch) { baselineEpochRef.current = baselineEpoch; baselineRef.current = null; }
         if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
         const durable = baselineRef.current?.uid === uid ? baselineRef.current : (() => { const b = readBaseline(uid); return b ? { uid, ...b } : null; })();
         const base = durable;
