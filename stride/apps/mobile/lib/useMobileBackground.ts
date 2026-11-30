@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { MMKV } from "react-native-mmkv";
-import { DEFAULT_SERIES_CHOICE, parseSeriesChoice, serializeSeriesChoice, type BackgroundChoice } from "@stride/shared";
+import { DEFAULT_SERIES_CHOICE, NONE_ID, parseSeriesChoice, serializeSeriesChoice, type BackgroundChoice } from "@stride/shared";
+import { setBackgroundActive } from "@/constants/theme";
 
 /**
  * Device-local app background (series art + dim). Own MMKV instance and own key: never part of the synced payload,
@@ -23,6 +24,9 @@ function read(): BackgroundChoice {
 
 export function getMobileBackground(): BackgroundChoice { return read(); }
 
+// Tell the theme layer at startup whether screens must be transparent (no change at all when no background is chosen).
+setBackgroundActive(read().id !== NONE_ID);
+
 /** Merge a partial change, normalise, persist and read back. Returns the stored choice. */
 export function updateMobileBackground(patch: Partial<BackgroundChoice>): BackgroundChoice {
   const next = parseSeriesChoice(serializeSeriesChoice({ ...read(), ...patch }));
@@ -35,6 +39,7 @@ export function updateMobileBackground(patch: Partial<BackgroundChoice>): Backgr
     return read();
   }
   cachedRaw = out; cached = next;
+  setBackgroundActive(next.id !== NONE_ID);
   listeners.forEach((l) => l());
   return next;
 }
