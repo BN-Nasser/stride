@@ -60,7 +60,7 @@ import {
   type CourseDefinition,
   type FolderPage,
 } from "@stride/shared";
-import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
@@ -1890,7 +1890,7 @@ export default function TasksScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
