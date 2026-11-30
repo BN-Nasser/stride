@@ -19,6 +19,7 @@ export function normalizeIcsUrl(raw) {
 
 let events = [];
 let status = "idle"; // idle | loading | ok | error
+let lastReason = ""; // fixed reason codes only; the URL is never stored here
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
 
@@ -26,10 +27,11 @@ function readUrl() { try { return window.localStorage.getItem(GCAL_ICS_URL_KEY) 
 export function readGcalUrl() { return readUrl(); }
 export function gcalEvents() { return events; }
 export function gcalStatus() { return status; }
+export function gcalReason() { return lastReason; }
 
 export function clearGcalLink() {
   try { window.localStorage.removeItem(GCAL_ICS_URL_KEY); } catch { /* ignore */ }
-  events = []; status = "idle"; emit();
+  events = []; status = "idle"; lastReason = ""; emit();
 }
 
 export async function saveGcalLink(rawUrl, fetcher) {
@@ -41,21 +43,40 @@ export async function saveGcalLink(rawUrl, fetcher) {
 
 // fetcher is injectable so tests pass a synthetic ICS source and no real URL is
 // ever fetched there; the app passes window.fetch.
+// Prefer the desktop bridge (calendar:fetchIcs) when present; fall back to the
+// renderer fetch. The bridge replies {ok, status, text} with fixed reason codes.
+function defaultFetcher() {
+  if (typeof window !== "undefined" && window.strideDesktop && typeof window.strideDesktop.fetchIcs === "function") {
+    return async (url) => {
+      const r = await window.strideDesktop.fetchIcs(url);
+      if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || "network", status: r && r.status };
+      return { ok: true, text: async () => r.text };
+    };
+  }
+  return typeof window !== "undefined" && window.fetch ? window.fetch.bind(window) : null;
+}
+
 export async function refreshGcal(fetcher) {
   const url = readUrl();
-  if (!url) { events = []; status = "idle"; emit(); return { ok: false, reason: "empty" }; }
-  const f = fetcher || (typeof window !== "undefined" && window.fetch && window.fetch.bind(window));
-  if (!f) { status = "error"; emit(); return { ok: false, reason: "no-fetch" }; }
-  status = "loading"; emit();
+  if (!url) { events = []; status = "idle"; lastReason = ""; emit(); return { ok: false, reason: "empty" }; }
+  const f = fetcher || defaultFetcher();
+  if (!f) { status = "error"; lastReason = "no-fetch"; emit(); return { ok: false, reason: "no-fetch" }; }
+  status = "loading"; lastReason = ""; emit();
   try {
     const res = await f(url);
-    if (!res || !res.ok) throw new Error("http");
+    if (!res || !res.ok) {
+      events = []; status = "error";
+      // A revoked secret URL comes back as http-status 404: the UI may word it "link no longer valid".
+      lastReason = res && res.reason === "http-status" && res.status === 404 ? "link-invalid" : "fetch-failed";
+      emit();
+      return { ok: false, reason: lastReason };
+    }
     const text = await res.text();
     events = parseIcs(text);
-    status = "ok"; emit();
+    status = "ok"; lastReason = ""; emit();
     return { ok: true, count: events.length };
   } catch {
-    events = []; status = "error"; emit();
+    events = []; status = "error"; lastReason = "fetch-failed"; emit();
     return { ok: false, reason: "fetch-failed" };
   }
 }
@@ -66,11 +87,11 @@ function subscribe(cb) {
   window.addEventListener("storage", onStorage);
   return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
 }
-let cachedSnapshot = { url: readUrl(), events, status };
+let cachedSnapshot = { url: readUrl(), events, status, reason: lastReason };
 function snapshot() {
   const url = readUrl();
-  if (url !== cachedSnapshot.url || events !== cachedSnapshot.events || status !== cachedSnapshot.status) {
-    cachedSnapshot = { url, events, status };
+  if (url !== cachedSnapshot.url || events !== cachedSnapshot.events || status !== cachedSnapshot.status || lastReason !== cachedSnapshot.reason) {
+    cachedSnapshot = { url, events, status, reason: lastReason };
   }
   return cachedSnapshot;
 }
