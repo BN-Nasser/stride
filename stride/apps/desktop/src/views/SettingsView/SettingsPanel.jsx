@@ -4,6 +4,9 @@ import CloudSyncCard from "./CloudSyncCard";
 import BackupScheduleCard from "./BackupScheduleCard";
 import TaskDefaultsCard from "./TaskDefaultsCard";
 import TagManager from "../../components/tags/TagManager";
+import ImportCard from "./ImportCard";
+import FocusPresetsCard from "./FocusPresetsCard";
+import CalendarColorsCard from "./CalendarColorsCard";
 import CaptureShortcutRow from "./CaptureShortcutRow";
 import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
@@ -1075,6 +1078,12 @@ export function SettingsPanel({
               device-local only via their single adapter modules. */}
           <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
           <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
+
+          {/* Stage 7 Batch B: import (on-device, no network), focus presets and
+              calendar color rules. All device-local via their adapters. */}
+          <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
+          <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
 
           {!user ? (
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
