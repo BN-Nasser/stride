@@ -151,3 +151,5 @@ jobs:
 # ci-touch-10: stage 7b batch 1 build
 # ci-touch-11: stage 7b batch 1 contrast fix build
 # ci touch 12: contrast round 2 (StatMetric theme-token default)
+
+# ci touch 13: stage 7b batch 2 (repeat editor, smart quick add, habit archive, list pin/reorder, nested tags)
