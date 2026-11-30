@@ -89,10 +89,19 @@ function walk(dir, out = []) {
   else {
     run('tsc packages/shared', tsc, ['-p', join('packages', 'shared', 'tsconfig.json'), '--noEmit']);
     for (const app of ['web', 'mobile']) {
-      const pj = JSON.parse(readFileSync(join(root, 'apps', app, 'package.json'), 'utf8'));
+      const appDir = join(root, 'apps', app);
+      const pj = JSON.parse(readFileSync(join(appDir, 'package.json'), 'utf8'));
       const script = pj.scripts && pj.scripts['type-check'];
       if (!script || script.startsWith('echo')) { pass(`tsc apps/${app}`, 'skipped: no real type-check script'); continue; }
-      run(`tsc apps/${app}`, tsc, ['--noEmit', '-p', join('apps', app, 'tsconfig.json')]);
+      // Run the app's own type-check script from the app directory (the same
+      // way turbo/CI runs it), so its own tsconfig and tsc version apply.
+      // Fallback: app-local tsc with -p tsconfig.json from the app dir.
+      const pnpm = findBin(['pnpm']);
+      if (pnpm) run(`tsc apps/${app}`, pnpm, ['-C', appDir, 'run', 'type-check']);
+      else {
+        const appTsc = join(appDir, 'node_modules', '.bin', 'tsc');
+        run(`tsc apps/${app}`, existsSync(appTsc) ? appTsc : tsc, ['--noEmit', '-p', 'tsconfig.json'], { cwd: appDir });
+      }
     }
   }
 }
