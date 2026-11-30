@@ -3,7 +3,7 @@ import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } 
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
 import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind } from "@stride/shared";
-import { deriveQuickAdd, repeatFieldsFor } from "../utils/quickAddDerive";
+import { deriveQuickAdd, repeatFieldsFor, resolveQuickSave, resolveQuickDisplay } from "../utils/quickAddDerive";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -254,11 +254,22 @@ export function TaskBoard({
     }, defs, LIVE_TODAY);
     const parsedDue = smart ? quickDerived.dueDate : null;
     const parsedPriority = smart ? quickDerived.priority : null;
-    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: applied.listId || myLifeFolderId, priority: parsedPriority || applied.priority || "medium", taskType: quickTaskType, startDate: parsedDue || applied.dueDate || LIVE_TODAY, dueDate: parsedDue || applied.dueDate || LIVE_TODAY, dueTime: (smart && quickDerived.dueTime) || "", ...(smart && quickDerived.repeatRule ? repeatFieldsFor(quickDerived.repeatRule) : { repeat: "none" }), reminder: applied.reminders ? String(applied.reminders[0]) : "none", reminderList: applied.reminders || [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
+    // Rafiq 7b-2 review: one rule for what is SAVED and what the picker SHOWS —
+    // a manual picker choice wins over the parsed phrase; untouched, the
+    // parsed phrase wins over task defaults, then today/medium.
+    const savedDue = resolveQuickSave({ parsed: parsedDue, manual: quickDate, touched: quickDateTouchedRef.current, defaults: applied.dueDate, fallback: LIVE_TODAY });
+    const savedPrio = resolveQuickSave({ parsed: parsedPriority, manual: quickPriority, touched: quickPrioTouchedRef.current, defaults: applied.priority, fallback: "medium" });
+    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: applied.listId || myLifeFolderId, priority: savedPrio, taskType: quickTaskType, startDate: savedDue, dueDate: savedDue, dueTime: (smart && quickDerived.dueTime) || "", ...(smart && quickDerived.repeatRule ? repeatFieldsFor(quickDerived.repeatRule) : { repeat: "none" }), reminder: applied.reminders ? String(applied.reminders[0]) : "none", reminderList: applied.reminders || [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
     setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); quickPrioTouchedRef.current = false; setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); quickDateTouchedRef.current = false; setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickDisabledKinds([]); setQuickAddOpen(false);
   };
   const quickTomorrow = toDateKey(new Date(Date.now() + 86400000));
-  const quickDateLabel = quickDate === LIVE_TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
+  const smartQuickDate = smartQuickAddOn && quickDerived.smart ? quickDerived.dueDate : null;
+  const smartQuickPrio = smartQuickAddOn && quickDerived.smart ? quickDerived.priority : null;
+  // Displayed picker values follow the same rule as the saved values, so a
+  // parsed "tomorrow" shows as Tomorrow in the selector instead of Today.
+  const effQuickDate = resolveQuickDisplay(smartQuickDate, quickDate, quickDateTouchedRef.current);
+  const effQuickPriority = resolveQuickDisplay(smartQuickPrio, quickPriority, quickPrioTouchedRef.current);
+  const quickDateLabel = effQuickDate === LIVE_TODAY ? (isRTL ? "اليوم" : "Today") : effQuickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : effQuickDate;
   const emptyArtStyle = { width: 74, height: 74, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center", background: `radial-gradient(circle at 30% 30%, ${accent}33, ${bg.surface})`, border: `1px solid ${bg.border}`, boxShadow: `0 10px 30px ${accent}22`, margin: "0 auto 10px", fontSize: 30 };
   const priorityColor = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
   const weekStart = weekStartFromSetting(settings?.weekStart);
@@ -299,8 +310,8 @@ export function TaskBoard({
         advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen}
         fieldStyle={fieldStyle} iconBtnBase={iconBtnBase}
         quickAddOpen={quickAddOpen} setQuickAddOpen={setQuickAddOpen} quickTitle={quickTitle} setQuickTitle={setQuickTitle} quickAddTask={quickAddTask}
-        quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={quickPriority} setQuickPriority={(v) => { quickPrioTouchedRef.current = true; setQuickPriority(v); }}
-        quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={quickDate} setQuickDate={(v) => { quickDateTouchedRef.current = true; setQuickDate(v); }}
+        quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={effQuickPriority} setQuickPriority={(v) => { quickPrioTouchedRef.current = true; setQuickPriority(v); }}
+        quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={effQuickDate} setQuickDate={(v) => { quickDateTouchedRef.current = true; setQuickDate(v); }}
         quickDateLabel={quickDateLabel} quickDateMenuOpen={quickDateMenuOpen} setQuickDateMenuOpen={setQuickDateMenuOpen}
         quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} LIVE_TODAY={LIVE_TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
         smartQuickAdd={smartQuickAddOn} quickSegments={quickDerived.segments} quickDisabledKinds={quickDisabledKinds} cancelQuickKind={cancelQuickKind} restoreQuickKind={restoreQuickKind}
