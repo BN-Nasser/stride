@@ -4,7 +4,7 @@ import Svg, { Circle as SvgCircle, Rect, Polygon, Defs, LinearGradient as SvgLin
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -968,7 +968,7 @@ export default function PomodoroProScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   bg: { ...StyleSheet.absoluteFillObject },
   header: { paddingTop: 60, paddingHorizontal: 24, alignItems: "center" },
   headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.5 },
