@@ -193,6 +193,9 @@ export default function SettingsScreen() { useTheme();
       </View>
 
       <ThemeSection ar={lang === "ar"} />
+      <Pressable onPress={() => router.push("/mobile-settings")} accessibilityRole="button" style={styles.card}>
+        <Text style={styles.cardTitle}>{lang === "ar" ? "إعدادات الجهاز: الإشعارات والتاريخ والقوائم" : "Device settings: notifications, date and time, smart lists"}</Text>
+      </Pressable>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t("graph")}</Text>
