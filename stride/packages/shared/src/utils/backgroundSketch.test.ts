@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SKETCHES, SKETCH_COUNT, sketchSvg } from './backgroundSketch';
 
-test('sketch gallery: 31 designs, unique ids, every id renders dark and light, no banned word', () => {
+test('sketch gallery: 80 designs, unique ids, every id renders dark and light, no banned word', () => {
   assert.equal(SKETCH_COUNT, SKETCHES.length); // count derives from the module, never a literal
   assert.ok(SKETCH_COUNT > 0);
   const ids = SKETCHES.map((s) => s.id);
