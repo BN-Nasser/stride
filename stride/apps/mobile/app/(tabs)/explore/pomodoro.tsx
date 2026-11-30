@@ -10,6 +10,8 @@ import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MMKV } from "react-native-mmkv";
 import { useLang } from "@/lib/prefs";
+import { shouldNotify } from "@stride/shared";
+import { getMobileSettings } from "@/lib/useMobileSettings";
 import { useExtras, getExtras, patchExtras, migrateLegacyPomodoro } from "@/lib/extrasMirror";
 import { readableRecords, makeRecord, addRecord, bumpDaily, utcDayKey } from "@/lib/pomoRecords";
 
@@ -153,7 +155,8 @@ function syncPomoNotification(endAt: number | null, mode: ModeKey | null, text: 
       try {
         stored = JSON.parse(kv.getString("notif") || "{}");
       } catch {}
-      const want = endAt !== null && mode !== null && endAt - Date.now() > 2000;
+      // The focus-end alert follows the mobile settings: master switch and the "Focus timer end" switch (quiet hours do not apply to focus end).
+      const want = endAt !== null && mode !== null && endAt - Date.now() > 2000 && shouldNotify(getMobileSettings(), "focusEnd", Date.now());
       if (want && stored.id && stored.endAt === endAt) return; // already scheduled for this exact end time
       if (stored.id) {
         await N.cancelScheduledNotificationAsync(stored.id).catch(() => {});
