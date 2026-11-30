@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   readBackupConfig,
   saveBackupConfig,
@@ -6,6 +6,7 @@ import {
   overdueOnStartup,
   nextBackupRunAt,
   listVisibleSnapshots,
+  refreshSnapshotsMeta,
   planSnapshotRestore,
 } from "./backupState";
 
@@ -21,7 +22,12 @@ export default function BackupScheduleCard({ lang, bg, accent, isMobile, user })
   const [planMsg, setPlanMsg] = useState("");
   const now = useMemo(() => Date.now(), []); // startup snapshot for the overdue check
   const overdue = overdueOnStartup(cfg, ownerId, now);
-  const snaps = listVisibleSnapshots(ownerId);
+  const [snaps, setSnaps] = useState(() => listVisibleSnapshots(ownerId));
+  useEffect(() => {
+    let on = true;
+    refreshSnapshotsMeta(ownerId).then(() => { if (on) setSnaps(listVisibleSnapshots(ownerId)); });
+    return () => { on = false; };
+  }, [ownerId]);
   const nextAt = nextBackupRunAt(cfg, ownerId, now);
 
   const save = (patch) => {
