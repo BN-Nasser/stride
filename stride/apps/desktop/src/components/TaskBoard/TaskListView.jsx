@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
+import { fmtStoredTime } from "../../utils/timeDisplay";
 import { flatSubsDeep } from "../../utils/subtasks";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
 
 export default function TaskListView({
-  filtered, folders, bg, accent, isRTL, t, isMobile,
+  filtered, folders, bg, accent, isRTL, t, isMobile, settings,
   priorityColor, emptyArtStyle, iconBtnBase,
   listExpandedIds, setListExpandedIds,
   listDragTaskId, setListDragTaskId,
@@ -93,7 +94,7 @@ export default function TaskListView({
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: bg.muted, marginTop: 3 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 7h18M3 12h18M3 17h18" /></svg>{folder?.name || "Inbox"}</span>
-                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${task.dueTime}` : ""}</span>}
+                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${fmtStoredTime(task.dueTime, settings)}` : ""}</span>}
                   <span style={{ color: priorityColor[task.priority], fontWeight: 600 }}>{t[task.priority]}</span>
                   {task.taskType && <span>{t[task.taskType] || task.taskType}</span>}
                   {task.repeat && task.repeat !== "none" && (
