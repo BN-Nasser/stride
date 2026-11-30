@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind } from "@stride/shared";
+import { deriveQuickAdd, repeatFieldsFor } from "../utils/quickAddDerive";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -14,7 +15,7 @@ import TaskToolbar from "./TaskBoard/TaskToolbar";
 import TaskAddBar from "./TaskBoard/TaskAddBar";
 import { 
   getTaskStatus, isTaskDone, isTaskOpen, isToday, isUpcoming, isOverdue, 
-  nextDateFromRepeat, isWithinNext7, isDueSoon, parseTimeToMinutes, minutesToTime 
+  nextDateFromRepeat, nextRepeatingTask, isWithinNext7, isDueSoon, parseTimeToMinutes, minutesToTime 
 } from "../utils/taskBoardHelpers";
 import { useTaskReminders } from "../hooks/useTaskReminders";
 import { useTaskFilters, matchesSmartList } from "../hooks/useTaskFilters";
@@ -48,6 +49,12 @@ export function TaskBoard({
   const [dueDate, setDueDate] = useState(TODAY);
   const [dueTime, setDueTime] = useState("");
   const [repeat, setRepeat] = useState("none");
+  // Stage 7b Batch 2 (T08/T09): rich repeat rule for the advanced add form
+  // (RepeatEditor). When set it wins over the legacy repeat select.
+  const [repeatRule, setRepeatRule] = useState(null);
+  // Stage 7b Batch 2 (T02): kinds the user cancelled in the smart quick-add
+  // chips; the phrase then stays literal in the title (shared disableKind).
+  const [quickDisabledKinds, setQuickDisabledKinds] = useState([]);
   const [reminder, setReminder] = useState("none");
   const [reminder2, setReminder2] = useState("none");
   const [constantReminder, setConstantReminder] = useState(false);
@@ -173,8 +180,8 @@ export function TaskBoard({
 
   const addTask = () => {
     const clean = (title || "").trim(); if (!clean) return;
-    const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || LIVE_TODAY, dueDate: dueDate || LIVE_TODAY, dueTime: dueTime || "", repeat, reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
-    setTasks(p => [task, ...(p || [])]); setTitle(""); setNote(""); setLocation(""); setTagsInput(""); setSubtaskInput(""); setDueTime(""); setRepeat("none"); setReminder("none"); setReminder2("none"); setConstantReminder(false); setReminderChannel(defaultNotifyChannel || "notification"); setReminderSound(defaultNotifySound || "tick"); setEstimateMin(25);
+    const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || LIVE_TODAY, dueDate: dueDate || LIVE_TODAY, dueTime: dueTime || "", ...(repeatRule ? repeatFieldsFor(repeatRule) : { repeat }), reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
+    setTasks(p => [task, ...(p || [])]); setTitle(""); setNote(""); setLocation(""); setTagsInput(""); setSubtaskInput(""); setDueTime(""); setRepeat("none"); setRepeatRule(null); setReminder("none"); setReminder2("none"); setConstantReminder(false); setReminderChannel(defaultNotifyChannel || "notification"); setReminderSound(defaultNotifySound || "tick"); setEstimateMin(25);
   };
   const setTaskStatus = (id, status) => setTasks(p => (p || []).map(x => (x.id !== id ? x : { ...x, status, done: status === "done", completedOn: status === "done" ? LIVE_TODAY : null, completedAt: status === "done" ? Date.now() : null })));
   const toggleTask = (id) => setTasks(p => {
@@ -182,7 +189,7 @@ export function TaskBoard({
     const next = (p || []).map(x => {
       if (x.id !== id) return x;
       const willDone = !isTaskDone(x);
-      if (willDone && x.repeat && x.repeat !== "none") generated = { ...x, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, dueDate: nextDateFromRepeat(x.dueDate, x.repeat), status: "open", done: false, createdAt: Date.now() };
+      if (willDone) generated = nextRepeatingTask(x, LIVE_TODAY, `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
       return { ...x, status: willDone ? "done" : "open", done: willDone, completedOn: willDone ? LIVE_TODAY : null, completedAt: willDone ? Date.now() : null };
     });
     return generated ? [generated, ...next] : next;
@@ -213,12 +220,29 @@ export function TaskBoard({
   const moveTaskToDateTime = (id, dk, mm) => setTasks(p => (p || []).map(t => { if (t.id !== id) return t; const od = t.dueDate || LIVE_TODAY, os = t.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return t; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); const sm = Math.max(0, Math.min(1439, Math.round(Number(mm) || 0))), hh = String(Math.floor(sm / 60)).padStart(2, "0"), mi = String(sm % 60).padStart(2, "0"); return { ...t, dueDate: dk, startDate: toDateKey(nsd), dueTime: `${hh}:${mi}` }; }));
   const resizeTaskEstimate = (id, nm) => setTasks(p => (p || []).map(t => t.id === id ? { ...t, estimateMin: nm } : t));
 
+  // Stage 7b Batch 2 (T02): smart quick add. Behind settings.smartQuickAdd
+  // (device-local setting). Parses dates/times/repeats/priorities/#tags out
+  // of the title with the shared en+ar parser; chip cancels re-parse with the
+  // kind disabled so the phrase stays literal.
+  const smartQuickAddOn = Boolean(settings?.smartQuickAdd);
+  const quickParse = useMemo(
+    () => (smartQuickAddOn ? parseAddBar(quickTitle, parseQuickAdd, LIVE_TODAY, { enabled: true, disabled: quickDisabledKinds }) : null),
+    [smartQuickAddOn, quickTitle, quickDisabledKinds, LIVE_TODAY]
+  );
+  const quickDerived = useMemo(() => deriveQuickAdd(quickTitle, quickParse), [quickTitle, quickParse]);
+  const cancelQuickKind = (kind) => setQuickDisabledKinds(d => disableKind(d, kind));
+  const restoreQuickKind = (kind) => setQuickDisabledKinds(d => enableKind(d, kind));
+
   const quickAddTask = () => {
     const cl = (quickTitle || "").trim(); if (!cl) return;
     // Stage 7 Batch A (O05): "#a/b" in the quick-add title quick-creates tag
     // defs (ancestors included) and strips them from the title; falls back to
-    // the raw title when it was only tags.
-    const { text: qText, tags: qTags } = extractTags(cl);
+    // the raw title when it was only tags. When the smart parse ran (T02),
+    // its title/tags already cover this.
+    const smart = smartQuickAddOn && quickDerived.smart;
+    const { text: qText0, tags: qTags0 } = smart ? { text: null, tags: [] } : extractTags(cl);
+    const qText = smart ? quickDerived.title : qText0;
+    const qTags = smart ? quickDerived.tags : qTags0;
     if (qTags.length) setTagDefs(p => qTags.reduce((acc, n) => addTagDef(acc, n, null), p || []));
     // Stage 7 Batch B (T03): apply resolved task defaults for fields the user
     // did not explicitly set; explicit values always win.
@@ -228,8 +252,10 @@ export function TaskBoard({
       priority: quickPrioTouchedRef.current ? quickPriority : null,
       dueDate: quickDateTouchedRef.current ? (quickDate || null) : null,
     }, defs, LIVE_TODAY);
-    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: applied.listId || myLifeFolderId, priority: applied.priority || "medium", taskType: quickTaskType, startDate: applied.dueDate || LIVE_TODAY, dueDate: applied.dueDate || LIVE_TODAY, dueTime: "", repeat: "none", reminder: applied.reminders ? String(applied.reminders[0]) : "none", reminderList: applied.reminders || [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
-    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); quickPrioTouchedRef.current = false; setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); quickDateTouchedRef.current = false; setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
+    const parsedDue = smart ? quickDerived.dueDate : null;
+    const parsedPriority = smart ? quickDerived.priority : null;
+    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: applied.listId || myLifeFolderId, priority: parsedPriority || applied.priority || "medium", taskType: quickTaskType, startDate: parsedDue || applied.dueDate || LIVE_TODAY, dueDate: parsedDue || applied.dueDate || LIVE_TODAY, dueTime: (smart && quickDerived.dueTime) || "", ...(smart && quickDerived.repeatRule ? repeatFieldsFor(quickDerived.repeatRule) : { repeat: "none" }), reminder: applied.reminders ? String(applied.reminders[0]) : "none", reminderList: applied.reminders || [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
+    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); quickPrioTouchedRef.current = false; setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); quickDateTouchedRef.current = false; setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickDisabledKinds([]); setQuickAddOpen(false);
   };
   const quickTomorrow = toDateKey(new Date(Date.now() + 86400000));
   const quickDateLabel = quickDate === LIVE_TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
@@ -277,6 +303,7 @@ export function TaskBoard({
         quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={quickDate} setQuickDate={(v) => { quickDateTouchedRef.current = true; setQuickDate(v); }}
         quickDateLabel={quickDateLabel} quickDateMenuOpen={quickDateMenuOpen} setQuickDateMenuOpen={setQuickDateMenuOpen}
         quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} LIVE_TODAY={LIVE_TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
+        smartQuickAdd={smartQuickAddOn} quickSegments={quickDerived.segments} quickDisabledKinds={quickDisabledKinds} cancelQuickKind={cancelQuickKind} restoreQuickKind={restoreQuickKind}
       />
       <SavedFiltersBar bg={bg} accent={accent} lang={settings.lang} search={search} activeId={activeSavedFilterId}
         onApply={(g, id) => { setSavedFilterGroup(g); setActiveSavedFilterId(id); }} />
