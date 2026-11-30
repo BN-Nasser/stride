@@ -12,7 +12,7 @@ import {
   type HabitDefinition,
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
-import {colors, fontFamily, radius, space, shadows, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
+import {colors, fontFamily, radius, space, shadows, lazySheet, useTheme, accentStrongFor, accentTextOn, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
@@ -245,7 +245,7 @@ export default function HabitsScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
   heroSub: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginTop: 4 },
