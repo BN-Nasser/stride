@@ -41,17 +41,17 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
       - run: pnpm install
-      # The repo pins org.gradle.java.home to the runner image JDK 17 path; leave as-is on GitHub runners.
+      # The repo pins org.gradle.java.home to a path missing on GitHub runners; override with setup-java JDK 17.
       # Debug keystore is generated in-runner (debug signing only, never leaves the artifacts unsigned release).
       - name: Debug APK
         working-directory: stride/apps/mobile/android
         run: |
           [ -f app/debug.keystore ] || keytool -genkeypair -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --console=plain
+          ./gradlew :app:assembleDebug --console=plain -Dorg.gradle.java.home="$JAVA_HOME"
       - name: Release APK (unsigned check)
         working-directory: stride/apps/mobile/android
-        run: ./gradlew :app:assembleRelease --console=plain
+        run: ./gradlew :app:assembleRelease --console=plain -Dorg.gradle.java.home="$JAVA_HOME"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
