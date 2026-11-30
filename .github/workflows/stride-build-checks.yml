@@ -43,6 +43,10 @@ jobs:
       - run: pnpm install
       # The repo pins org.gradle.java.home to a path missing on GitHub runners; override with setup-java JDK 17.
       # Debug keystore is generated in-runner (debug signing only, never leaves the artifacts unsigned release).
+      # expo-asset is missing from apps/mobile (needed by createBundleReleaseJsAndAssets); SDK 51 pairs with ~10.0.10.
+      # Added in the runner only for this check; the lockfile in the repo is not changed.
+      - name: Add expo-asset (runner only)
+        run: pnpm --filter mobile add expo-asset@~10.0.10 --no-frozen-lockfile
       - name: Debug APK
         working-directory: stride/apps/mobile/android
         run: |
