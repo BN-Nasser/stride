@@ -2,7 +2,7 @@
  * Z03: habit review statistics. Pure functions over the existing HabitDayMap shape: habitId -> day -> done.
  * Nothing is stored; every number is computed from the check-in map.
  */
-import { addDaysKey, daysInMonthKey, diffDayKeys } from "./dayKeys";
+import { addDaysKey, daysInMonthKey, diffDayKeys, weekStartOrSaturday } from "./dayKeys";
 
 export type HabitCheckMap = Record<string, Record<string, boolean>>;
 
@@ -69,7 +69,8 @@ export function recentRate(days: HabitCheckMap, habitIds: string[], today: strin
 }
 
 /** Weekly totals for the last `weeks` weeks (weeks start on `weekStart`, 0=Sunday..6=Saturday; Stride default is 6). */
-export function weeklyTotals(days: HabitCheckMap, habitIds: string[], today: string, weeks: number, weekStart = 6) {
+export function weeklyTotals(days: HabitCheckMap, habitIds: string[], today: string, weeks: number, weekStart: number = 6) {
+  weekStart = weekStartOrSaturday(weekStart);
   const dow = new Date(today + "T00:00:00Z").getUTCDay();
   const back = (dow - weekStart + 7) % 7;
   const thisStart = addDaysKey(today, -back);
