@@ -7,19 +7,20 @@ import {
   nextBackupRunAt,
   listVisibleSnapshots,
   refreshSnapshotsMeta,
-  planSnapshotRestore,
+  executeSnapshotRestore,
 } from "./backupState";
 
 // Settings > Account & Sync: scheduled backup card (S02/S03 wiring).
 // Defaults come from DEFAULT_BACKUP_CONFIG: keepLast 2, timeOfDay 03:00, json.
-// Snapshots are listed via visibleSnapshots and restores are PLANNED via
-// planRestore only: execution lands with Stage 7 storage, so the restore
-// button shows the plan steps and does not touch data yet.
-export default function BackupScheduleCard({ lang, bg, accent, isMobile, user }) {
+// Snapshots are listed via visibleSnapshots. Restores EXECUTE through the
+// existing import path: gate check -> safety snapshot (kind "safety", kept
+// from pruning) -> parse via the backup importer -> apply -> verify.
+export default function BackupScheduleCard({ lang, bg, accent, isMobile, user, onBuildBackupText, onParseBackup, onApplyBackup }) {
   const ar = lang === "ar";
   const ownerId = user?.uid || "local-device";
   const [cfg, setCfg] = useState(() => readBackupConfig(ownerId));
   const [planMsg, setPlanMsg] = useState("");
+  const [restoring, setRestoring] = useState("");
   const now = useMemo(() => Date.now(), []); // startup snapshot for the overdue check
   const overdue = overdueOnStartup(cfg, ownerId, now);
   const [snaps, setSnaps] = useState(() => listVisibleSnapshots(ownerId));
@@ -35,17 +36,27 @@ export default function BackupScheduleCard({ lang, bg, accent, isMobile, user })
     saveBackupConfig(ownerId, next);
     setCfg(next);
   };
-  const restore = (id) => {
-    const plan = planSnapshotRestore(ownerId, id);
-    if (!plan.ok) {
-      setPlanMsg(ar ? "لا يمكن الاستعادة الآن" : "Restore not possible: " + plan.reason);
-      return;
+  const restore = async (id) => {
+    if (restoring) return;
+    setRestoring(id);
+    setPlanMsg(ar ? "جارٍ الاستعادة... (نسخة أمان أولاً)" : "Restoring... (safety copy first)");
+    try {
+      const r = await executeSnapshotRestore(ownerId, id, {
+        buildText: onBuildBackupText,
+        parseText: (text) => onParseBackup?.({ text: async () => text }),
+        apply: (parsed) => onApplyBackup?.(parsed),
+        keepLast: cfg.keepLast,
+      });
+      if (r.ok) {
+        setPlanMsg((ar ? "تمت الاستعادة: " : "Restored: ") + (r.restored || []).join(", ") + (ar ? " — احتُفظ بنسخة أمان" : " - safety copy kept"));
+        setSnaps(listVisibleSnapshots(ownerId));
+      } else {
+        const friendly = { "foreign-account-marker": ar ? "الملف يخص حساباً آخر" : "File belongs to another account", "safety-failed": ar ? "تعذّر إنشاء نسخة الأمان؛ لم يتغير شيء" : "Could not create the safety copy; nothing changed", "bad-payload": ar ? "الملف غير صالح" : "Invalid backup file", "apply-failed": ar ? "فشل التطبيق؛ لم يكتمل التغيير" : "Apply failed; change not completed", "no-store": ar ? "مخزن النسخ غير متاح هنا" : "Snapshot store unavailable here" };
+        setPlanMsg((friendly[r.reason] || (ar ? "لا يمكن الاستعادة الآن" : "Restore not possible")) + (r.reason ? " (" + r.reason + ")" : ""));
+      }
+    } finally {
+      setRestoring("");
     }
-    // Plan only, NOT yet executing (Stage 7 store activates execution):
-    // safety-copy -> restore -> verify.
-    setPlanMsg(ar
-      ? "خطة الاستعادة (لا تُنفَّذ بعد): نسخة أمان، استعادة، تحقق"
-      : "Restore plan (not yet executing): safety-copy, restore, verify");
   };
 
   const card = { background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12, padding: "12px 14px", marginTop: 12 };
@@ -96,7 +107,7 @@ export default function BackupScheduleCard({ lang, bg, accent, isMobile, user })
       )}
       <div data-testid="backup-snapshots" style={{ marginTop: 8 }}>
         <div style={{ fontSize: 10, color: bg.muted, marginBottom: 4 }}>
-          {ar ? "الاستعادة تُخطَّط فقط الآن، لا تُنفَّذ بعد (تعمل مع مخزن المرحلة 7)" : "Restores are planned only, not yet executing (activates with the Stage 7 store)"}
+          {ar ? "الاستعادة تُنشئ نسخة أمان أولاً ثم تستبدل الفئات الموجودة في الملف فقط" : "A restore writes a safety copy first, then replaces only the categories in the file"}
         </div>
         {snaps.length === 0 ? (
           <div style={{ fontSize: 11, color: bg.muted }}>{ar ? "لا نسخ محفوظة بعد" : "No snapshots yet"}</div>
@@ -104,7 +115,7 @@ export default function BackupScheduleCard({ lang, bg, accent, isMobile, user })
           snaps.map((s) => (
             <div key={s.id} style={{ ...row, justifyContent: "space-between" }}>
               <span>{new Date(s.createdAt).toLocaleString(ar ? "ar-EG" : "en-US")} · {Math.round(s.bytes / 1024)} KB · {s.format}</span>
-              <button type="button" data-testid={`backup-restore-${s.id}`} onClick={() => restore(s.id)}
+              <button type="button" data-testid={`backup-restore-${s.id}`} disabled={!!restoring} onClick={() => restore(s.id)}
                 style={{ background: "transparent", border: `1px solid ${bg.border}`, borderRadius: 9, color: accent, padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>
                 {ar ? "استعادة" : "Restore"}
               </button>
