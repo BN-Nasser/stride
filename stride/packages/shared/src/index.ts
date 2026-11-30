@@ -84,3 +84,5 @@ export * from "./utils/quillBundle";
 export * from './utils/editorFonts';
 export * from './utils/captureQueue';
 export * from './icons/icons';
+export * from "./utils/syncAuto";
+export * from "./utils/backupSchedule";
