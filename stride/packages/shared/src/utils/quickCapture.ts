@@ -176,7 +176,8 @@ export function planSave(d: CaptureDraft, ctx: { folders: FolderRef[]; courses: 
       break;
     }
     case 'course-item': {
-      const c = ctx.courses.find((x) => x.id === t.courseId)!; const sessions = c.sessions || []; const idx = t.sessionIndex != null && t.sessionIndex >= 0 && t.sessionIndex < sessions.length ? t.sessionIndex : 0;
+      const cid = t.courseId, si = t.sessionIndex; // read the narrowed fields before the callback: TS drops narrowing of a reassigned `let` inside closures
+      const c = ctx.courses.find((x) => x.id === cid)!; const sessions = c.sessions || []; const idx = si != null && si >= 0 && si < sessions.length ? si : 0;
       const { first, rest } = splitFirst(body); const itemTitle = (first || 'Item').slice(0, MAX_ITEM_TITLE);
       ops.push({ op: 'addCourseSubtask', courseId: c.id, sessionIndex: idx, title: itemTitle, createSession: sessions.length === 0 });
       if (rest) ops.push(...mkNote(`${base}_n`, `${c.name} - ${itemTitle}`, textToHtml(rest), folderForCourse(c.name, ctx.folders)));
