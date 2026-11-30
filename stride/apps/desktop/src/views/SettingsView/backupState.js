@@ -1,6 +1,7 @@
 // Stage 2 UI wiring: storage helpers for the backup schedule card.
-// Snapshot bytes and the writer land with Stage 7 storage; until then the
-// snapshot metadata list is read-only here (no writer exists, so it stays empty).
+// Stage 7 storage: snapshot bytes and metadata live in the device store
+// (desktop: Electron main via window.deviceBackup IPC; web keeps the
+// localStorage key until the IndexedDB adapter lands).
 import {
   backupConfigKey,
   DEFAULT_BACKUP_CONFIG,
@@ -11,7 +12,6 @@ import {
   backupStatus,
   visibleSnapshots,
   planRestore,
-  fileContainsAccountMarker,
 } from "@stride/shared";
 
 export const BACKUP_LASTRUN_KEY_PREFIX = "stride_backup_lastrun_v1:";
@@ -25,6 +25,27 @@ function ls() {
   } catch {
     return null;
   }
+}
+
+// The desktop bridge (electron/preload.cjs). Absent on web.
+function deviceBackupApi() {
+  try {
+    const api = typeof window !== "undefined" ? window.deviceBackup : null;
+    return api && typeof api.listSnapshots === "function" ? api : null;
+  } catch {
+    return null;
+  }
+}
+
+// This account's own marker strings (uid + owner email), used for write
+// refusals and the restore gate.
+export function accountMarkers(uid) {
+  const s = ls();
+  let email = "";
+  try {
+    email = (s && s.getItem(OWNER_EMAIL_KEY)) || "";
+  } catch { /* ignore */ }
+  return [uid || "", email];
 }
 
 export function readBackupConfig(ownerId) {
@@ -55,7 +76,16 @@ export function readLastRunAt(ownerId) {
   }
 }
 
-// Snapshot metadata list. Read-only until the Stage 7 storage writer lands.
+export function saveLastRunAt(ownerId, at) {
+  const s = ls();
+  if (!s) return;
+  try {
+    s.setItem(BACKUP_LASTRUN_KEY_PREFIX + ownerId, String(at));
+  } catch { /* keep in memory */ }
+}
+
+// Snapshot metadata list. Local fallback (web / pre-Stage-7); on desktop the
+// device store is the source of truth and refreshSnapshotsMeta fills the cache.
 export function readSnapshotsMeta(ownerId) {
   const s = ls();
   try {
@@ -65,6 +95,27 @@ export function readSnapshotsMeta(ownerId) {
   } catch {
     return [];
   }
+}
+
+const metaCache = new Map();
+
+// Reads meta via window.deviceBackup.listSnapshots(ownerId) on desktop;
+// falls back to the localStorage key elsewhere. Sync readers below then
+// prefer the refreshed list.
+export async function refreshSnapshotsMeta(ownerId) {
+  const api = deviceBackupApi();
+  if (api) {
+    try {
+      const r = await api.listSnapshots(ownerId);
+      if (r && r.ok && Array.isArray(r.snapshots)) {
+        metaCache.set(ownerId, r.snapshots);
+        return r.snapshots;
+      }
+    } catch { /* fall through to the local list */ }
+  }
+  const local = readSnapshotsMeta(ownerId);
+  metaCache.set(ownerId, local);
+  return local;
 }
 
 // Mirrors the pending-other rule in firebase/sync.ts: a "pending:<other uid>"
@@ -92,20 +143,64 @@ export function nextBackupRunAt(cfg, ownerId, now) {
 }
 
 export function listVisibleSnapshots(ownerId) {
-  return visibleSnapshots(readSnapshotsMeta(ownerId), ownerId, readOwnerMarker(ownerId));
+  return visibleSnapshots(metaCache.get(ownerId) || readSnapshotsMeta(ownerId), ownerId, readOwnerMarker(ownerId));
 }
 
 export function planSnapshotRestore(ownerId, snapshotId) {
   return planRestore(readSnapshotsMeta(ownerId), snapshotId, ownerId, readOwnerMarker(ownerId));
 }
 
-// The backup file format is account-free; before any restore the payload text
-// must contain this account's marker (uid or owner email).
-export function payloadHasAccountMarker(payloadText, uid) {
-  const s = ls();
-  let email = "";
+// Restore gate (Rafiq's rule): refuse to restore a file that CONTAINS a
+// different account's marker. Account-free files (the current format) pass;
+// a legacy file carrying only this account's own marker also passes.
+export function extractAccountMarkers(payloadText) {
+  const out = [];
+  const re = /"(?:uid|email|ownerId|ownerEmail)"\s*:\s*"([^"]+)"/g;
+  let m;
+  while ((m = re.exec(payloadText))) out.push(m[1]);
+  return out;
+}
+
+export function restoreGateAllows(payloadText, uid) {
+  const own = new Set(accountMarkers(uid).filter(Boolean));
+  return extractAccountMarkers(payloadText).every((m) => own.has(m));
+}
+
+// Restore execution prep (Stage 7): read the snapshot bytes over IPC and run
+// the restore gate before anything is applied. Restore itself still applies
+// through the existing import path (safety-copy -> restore -> verify).
+export async function readSnapshotForRestore(ownerId, snapshotId) {
+  const plan = planSnapshotRestore(ownerId, snapshotId);
+  if (!plan.ok) return plan;
+  const api = deviceBackupApi();
+  if (!api || typeof api.readSnapshot !== "function") return { ok: false, reason: "no-store" };
   try {
-    email = (s && s.getItem(OWNER_EMAIL_KEY)) || "";
-  } catch { /* ignore */ }
-  return fileContainsAccountMarker(payloadText, [uid || "", email]);
+    const r = await api.readSnapshot(ownerId, snapshotId);
+    if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || "read-failed" };
+    if (!restoreGateAllows(r.text || "", ownerId)) return { ok: false, reason: "foreign-account-marker" };
+    return { ok: true, text: r.text, meta: r.meta || null };
+  } catch {
+    return { ok: false, reason: "read-failed" };
+  }
+}
+
+// Scheduled runner (renderer side; electron main only exposes the IPC). When
+// the schedule is overdue, asks the desktop writer for a snapshot
+// (kind "scheduled", keepLast from config), then records lastRunAt and
+// refreshes the meta list. No-op off-desktop until the web store lands.
+export function startBackupScheduler(ownerId, { intervalMs = 60000, now = () => Date.now() } = {}) {
+  const api = deviceBackupApi();
+  if (!api || typeof api.writeSnapshot !== "function") return () => {};
+  const tick = async () => {
+    try {
+      const cfg = readBackupConfig(ownerId);
+      if (!isBackupOverdue(cfg, readLastRunAt(ownerId), now())) return;
+      const r = await api.writeSnapshot(ownerId, { kind: "scheduled", keepLast: cfg.keepLast, markers: accountMarkers(ownerId) });
+      if (r && r.ok) saveLastRunAt(ownerId, now());
+      await refreshSnapshotsMeta(ownerId);
+    } catch { /* try again on the next tick */ }
+  };
+  const t = setInterval(tick, intervalMs);
+  tick();
+  return () => clearInterval(t);
 }
