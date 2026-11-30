@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks } from "@stride/shared";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -20,6 +20,7 @@ import { useTaskFilters } from "../hooks/useTaskFilters";
 import SavedFiltersBar from "./filters/SavedFiltersBar";
 import { useTagDefs, addTagDef } from "../utils/stores/tagDefsStore";
 import { useTaskDefaultsStore } from "../utils/stores/taskDefaultsStore";
+import { useGroupSort } from "../utils/stores/groupSortStore";
 import BatchEditBar from "./TaskBoard/BatchEditBar";
 const ROOT_MY_LIFE_ID = "my_life";
 
@@ -65,7 +66,19 @@ export function TaskBoard({
   const [folderFilter, setFolderFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [taskTypeFilter, setTaskTypeFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("created_desc");
+  const [sortByState, setSortByState] = useState("created_desc");
+  // Stage 7 Batch C (Z25): persisted group/sort preference (device-local).
+  // The toolbar keeps its existing app sort keys; the store holds the shared
+  // SortKey for the equivalent ordering. 'modified' is intentionally not
+  // offered: tasks carry no modifiedAt field (adding one is a synced-field
+  // decision that stays with the upstream GO).
+  const [groupSort, setGroupSort] = useGroupSort();
+  const APP_TO_SHARED_SORT = { created_desc: "created", due_asc: "dueDate", priority_desc: "priority", title_asc: "title" };
+  const SHARED_TO_APP_SORT = { created: "created_desc", dueDate: "due_asc", priority: "priority_desc", title: "title_asc" };
+  const sortBy = SHARED_TO_APP_SORT[groupSort.sortBy] || sortByState;
+  const setSortBy = (v) => { setSortByState(v); const sk = APP_TO_SHARED_SORT[v]; if (sk) setGroupSort({ groupBy: groupSort.groupBy, sortBy: sk }); };
+  const groupBy = groupSort.groupBy;
+  const setGroupBy = (v) => setGroupSort({ groupBy: v, sortBy: groupSort.sortBy });
   const [viewMode, setViewMode] = useState("list");
   const [editingId, setEditingId] = useState(null);
   const [renamingTaskId, setRenamingTaskId] = useState(null);
@@ -136,6 +149,15 @@ export function TaskBoard({
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
   useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
   const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
+
+  // Stage 7 Batch C (Z25): grouped list view. groupTasks reads listId/tags/etc.
+  // and returns the same task objects; listId reads the folder id. 'assignee'
+  // stays valid in the store (shared type) but is not offered in the menu -
+  // single-user app, every task would land in one group.
+  const groups = useMemo(() => {
+    if (!groupBy || groupBy === "none") return null;
+    return groupTasks(filtered.map(tk => ({ ...tk, listId: tk.folderId ?? null })), groupBy);
+  }, [filtered, groupBy]);
 
   const addTask = () => {
     const clean = (title || "").trim(); if (!clean) return;
@@ -253,11 +275,11 @@ export function TaskBoard({
         smartFilter={smartFilter} setSmartFilter={setSmartFilter} pillStyle={pillStyle}
         statusFilter={statusFilter} setStatusFilter={setStatusFilter} dueFilter={dueFilter} setDueFilter={setDueFilter}
         folderFilter={folderFilter} setFolderFilter={setFolderFilter} onActiveFolderChange={onActiveFolderChange} folders={folders}
-        sortBy={sortBy} setSortBy={setSortBy} openCount={openCount} doneCount={doneCount} completeFiltered={completeFiltered} clearCompleted={clearCompleted} fieldStyle={fieldStyle}
+        sortBy={sortBy} setSortBy={setSortBy} groupBy={groupBy} setGroupBy={setGroupBy} openCount={openCount} doneCount={doneCount} completeFiltered={completeFiltered} clearCompleted={clearCompleted} fieldStyle={fieldStyle}
       />
       {viewMode === "list" && (
         <TaskListView
-          filtered={filtered} folders={folders} bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile}
+          filtered={filtered} groups={groups} groupBy={groupBy} folders={folders} bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile}
           priorityColor={priorityColor} emptyArtStyle={emptyArtStyle} iconBtnBase={iconBtnBase}
           listExpandedIds={listExpandedIds} setListExpandedIds={setListExpandedIds}
           listDragTaskId={listDragTaskId} setListDragTaskId={setListDragTaskId}
