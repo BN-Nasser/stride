@@ -636,7 +636,7 @@ export function TodayView({
         }
       `}</style>
 
-      {/* Daily Quote Premium */}
+      {/* Daily Quote */}
       {quotePrefs?.enabled && (
         <div style={{
           marginBottom: 2,
@@ -1151,7 +1151,7 @@ export function TodayView({
         );
       })()}
 
-      {/* COMPLETED TASKS SECTION (Premium & Reordered to Bottom) */}
+      {/* COMPLETED TASKS SECTION (Reordered to Bottom) */}
       {!!todayCompletedTasks.length && (
         <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden", opacity: 0.8 }}>
           <button 
