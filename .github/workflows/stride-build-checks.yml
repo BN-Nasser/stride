@@ -46,7 +46,7 @@ jobs:
       # expo-asset is missing from apps/mobile (needed by createBundleReleaseJsAndAssets); SDK 51 pairs with ~10.0.10.
       # Added in the runner only for this check; the lockfile in the repo is not changed.
       - name: Add expo-asset (runner only)
-        run: pnpm --filter mobile add expo-asset@~10.0.10 --no-frozen-lockfile
+        run: pnpm --filter mobile add expo-asset@~10.0.10
       - name: Debug APK
         working-directory: stride/apps/mobile/android
         run: |
