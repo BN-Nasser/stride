@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import { fmtDateTime } from "../../utils/timeDisplay";
 import ReactQuill, { Quill } from "react-quill-new";
 import Delta from "quill-delta";
 import "react-quill-new/dist/quill.snow.css";
@@ -104,7 +105,7 @@ function normalizePastedHtmlForRtlGemini(root) {
 export default function EditorArea({
   activeNote, localContent, isRecording, recordingTime, showRecordingMenu,
   setShowRecordingMenu, folders, active, editorRef,
-  isAr, bg, accent, ROOT_NOTES_FOLDER_ID,
+  isAr, bg, accent, settings, ROOT_NOTES_FOLDER_ID,
   patchNote, stopRecording, startRecording, exportToPDF, exportToPDFDirect, exportToPDFPreview, exportToWord,
   deleteAttachment, handleEditorChange, updateStore, editorSession
 }) {
@@ -1937,7 +1938,7 @@ export default function EditorArea({
                   <div style={{ fontSize: 13, fontWeight: 600, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{att.name}</div>
                   <div style={{ fontSize: 11, color: bg.muted, display: "flex", gap: 8 }}>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><LucideIcon name="clock" size={11} /> {att.duration || "—"}</span>
-                    <span>{att.createdAt ? new Date(att.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
+                    <span>{att.createdAt ? fmtDateTime(att.createdAt, settings) : ""}</span>
                   </div>
                 </div>
                 {att.data && (
