@@ -149,3 +149,4 @@ jobs:
 # CI rerun: Stage 7B batch
 # CI rerun: Stage 7C batch
 # ci-touch-10: stage 7b batch 1 build
+# ci-touch-11: stage 7b batch 1 contrast fix build
