@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { fmtDateTime } from "../../utils/timeDisplay";
+import { buildTaskSummary, toDateKey } from "@stride/shared";
 import ReactQuill, { Quill } from "react-quill-new";
 import Delta from "quill-delta";
 import "react-quill-new/dist/quill.snow.css";
@@ -107,7 +108,7 @@ export default function EditorArea({
   setShowRecordingMenu, folders, active, editorRef,
   isAr, bg, accent, settings, ROOT_NOTES_FOLDER_ID,
   patchNote, stopRecording, startRecording, exportToPDF, exportToPDFDirect, exportToPDFPreview, exportToWord,
-  deleteAttachment, handleEditorChange, updateStore, editorSession
+  deleteAttachment, handleEditorChange, updateStore, editorSession, tasks = [], summaryMenuDefaultOpen = false
 }) {
 
   const PROFESSIONAL_COLORS = [
@@ -308,6 +309,30 @@ export default function EditorArea({
   const [drawingActive, setDrawingActive] = useState(false);
   const [showGridPicker, setShowGridPicker] = useState(false);
   const [showPdfMenu, setShowPdfMenu] = useState(false);
+  // Stage 7 Batch C (Z32): insert a task summary into the note.
+  const [showSummaryMenu, setShowSummaryMenu] = useState(summaryMenuDefaultOpen);
+  const [summaryRange, setSummaryRange] = useState("next7");
+  const [summarySort, setSummarySort] = useState("dueDate");
+  const [summaryMax, setSummaryMax] = useState(25);
+
+  const insertTaskSummary = () => {
+    const quill = editorRef.current?.getEditor?.();
+    if (!quill) return;
+    const dayKey = toDateKey();
+    const opts = { sort: summarySort, maxItems: summaryMax, lang: isAr ? "ar" : "en" };
+    if (summaryRange === "today") { opts.from = dayKey; opts.to = dayKey; }
+    if (summaryRange === "next7") { opts.from = dayKey; opts.to = toDateKey(new Date(Date.now() + 6 * 86400000)); }
+    const summaryTasks = (tasks || []).map((tk) => ({
+      id: tk.id, title: tk.title, listId: tk.folderId ?? null, tags: tk.tags || [],
+      priority: tk.priority ?? null, dueDate: tk.dueDate ?? null,
+      status: (tk.done || tk.status === "done") ? "done" : "open",
+      createdAt: tk.createdAt ?? null, order: tk.order ?? null,
+    }));
+    const lines = buildTaskSummary(summaryTasks, opts, dayKey);
+    const range = quill.getSelection(true) || { index: quill.getLength() - 1 };
+    quill.insertText(range.index, lines.join("\n") + "\n", "user");
+    setShowSummaryMenu(false);
+  };
   const [hoverGrid, setHoverGrid] = useState({ r: 0, c: 0 });
 
   // Word-style Professional Palette
@@ -1252,6 +1277,53 @@ export default function EditorArea({
                   <LucideIcon name="radio" size={14} />
                   {isAr ? "كلاهما" : "Both (Mic + System)"}
                 </button>
+              </div>
+            )}
+          </div>
+
+          {/* Stage 7 Batch C (Z32): insert task summary */}
+          <div style={{ position: "relative" }}>
+            <button
+              onClick={() => setShowSummaryMenu((v) => !v)}
+              style={{
+                background: "linear-gradient(135deg, #6366f1, #4f46e5)", border: "none", borderRadius: 10,
+                padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: 7,
+                boxShadow: "0 2px 10px rgba(99,102,241,0.3)", transition: "all 0.2s"
+              }}
+            >
+              <LucideIcon name="list-checks" size={14} color="#fff" /> {isAr ? "ملخص المهام" : "Task summary"} ▾
+            </button>
+            {showSummaryMenu && (
+              <div style={{
+                position: "absolute", top: "110%", left: 0, minWidth: 230,
+                background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12,
+                boxShadow: "0 12px 36px rgba(0,0,0,0.45)", padding: 12, zIndex: 1500
+              }}>
+                <div style={{ fontSize: 11, color: bg.muted, fontWeight: 700, marginBottom: 8 }}>{isAr ? "إدراج ملخص المهام" : "Insert task summary"}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <select value={summaryRange} onChange={(e) => setSummaryRange(e.target.value)} style={{ background: bg.surface, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
+                    <option value="next7">{isAr ? "الأيام السبعة القادمة" : "Next 7 days"}</option>
+                    <option value="today">{isAr ? "اليوم فقط" : "Today only"}</option>
+                    <option value="all">{isAr ? "كل المهام" : "All tasks"}</option>
+                  </select>
+                  <select value={summarySort} onChange={(e) => setSummarySort(e.target.value)} style={{ background: bg.surface, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
+                    <option value="dueDate">{isAr ? "ترتيب: التاريخ" : "Sort: due date"}</option>
+                    <option value="priority">{isAr ? "ترتيب: الأولوية" : "Sort: priority"}</option>
+                    <option value="title">{isAr ? "ترتيب: العنوان" : "Sort: title"}</option>
+                  </select>
+                  <select value={summaryMax} onChange={(e) => setSummaryMax(Number(e.target.value))} style={{ background: bg.surface, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                  <button
+                    onClick={insertTaskSummary}
+                    style={{ background: accent, border: "none", borderRadius: 8, padding: "8px 12px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                  >
+                    {isAr ? "إدراج" : "Insert"}
+                  </button>
+                </div>
               </div>
             )}
           </div>
