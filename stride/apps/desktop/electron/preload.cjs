@@ -55,6 +55,9 @@ contextBridge.exposeInMainWorld("strideCapture", {
   setShortcut: (accelerator) => ipcRenderer.invoke("capture:setShortcut", accelerator),
   rendererReady: () => ipcRenderer.invoke("capture:rendererReady"),
   ack: (id) => ipcRenderer.invoke("capture:ack", id),
+  setContext: (ctx) => ipcRenderer.invoke("capture:setContext", ctx),
+  getContext: () => ipcRenderer.invoke("capture:getContext"),
+  onContext: (cb) => { const l = (_e, ctx) => cb?.(ctx); ipcRenderer.on("capture:context", l); return () => ipcRenderer.removeListener("capture:context", l); },
   onApply: (cb) => { const l = (_e, entries) => cb?.(entries); ipcRenderer.on("capture:apply", l); return () => ipcRenderer.removeListener("capture:apply", l); },
   onShown: (cb) => { const l = () => cb?.(); ipcRenderer.on("capture:shown", l); return () => ipcRenderer.removeListener("capture:shown", l); },
 });
