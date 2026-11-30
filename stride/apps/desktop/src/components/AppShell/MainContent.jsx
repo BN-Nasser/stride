@@ -601,7 +601,7 @@ export const MainContent = React.memo((P) => {
             }
             setIconTarget(null);
           }}
-          onClose={() => setIconTarget(null)} t={t} iconLibrary={iconLibrary}
+          onClose={() => setIconTarget(null)} t={t} iconLibrary={iconLibrary} bg={cs}
         />
       )}
     </div>
