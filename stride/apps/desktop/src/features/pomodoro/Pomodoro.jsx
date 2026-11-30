@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { LucideIcon } from "../../components/common/LucideIcon";
 import { FocusStatistics } from "./FocusStatistics";
+import { fmtDateTime } from "../../utils/timeDisplay";
 import { DEFAULT_SOUNDS } from "../../config/backgrounds";
 
 export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon, pomodoroCore }) {
@@ -614,7 +615,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 {(() => {
                   const now = new Date();
                   const end = new Date(now.getTime() + (remainingSecs * 1000));
-                  const f = (d) => d.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", hour12: false });
+                  const f = (d) => fmtDateTime(d, settings);
                   return `${f(now)}-${f(end)}`;
                 })()}
               </div>
@@ -746,7 +747,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontSize:14, fontWeight:800, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", color: bg.text }}>{rec.label}</div>
                   <div style={{ fontSize:11, color:bg.muted, fontWeight:600, marginTop: 2 }}>
-                    {new Date(rec.startedAt).toLocaleDateString([], { year:"numeric", month:"short", day:"numeric" })} • {new Date(rec.startedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+                    {new Date(rec.startedAt).toLocaleDateString([], { year:"numeric", month:"short", day:"numeric" })} • {fmtDateTime(rec.startedAt, settings)}
                   </div>
                   <div style={{ marginTop: 8, display:"flex", gap:6, alignItems:"center" }}>
                     <input
@@ -979,6 +980,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       {/* ═══════════ STATISTICS OVERLAY ═══════════ */}
       {showStats && (
         <FocusStatistics
+          settings={settings}
           onClose={()=>setShowStats(false)}
           accent={accent}
           bg={bg}
