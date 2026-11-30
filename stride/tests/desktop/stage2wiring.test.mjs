@@ -27,11 +27,16 @@ const {
   readBackupConfig,
   saveBackupConfig,
   readLastRunAt,
+  saveLastRunAt,
   overdueOnStartup,
   backupChip,
   listVisibleSnapshots,
   planSnapshotRestore,
-  payloadHasAccountMarker,
+  restoreGateAllows,
+  extractAccountMarkers,
+  readSnapshotForRestore,
+  refreshSnapshotsMeta,
+  startBackupScheduler,
   BACKUP_LASTRUN_KEY_PREFIX,
   BACKUP_SNAPS_KEY_PREFIX,
 } = await import("../../apps/desktop/src/views/SettingsView/backupState.js");
@@ -103,10 +108,96 @@ test("restore: visibleSnapshots filters by owner, pending-other marker blocks, p
   assert.equal(planSnapshotRestore("u1", "s1").ok, false);
 });
 
-test("file account marker: uid or owner email must appear in the payload", () => {
+test("restore gate: refuse a file containing a different account's marker", () => {
   store.clear();
   store.setItem("stride_sync_owner_email", "u1@example.com");
-  assert.equal(payloadHasAccountMarker('{"owner":"u1"}', "u1"), true);
-  assert.equal(payloadHasAccountMarker('{"owner":"u1@example.com"}', "u1"), true);
-  assert.equal(payloadHasAccountMarker('{"owner":"someone-else"}', "u1"), false);
+  // Account-free payloads (current format) pass.
+  assert.equal(restoreGateAllows('{"todos":[],"notes":[]}', "u1"), true);
+  // Legacy files carrying only this account's own marker pass.
+  assert.equal(restoreGateAllows('{"uid":"u1","todos":[]}', "u1"), true);
+  assert.equal(restoreGateAllows('{"ownerEmail":"u1@example.com"}', "u1"), true);
+  // A different account's uid or email anywhere in the payload refuses.
+  assert.equal(restoreGateAllows('{"uid":"other-uid","todos":[]}', "u1"), false);
+  assert.equal(restoreGateAllows('{"email":"someone@else.com"}', "u1"), false);
+  // Mixed own + foreign markers refuse.
+  assert.equal(restoreGateAllows('{"ownerId":"u1","email":"someone@else.com"}', "u1"), false);
+  // Non-marker fields named like accounts are not markers.
+  assert.deepEqual(extractAccountMarkers('{"owner":"someone-else"}'), []);
+});
+
+test("snapshot meta reads via deviceBackup.listSnapshots IPC", async () => {
+  store.clear();
+  const prevWindow = globalThis.window;
+  const meta = [
+    { id: "d2", createdAt: 200, ownerId: "u2", bytes: 10, format: "json", kind: "manual", sha256: "x" },
+    { id: "d1", createdAt: 100, ownerId: "u2", bytes: 10, format: "json", kind: "manual", sha256: "y" },
+  ];
+  globalThis.window = { deviceBackup: { listSnapshots: async (oid) => ({ ok: oid === "u2", snapshots: oid === "u2" ? meta : [] }) } };
+  try {
+    const got = await refreshSnapshotsMeta("u2");
+    assert.equal(got.length, 2);
+    assert.deepEqual(listVisibleSnapshots("u2").map((x) => x.id), ["d2", "d1"]);
+    // Falls back to the local key when IPC reports failure.
+    store.setItem(BACKUP_SNAPS_KEY_PREFIX + "u3", JSON.stringify([{ id: "l1", createdAt: 50, ownerId: "u3" }]));
+    const got3 = await refreshSnapshotsMeta("u3");
+    assert.deepEqual(got3.map((x) => x.id), ["l1"]);
+  } finally {
+    globalThis.window = prevWindow;
+  }
+});
+
+test("scheduled runner writes an overdue snapshot and records lastRunAt", async () => {
+  store.clear();
+  const prevWindow = globalThis.window;
+  const writes = [];
+  const t = 2000000000000;
+  saveBackupConfig("u4", { frequency: "daily", keepLast: 2 });
+  saveLastRunAt("u4", t - 25 * 3600e3); // overdue: daily schedule, last run 25h ago
+  globalThis.window = {
+    deviceBackup: {
+      listSnapshots: async () => ({ ok: true, snapshots: [] }),
+      writeSnapshot: async (oid, opts) => { writes.push({ oid, ...opts }); return { ok: true }; },
+    },
+  };
+  const dispose = startBackupScheduler("u4", { intervalMs: 60000, now: () => t });
+  try {
+    await new Promise((r) => setTimeout(r, 10)); // let the first tick finish
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].oid, "u4");
+    assert.equal(writes[0].kind, "scheduled");
+    assert.equal(writes[0].keepLast, 2);
+    assert.deepEqual(writes[0].markers, ["u4", ""]);
+    assert.equal(readLastRunAt("u4"), t);
+  } finally {
+    dispose();
+    globalThis.window = prevWindow;
+  }
+});
+
+test("scheduled runner is a no-op off-desktop and skips when not overdue", async () => {
+  store.clear();
+  // No window.deviceBackup: dispose-only no-op.
+  const dispose = startBackupScheduler("u5");
+  assert.equal(typeof dispose, "function");
+  dispose();
+  // On-desktop but not overdue: no write.
+  const prevWindow = globalThis.window;
+  const writes = [];
+  const t = 2000000000000;
+  saveBackupConfig("u5", { frequency: "daily", keepLast: 2 });
+  saveLastRunAt("u5", t - 3600e3); // daily schedule ran an hour ago: not overdue
+  globalThis.window = {
+    deviceBackup: {
+      listSnapshots: async () => ({ ok: true, snapshots: [] }),
+      writeSnapshot: async () => { writes.push(1); return { ok: true }; },
+    },
+  };
+  const dispose2 = startBackupScheduler("u5", { intervalMs: 60000, now: () => t });
+  try {
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(writes.length, 0);
+  } finally {
+    dispose2();
+    globalThis.window = prevWindow;
+  }
 });
