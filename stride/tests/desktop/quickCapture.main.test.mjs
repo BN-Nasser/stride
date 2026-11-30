@@ -143,3 +143,14 @@ test("linux prep: portal switch + desktop name only on linux", () => {
   assert.equal(prepareLinuxShortcuts(app, "linux").applied, true);
   assert.deepEqual(calls, [["enable-features", "GlobalShortcutsPortal"], ["name", "stride.desktop"]]);
 });
+test("context: only the main window publishes; capture window reads it and gets pushes; oversize/garbage refused", async () => {
+  const s = setup(); const ctx = { folders: [{ id: "f1", name: "A" }], courses: [], notes: [] };
+  assert.equal(await s.call("capture:setContext", s.capWin.webContents, ctx), false, "capture window cannot publish");
+  assert.equal(await s.call("capture:getContext", s.capWin.webContents), null, "nothing cached yet");
+  assert.equal(await s.call("capture:setContext", s.main.webContents, "nope"), false);
+  assert.equal(await s.call("capture:setContext", s.main.webContents, ctx), true);
+  assert.ok(s.capWin.sent.some(([c, p]) => c === "capture:context" && p.folders[0].id === "f1"));
+  assert.deepEqual(await s.call("capture:getContext", s.capWin.webContents), ctx);
+  assert.equal(await s.call("capture:getContext", { id: 99 }), null, "unknown sender gets nothing");
+  assert.equal(await s.call("capture:setContext", s.main.webContents, { big: "x".repeat(4100000) }), false);
+});
