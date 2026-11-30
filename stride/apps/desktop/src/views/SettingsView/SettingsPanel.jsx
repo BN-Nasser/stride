@@ -371,7 +371,7 @@ export function SettingsPanel({
     { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About", desc: settings.lang === "ar" ? "النُسخة والحالة" : "Version and status" },
   ];
   const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
-  const premiumFeatureList = [
+  const plusFeatureList = [
     "Subscribe Calendar",
     "Calendar",
     "Mini Calendar",
@@ -396,7 +396,7 @@ export function SettingsPanel({
   const integrateProviders = [
     { id: "integrate_google", icon: "calendar", name: "Google Calendar" },
     { id: "integrate_notion", icon: "features", name: "Notion" },
-    { id: "integrate_zapier", icon: "premium", name: "Zapier" },
+    { id: "integrate_zapier", icon: "plus", name: "Zapier" },
     { id: "integrate_ifttt", icon: "integrations", name: "IFTTT" },
   ];
   const connectedServices = settings.connectedServices || {};
@@ -429,15 +429,15 @@ export function SettingsPanel({
   }).filter(group => group.entries.length > 0);
 
   return (
-    <div className="settings-premium-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
+    <div className="settings-plus-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
       <style>{`
-        .settings-premium-root .section-card {
+        .settings-plus-root .section-card {
           backdrop-filter: blur(10px);
           -webkit-backdrop-filter: blur(10px);
           position: relative;
           overflow: hidden;
         }
-        .settings-premium-root .section-card::after {
+        .settings-plus-root .section-card::after {
           content: "";
           position: absolute;
           inset: 0;
@@ -445,17 +445,17 @@ export function SettingsPanel({
           background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
           opacity: 0.5;
         }
-        .settings-premium-root button {
+        .settings-plus-root button {
           transition: all 180ms ease;
         }
-        .settings-premium-root input,
-        .settings-premium-root select,
-        .settings-premium-root textarea {
+        .settings-plus-root input,
+        .settings-plus-root select,
+        .settings-plus-root textarea {
           box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset;
           border-radius: 10px;
           min-height: 36px;
         }
-        .settings-premium-root input[type="checkbox"] {
+        .settings-plus-root input[type="checkbox"] {
           width: 16px;
           height: 16px;
           accent-color: ${accent};
@@ -746,6 +746,10 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "حول" : "About"} group="about" icon="about">
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
+            <img src="./icon.svg" alt="" width={48} height={48} style={{ borderRadius: 11 }} />
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 14, fontWeight: 800 }}>Stride</div>
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Product</div>
@@ -754,10 +758,6 @@ export function SettingsPanel({
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Version</div>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{appVersion}</div>
-            </div>
-            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
-              <div style={{ fontSize: 10, color: bg.muted }}>Status</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Pro</div>
             </div>
           </div>
           <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", fontSize: isMobile ? "var(--mob-font-base)" : 11, color: bg.muted, lineHeight: 1.6 }}>
@@ -896,7 +896,7 @@ export function SettingsPanel({
                 <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
                   <button
                     onClick={() => setSettings(p => ({ ...p, theme: id, accentColor: th.accent }))}
-                    className="premium-theme-card"
+                    className="plus-theme-card"
                     style={{
                       width: 120,
                       height: 80,
@@ -1053,7 +1053,7 @@ export function SettingsPanel({
           </div>
 
           {!user ? (
-            /* ─── NOT SIGNED IN: Premium Welcome + Sign-in Cards ─── */
+            /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {/* Welcome Banner */}
               <div style={{ background: `linear-gradient(135deg, ${accent}18, ${accent}08)`, border: `1px solid ${accent}33`, borderRadius: 16, padding: "24px 20px", textAlign: "center" }}>
