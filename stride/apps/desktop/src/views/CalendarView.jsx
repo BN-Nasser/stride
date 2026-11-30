@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
 import { toDateKey } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, colorForTask, filterByLists } from "@stride/shared";
+import { useCalendarColorRules } from "../utils/stores/calendarColorRulesStore";
 
 import { hijriDate, hijriNote, holidaysOn, holidayLabel } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
@@ -32,13 +33,16 @@ export function CalendarView({
   const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1));
   const goToToday = () => { setCurrentMonth(new Date()); setSelectedDate(toDateKey(new Date())); };
 
+  // Stage 7 Batch B (V05): device-local color rules + list visibility.
+  const [ccStore] = useCalendarColorRules();
+
   // ═══ Build unified event map for the visible month ═══
   const eventMap = useMemo(() => {
     const map = {}; // dateKey -> { tasks:[], completedTasks:[], courses:[], sessions:[], subtasks:[], habits:[] }
     const ensure = (key) => { if (!map[key]) map[key] = { tasks: [], completedTasks: [], courses: [], sessions: [], subtasks: [], habits: [] }; return map[key]; };
 
-    // 1. Tasks with dueDate
-    (tasks || []).forEach(task => {
+    // 1. Tasks with dueDate (listId mirrors folderId for the shared helpers)
+    filterByLists((tasks || []).map(t => ({ ...t, listId: t.folderId ?? null })), ccStore.visible).forEach(task => {
       if (task.dueDate) {
         const bucket = ensure(task.dueDate);
         bucket.tasks.push(task);
@@ -91,13 +95,13 @@ export function CalendarView({
     }
 
     return map;
-  }, [tasks, COURSES, habits, habitDefs, isAr]);
+  }, [tasks, COURSES, habits, habitDefs, isAr, ccStore]);
 
   const getEvents = (dateKey) => eventMap[dateKey] || { tasks: [], completedTasks: [], courses: [], sessions: [], subtasks: [], habits: [] };
 
   const selectedEvents = getEvents(selectedDate);
   const allSelectedItems = [
-    ...selectedEvents.tasks.map(t => ({ type: "task", color: t.priority === "high" ? "#ef4444" : t.priority === "medium" ? "#f59e0b" : accent, title: t.title, done: t.done, id: t.id })),
+    ...selectedEvents.tasks.map(t => ({ type: "task", color: colorForTask({ listId: t.folderId ?? null, tags: t.tags || [], priority: t.priority }, ccStore.rules, t.priority === "high" ? "#ef4444" : t.priority === "medium" ? "#f59e0b" : accent), title: t.title, done: t.done, id: t.id })),
     ...selectedEvents.completedTasks.map(t => ({ type: "completed", color: "#10b981", title: t.title, done: true, id: t.id })),
     ...selectedEvents.courses.map(c => ({ type: "course", color: c.color || "#8b5cf6", title: c.name, done: c.done, id: c.id })),
     ...selectedEvents.sessions.map(s => ({ type: "session", color: s.courseColor || "#f59e0b", title: `${s.courseName} → ${s.name}`, done: false, id: s.courseId + "_" + s.si })),
