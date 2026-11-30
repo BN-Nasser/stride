@@ -9,6 +9,9 @@ const LABELS = {
   graphSettings: ["Graph settings", "إعدادات الرسم"], recStart: ["Start date", "تاريخ البداية"],
   customFilters: ["Custom filters", "الفلاتر المخصصة"], customTags: ["Custom tags", "الوسوم المخصصة"],
   coreFolderPages: ["Core list pages", "صفحات القوائم الأساسية"], quotesLibrary: ["Quotes library", "مكتبة الاقتباسات"],
+  focusRecords: ["Focus sessions", "جلسات التركيز"], focusDailyLog: ["Focus daily log", "سجل التركيز اليومي"], quotesPrefs: ["Quotes settings", "إعدادات الاقتباسات"],
+  journalEntries: ["Journal entries", "اليوميات"], countdowns: ["Countdowns", "العدّ التنازلي"],
+  folderPageItems: ["Page items", "عناصر الصفحات"], folderPageNotebooks: ["Page notebooks", "دفاتر الصفحات"],
 };
 
 function download(name, data) {
