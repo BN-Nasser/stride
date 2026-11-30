@@ -124,6 +124,14 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
     ipcMain.handle("capture:open", async (e) => (fromKnown(e) ? show() : false));
     ipcMain.handle("capture:hide", async (e) => (fromKnown(e) ? hide() : false));
     ipcMain.handle("capture:getStatus", async (e) => (fromKnown(e) ? { ...status, config: readConfig(), pending: queue.pending().length } : null));
+    ipcMain.handle("capture:setEnabled", async (e, on) => {
+      if (!fromMain(e)) return null;
+      if (typeof on !== "boolean") return { ...status, error: "bad-enabled" };
+      const next = { ...readConfig(), enabled: on };
+      if (!writeConfig(next)) return { ...status, error: "write" };
+      const s = registerShortcut();
+      return { ...s, config: readConfig() };
+    });
     ipcMain.handle("capture:setShortcut", async (e, acc) => {
       if (!fromMain(e)) return null;
       const cfg = readConfig(); const a = typeof acc === "string" ? acc.trim() : "";
