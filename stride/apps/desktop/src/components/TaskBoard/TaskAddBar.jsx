@@ -1,11 +1,12 @@
 import { TrashIcon, LucideIcon } from "../icons/Icons";
+import RepeatEditor from "./RepeatEditor";
 
 export default function TaskAddBar({
   bg, bgBorder22, accent, t, isRTL, isMobile,
   title, setTitle, addTask, folderId, setFolderId, folders,
   priority, setPriority, taskType, setTaskType,
   startDate, setStartDate, dueDate, setDueDate, dueTime, setDueTime,
-  repeat, setRepeat, reminder, setReminder, reminder2, setReminder2,
+  repeat, setRepeat, repeatRule, setRepeatRule, reminder, setReminder, reminder2, setReminder2,
   reminderChannel, setReminderChannel, reminderSound, setReminderSound,
   constantReminder, setConstantReminder, estimateMin, setEstimateMin,
   tagsInput, setTagsInput, subtaskInput, setSubtaskInput,
@@ -16,7 +17,8 @@ export default function TaskAddBar({
   quickFolderId, setQuickFolderId, quickPriority, setQuickPriority,
   quickTaskType, setQuickTaskType, quickDate, setQuickDate,
   quickDateLabel, quickDateMenuOpen, setQuickDateMenuOpen,
-  quickMetaMenuOpen, setQuickMetaMenuOpen, TODAY, quickTomorrow, uiMode
+  quickMetaMenuOpen, setQuickMetaMenuOpen, TODAY, quickTomorrow, uiMode,
+  smartQuickAdd, quickSegments, quickDisabledKinds, cancelQuickKind, restoreQuickKind
 }) {
   const shellBg = `linear-gradient(145deg, ${bg.card}f0, ${bg.surface}e6)`;
   const shellBorder = `1px solid ${accent}26`;
@@ -124,9 +126,11 @@ export default function TaskAddBar({
             <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }} />
             <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} placeholder={t.startDate} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }} />
             <input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }} />
+            {!repeatRule && (
             <select value={repeat} onChange={e => setRepeat(e.target.value)} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }}>
               <option value="none">{t.noRepeat}</option><option value="daily">{t.daily}</option><option value="weekdays">{t.weekdays}</option><option value="weekly">{t.weekly}</option><option value="monthly">{t.monthly}</option>
             </select>
+            )}
             <select value={reminder} onChange={e => setReminder(e.target.value)} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }}>
               <option value="none">{t.noReminder}</option><option value="at_time">{t.atTime}</option><option value="15m">{t.before15}</option><option value="60m">{t.before60}</option><option value="1d">{t.beforeDay}</option>
             </select>
@@ -148,6 +152,7 @@ export default function TaskAddBar({
             <input value={subtaskInput} onChange={e => setSubtaskInput(e.target.value)} placeholder={t.subtaskHint || "Subtasks (| separated)"} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }} />
             <input value={location} onChange={e => setLocation(e.target.value)} placeholder={t.location || "Location"} style={{ ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }} />
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} placeholder={t.taskNotes || "Notes..."} style={{ ...fieldStyle, gridColumn: "1 / -1", resize: "vertical", background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" }} />
+            <RepeatEditor value={repeatRule} onChange={setRepeatRule} baseDate={dueDate} bg={bg} accent={accent} lang={isRTL ? "ar" : "en"} />
           </div>
         )}
       </div>
@@ -163,9 +168,25 @@ export default function TaskAddBar({
               </button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, marginBottom: 8 }}>
-              <input autoFocus value={quickTitle} onChange={e => setQuickTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && quickAddTask()} placeholder={t.taskTitle} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px", color: bg.text, outline: "none" }} />
+              <input autoFocus value={quickTitle} onChange={e => setQuickTitle(e.target.value)} onKeyDown={e => e.key === "Enter" && quickAddTask()} placeholder={smartQuickAdd ? (isRTL ? "مثال: تقرير غدًا 5م أولوية عالية #عمل" : "e.g. report tomorrow 5pm high priority #work") : t.taskTitle} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px", color: bg.text, outline: "none" }} />
               <button onClick={quickAddTask} style={{ background: accent, border: "none", borderRadius: 9, color: "#fff", padding: "0 14px", fontWeight: 700, cursor: "pointer" }}>{t.addTask}</button>
             </div>
+            {smartQuickAdd && (quickSegments || []).some(s => s.kind) && (
+              <div data-testid="quick-add-chips" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+                {(quickSegments || []).filter(s => s.kind).map((s, i) => (
+                  <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: accent + "1e", border: `1px solid ${accent}55`, borderRadius: 999, padding: "4px 8px", fontSize: 11, color: accent, fontWeight: 700 }}>
+                    <span style={{ color: bg.muted, fontWeight: 600 }}>{{ date: isRTL ? "تاريخ" : "date", time: isRTL ? "وقت" : "time", repeat: isRTL ? "تكرار" : "repeat", priority: isRTL ? "أولوية" : "priority", tag: isRTL ? "وسم" : "tag" }[s.kind] || s.kind}:</span>
+                    <span>{s.text}</span>
+                    <button aria-label={`cancel ${s.kind}`} onClick={() => cancelQuickKind && cancelQuickKind(s.kind)} style={{ border: "none", background: "transparent", color: accent, cursor: "pointer", padding: 0, display: "inline-flex", lineHeight: 1 }}>×</button>
+                  </span>
+                ))}
+                {(quickDisabledKinds || []).map(k => (
+                  <button key={k} onClick={() => restoreQuickKind && restoreQuickKind(k)} style={{ border: `1px dashed ${bg.border}`, background: "transparent", borderRadius: 999, padding: "4px 8px", fontSize: 11, color: bg.muted, cursor: "pointer" }}>
+                    {isRTL ? "إرجاع" : "restore"} {k}
+                  </button>
+                ))}
+              </div>
+            )}
             <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <button
                 onClick={() => { setQuickDateMenuOpen(v => !v); setQuickMetaMenuOpen(false); }}
