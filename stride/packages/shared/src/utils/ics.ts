@@ -69,8 +69,8 @@ function stamp(ms: number): string {
 
 const RRULE: Record<string, string> = {
   daily: "FREQ=DAILY",
-  weekdays: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
-  weekly: "FREQ=WEEKLY",
+  weekdays: "FREQ=WEEKLY;WKST=SA;BYDAY=SA,SU,MO,TU,WE,TH", // week starts Saturday; work week Sat-Thu, weekend Friday only
+  weekly: "FREQ=WEEKLY;WKST=SA",
   monthly: "FREQ=MONTHLY",
 };
 
