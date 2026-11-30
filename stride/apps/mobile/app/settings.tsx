@@ -22,6 +22,7 @@ import { resetExtras } from "@/lib/extrasMirror";
 import { useSyncUi } from "@/lib/sync-ui";
 import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
+import { SyncScopeSection } from "@/components/SyncScopeSection";
 import {colors, fontFamily, radius, lazySheet, useTheme, accentStrongFor, accentTextOn, ensureContrast } from "@/constants/theme";
 
 const storage = new MMKV({ id: "stride-mobile" });
@@ -138,6 +139,7 @@ export default function SettingsScreen() { useTheme();
 
       {accountEmail ? <SyncRow ar={lang === "ar"} /> : null}
       {accountEmail ? <AutoSyncRow ar={lang === "ar"} /> : null}
+      {accountEmail ? <SyncScopeSection ar={lang === "ar"} /> : null}
       <BackupSection ar={lang === "ar"} />
 
       <View style={styles.links}>
