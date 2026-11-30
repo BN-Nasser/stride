@@ -15,6 +15,7 @@ export const LABELS: Record<string, [string, string]> = {
   folderPageItems: ["Page items", "عناصر الصفحات"], folderPageNotebooks: ["Page notebooks", "دفاتر الصفحات"],
   focusRecords: ["Focus sessions", "جلسات التركيز"], focusDailyLog: ["Focus daily log", "سجل التركيز اليومي"],
   quotesPrefs: ["Quotes settings", "إعدادات الاقتباسات"],
+  journalEntries: ["Journal entries", "اليوميات"], countdowns: ["Countdowns", "العدّ التنازلي"],
 };
 
 type Conflict = {
