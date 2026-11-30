@@ -152,6 +152,29 @@ test("a failed fetch reports a generic error that never echoes the URL", async (
   assert.equal(readGcalUrl(), "https://example.invalid/private/basic.ics", "URL kept for retry, device-local only");
 });
 
+test("the desktop bridge (strideDesktop.fetchIcs) is preferred over window.fetch", async () => {
+  store.clear();
+  clearGcalLink();
+  let called = 0;
+  globalThis.window.strideDesktop = { fetchIcs: async () => { called++; return { ok: true, status: 200, text: SAMPLE_ICS }; } };
+  const r = await saveGcalLink(FAKE_URL);
+  assert.equal(r.ok, true);
+  assert.equal(called, 1, "bridge used, not window.fetch");
+  assert.equal(gcalEvents().length, 2);
+  delete globalThis.window.strideDesktop;
+});
+
+test("a revoked secret URL (http-status 404) maps to link-invalid and never echoes the URL", async () => {
+  store.clear();
+  clearGcalLink();
+  globalThis.window.strideDesktop = { fetchIcs: async () => ({ ok: false, reason: "http-status", status: 404 }) };
+  const r = await saveGcalLink(FAKE_URL);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "link-invalid");
+  assert.ok(!String(r.reason).includes("example.invalid"));
+  delete globalThis.window.strideDesktop;
+});
+
 test("clearGcalLink wipes the secret and events; refresh without a URL is a no-op", async () => {
   await saveGcalLink(FAKE_URL, okFetcher);
   clearGcalLink();
