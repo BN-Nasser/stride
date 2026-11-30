@@ -2,7 +2,7 @@ import { ScrollView, View, StyleSheet } from "react-native";
 import { Stack } from "expo-router";
 import { useLang } from "@/lib/prefs";
 import { MobileSettingsSection } from "@/components/settings/MobileSettingsSection";
-import { colors, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 
 /** Notifications, date and time, smart lists, about. Open it from Settings with router.push("/mobile-settings"). */
 export default function MobileSettingsScreen() {
@@ -19,6 +19,6 @@ export default function MobileSettingsScreen() {
 }
 
 const styles = lazySheet(() => StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1, backgroundColor: screenBg() },
   pad: { padding: space.lg },
 }));
