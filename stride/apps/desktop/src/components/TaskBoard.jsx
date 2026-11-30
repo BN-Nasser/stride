@@ -230,6 +230,7 @@ export function TaskBoard({
           getTaskStatus={getTaskStatus} isTaskDone={isTaskDone}
           filteredCourses={filteredCourses} renderCourseCard={renderCourseCard}
           setTaskCtxMenu={setTaskCtxMenu}
+                  settings={settings}
         />
       )}
       {viewMode === "calendar" && (
@@ -245,9 +246,10 @@ export function TaskBoard({
           minuteSlots={minuteSlots} gridHeight={gridHeight} minutesToTime={minutesToTime} snapMinutes={snapMinutes}
           moveTaskToDate={moveTaskToDate} moveTaskToDateTime={moveTaskToDateTime} moveTaskDays={moveTaskDays} resizeTaskDays={resizeTaskDays}
           startResizeTimedTask={startResizeTimedTask} nowMarkerTs={nowMarkerTs}
+                  settings={settings}
         />
       )}
-      {viewMode === "kanban" && <TaskKanbanView kanbanColumns={kanbanColumns} bg={bg} t={t} onSelectTask={onSelectTask} />}
+      {viewMode === "kanban" && <TaskKanbanView kanbanColumns={kanbanColumns} bg={bg} t={t} onSelectTask={onSelectTask} settings={settings} />}
       {viewMode === "timeline" && <TaskTimelineView timelineItems={timelineItems} timelineMin={timelineMin} timelineRange={timelineRange} bg={bg} accent={accent} priorityColor={priorityColor} onSelectTask={onSelectTask} t={t} />}
     </div>
   );
