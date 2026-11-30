@@ -2,12 +2,15 @@ import React from "react";
 import { SCENIC_BACKGROUNDS } from "../config/backgrounds";
 import { seriesSvg, seriesPlate, seriesDimAlpha, NONE_ID } from "@stride/shared";
 import { useBackgroundChoice, isDarkColor } from "../hooks/useBackgroundChoice";
+import { isSketchChoice } from "../hooks/backgroundScope";
 
 import { normalizeBgStyle } from "../utils/bgStyle.js";
 export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) {
   // Per-device background (stride_background_v1, not synced). Any pick other than "none" replaces the legacy settings.bgStyle layer.
   const choice = useBackgroundChoice();
-  if (choice && choice.id !== NONE_ID) {
+  // Night Sketch picks mount in SketchBackdrop instead: it applies the per-surface
+  // scope (stride_sketch_surfaces_v1). Classic series keep this global shell layer.
+  if (choice && choice.id !== NONE_ID && !isSketchChoice(choice.id)) {
     const appIsDark = isDarkColor(bg && bg.bg);
     let svg = null; try { svg = seriesSvg(choice, appIsDark); } catch { svg = null; }
     if (svg) {
