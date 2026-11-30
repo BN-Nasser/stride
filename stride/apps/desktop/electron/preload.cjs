@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld("strideCapture", {
   hide: () => ipcRenderer.invoke("capture:hide"),
   getStatus: () => ipcRenderer.invoke("capture:getStatus"),
   setShortcut: (accelerator) => ipcRenderer.invoke("capture:setShortcut", accelerator),
+  setEnabled: (on) => ipcRenderer.invoke("capture:setEnabled", !!on),
   rendererReady: () => ipcRenderer.invoke("capture:rendererReady"),
   ack: (id) => ipcRenderer.invoke("capture:ack", id),
   setContext: (ctx) => ipcRenderer.invoke("capture:setContext", ctx),
