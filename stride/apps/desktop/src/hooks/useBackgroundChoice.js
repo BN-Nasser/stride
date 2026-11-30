@@ -1,6 +1,6 @@
 // Per-device background choice (stride_background_v1). Lives in localStorage only: NOT in settings, NOT synced, NOT in backups.
 import { useSyncExternalStore } from "react";
-import { BACKGROUND_STORAGE_KEY, DEFAULT_BACKGROUND_CHOICE, parseBackgroundChoice, serializeBackgroundChoice, normalizeBackgroundChoice } from "@stride/shared";
+import { BACKGROUND_STORAGE_KEY, DEFAULT_SERIES_CHOICE as DEFAULT_BACKGROUND_CHOICE, parseSeriesChoice as parseBackgroundChoice, serializeSeriesChoice as serializeBackgroundChoice, normalizeSeriesChoice as normalizeBackgroundChoice } from "@stride/shared";
 
 const listeners = new Set();
 let cachedRaw = null;
