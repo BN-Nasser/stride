@@ -9,6 +9,9 @@ import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
 import { BackgroundCropModal } from "../../components/BackgroundCropModal";
 import { BackgroundPickerTabs } from "./BackgroundPickerTabs";
+import { fmtDateTime } from "../../utils/timeDisplay";
+import { useHijriSettings, setHijriSettings } from "../../hooks/hijriSettings";
+import { useGcalLink, saveGcalLink, clearGcalLink } from "../../hooks/gcalLink";
 import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon, LucideIcon } from "../../components/icons/Icons";
@@ -108,6 +111,10 @@ export function SettingsPanel({
   GRAPH_SETTINGS_DEFAULT,
 }) {
   const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const hijri = useHijriSettings();
+  const gcal = useGcalLink();
+  const [gcalDraft, setGcalDraft] = useState("");
+  const [gcalBusy, setGcalBusy] = useState(false);
   const compactSettingsLayout = viewportW < 980;
   const extraWideSettingsLayout = viewportW >= 1600;
   const [backupMsg, setBackupMsg] = useState("");
@@ -673,6 +680,22 @@ export function SettingsPanel({
               <input value={settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} onChange={e => setSettings(p => ({ ...p, timezone: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, outline: "none" }} />
             </label>
           </div>
+          <div data-testid="hijri-card" style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
+            <div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "التاريخ الهجري" : "Hijri date"}</div>
+              <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "تاريخ محسوب على الجهاز" : "Calculated on-device; shown next to Gregorian dates"}</div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {hijri.enabled && (
+                <select data-testid="hijri-adjust" value={hijri.adjust} onChange={e => setHijriSettings({ adjust: Number(e.target.value) })} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "6px 8px", color: bg.text }}>
+                  <option value={-1}>{settings.lang === "ar" ? "−1 يوم" : "-1 day"}</option>
+                  <option value={0}>{settings.lang === "ar" ? "بدون تعديل" : "No adjust"}</option>
+                  <option value={1}>{settings.lang === "ar" ? "+1 يوم" : "+1 day"}</option>
+                </select>
+              )}
+              <button data-testid="hijri-toggle" onClick={() => setHijriSettings({ enabled: !hijri.enabled })} style={{ padding: "7px 14px", borderRadius: 99, border: `1px solid ${hijri.enabled ? accent : bg.border}`, background: hijri.enabled ? accent + "22" : "transparent", color: hijri.enabled ? accent : bg.muted, fontWeight: 800, cursor: "pointer", fontSize: 12 }}>{hijri.enabled ? (settings.lang === "ar" ? "مفعّل" : "On") : (settings.lang === "ar" ? "متوقف" : "Off")}</button>
+            </div>
+          </div>
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import"} group="integrations" icon="integrations">
@@ -690,6 +713,21 @@ export function SettingsPanel({
                 </button>
               );
             })}
+          </div>
+          <div data-testid="gcal-link-card" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "رابط Google Calendar (قراءة فقط)" : "Google Calendar link (read-only)"}</div>
+            <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "رابط ICS السري يُحفظ على هذا الجهاز فقط ولا يُزامَن أبداً" : "Your secret ICS URL stays on this device only; it is never synced or backed up"}</div>
+            {gcal.url ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
+                <span style={{ fontSize: 12, color: gcal.status === "error" ? "#e07a7a" : accent, fontWeight: 700 }}>{gcal.status === "loading" ? (settings.lang === "ar" ? "جارٍ التحديث..." : "Refreshing...") : gcal.status === "ok" ? (settings.lang === "ar" ? `مرتبط — ${gcal.events.length} حدث` : `Linked - ${gcal.events.length} events`) : gcal.status === "error" ? (settings.lang === "ar" ? "تعذّر الجلب" : "Fetch failed") : (settings.lang === "ar" ? "مرتبط" : "Linked")}</span>
+                <button data-testid="gcal-clear" onClick={() => clearGcalLink()} style={{ padding: "6px 12px", borderRadius: 99, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{settings.lang === "ar" ? "إزالة" : "Remove"}</button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <input data-testid="gcal-url-input" type="password" autoComplete="off" value={gcalDraft} onChange={e => setGcalDraft(e.target.value)} placeholder={settings.lang === "ar" ? "الصق رابط ICS السري هنا" : "Paste the secret ICS URL"} style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, outline: "none" }} />
+                <button data-testid="gcal-save" disabled={gcalBusy} onClick={async () => { setGcalBusy(true); await saveGcalLink(gcalDraft); setGcalDraft(""); setGcalBusy(false); }} style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: accent, color: "#fff", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>{settings.lang === "ar" ? "حفظ" : "Save"}</button>
+              </div>
+            )}
           </div>
           <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Integrate</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
@@ -1320,7 +1358,7 @@ export function SettingsPanel({
                       {cloudSync?.status === "saving" ? (settings.lang === "ar" ? "جاري الحفظ..." : "Saving...") :
                        cloudSync?.status === "pulling" ? (settings.lang === "ar" ? "جاري التحميل..." : "Pulling...") :
                        cloudSync?.status === "error" ? (cloudSync?.error || "Error") :
-                       cloudSync?.lastSync ? `${settings.lang === "ar" ? "آخر مزامنة" : "Last sync"}: ${new Date(cloudSync.lastSync).toLocaleTimeString()}` :
+                       cloudSync?.lastSync ? `${settings.lang === "ar" ? "آخر مزامنة" : "Last sync"}: ${fmtDateTime(cloudSync.lastSync, settings)}` :
                        (settings.lang === "ar" ? "جاهز" : "Idle")}
                     </div>
                   </div>
