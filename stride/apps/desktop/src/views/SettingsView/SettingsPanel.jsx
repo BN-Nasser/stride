@@ -541,6 +541,13 @@ export function SettingsPanel({
               ))}
             </div>
             <div style={{ fontSize: 11, color: bg.muted }}>Enable filters to manage tasks based on your need and create fast smart views.</div>
+            {/* Stage 7b Batch 2 (T02): smart quick add gate. Parses dates,
+                times, repeats, priorities and #tags out of the quick-add
+                title (en + ar); off by default. */}
+            <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>
+              <span style={{ color: bg.text }}>{settings.lang === "ar" ? "إضافة سريعة ذكية (تفهم التاريخ والأولوية والوسوم في العنوان)" : "Smart quick add (reads dates, priorities and #tags in the title)"}</span>
+              <input type="checkbox" checked={Boolean(settings.smartQuickAdd)} onChange={e => setSettings(p => ({ ...p, smartQuickAdd: e.target.checked }))} />
+            </label>
           </div>
         </Section>
 
