@@ -4,14 +4,18 @@ import assert from "node:assert/strict";
 import * as Q from "./quillBundle";
 import { FONT_FAMILIES, FONT_SIZES } from "./editorToolbar";
 
-test("assets list covers js and css from the quill package", () => {
-  assert.deepEqual(Q.REQUIRED_QUILL_ASSETS.map((a) => a.file), ["quill.min.js", "quill.snow.css"]);
-  assert.ok(Q.REQUIRED_QUILL_ASSETS.every((a) => a.from.startsWith("quill/dist/")));
+test("assets list covers Quill 2 js, snow css and the BSD-3-Clause LICENSE", () => {
+  assert.deepEqual(Q.REQUIRED_QUILL_ASSETS.map((a) => a.file), ["quill.js", "quill.snow.css", "LICENSE.quill.txt"]);
+  assert.deepEqual(Q.REQUIRED_QUILL_ASSETS.map((a) => a.from), ["quill/dist/quill.js", "quill/dist/quill.snow.css", "quill/LICENSE"]);
 });
-test("offline fonts and size whitelist come from Z14", () => {
+test("offline fonts and size whitelist come from Z14 and are registered before editor creation", () => {
   assert.deepEqual(Q.offlineFontIds(), FONT_FAMILIES.filter((f) => f.offline).map((f) => f.id));
   assert.deepEqual(Q.defaultSizeWhitelist(), FONT_SIZES.map((s) => `${s}px`));
   assert.ok(!Q.offlineFontIds().includes("cairo")); // web font, not offline
+  const html = Q.buildEditorHtml({ quillJs: "", quillCss: "" });
+  assert.ok(html.includes('Font.whitelist=["sans","serif","mono"]'), "font whitelist");
+  assert.ok(html.includes('Size.whitelist=["8px"'), "size whitelist");
+  assert.ok(html.indexOf("attributors/style/font") < html.indexOf("new Quill("), "registered before creation");
 });
 test("shell: structure, options, deterministic", () => {
   const html = Q.buildEditorHtml({ quillJs: "QUILL_JS", quillCss: "QUILL_CSS" }, { lang: "ar", rtl: true, placeholder: "اكتب", readOnly: true });
