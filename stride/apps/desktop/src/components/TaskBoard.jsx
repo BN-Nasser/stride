@@ -9,6 +9,7 @@ import TaskListView from "./TaskBoard/TaskListView";
 import TaskCalendarView from "./TaskBoard/TaskCalendarView";
 import TaskKanbanView from "./TaskBoard/TaskKanbanView";
 import TaskTimelineView from "./TaskBoard/TaskTimelineView";
+import TaskMatrixView from "./TaskBoard/TaskMatrixView";
 import TaskToolbar from "./TaskBoard/TaskToolbar";
 import TaskAddBar from "./TaskBoard/TaskAddBar";
 import { 
@@ -16,7 +17,8 @@ import {
   nextDateFromRepeat, isWithinNext7, isDueSoon, parseTimeToMinutes, minutesToTime 
 } from "../utils/taskBoardHelpers";
 import { useTaskReminders } from "../hooks/useTaskReminders";
-import { useTaskFilters } from "../hooks/useTaskFilters";
+import { useTaskFilters, matchesSmartList } from "../hooks/useTaskFilters";
+import { useSmartListModes, SMART_LIST_IDS } from "../utils/stores/smartListStore";
 import SavedFiltersBar from "./filters/SavedFiltersBar";
 import { useTagDefs, addTagDef } from "../utils/stores/tagDefsStore";
 import { useTaskDefaultsStore } from "../utils/stores/taskDefaultsStore";
@@ -148,7 +150,17 @@ export function TaskBoard({
 
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
   useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
-  const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
+  const { filtered, grouped, kanbanColumns, timelineItems, smartBase } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
+  // Stage 7b Batch 1 (O04): smart-list visibility modes (device-local) and
+  // per-chip counts over smartBase, so badges never hide a chip's own matches.
+  const [smartModes, setSmartModes] = useSmartListModes();
+  const smartCounts = useMemo(() => {
+    const dayKey = toDateKey();
+    const tomorrowKey = toDateKey(new Date(Date.now() + 86400000));
+    const out = { all: (smartBase || []).length };
+    for (const id of SMART_LIST_IDS) out[id] = (smartBase || []).filter((tk) => matchesSmartList(tk, id, tagValue, dayKey, tomorrowKey)).length;
+    return out;
+  }, [smartBase, tagValue]);
 
   // Stage 7 Batch C (Z25): grouped list view. groupTasks reads listId/tags/etc.
   // and returns the same task objects; listId reads the folder id. 'assignee'
@@ -273,6 +285,7 @@ export function TaskBoard({
         search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}
         uiMode={uiMode} setUiMode={setUiMode} requestNotificationPermission={requestNotificationPermission} accent={accent} iconBtnBase={iconBtnBase}
         smartFilter={smartFilter} setSmartFilter={setSmartFilter} pillStyle={pillStyle}
+        smartModes={smartModes} setSmartModes={setSmartModes} smartCounts={smartCounts}
         statusFilter={statusFilter} setStatusFilter={setStatusFilter} dueFilter={dueFilter} setDueFilter={setDueFilter}
         folderFilter={folderFilter} setFolderFilter={setFolderFilter} onActiveFolderChange={onActiveFolderChange} folders={folders}
         sortBy={sortBy} setSortBy={setSortBy} groupBy={groupBy} setGroupBy={setGroupBy} openCount={openCount} doneCount={doneCount} completeFiltered={completeFiltered} clearCompleted={clearCompleted} fieldStyle={fieldStyle}
@@ -312,6 +325,7 @@ export function TaskBoard({
         />
       )}
       {viewMode === "kanban" && <TaskKanbanView kanbanColumns={kanbanColumns} bg={bg} t={t} onSelectTask={onSelectTask} settings={settings} />}
+      {viewMode === "matrix" && <TaskMatrixView tasks={filtered} bg={bg} accent={accent} isRTL={isRTL} onSelectTask={onSelectTask} />}
       {viewMode === "timeline" && <TaskTimelineView timelineItems={timelineItems} timelineMin={timelineMin} timelineRange={timelineRange} bg={bg} accent={accent} priorityColor={priorityColor} onSelectTask={onSelectTask} t={t} />}
     </div>
   );
