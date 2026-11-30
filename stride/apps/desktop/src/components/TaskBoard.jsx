@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags } from "@stride/shared";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -17,6 +17,8 @@ import {
 } from "../utils/taskBoardHelpers";
 import { useTaskReminders } from "../hooks/useTaskReminders";
 import { useTaskFilters } from "../hooks/useTaskFilters";
+import SavedFiltersBar from "./filters/SavedFiltersBar";
+import { useTagDefs, addTagDef } from "../utils/stores/tagDefsStore";
 const ROOT_MY_LIFE_ID = "my_life";
 
 export function TaskBoard({ 
@@ -68,6 +70,11 @@ export function TaskBoard({
   const [listExpandedIds, setListExpandedIds] = useState(new Set());
   const [listDragTaskId, setListDragTaskId] = useState(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  // Stage 7 Batch A: selected saved filter (FilterGroup) applied on top of the
+  // smart filters; tag defs store backs "#a/b" quick-create in the quick-add.
+  const [savedFilterGroup, setSavedFilterGroup] = useState(null);
+  const [activeSavedFilterId, setActiveSavedFilterId] = useState(null);
+  const [, setTagDefs] = useTagDefs();
   const [quickTitle, setQuickTitle] = useState("");
   const [quickFolderId, setQuickFolderId] = useState(ROOT_MY_LIFE_ID);
   const [quickPriority, setQuickPriority] = useState("medium");
@@ -119,7 +126,7 @@ export function TaskBoard({
 
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
   useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
-  const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t });
+  const { filtered, grouped, kanbanColumns, timelineItems } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
 
   const addTask = () => {
     const clean = (title || "").trim(); if (!clean) return;
@@ -157,7 +164,12 @@ export function TaskBoard({
 
   const quickAddTask = () => {
     const cl = (quickTitle || "").trim(); if (!cl) return;
-    const task = { id: `task_${Date.now()}`, title: cl, folderId: quickFolderId || myLifeFolderId, priority: quickPriority, taskType: quickTaskType, startDate: quickDate || LIVE_TODAY, dueDate: quickDate || LIVE_TODAY, dueTime: "", repeat: "none", reminder: "none", reminderList: [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
+    // Stage 7 Batch A (O05): "#a/b" in the quick-add title quick-creates tag
+    // defs (ancestors included) and strips them from the title; falls back to
+    // the raw title when it was only tags.
+    const { text: qText, tags: qTags } = extractTags(cl);
+    if (qTags.length) setTagDefs(p => qTags.reduce((acc, n) => addTagDef(acc, n, null), p || []));
+    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: quickFolderId || myLifeFolderId, priority: quickPriority, taskType: quickTaskType, startDate: quickDate || LIVE_TODAY, dueDate: quickDate || LIVE_TODAY, dueTime: "", repeat: "none", reminder: "none", reminderList: [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
     setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
   };
   const quickTomorrow = toDateKey(new Date(Date.now() + 86400000));
@@ -207,6 +219,8 @@ export function TaskBoard({
         quickDateLabel={quickDateLabel} quickDateMenuOpen={quickDateMenuOpen} setQuickDateMenuOpen={setQuickDateMenuOpen}
         quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} LIVE_TODAY={LIVE_TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
       />
+      <SavedFiltersBar bg={bg} accent={accent} lang={settings.lang} search={search} activeId={activeSavedFilterId}
+        onApply={(g, id) => { setSavedFilterGroup(g); setActiveSavedFilterId(id); }} />
       <TaskToolbar
         search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}
         uiMode={uiMode} setUiMode={setUiMode} requestNotificationPermission={requestNotificationPermission} accent={accent} iconBtnBase={iconBtnBase}
