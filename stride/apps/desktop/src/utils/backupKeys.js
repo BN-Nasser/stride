@@ -10,6 +10,7 @@ export const BACKUP_EXTRAS = {
   coreFolderPages: ["mlpv4_core_folder_pages", "any"], folderPageItems: ["mlpv4_folder_page_items", "object"],
   folderPageNotebooks: ["mlpv4_folder_page_notebooks", "object"], focusRecords: ["mlpv4_pomo_records", "array"],
   focusDailyLog: ["mlpv4_pomo_daily", "object"], quotesLibrary: ["mlpv4_quotes_library", "any"], quotesPrefs: ["mlpv4_quotes_prefs", "any"],
+  journalEntries: ["mlpv4_journal_entries", "array"], countdowns: ["mlpv4_countdowns", "array"],
 };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string";
@@ -35,6 +36,8 @@ export function checkShape(key, v) {
     case "recStart": return isStr(v) && (v === "" || /^\d{4}-\d{2}-\d{2}/.test(v)) ? "" : key;
     case "customFilters": case "customTags": return arrOfObjs(v, ["name", "label"]) ? "" : key;
     case "focusRecords": return arrOfObjs(v) ? "" : key;
+    case "journalEntries": return Array.isArray(v) && v.every((e) => isObj(e) && isStr(e.date) && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && (e.text === undefined || isStr(e.text))) ? "" : key;
+    case "countdowns": return arrOfObjs(v, ["title", "date"]) && v.every((e) => e.id !== undefined) ? "" : key;
     case "folderPageItems": case "folderPageNotebooks": case "focusDailyLog": return isObj(v) ? "" : key;
     default: return "";
   }
