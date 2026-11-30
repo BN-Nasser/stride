@@ -76,3 +76,4 @@ export type { CalendarMode, CalDay } from "./utils/calendarSpans";
 export { isSelected, selectionCount, enterSelection, toggleSelected, exitSelection, invertSelection, allSelected, bulkComplete, bulkDelete, bulkTrash, PRIORITIES, bulkSetPriority, bulkMove, normalizeTag, bulkAddTag, bulkRemoveTag, bulkToggleTag, tagsInSelection } from "./utils/mobileSelection";
 export type { SelState, BulkTask, BulkEnv, BulkResult } from "./utils/mobileSelection";
 export { EMPTY_SELECTION as MOBILE_EMPTY_SELECTION, selectAll as mobileSelectAll, selectRange as mobileSelectRange, pruneSelection as mobilePruneSelection } from "./utils/mobileSelection";
+export * from "./utils/notificationPlan";
