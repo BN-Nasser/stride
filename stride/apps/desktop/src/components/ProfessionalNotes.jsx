@@ -17,7 +17,7 @@ import { LucideIcon } from "./icons/Icons.jsx";
 // Initialize Quill globally
 setupQuill();
 
-export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {} }) {
+export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {}, tasks = [] }) {
   const isAr = settings.lang === "ar";
   const TODAY = new Date().toISOString().slice(0, 10);
   
@@ -1082,6 +1082,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           exportToWord={exportToWord} deleteAttachment={deleteAttachment}
           handleEditorChange={handleEditorChange} updateStore={updateStore}
           editorSession={editorSessionRef.current}
+          tasks={tasks}
         />
         </div>
         
