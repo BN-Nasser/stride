@@ -510,7 +510,7 @@ export function StatsView({
 
             {/* Stage 7b Batch 1 (Y02): 26-week focus grid, weeks start Saturday. */}
             <div style={{ ...metricCard, padding: 24 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 16, opacity: 0.5 }}>{isAr ? "تركيز العام" : "Focus Year"}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 16, opacity: 0.5, color: bg.text }}>{isAr ? "تركيز العام" : "Focus Year"}</div>
               <div style={{ display: "flex", gap: 3, overflowX: "auto", paddingBottom: 4 }}>
                 {focusYear.map((week, wi) => (
                   <div key={`wy_${wi}`} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -520,7 +520,7 @@ export function StatsView({
                         title={`${cell.day} · ${fmtF(cell.secs)}`}
                         style={{
                           width: 12, height: 12, borderRadius: 3, flexShrink: 0,
-                          background: cell.secs > 0 ? accent : "rgba(255,255,255,0.05)",
+                          background: cell.secs > 0 ? accent : `${bg.border}2e`,
                           opacity: cell.secs > 0 ? Math.max(0.25, Math.min(1, cell.secs / focusYearMax)) : 1,
                           outline: cell.day === todayKey ? `1px solid ${accent}` : "none",
                         }}
