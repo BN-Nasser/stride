@@ -947,7 +947,13 @@ export function useStrideCloudSync({
           return out;
         };
         const xPush = (ri: Record<string, unknown> | null): Record<string, unknown> | null => {
-          if (!xr) return localE;
+          if (!xr) {
+            // Never drop a remote key: carry over every cloud extras key this device does not hold (missing locally, or a key this build does not list),
+            // so a device that never received a key cannot erase it by pushing. Guarded: any problem falls back to the device's own keys only.
+            const out: Record<string, unknown> = { ...localE };
+            try { if (ri && typeof ri === "object") for (const k of Object.keys(ri)) if (!(k in out) && ri[k] !== undefined && ri[k] !== null) out[k] = ri[k]; } catch { /* keep the device keys */ }
+            return out;
+          }
           const r = { items: ri || {} };
           const m = (mergeExtrasForPush({ items: localE }, r, xr, xFolders, xPages) as any)?.items;
           if (!m || typeof m !== "object") return null;
@@ -1162,7 +1168,7 @@ export function useStrideCloudSync({
             }
             return;
           }
-          if (extrasOn && localEHas && !extrasPending) { if (xDevItems) await finishExtrasAck(localEStr, xr ? stableStringify(xDevItems) : localEStr); }
+          if (extrasOn && localEHas && !extrasPending) { if (xDevItems) await finishExtrasAck(localEStr, stableStringify(xDevItems)); }
           else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); }
           const after = await fetchRemote();
           if (!isMounted) return;
@@ -1275,7 +1281,7 @@ export function useStrideCloudSync({
         if (!isMounted) return;
         if (extrasOn) {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-          if (extrasAct === "push") { if (xr) { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { await pushExtras(m); await finishExtrasAck(localEStr, stableStringify(m)); } } else { await pushExtras(localE); await finishExtrasAck(localEStr, localEStr); } }
+          if (extrasAct === "push") { if (xr) { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { await pushExtras(m); await finishExtrasAck(localEStr, stableStringify(m)); } } else { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { const ms = stableStringify(m); if (ms !== rx.str) await pushExtras(m); await finishExtrasAck(localEStr, ms); } } }
           else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { if (extrasAtomicDone) { /* applied together with core above */ } else if (useAtomic()) await atomicApplyAck(null, xPull(remoteX.items)); else await applyExtrasAck(xPull(remoteX.items) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(remoteX.items) || {}) }) : remoteX.str, remoteX.str); }
           else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(xr ? localEStr : remoteX.str, remoteX.str);
           if (!isMounted) return;
