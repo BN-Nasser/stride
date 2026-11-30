@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask } from "@stride/shared";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -19,6 +19,8 @@ import { useTaskReminders } from "../hooks/useTaskReminders";
 import { useTaskFilters } from "../hooks/useTaskFilters";
 import SavedFiltersBar from "./filters/SavedFiltersBar";
 import { useTagDefs, addTagDef } from "../utils/stores/tagDefsStore";
+import { useTaskDefaultsStore } from "../utils/stores/taskDefaultsStore";
+import BatchEditBar from "./TaskBoard/BatchEditBar";
 const ROOT_MY_LIFE_ID = "my_life";
 
 export function TaskBoard({ 
@@ -27,7 +29,8 @@ export function TaskBoard({
   onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, 
   defaultNotifyChannel = "notification", defaultNotifySound = "tick", 
   courses = [], renderCourseCard, settings = {},
-  taskCtxMenu, setTaskCtxMenu
+  taskCtxMenu, setTaskCtxMenu,
+  pushUndo, setGentleTaskNotice
 }) {
   const iconBtnBase = { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 16, flexShrink: 0, transition: "all 0.15s" };
   const fieldStyle = { background: bg.surface, border: `1px solid ${bg.border}33`, borderRadius: 8, padding: "9px 12px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" };
@@ -75,6 +78,12 @@ export function TaskBoard({
   const [savedFilterGroup, setSavedFilterGroup] = useState(null);
   const [activeSavedFilterId, setActiveSavedFilterId] = useState(null);
   const [, setTagDefs] = useTagDefs();
+  // Stage 7 Batch B: task defaults applied in quick-add (Batch A follow-up).
+  // The refs track whether the user explicitly picked a value; untouched
+  // fields fall back to the resolved defaults (explicit values always win).
+  const [tdStore] = useTaskDefaultsStore();
+  const quickPrioTouchedRef = useRef(false);
+  const quickDateTouchedRef = useRef(false);
   const [quickTitle, setQuickTitle] = useState("");
   const [quickFolderId, setQuickFolderId] = useState(ROOT_MY_LIFE_ID);
   const [quickPriority, setQuickPriority] = useState("medium");
@@ -144,8 +153,16 @@ export function TaskBoard({
     });
     return generated ? [generated, ...next] : next;
   });
-  const deleteTask = (id) => setTasks(p => (p || []).filter(x => x.id !== id));
-  const duplicateTask = (t) => setTasks(p => [{ ...t, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, status: "open", done: false, completedOn: null, completedAt: null, createdAt: Date.now() }, ...(p || [])]);
+  // Stage 7 Batch B (T21): board mutations feed the app-wide snapshot undo
+  // (in-memory, limit 20) and surface the undo toast. One entry per op/batch.
+  const pushBoardUndo = (label) => {
+    if (typeof pushUndo === "function") pushUndo({ tasks: [...(tasks || [])] });
+    if (label && typeof setGentleTaskNotice === "function") setGentleTaskNotice(label);
+  };
+  const deleteTask = (id) => { pushBoardUndo(isRTL ? "تم حذف المهمة" : "Task deleted"); setTasks(p => (p || []).filter(x => x.id !== id)); };
+  // Stage 7 Batch B (T19): shared duplicate - subtasks get fresh ids, the
+  // copy starts open. Additive op: no undo push (matches sidebar duplicate).
+  const duplicateTask = (t) => setTasks(p => [sharedDuplicateTask(t, () => `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`), ...(p || [])]);
   const pinTask = (id) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, pinned: !x.pinned } : x));
   const toggleSubtask = (tid, sid) => setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: toggleSubDeep(x.subtasks, sid) }));
   const addSubtaskToTask = (tid, txt, pid) => { const cl = (txt || "").trim(); if (!cl) return; setTasks(p => (p || []).map(x => x.id !== tid ? x : { ...x, subtasks: addSubDeep(x.subtasks, pid || null, { id: makeSubId(), title: cl, done: false, subtasks: [], note: "", dueDate: "", priority: "none" }) })); };
@@ -169,8 +186,16 @@ export function TaskBoard({
     // the raw title when it was only tags.
     const { text: qText, tags: qTags } = extractTags(cl);
     if (qTags.length) setTagDefs(p => qTags.reduce((acc, n) => addTagDef(acc, n, null), p || []));
-    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: quickFolderId || myLifeFolderId, priority: quickPriority, taskType: quickTaskType, startDate: quickDate || LIVE_TODAY, dueDate: quickDate || LIVE_TODAY, dueTime: "", repeat: "none", reminder: "none", reminderList: [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
-    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
+    // Stage 7 Batch B (T03): apply resolved task defaults for fields the user
+    // did not explicitly set; explicit values always win.
+    const defs = resolveTaskDefaults(tdStore.app, tdStore.perList, quickFolderId || myLifeFolderId);
+    const applied = applyTaskDefaults({
+      listId: quickFolderId || null,
+      priority: quickPrioTouchedRef.current ? quickPriority : null,
+      dueDate: quickDateTouchedRef.current ? (quickDate || null) : null,
+    }, defs, LIVE_TODAY);
+    const task = { id: `task_${Date.now()}`, title: qText || cl, folderId: applied.listId || myLifeFolderId, priority: applied.priority || "medium", taskType: quickTaskType, startDate: applied.dueDate || LIVE_TODAY, dueDate: applied.dueDate || LIVE_TODAY, dueTime: "", repeat: "none", reminder: applied.reminders ? String(applied.reminders[0]) : "none", reminderList: applied.reminders || [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: qTags.slice(0, 8), subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
+    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); quickPrioTouchedRef.current = false; setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); quickDateTouchedRef.current = false; setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
   };
   const quickTomorrow = toDateKey(new Date(Date.now() + 86400000));
   const quickDateLabel = quickDate === LIVE_TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
@@ -191,8 +216,8 @@ export function TaskBoard({
   useEffect(() => { if (calendarMode !== "month") return; const a = new Date(`${selectedCalendarDate || LIVE_TODAY}T00:00:00`); if (!Number.isNaN(a.getTime())) setCalendarMonth(new Date(a.getFullYear(), a.getMonth(), 1)); }, [calendarMode, selectedCalendarDate]);
   const doneCount = (tasks || []).filter(x => isTaskDone(x)).length, openCount = (tasks || []).filter(x => isTaskOpen(x)).length;
   const requestNotificationPermission = async () => { /* Electron handles permissions natively */ };
-  const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: LIVE_TODAY, completedAt: Date.now() } : x)); };
-  const clearCompleted = () => setTasks(p => (p || []).filter(x => !isTaskDone(x)));
+  const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); pushBoardUndo(isRTL ? `تم إكمال ${ids.size} مهمة` : `Completed ${ids.size} task(s)`); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: LIVE_TODAY, completedAt: Date.now() } : x)); };
+  const clearCompleted = () => { pushBoardUndo(isRTL ? "تم مسح المكتمل" : "Completed tasks cleared"); setTasks(p => (p || []).filter(x => !isTaskDone(x))); };
   const timelineMin = timelineItems.length ? Math.min(...timelineItems.map(x => x._startTs)) : Date.now(), timelineMax = timelineItems.length ? Math.max(...timelineItems.map(x => x._endTs)) : Date.now() + 86400000, timelineRange = Math.max(1, timelineMax - timelineMin);
   const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
   const startListPress = (tid) => { clearTimeout(listLongPressRef.current); listLongPressRef.current = setTimeout(() => setListDragTaskId(tid), 260); }, endListPress = () => clearTimeout(listLongPressRef.current);
@@ -214,13 +239,14 @@ export function TaskBoard({
         advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen}
         fieldStyle={fieldStyle} iconBtnBase={iconBtnBase}
         quickAddOpen={quickAddOpen} setQuickAddOpen={setQuickAddOpen} quickTitle={quickTitle} setQuickTitle={setQuickTitle} quickAddTask={quickAddTask}
-        quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={quickPriority} setQuickPriority={setQuickPriority}
-        quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={quickDate} setQuickDate={setQuickDate}
+        quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={quickPriority} setQuickPriority={(v) => { quickPrioTouchedRef.current = true; setQuickPriority(v); }}
+        quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={quickDate} setQuickDate={(v) => { quickDateTouchedRef.current = true; setQuickDate(v); }}
         quickDateLabel={quickDateLabel} quickDateMenuOpen={quickDateMenuOpen} setQuickDateMenuOpen={setQuickDateMenuOpen}
         quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} LIVE_TODAY={LIVE_TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
       />
       <SavedFiltersBar bg={bg} accent={accent} lang={settings.lang} search={search} activeId={activeSavedFilterId}
         onApply={(g, id) => { setSavedFilterGroup(g); setActiveSavedFilterId(id); }} />
+      <BatchEditBar bg={bg} accent={accent} lang={settings.lang} folders={folders} filtered={filtered} tasks={tasks} setTasks={setTasks} onApply={(n) => pushBoardUndo(isRTL ? `تم تعديل ${n} مهمة دفعة واحدة` : `Batch edited ${n} task(s)`)} />
       <TaskToolbar
         search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}
         uiMode={uiMode} setUiMode={setUiMode} requestNotificationPermission={requestNotificationPermission} accent={accent} iconBtnBase={iconBtnBase}
