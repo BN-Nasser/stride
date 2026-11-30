@@ -10,11 +10,11 @@ export const INBOX_FOLDER_ID = 'notes_root';
 export type CaptureTarget =
   | { kind: 'note-new'; folderId: string }
   | { kind: 'note-append'; noteId: string }
-  | { kind: 'course-item'; courseId: string; sectionId?: string | null }
+  | { kind: 'course-item'; courseId: string; sessionIndex?: number }
   | { kind: 'course-notes'; courseId: string }
   | { kind: 'course-new' };
 
-export interface CaptureDraft { html: string; target: CaptureTarget; createdAt: number; updatedAt: number }
+export interface CaptureDraft { id: string; html: string; target: CaptureTarget; createdAt: number; updatedAt: number }
 export interface CapturePrefs { lastTarget: CaptureTarget | null; recent: CaptureTarget[]; maxRecent: number }
 export const DEFAULT_CAPTURE_PREFS: CapturePrefs = { lastTarget: null, recent: [], maxRecent: 6 };
 export const DEFAULT_TARGET: CaptureTarget = { kind: 'note-new', folderId: INBOX_FOLDER_ID };
@@ -24,7 +24,7 @@ export function targetKey(t: CaptureTarget): string {
   switch (t.kind) {
     case 'note-new': return `note-new:${t.folderId}`;
     case 'note-append': return `note-append:${t.noteId}`;
-    case 'course-item': return `course-item:${t.courseId}:${t.sectionId || ''}`;
+    case 'course-item': return `course-item:${t.courseId}:${t.sessionIndex ?? 0}`;
     case 'course-notes': return `course-notes:${t.courseId}`;
     default: return 'course-new';
   }
@@ -34,7 +34,7 @@ export function normalizeTarget(v: any): CaptureTarget {
   switch (v.kind) {
     case 'note-new': return { kind: 'note-new', folderId: str(v.folderId) || INBOX_FOLDER_ID };
     case 'note-append': return v.noteId ? { kind: 'note-append', noteId: str(v.noteId) } : { ...DEFAULT_TARGET };
-    case 'course-item': return v.courseId ? { kind: 'course-item', courseId: str(v.courseId), sectionId: v.sectionId ? str(v.sectionId) : null } : { ...DEFAULT_TARGET };
+    case 'course-item': return v.courseId ? { kind: 'course-item', courseId: str(v.courseId), sessionIndex: Number.isInteger(v.sessionIndex) && v.sessionIndex >= 0 ? v.sessionIndex : 0 } : { ...DEFAULT_TARGET };
     case 'course-notes': return v.courseId ? { kind: 'course-notes', courseId: str(v.courseId) } : { ...DEFAULT_TARGET };
     case 'course-new': return { kind: 'course-new' };
     default: return { ...DEFAULT_TARGET };
@@ -42,8 +42,8 @@ export function normalizeTarget(v: any): CaptureTarget {
 }
 
 /* ---------- draft state (autosaved so a crash or app switch never loses text) ---------- */
-export function newDraft(now: number, target?: CaptureTarget | null): CaptureDraft {
-  return { html: '', target: target ? normalizeTarget(target) : { ...DEFAULT_TARGET }, createdAt: now, updatedAt: now };
+export function newDraft(now: number, target?: CaptureTarget | null, id?: string): CaptureDraft {
+  return { id: id || `${now.toString(36)}${Math.floor(Math.random() * 1679616).toString(36)}`, html: '', target: target ? normalizeTarget(target) : { ...DEFAULT_TARGET }, createdAt: now, updatedAt: now };
 }
 export const setDraftHtml = (d: CaptureDraft, html: string, now: number): CaptureDraft => ({ ...d, html: str(html), updatedAt: now });
 export const setDraftTarget = (d: CaptureDraft, t: CaptureTarget, now: number): CaptureDraft => ({ ...d, target: normalizeTarget(t), updatedAt: now });
@@ -58,7 +58,7 @@ export const serializeDraft = (d: CaptureDraft): string => JSON.stringify({ ...d
 export function parseDraft(raw: string | null | undefined, now: number): CaptureDraft | null {
   try {
     const v = raw ? JSON.parse(raw) : null; if (!v || typeof v !== 'object') return null;
-    const d: CaptureDraft = { html: str(v.html), target: normalizeTarget(v.target), createdAt: Number(v.createdAt) || now, updatedAt: Number(v.updatedAt) || now };
+    const d: CaptureDraft = { id: str(v.id) || `${(Number(v.createdAt) || now).toString(36)}r`, html: str(v.html), target: normalizeTarget(v.target), createdAt: Number(v.createdAt) || now, updatedAt: Number(v.updatedAt) || now };
     return isDraftEmpty(d) ? null : d;
   } catch { return null; }
 }
@@ -78,7 +78,7 @@ export function rememberTarget(p: CapturePrefs, t: CaptureTarget): CapturePrefs 
 
 /* ---------- target picker model ---------- */
 export interface FolderRef { id: string; name: string; parentId?: string | null }
-export interface CourseRef { id: string; name: string; sections?: { id: string; name: string }[] }
+export interface CourseRef { id: string; name: string; sessions?: { name: string; subs?: any[] }[] } // mlpv5_course_defs shape: no session ids
 export interface NoteRef { id: string; title: string; folderId?: string | null; updatedAt?: number }
 export interface PickerOption { key: string; group: 'recent' | 'folder' | 'course' | 'note' | 'action'; label: string; sub?: string; target: CaptureTarget; stays_local?: boolean }
 const norm = (s: string) => foldArabic(String(s || '')).toLowerCase().trim();
@@ -102,8 +102,8 @@ export function buildPicker(ctx: { folders: FolderRef[]; courses: CourseRef[]; n
     switch (t.kind) {
       case 'note-new': return { label: `New note in ${folderPath(t.folderId, ctx.folders)}` };
       case 'note-append': { const n = (ctx.notes || []).find((x) => x.id === t.noteId); return n ? { label: `Add to "${n.title || 'Untitled'}"`, sub: folderPath(n.folderId || INBOX_FOLDER_ID, ctx.folders) } : null; }
-      case 'course-item': { const c = ctx.courses.find((x) => x.id === t.courseId); if (!c) return null; const s = t.sectionId ? (c.sections || []).find((x) => x.id === t.sectionId) : null; return { label: `New item in ${c.name}`, sub: s ? s.name : undefined }; }
-      case 'course-notes': { const c = ctx.courses.find((x) => x.id === t.courseId); return c ? { label: `Add to ${c.name} notes` } : null; }
+      case 'course-item': { const c = ctx.courses.find((x) => x.id === t.courseId); if (!c) return null; const s = (c.sessions || [])[t.sessionIndex ?? 0]; return { label: `New item in ${c.name}`, sub: s ? s.name : undefined }; }
+      case 'course-notes': { const c = ctx.courses.find((x) => x.id === t.courseId); return c ? { label: `Add to ${c.name} notes`, sub: 'Saved as a note' } : null; }
       default: return { label: 'New course' };
     }
   };
@@ -117,48 +117,77 @@ export function buildPicker(ctx: { folders: FolderRef[]; courses: CourseRef[]; n
   for (const t of prefs.recent) push('recent', t);
   push('folder', { kind: 'note-new', folderId: INBOX_FOLDER_ID });
   for (const f of [...ctx.folders].filter((f) => f.id !== INBOX_FOLDER_ID).sort((a, b) => folderPath(a.id, ctx.folders).localeCompare(folderPath(b.id, ctx.folders)))) push('folder', { kind: 'note-new', folderId: f.id });
-  for (const c of [...ctx.courses].sort((a, b) => a.name.localeCompare(b.name))) { push('course', { kind: 'course-item', courseId: c.id }); push('course', { kind: 'course-notes', courseId: c.id }); }
+  for (const c of [...ctx.courses].sort((a, b) => a.name.localeCompare(b.name))) { const n = Math.max(1, Math.min((c.sessions || []).length, 12)); for (let i = 0; i < n; i++) push('course', { kind: 'course-item', courseId: c.id, sessionIndex: i }); push('course', { kind: 'course-notes', courseId: c.id }); }
   if (q.length >= 2) for (const n of [...(ctx.notes || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 200)) push('note', { kind: 'note-append', noteId: n.id });
   push('action', { kind: 'course-new' });
   return out;
 }
 
-/* ---------- save routing ---------- */
+/* ---------- save routing ----------
+ * Course data has NO new stored fields: a course item is a subtask addressed by session INDEX; extra text goes to a normal note.
+ * All new ids derive from the capture id ("cap_<id>") so a replayed save finds what already exists and skips it. */
 export type CaptureOp =
   | { op: 'createNote'; id: string; title: string; html: string; body: string; folderId: string; createdAt: number; updatedAt: number }
   | { op: 'appendToNote'; noteId: string; html: string; body: string; updatedAt: number }
-  | { op: 'createCourse'; id: string; name: string; createdAt: number }
-  | { op: 'createCourseItem'; id: string; courseId: string; sectionId: string | null; title: string; notes: string; createdAt: number }
-  | { op: 'appendCourseNotes'; courseId: string; html: string; updatedAt: number };
-export type SavePlan = { ok: true; ops: CaptureOp[]; fallback: null | 'inbox'; staysLocal: boolean; title: string } | { ok: false; error: 'empty' };
+  | { op: 'createCourse'; id: string; name: string; sessions: { name: string; subs: any[] }[]; createdAt: number }
+  | { op: 'addCourseSubtask'; courseId: string; sessionIndex: number; title: string; createSession: boolean };
+export type SavePlan =
+  | { ok: true; ops: CaptureOp[]; fallback: null | 'inbox'; staysLocal: boolean; title: string; replayed: boolean; ledgerId: string }
+  | { ok: false; error: 'empty' };
+export const FIRST_SECTION_NAME = 'First Section';
+export const MAX_ITEM_TITLE = 120;
+export const MAX_LEDGER = 50;
+/** Ledger of applied capture ids (persist this small list with the prefs). Needed to make note appends replay-safe. */
+export const recordApplied = (ledger: string[], id: string): string[] => [id, ...ledger.filter((x) => x !== id)].slice(0, MAX_LEDGER);
+export const capId = (id: string): string => `cap_${id}`;
 
 export function deriveTitle(html: string, fallback = 'Quick note', max = 60): string {
   const first = htmlToText(html).split('\n').map((s) => s.trim()).find(Boolean) || '';
   const t = first.length > max ? first.slice(0, max - 1).trimEnd() + '…' : first; return t || fallback;
 }
 export function appendHtml(existing: string, add: string): string { return (existing || '') + (existing ? '<p><br></p>' : '') + add; }
+/** Folder named like the course (case-insensitive, exact), else the notes root. */
+export function folderForCourse(courseName: string, folders: FolderRef[]): string {
+  const n = norm(courseName); const f = folders.find((x) => x.id !== INBOX_FOLDER_ID && norm(x.name) === n); return f ? f.id : INBOX_FOLDER_ID;
+}
+const splitFirst = (body: string): { first: string; rest: string } => { const lines = body.split('\n').map((x) => x.trim()).filter(Boolean); return { first: lines[0] || '', rest: lines.slice(1).join('\n') }; };
 
-/** Decide what to write. Never loses the capture: if the target no longer exists, it falls back to a new note in the inbox. */
-export function planSave(d: CaptureDraft, ctx: { folders: FolderRef[]; courses: CourseRef[]; notes?: NoteRef[]; rules?: SyncRules; now: number; newId: () => string }): SavePlan {
+/** Decide what to write. Never loses the capture: if the target no longer exists it falls back to a new note in the inbox.
+ *  ctx.applied = ledger of capture ids already applied. ctx.notes must include id and title of existing notes. */
+export function planSave(d: CaptureDraft, ctx: { folders: FolderRef[]; courses: CourseRef[]; notes?: NoteRef[]; rules?: SyncRules; now: number; applied?: string[] }): SavePlan {
   if (isDraftEmpty(d)) return { ok: false, error: 'empty' };
-  const html = d.html; const body = draftText(d); const now = ctx.now; let t = normalizeTarget(d.target); let fallback: 'inbox' | null = null;
+  const html = d.html; const body = draftText(d); const now = ctx.now; const notes = ctx.notes || []; const base = capId(d.id);
+  let t = normalizeTarget(d.target); let fallback: 'inbox' | null = null;
   const folderOk = (id: string) => id === INBOX_FOLDER_ID || ctx.folders.some((f) => f.id === id);
   if (t.kind === 'note-new' && !folderOk(t.folderId)) { t = { ...DEFAULT_TARGET }; fallback = 'inbox'; }
-  if (t.kind === 'note-append' && !(ctx.notes || []).some((n) => n.id === (t as any).noteId)) { t = { ...DEFAULT_TARGET }; fallback = 'inbox'; }
+  if (t.kind === 'note-append' && !notes.some((n) => n.id === (t as any).noteId)) { t = { ...DEFAULT_TARGET }; fallback = 'inbox'; }
   if ((t.kind === 'course-item' || t.kind === 'course-notes') && !ctx.courses.some((c) => c.id === (t as any).courseId)) { t = { ...DEFAULT_TARGET }; fallback = 'inbox'; }
-  const title = deriveTitle(html); let ops: CaptureOp[];
-  switch (t.kind) {
-    case 'note-new': ops = [{ op: 'createNote', id: ctx.newId(), title, html, body, folderId: t.folderId, createdAt: now, updatedAt: now }]; break;
+  const title = deriveTitle(html); const staysLocal = targetStaysLocal(t, ctx);
+  const done = (ctx.applied || []).includes(d.id); const noteExists = (id: string) => notes.some((n) => n.id === id);
+  const mkNote = (id: string, ttl: string, h: string, folderId: string): CaptureOp[] => noteExists(id) ? [] : [{ op: 'createNote', id, title: ttl, html: h, body: htmlToText(h).trim(), folderId, createdAt: now, updatedAt: now }];
+  let ops: CaptureOp[] = [];
+  if (!done) switch (t.kind) {
+    case 'note-new': ops = mkNote(base, title, html, t.folderId); break;
     case 'note-append': ops = [{ op: 'appendToNote', noteId: t.noteId, html, body, updatedAt: now }]; break;
-    case 'course-new': ops = [{ op: 'createCourse', id: ctx.newId(), name: title, createdAt: now }]; break;
-    case 'course-item': {
-      const c = ctx.courses.find((x) => x.id === t.courseId)!; const sec = t.sectionId && (c.sections || []).some((s) => s.id === t.sectionId) ? t.sectionId : null;
-      const lines = body.split('\n').map((s) => s.trim()).filter(Boolean); const rest = lines.slice(1).join('\n');
-      ops = [{ op: 'createCourseItem', id: ctx.newId(), courseId: t.courseId, sectionId: sec, title: lines[0].slice(0, 120), notes: rest, createdAt: now }]; break;
+    case 'course-new': {
+      const { first, rest } = splitFirst(body); const name = (first || 'New course').slice(0, MAX_ITEM_TITLE);
+      if (!ctx.courses.some((c) => c.id === base)) ops.push({ op: 'createCourse', id: base, name, sessions: [{ name: FIRST_SECTION_NAME, subs: [] }], createdAt: now });
+      if (rest) ops.push(...mkNote(`${base}_n`, `${name} notes`, textToHtml(rest), folderForCourse(name, ctx.folders)));
+      break;
     }
-    default: ops = [{ op: 'appendCourseNotes', courseId: (t as any).courseId, html, updatedAt: now }];
+    case 'course-item': {
+      const c = ctx.courses.find((x) => x.id === t.courseId)!; const sessions = c.sessions || []; const idx = t.sessionIndex != null && t.sessionIndex >= 0 && t.sessionIndex < sessions.length ? t.sessionIndex : 0;
+      const { first, rest } = splitFirst(body); const itemTitle = (first || 'Item').slice(0, MAX_ITEM_TITLE);
+      ops.push({ op: 'addCourseSubtask', courseId: c.id, sessionIndex: idx, title: itemTitle, createSession: sessions.length === 0 });
+      if (rest) ops.push(...mkNote(`${base}_n`, `${c.name} - ${itemTitle}`, textToHtml(rest), folderForCourse(c.name, ctx.folders)));
+      break;
+    }
+    default: {
+      const c = ctx.courses.find((x) => x.id === (t as any).courseId)!; const ttl = `${c.name} notes`; const ex = notes.find((n) => n.title === ttl && (n.folderId || INBOX_FOLDER_ID) === folderForCourse(c.name, ctx.folders)) || notes.find((n) => n.title === ttl);
+      ops = ex ? [{ op: 'appendToNote', noteId: ex.id, html, body, updatedAt: now }] : mkNote(`course_notes_${c.id}`, ttl, html, folderForCourse(c.name, ctx.folders));
+    }
   }
-  return { ok: true, ops, fallback, title, staysLocal: targetStaysLocal(t, ctx) };
+  return { ok: true, ops, fallback, title, staysLocal, replayed: done || (ops.length === 0), ledgerId: d.id };
 }
 /** Apply an appendToNote op to an existing note html (so both platforms merge the same way). */
 export function applyAppendToNote(existingHtml: string, op: { html: string }): string { return appendHtml(existingHtml, op.html); }
