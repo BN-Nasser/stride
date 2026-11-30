@@ -64,3 +64,5 @@ export { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras, FOLDER_
 export * from "./utils/editorToolbar";
 export * from "./utils/quickCapture";
 export * from "./utils/courseActions";
+export * from "./utils/backgroundScenes";
+export * from "./utils/backgroundSeries";
