@@ -10,7 +10,8 @@ export function DoodleBackgroundSection({ bg, accent, lang, isMobile }) {
   const choice = useBackgroundChoice();
   const ar = lang === "ar";
   const appIsDark = isDarkColor(bg && bg.bg);
-  const groups = useMemo(() => gallery(), []);
+  // Night Sketch renders in its own section (NightSketchSection), separate from the six classic groups.
+  const groups = useMemo(() => gallery().filter((g) => g.series.id !== "sketch"), []);
   const thumbs = useMemo(() => {
     const out = {};
     for (const g of groups) for (const it of g.items) {
