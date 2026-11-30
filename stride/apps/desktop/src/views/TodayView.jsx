@@ -5,6 +5,8 @@ import { TODAY } from "../config/appData";
 import { DailyFocusOrbit } from "../components/DailyFocusOrbit";
 import { useStorage } from "../hooks/useStorage";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
+import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
+import { useHijriSettings } from "../hooks/hijriSettings";
 
 const LazyQuoteSettingsPanel = lazy(() =>
   import("../components/common/QuoteSettingsPanel").then((module) => ({ default: module.QuoteSettingsPanel }))
@@ -44,6 +46,7 @@ export function TodayView({
     }));
   };
   const isAr = settings.lang === "ar";
+  const hijri = useHijriSettings();
 
   const [quotesLibrary, setQuotesLibrary] = useStorage("mlpv4_quotes_library", DEFAULT_QUOTES_LIBRARY);
   const [quotePrefs, setQuotePrefs] = useStorage("mlpv4_quotes_prefs", {
@@ -781,7 +784,10 @@ export function TodayView({
         </button>
         {todayOpen.timeline && <div style={{ padding: "12px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
+              {hijri.enabled && todayFocusDate && (() => { const h = hijriDate(new Date(todayFocusDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <div data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</div> : null; })()}
+            </div>
             <button onClick={() => { setTodayFocusDate(todayDateKey); setDayCenterTick(v => v + 1); }} style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 13, padding: "7px 16px", borderRadius: 99, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 700, boxShadow: `0 4px 10px ${accent}44` }}>{isRTL ? "اليوم" : "Today"}</button>
           </div>
           <div
@@ -814,6 +820,7 @@ export function TodayView({
                     color: d.isTodayDay ? "white" : (isSelected ? "var(--accent-blue)" : "var(--text-primary)"),
                     border: "none"
                   }}>{d.day}</div>
+                  {(() => { const hs = holidaysOn(new Date(d.iso + "T00:00:00"), hijri.adjust); return hs.length ? <div data-testid={"holiday-dot-" + d.iso} title={hs.map(h => (isAr ? h.ar : h.en) + (h.expected ? (isAr ? " (متوقع)" : " (expected)") : "")).join("، ")} style={{ position: "absolute", bottom: 6, insetInlineStart: "50%", transform: "translateX(-50%)", width: 6, height: 6, borderRadius: "50%", background: "#e8a33d" }} /> : null; })()}
                 </button>
               );
             })}
