@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { fmtStoredTime } from "../../utils/timeDisplay";
 import { flatSubsDeep } from "../../utils/subtasks";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
@@ -11,7 +11,7 @@ const VIEWER_ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions(
 const fmtFloating = (task, settings) => fmtStoredTime(displayTime({ date: task.dueDate || "", time: task.dueTime || null, floating: true }, null, VIEWER_ZONE).time || task.dueTime, settings);
 
 export default function TaskListView({
-  filtered, folders, bg, accent, isRTL, t, isMobile, settings,
+  filtered, groups, groupBy, folders, bg, accent, isRTL, t, isMobile, settings,
   priorityColor, emptyArtStyle, iconBtnBase,
   listExpandedIds, setListExpandedIds,
   listDragTaskId, setListDragTaskId,
@@ -31,6 +31,27 @@ export default function TaskListView({
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const sentinelRef = useRef(null);
   const total = filtered.length;
+  // Stage 7 Batch C (Z25): optional grouped rendering. When groups are
+  // provided, header rows are interleaved with the group tasks and the same
+  // pagination applies to the flattened row list.
+  const listRows = useMemo(() => {
+    if (!groups) return filtered;
+    const out = [];
+    for (const g of groups) {
+      out.push({ __groupHeader: g.key, id: `__gh_${g.key}` });
+      for (const tk of g.tasks) out.push(tk);
+    }
+    return out;
+  }, [groups, filtered]);
+  const groupHeaderLabel = (key) => {
+    if (groupBy === "list") {
+      if (key === "(none)") return isRTL ? "بدون قائمة" : "No list";
+      return (folders || []).find(f => f.id === key)?.name || key;
+    }
+    if (key === "(none)") return isRTL ? "بدون" : "None";
+    if (groupBy === "priority") return t[key] || key;
+    return key;
+  };
   useEffect(() => {
     if (visibleCount >= total) return undefined;
     const el = sentinelRef.current;
@@ -63,7 +84,14 @@ export default function TaskListView({
           <div style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "يوم هادئ. أضف مهمة جديدة وابدأ بخطوة صغيرة." : "Calm day. Add one small task and keep momentum."}</div>
         </div>
       )}
-      {filtered.slice(0, visibleCount).map(task => {
+      {listRows.slice(0, visibleCount).map(task => {
+        if (task.__groupHeader !== undefined) {
+          return (
+            <div key={task.id} style={{ fontSize: 11, fontWeight: 700, color: bg.muted, letterSpacing: "0.06em", textTransform: "uppercase", padding: "10px 4px 2px" }}>
+              {groupHeaderLabel(task.__groupHeader)}
+            </div>
+          );
+        }
         const folder = (folders || []).find(f => f.id === task.folderId);
         const status = getTaskStatus(task);
         const done = isTaskDone(task);
