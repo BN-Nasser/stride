@@ -230,6 +230,8 @@ export default function App() {
     subProg: ctx.subProg, iconMode: ctx.iconMode, graphSettings: ctx.graphSettings,
     setGraphSettings: ctx.setGraphSettings, GRAPH_SETTINGS_DEFAULT: ctx.GRAPH_SETTINGS_DEFAULT,
     graphPrefs: ctx.graphPrefs, visibleHabitsForFolder: ctx.visibleHabitsForFolder,
+    archivedHabitsForFolder: ctx.archivedHabitsForFolder, setHabitArchived: ctx.setHabitArchived,
+    listPrefs: ctx.listPrefs, toggleListPin: ctx.toggleListPin, moveListOrder: ctx.moveListOrder,
     selectedFolderTasks: ctx.selectedFolderTasks, coreFolderPages: ctx.coreFolderPages,
     notes: ctx.notes, setNotes: ctx.setNotes, habits: ctx.habits, COURSES: ctx.COURSES,
     HABITS: ctx.HABITS, getCourseIcon: ctx.getCourseIcon, last7: ctx.last7,
