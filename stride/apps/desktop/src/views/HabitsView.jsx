@@ -6,7 +6,7 @@ import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/share
 export function HabitsView({
   cs, accent, isMobile, settings, t, icons,
   newHabitInlineName, setNewHabitInlineName, addInlineHabit,
-  visibleHabitsForFolder, todayH, getHabitIcon, streakFn, getHabitWeekDone,
+  visibleHabitsForFolder, archivedHabitsForFolder, setHabitArchived, todayH, getHabitIcon, streakFn, getHabitWeekDone,
   habHist, setHabitMenuId, setSidebarSelection, habitMenuId,
   openHabitEditor, deleteHabit, toggleHab, appIconBtnBase,
   onHabitsTouchStart, onHabitsTouchEnd
@@ -208,6 +208,8 @@ export function HabitsView({
                 {[
                   { icon: <EditIcon size={16} color={cs.muted} />, label: settings.lang === "ar" ? "تعديل العادة" : "Edit habit",
                     action: () => { openHabitEditor(habit); setHabitMenuId(null); } },
+                  { icon: <LucideIcon name="archive" size={16} color={cs.muted} />, label: settings.lang === "ar" ? "أرشفة" : "Archive",
+                    action: () => { if (typeof setHabitArchived === "function") setHabitArchived(habit.id, true); setHabitMenuId(null); } },
                   { icon: <LucideIcon name="bar-chart-3" size={16} color={cs.muted} />, label: settings.lang === "ar" ? "عرض التفاصيل" : "View details",
                     action: () => { setSidebarSelection({ type: "habit", id: habit.id }); setHabitMenuId(null); } },
                   { icon: <TrashIcon size={16} color="#ef4444" />, label: settings.lang === "ar" ? "حذف" : "Delete", danger: true,
@@ -233,6 +235,27 @@ export function HabitsView({
         );
       })}
       {visibleHabitsForFolder.length === 0 && <div style={{ textAlign: "center", padding: "24px 0", color: cs.muted, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{settings.lang === "ar" ? "لا توجد عادات" : "No habits yet"}</div>}
+
+      {/* Stage 7b Batch 2 (H06): archived habits, with unarchive. */}
+      {(archivedHabitsForFolder || []).length > 0 && (
+        <div data-testid="archived-habits" style={{ marginTop: 16 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: cs.muted, marginBottom: 8, letterSpacing: 0.4 }}>
+            {settings.lang === "ar" ? `المؤرشفة (${archivedHabitsForFolder.length})` : `Archived (${archivedHabitsForFolder.length})`}
+          </div>
+          {(archivedHabitsForFolder || []).map(habit => (
+            <div key={habit.id} style={{ display: "flex", alignItems: "center", gap: 10, background: cs.card, border: `1px solid ${cs.border}55`, borderRadius: 12, padding: "10px 14px", marginBottom: 8, opacity: 0.75 }}>
+              <LucideIcon name={getHabitIcon(habit.iconKey)} size={18} color={habit.color} />
+              <span style={{ flex: 1, fontSize: 13, color: cs.text, fontWeight: 600 }}>{settings.lang === "ar" ? (habit.nameAr || habit.name || habit.nameEn) : (habit.nameEn || habit.name || habit.nameAr)}</span>
+              <button onClick={() => typeof setHabitArchived === "function" && setHabitArchived(habit.id, false)} style={{ border: `1px solid ${accent}55`, background: accent + "18", color: accent, borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                {settings.lang === "ar" ? "إلغاء الأرشفة" : "Unarchive"}
+              </button>
+              <button onClick={() => deleteHabit(habit.id)} style={{ border: `1px solid #7f1d1d55`, background: "#7f1d1d18", color: "#ef4444", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                {settings.lang === "ar" ? "حذف" : "Delete"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
