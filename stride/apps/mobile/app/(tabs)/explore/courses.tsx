@@ -23,6 +23,7 @@ import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { GlassCard } from "@/components/ui/GlassCard";
 import CourseActionsSheet from "@/components/courses/CourseActionsSheet";
 import { useCourseActions } from "@/components/courses/useCourseActions";
+import SessionTaskActionsSheet, { type SessionTaskTarget } from "@/components/courses/SessionTaskActionsSheet";
 
 const ACCENTS = ["#6366F1", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444"];
 
@@ -36,6 +37,7 @@ export default function CoursesScreen() { useTheme();
   const ar = useLang() === "ar";
   const courseActions = useCourseActions(ar);
   const [actionsForId, setActionsForId] = useState<string | null>(null);
+  const [stTarget, setStTarget] = useState<SessionTaskTarget | null>(null);
   const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, addSession } =
     useCourseStore();
   const [editing, setEditing] = useState<CourseDefinition | null>(null);
@@ -160,6 +162,9 @@ export default function CoursesScreen() { useTheme();
                     </View>
                     <Text style={[styles.sessName, sessDone && styles.textMuted]}>{sess.name}</Text>
                     {isCurrent && <View style={[styles.currBadge, { backgroundColor: sessionColor }]}><Text style={styles.currBadgeTxt}>{tr("crCurrent")}</Text></View>}
+                    <Pressable onPress={() => setStTarget({ kind: "session", courseId: c.id, si })} hitSlop={10} accessibilityRole="button" accessibilityLabel="Session actions">
+                      <LucideIcon name="more-horizontal" size={16} color={colors.mutedDark} />
+                    </Pressable>
                     <LucideIcon name={sessOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedDark} />
                   </Pressable>
 
@@ -175,6 +180,7 @@ export default function CoursesScreen() { useTheme();
                               void Haptics.selectionAsync();
                               toggleSessionSub(c.id, si, sub.id);
                             }}
+                            onLongPress={() => setStTarget({ kind: "task", courseId: c.id, si, taskId: sub.id, title: sub.title, topLevel: sub._depth === 0 })}
                             style={[styles.subRow, { paddingLeft: 8 + sub._depth * 14 }]}
                           >
                             <LucideIcon 
@@ -356,6 +362,14 @@ export default function CoursesScreen() { useTheme();
           }));
           setIconPickerOpen(false);
         }}
+      />
+      <SessionTaskActionsSheet
+        visible={!!stTarget}
+        target={stTarget}
+        courses={courseDefs}
+        ar={ar}
+        actions={courseActions}
+        onClose={() => setStTarget(null)}
       />
       <CourseActionsSheet
         visible={!!actionsForId}
