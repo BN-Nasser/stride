@@ -54,3 +54,5 @@ export * from "./utils/stickySettings";
 export * from "./utils/noteText";
 export * from "./utils/selection";
 export * from "./utils/moduleConfig";
+export * from "./utils/backgrounds";
+export * from "./utils/backgroundArt";
