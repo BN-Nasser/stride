@@ -3,7 +3,8 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { StrideTask } from "@stride/shared";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Check } from "lucide-react";
+import { useT } from "@/lib/i18n";
 
 export function SortableTaskRow({
   task,
@@ -14,6 +15,7 @@ export function SortableTaskRow({
   onToggle: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -36,15 +38,16 @@ export function SortableTaskRow({
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
           task.done ? "border-emerald-500 bg-emerald-500/20 text-emerald-400" : "border-slate-600"
         }`}
-        aria-label="Toggle done"
+        aria-label={t("toggleDone")}
       >
-        {task.done ? "✓" : ""}
+        {task.done ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
       </button>
       <span className={`flex-1 text-sm ${task.done ? "text-slate-500 line-through" : "text-slate-100"}`}>{task.title}</span>
-      <span className="text-[10px] uppercase text-slate-600">{task.priority}</span>
+      <span className="text-[10px] uppercase text-slate-600">{t(task.priority === "low" ? "pLow" : task.priority === "high" ? "pHigh" : task.priority === "urgent" ? "pUrgent" : "pMed")}</span>
       <button type="button" onClick={onDelete} className="text-xs text-red-400 hover:underline">
-        Delete
+        {t("delete")}
       </button>
     </li>
   );
 }
+

@@ -29,6 +29,7 @@ export const RailNav = React.memo(({
   cloudSync,
   isDirty,
   manualSync,
+  signedIn = true,
 }) => {
   if (isMobile) return null;
   const titleBarOffset = 32;
@@ -59,8 +60,8 @@ export const RailNav = React.memo(({
       next7: { a: "#f59e0b", b: "#ef4444", glow: "rgba(245,158,11,0.30)" },
       notes: { a: "#a855f7", b: "#ec4899", glow: "rgba(168,85,247,0.30)" },
       pomodoro: { a: "#8b5cf6", b: "#ec4899", glow: "rgba(139,92,246,0.30)" },
-      settings: { a: "#64748b", b: "#94a3b8", glow: "rgba(100,116,139,0.28)" },
-      more: { a: "#94a3b8", b: "#475569", glow: "rgba(148,163,184,0.22)" },
+      settings: cs.isLight ? { a: "#334155", b: "#475569", glow: "rgba(51,65,85,0.22)" } : { a: "#64748b", b: "#94a3b8", glow: "rgba(100,116,139,0.28)" },
+      more: cs.isLight ? { a: "#475569", b: "#334155", glow: "rgba(71,85,105,0.2)" } : { a: "#94a3b8", b: "#475569", glow: "rgba(148,163,184,0.22)" },
     };
     return map[id] || { a: "#4F8EF7", b: "#8b5cf6", glow: "rgba(79,142,247,0.30)" };
   };
@@ -93,10 +94,11 @@ export const RailNav = React.memo(({
   const syncTone = { a: "#f59e0b", b: "#eab308", glow: "rgba(245,158,11,0.30)" };
   const bellTone = { a: "#ef4444", b: "#f97316", glow: "rgba(239,68,68,0.30)" };
   const infoTone = { a: "#38bdf8", b: "#6366f1", glow: "rgba(56,189,248,0.30)" };
-  const isSyncing = cloudSync?.status === "saving";
+  const isSyncing = signedIn && cloudSync?.status === "saving";
+  const showDirty = signedIn && isDirty;
 
   return (
-    <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: "linear-gradient(180deg, rgba(10,10,12,0.99), rgba(18,18,20,0.98))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10 }}>
+    <div style={{ position: "fixed", [sideNavPosition]: 0, top: titleBarOffset, bottom: 0, width: 64, background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : "linear-gradient(180deg, rgba(10,10,12,0.99), rgba(18,18,20,0.98))", borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 6px", gap: 10, paddingTop: 10 }}>
 
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
@@ -137,7 +139,7 @@ export const RailNav = React.memo(({
             style={{ width: 50, height: 50, borderRadius: railShape(item.id), border: `1px solid ${active ? `${railTone(item.id).a}88` : cs.border}`, background: active ? `linear-gradient(135deg, ${railTone(item.id).a}22, ${railTone(item.id).b}16)` : "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))", color: active ? railTone(item.id).a : cs.muted, cursor: railDragId === item.id ? "grabbing" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", opacity: railDragId && railDragId !== item.id ? 0.85 : 1, boxShadow: active ? `0 10px 24px ${railTone(item.id).glow}` : "0 8px 18px rgba(0,0,0,0.22)", transform: active ? "translateY(-1px)" : "none", transition: "all 0.2s ease" }}
           >
             <span style={{ position: "absolute", inset: 4, borderRadius: railShape(item.id), background: active ? `radial-gradient(circle at 35% 30%, ${railTone(item.id).a}24 0%, transparent 70%)` : "transparent", pointerEvents: "none" }} />
-            <span style={{ width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? "#fff" : cs.muted }}>
+            <span style={{ width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? (cs.isLight ? railTone(item.id).a : "#fff") : cs.muted }}>
               <TabIcon id={item.id} size={22} icons={icons} strokeWidth={2.2} />
             </span>
             {item.id === "settings" && unreadNotices > 0 && <span style={{ position: "absolute", marginTop: -20, marginInlineStart: 18, background: "#ef4444", color: "#fff", borderRadius: 999, fontSize: 11, padding: "0 5px", lineHeight: "16px", minWidth: 16, textAlign: "center" }}>{Math.min(unreadNotices, 9)}</span>}
@@ -157,10 +159,10 @@ export const RailNav = React.memo(({
           type="button"
           title="Sync now"
           onClick={() => {
-            if (!isDirty || isSyncing) return;
+            if (!showDirty || isSyncing) return;
             manualSync?.();
           }}
-          style={actionStyle(isDirty || isSyncing, syncTone)}
+          style={actionStyle(showDirty || isSyncing, syncTone)}
         >
           <LucideIcon
             icon="refresh-cw"
@@ -168,7 +170,7 @@ export const RailNav = React.memo(({
             strokeWidth={2.1}
             style={{ animation: isSyncing ? "spinSync 1.1s linear infinite" : "none" }}
           />
-          {isDirty && (
+          {showDirty && (
             <span
               style={{
                 position: "absolute",
@@ -232,7 +234,7 @@ export const RailNav = React.memo(({
               [sideNavPosition === "left" ? "left" : "right"]: 72,
               width: "min(360px, calc(100vw - 140px))",
               maxHeight: "calc(100vh - 140px)",
-              background: "linear-gradient(160deg, rgba(14,18,30,0.97), rgba(10,13,22,0.97))",
+              background: cs.isLight ? cs.card : "linear-gradient(160deg, rgba(14,18,30,0.97), rgba(10,13,22,0.97))",
               border: `1px solid ${cs.border}cc`,
               borderRadius: 18,
               padding: "22px 20px 18px",
@@ -299,3 +301,4 @@ export const RailNav = React.memo(({
     </div>
   );
 });
+

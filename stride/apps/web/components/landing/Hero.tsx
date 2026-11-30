@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 
 export function Hero() {
   const words = ["Your Life.", "Organized.", "Elevated."];
@@ -15,7 +15,7 @@ export function Hero() {
         <div className="mesh-blob absolute bottom-20 left-1/3 h-64 w-64 rounded-full bg-emerald-500/25 blur-3xl [animation-delay:-4s]" />
       </div>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-6 inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-indigo-200 backdrop-blur-xl">
-        <span className="text-indigo-300">✦</span> Now available on all platforms
+        <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" /> Now available on all platforms
       </motion.div>
       <h1 className="max-w-4xl font-display text-5xl font-black leading-tight tracking-tight text-white md:text-7xl">
         {words.map((w, i) => (
@@ -31,7 +31,7 @@ export function Hero() {
         ))}
       </h1>
       <p className="mt-6 max-w-2xl text-lg text-slate-400 md:text-xl">
-        Stride brings together tasks, habits, notes and insights into one beautiful system that works across every device.
+        Stride brings together tasks, habits, notes and insights into one system, built first for the desktop. Web and mobile versions are still being completed.
       </p>
       <div className="mt-10 flex flex-wrap gap-4">
         <Link href="/app">
@@ -41,22 +41,22 @@ export function Hero() {
         </Link>
         <a href="#downloads">
           <Button size="lg" variant="outline">
-            Download
+            Downloads
           </Button>
         </a>
       </div>
       <div className="mt-10 flex flex-wrap gap-6 text-xs text-slate-500">
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-indigo-500" /> Windows
+          <span className="h-2 w-2 rounded-full bg-indigo-500" /> Windows desktop
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-violet-500" /> Linux
+          <span className="h-2 w-2 rounded-full bg-violet-500" /> Linux desktop
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> Android
+          <span className="h-2 w-2 rounded-full bg-emerald-500" /> Android (in development)
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-sky-500" /> Web
+          <span className="h-2 w-2 rounded-full bg-sky-500" /> Web preview
         </span>
       </div>
       <motion.div
@@ -69,3 +69,4 @@ export function Hero() {
     </section>
   );
 }
+

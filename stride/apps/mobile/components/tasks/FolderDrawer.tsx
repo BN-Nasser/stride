@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Dimensions, TextInput, Alert } from "react-native";
 import * as Haptics from "expo-haptics";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import { toDateKey, useTaskStore, type StrideFolder, type StrideTask } from "@stride/shared";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useStrideStore } from "@stride/shared";
+import { useT, useLang } from "@/lib/prefs";
 
 type FolderDrawerProps = {
   isOpen: boolean;
@@ -20,8 +21,11 @@ function folderRowColorHex(folder: StrideFolder): string {
   return folder.color || colors.primary;
 }
 
-export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, folders }: FolderDrawerProps) {
+export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, folders }: FolderDrawerProps) { useTheme();
   const { tasks } = useTaskStore();
+  const tr = useT();
+  const ar = useLang() === "ar";
+  const L = (en: string, a: string) => (ar ? a : en);
   const setStrideState = useStrideStore.setState;
   const anim = useRef(new Animated.Value(0)).current;
   const drawerW = Math.round(SCREEN_WIDTH * 0.8);
@@ -111,13 +115,13 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
   const smartLists = useMemo(
     () =>
       [
-        { id: "all", label: "All", icon: "layout-grid", count: counts.allOpen },
-        { id: "today", label: "Today", icon: "clock", count: counts.today },
-        { id: "inbox", label: "Inbox", icon: "inbox", count: counts.inbox },
-        { id: "next7", label: "Next 7 Days", icon: "calendar", count: counts.next7 },
-        { id: "summary", label: "Summary", icon: "bar-chart-2", count: counts.summary },
+        { id: "all", label: L("All", "الكل"), icon: "layout-grid", count: counts.allOpen },
+        { id: "today", label: L("Today", "اليوم"), icon: "clock", count: counts.today },
+        { id: "inbox", label: L("Inbox", "الوارد"), icon: "inbox", count: counts.inbox },
+        { id: "next7", label: L("Next 7 Days", "٧ أيام قادمة"), icon: "calendar", count: counts.next7 },
+        { id: "summary", label: L("Summary", "ملخص"), icon: "bar-chart-2", count: counts.summary },
       ] as const,
-    [counts.allOpen, counts.today, counts.inbox, counts.next7, counts.summary]
+    [counts.allOpen, counts.today, counts.inbox, counts.next7, counts.summary, ar]
   );
 
   const handleSelect = (id: string) => {
@@ -210,19 +214,19 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
             onLongPress={() => beginEditFolder(f)}
             style={[
               styles.row,
-              { paddingLeft: 12 + depth * 16 },
+              ar ? { flexDirection: "row-reverse" as const, paddingRight: 12 + depth * 16 } : { paddingLeft: 12 + depth * 16 },
               active && { backgroundColor: activeBg, borderColor: `${activeColor}55` },
             ]}
           >
             {hasChildren ? (
               <Pressable onPress={(e) => { e.stopPropagation(); toggleExpanded(f.id); }} hitSlop={8} style={styles.chevBtn}>
-                <Text style={[styles.chev, active && { color: activeColor }]}>{open ? "▼" : "▶"}</Text>
+                <LucideIcon name={open ? "chevron-down" : "chevron-right"} size={14} color={active ? activeColor : colors.muted} />
               </Pressable>
             ) : (
               <View style={styles.chevSpacer} />
             )}
 
-            <LucideIcon name="folder" size={18} color={active ? activeColor : folderRowColorHex(f)} style={{ marginRight: 10 }} />
+            <LucideIcon name="folder" size={18} color={active ? activeColor : folderRowColorHex(f)} style={ar ? { marginLeft: 10 } : { marginRight: 10 }} />
             {editingFolderId === f.id ? (
               <View style={{ flex: 1 }}>
                 <TextInput
@@ -244,7 +248,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                 </View>
               </View>
             ) : (
-              <Text numberOfLines={1} style={[styles.rowText, active && { color: activeColor, fontFamily: fontFamily.bold }]}>
+              <Text numberOfLines={1} style={[styles.rowText, ar && { textAlign: "right", flex: 1 }, active && { color: activeColor, fontFamily: fontFamily.bold }]}>
                 {f.name}
               </Text>
             )}
@@ -282,8 +286,8 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
               <TextInput
                 value={addingName}
                 onChangeText={setAddingName}
-                placeholder="Subfolder name"
-                placeholderTextColor={colors.mutedDark}
+                placeholder={L("Subfolder name", "اسم المجلد الفرعي")}
+                placeholderTextColor={colors.muted}
                 style={[styles.editInp, { flex: 1 }]}
                 autoFocus
                 onSubmitEditing={() => addFolder(f.id)}
@@ -322,6 +326,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
     { id: "high_priority", label: "high_priority", icon: "alert-circle" },
     { id: "no_date", label: "no_date", icon: "inbox" },
     { id: "daily_focus", label: "daily_focus", icon: "calendar" },
+    { id: "repeating", label: "repeating", icon: "refresh-cw" },
   ] as const;
 
   return (
@@ -347,13 +352,13 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
         ]}
       >
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          <Text style={styles.sectionTitle}>Smart Lists</Text>
+          <Text style={styles.sectionTitle}>{L("Smart Lists", "القوائم الذكية")}</Text>
           {smartLists.map((s) => {
             const active = activeFilter === s.id;
             return (
-              <Pressable key={s.id} style={[styles.row, active && { backgroundColor: activeBg, borderColor: `${activeColor}55` }]} onPress={() => handleSelect(s.id)}>
-                <LucideIcon name={s.icon} size={18} color={active ? activeColor : colors.muted} style={{ marginRight: 10 }} />
-                <Text style={[styles.rowText, active && { color: activeColor, fontFamily: fontFamily.bold }]}>{s.label}</Text>
+              <Pressable key={s.id} style={[styles.row, ar && { flexDirection: "row-reverse" }, active && { backgroundColor: activeBg, borderColor: `${activeColor}55` }]} onPress={() => handleSelect(s.id)}>
+                <LucideIcon name={s.icon} size={18} color={active ? activeColor : colors.muted} style={ar ? { marginLeft: 10 } : { marginRight: 10 }} />
+                <Text style={[styles.rowText, ar && { textAlign: "right", flex: 1 }, active && { color: activeColor, fontFamily: fontFamily.bold }]}>{s.label}</Text>
                 {s.count > 0 ? <Text style={[styles.count, active && { color: activeColor }]}>{s.count}</Text> : null}
               </Pressable>
             );
@@ -361,8 +366,8 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
 
           <View style={styles.divider} />
 
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0, paddingHorizontal: 0 }]}>Folders</Text>
+          <View style={[styles.sectionHeader, ar && { flexDirection: "row-reverse" }]}>
+            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0, paddingHorizontal: 0 }]}>{L("Folders", "المجلدات")}</Text>
             <Pressable
               onPress={() => {
                 setAddingRoot(true);
@@ -378,8 +383,8 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
               <TextInput
                 value={addingName}
                 onChangeText={setAddingName}
-                placeholder="Folder name"
-                placeholderTextColor={colors.mutedDark}
+                placeholder={L("Folder name", "اسم المجلد")}
+                placeholderTextColor={colors.muted}
                 style={[styles.editInp, { flex: 1 }]}
                 autoFocus
                 onSubmitEditing={() => addFolder(null)}
@@ -393,8 +398,8 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
           <View style={{ marginTop: 8 }}>{renderFolderTree("root", 0)}</View>
 
           <View style={styles.divider} />
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0, paddingHorizontal: 0 }]}>Custom Filters</Text>
+          <View style={[styles.sectionHeader, ar && { flexDirection: "row-reverse" }]}>
+            <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0, paddingHorizontal: 0 }]}>{L("Custom Filters", "فلاتر مخصصة")}</Text>
             <Pressable onPress={() => setAddingFilter((v) => !v)}>
               <LucideIcon name="plus" size={16} color={colors.muted} />
             </Pressable>
@@ -402,12 +407,12 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
 
           {addingFilter ? (
             <View style={[styles.row, { flexDirection: "column", alignItems: "stretch", gap: 8 }]}>
-              <TextInput value={filterName} onChangeText={setFilterName} placeholder="Filter name" placeholderTextColor={colors.mutedDark} style={styles.editInp} />
+              <TextInput value={filterName} onChangeText={setFilterName} placeholder={L("Filter name", "اسم الفلتر")} placeholderTextColor={colors.muted} style={styles.editInp} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {FILTER_TYPES.map((ft) => (
                   <Pressable key={ft.id} onPress={() => setFilterType(ft.id)} style={[styles.filterChip, filterType === ft.id && styles.filterChipOn]}>
                     <LucideIcon name={ft.icon} size={14} color={filterType === ft.id ? colors.text : colors.muted} />
-                    <Text style={[styles.filterChipTxt, filterType === ft.id && { color: colors.text }]}>{ft.label}</Text>
+                    <Text style={[styles.filterChipTxt, filterType === ft.id && { color: colors.text }]}>{tr(("ft_" + ft.id) as any)}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -420,14 +425,14 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                   setAddingFilter(false);
                 }}
               >
-                <Text style={{ color: colors.accent, fontFamily: fontFamily.bold }}>Add filter</Text>
+                <Text style={{ color: colors.accent, fontFamily: fontFamily.bold }}>{L("Add filter", "إضافة فلتر")}</Text>
               </Pressable>
             </View>
           ) : null}
 
           {customFilters.map((cf) => (
             <View key={cf.id} style={styles.row}>
-              <LucideIcon name={(FILTER_TYPES.find((x) => x.id === cf.type)?.icon || "search") as string} size={16} color={colors.muted} style={{ marginRight: 10 }} />
+              <LucideIcon name={(FILTER_TYPES.find((x) => x.id === cf.type)?.icon || "search") as string} size={16} color={colors.muted} style={ar ? { marginLeft: 10 } : { marginRight: 10 }} />
               {editingFilterId === cf.id ? (
                 <TextInput
                   value={editingFilterName}
@@ -445,7 +450,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                 />
               ) : (
                 <Pressable style={{ flex: 1 }} onPress={() => handleSelect(`custom:${cf.type}`)}>
-                  <Text style={styles.rowText}>{cf.name}</Text>
+                  <Text style={[styles.rowText, ar && { textAlign: "right", flex: 1 }]}>{cf.name}</Text>
                 </Pressable>
               )}
               <Pressable onPress={() => { setEditingFilterId(cf.id); setEditingFilterName(cf.name); }} hitSlop={8}>
@@ -460,8 +465,8 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
           {showTags ? (
             <>
               <View style={styles.divider} />
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0, paddingHorizontal: 0 }]}>Tags</Text>
+              <View style={[styles.sectionHeader, ar && { flexDirection: "row-reverse" }]}>
+                <Text style={[styles.sectionTitle, { marginTop: 0, marginBottom: 0, paddingHorizontal: 0 }]}>{L("Tags", "الوسوم")}</Text>
                 <Pressable onPress={() => setAddingTag((v) => !v)}>
                   <LucideIcon name="plus" size={16} color={colors.muted} />
                 </Pressable>
@@ -469,7 +474,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
 
               {addingTag ? (
                 <View style={styles.row}>
-                  <TextInput value={tagName} onChangeText={setTagName} placeholder="Tag name" placeholderTextColor={colors.mutedDark} style={[styles.editInp, { flex: 1 }]} />
+                  <TextInput value={tagName} onChangeText={setTagName} placeholder={L("Tag name", "اسم الوسم")} placeholderTextColor={colors.muted} style={[styles.editInp, { flex: 1 }]} />
                   <Pressable
                     onPress={() => {
                       const name = tagName.trim();
@@ -508,7 +513,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
                       />
                     ) : (
                       <Pressable style={{ flex: 1 }} onPress={() => handleSelect(id)}>
-                        <Text style={[styles.rowText, active && { color: activeColor, fontFamily: fontFamily.bold }]} numberOfLines={1}>
+                        <Text style={[styles.rowText, ar && { textAlign: "right", flex: 1 }, active && { color: activeColor, fontFamily: fontFamily.bold }]} numberOfLines={1}>
                           {tag.name}
                         </Text>
                       </Pressable>
@@ -530,14 +535,14 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
           ) : null}
 
           <View style={styles.divider} />
-          <Pressable style={styles.row} onPress={() => handleSelect("completed")}>
-            <LucideIcon name="check-circle" size={16} color={colors.muted} style={{ marginRight: 10 }} />
-            <Text style={styles.rowText}>Completed</Text>
+          <Pressable style={[styles.row, ar && { flexDirection: "row-reverse" }]} onPress={() => handleSelect("completed")}>
+            <LucideIcon name="check-circle" size={16} color={colors.muted} style={ar ? { marginLeft: 10 } : { marginRight: 10 }} />
+            <Text style={[styles.rowText, ar && { textAlign: "right", flex: 1 }]}>{L("Completed", "المكتملة")}</Text>
             <Text style={styles.count}>{counts.completed}</Text>
           </Pressable>
-          <Pressable style={styles.row} onPress={() => handleSelect("wontdo")}>
-            <LucideIcon name="ban" size={16} color={colors.muted} style={{ marginRight: 10 }} />
-            <Text style={styles.rowText}>Won't Do</Text>
+          <Pressable style={[styles.row, ar && { flexDirection: "row-reverse" }]} onPress={() => handleSelect("wontdo")}>
+            <LucideIcon name="ban" size={16} color={colors.muted} style={ar ? { marginLeft: 10 } : { marginRight: 10 }} />
+            <Text style={[styles.rowText, ar && { textAlign: "right", flex: 1 }]}>{L("Won't Do", "لن تُنفَّذ")}</Text>
             <Text style={styles.count}>{counts.wontdo}</Text>
           </Pressable>
 
@@ -548,7 +553,7 @@ export function FolderDrawer({ isOpen, onClose, activeFilter, onSelectFilter, fo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.55)",
@@ -572,7 +577,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: fontFamily.bold,
     fontSize: 12,
-    color: colors.mutedDark,
+    color: colors.muted,
     textTransform: "uppercase",
     letterSpacing: 0.6,
     marginTop: 16,
@@ -652,4 +657,5 @@ const styles = StyleSheet.create({
   },
   chevSpacer: { width: 20, height: 20, marginRight: 6 },
   chev: { color: colors.muted, fontSize: 11, marginTop: 1 },
-});
+}));
+

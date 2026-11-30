@@ -69,7 +69,8 @@ window.addEventListener("error", (event) => {
 
 const loadApp = async () => {
   try {
-    const module = await import("./App");
+    const isCapture = typeof location !== "undefined" && /^#\/capture(\/|$|\?)/.test(location.hash || "");
+    const module = isCapture ? await import("./components/capture/CaptureWindow") : await import("./App");
     const App = module.default;
     root.render(
       <ErrorBoundary>

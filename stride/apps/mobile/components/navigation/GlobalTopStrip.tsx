@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Pressable, Text, StyleSheet } from "react-native";
 import { useRouter, usePathname } from "expo-router";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 
 const ITEMS = [
@@ -10,7 +10,7 @@ const ITEMS = [
   { id: "settings", label: "Settings", icon: "settings", path: "/settings" },
 ];
 
-export function GlobalTopStrip() {
+export function GlobalTopStrip() { useTheme();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -33,11 +33,11 @@ export function GlobalTopStrip() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   wrap: {
     flexDirection: "row",
     gap: 8,
-    backgroundColor: "#0b0b14",
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     paddingHorizontal: 12,
@@ -66,5 +66,6 @@ const styles = StyleSheet.create({
   txtOn: {
     color: colors.text,
   },
-});
+}));
+
 

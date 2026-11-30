@@ -2,6 +2,7 @@ import React from "react";
 import { findSubDeep, flatSubsDeep } from "../utils/subtasks";
 import { NoteEditorToolbar } from "./NoteEditorToolbar";
 import { RenderedNote } from "./RenderedNote";
+import { Glyph } from "./common/Glyph";
 
 export function TaskSidebar({
   task, folders, cs, accent, isMobile, lang,
@@ -67,10 +68,10 @@ export function TaskSidebar({
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0 10px", flexShrink: 0 }}>
           <button onClick={() => setOpenSubtaskId(null)} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, display: "flex", alignItems: "center", justifyContent: "center" }}>←</button>
           <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted }}>{task.title}</div>
-          <button onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}>✕</button>
+          <button aria-label="Close details" title="Close details" onClick={() => { setOpenSubtaskId(null); setSidebarSelection({ type: null, id: null }); }} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}><Glyph name="close" size={16} /></button>
         </div>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 10, borderInlineStart: `3px solid ${pColor}`, paddingInlineStart: 12, marginBottom: 12, flexShrink: 0 }}>
-          <button onClick={() => patchSidebarSubtask(openSub.id, { done: !openSub.done })} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${openSub.done ? "#10b981" : pColor + "88"}`, background: openSub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 10 }}>{openSub.done ? "✓" : ""}</button>
+          <button aria-label="Toggle done" title="Toggle done" onClick={() => patchSidebarSubtask(openSub.id, { done: !openSub.done })} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${openSub.done ? "#10b981" : pColor + "88"}`, background: openSub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 10 }}>{openSub.done ? <Glyph name="check" size={11} /> : null}</button>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 700, color: openSub.done ? cs.muted : cs.text, textDecoration: openSub.done ? "line-through" : "none" }}>{openSub.title}</div><div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: cs.muted, marginTop: 3 }}>{isAr ? "مهمة فرعية" : "Subtask"}</div></div>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", position: "relative" }}>
@@ -108,12 +109,13 @@ export function TaskSidebar({
             transition: "all 0.2s",
             boxShadow: task.done ? "0 0 8px #10b98144" : "none"
           }}
+          aria-label="Toggle done" aria-pressed={!!task.done}
         >
-          {task.done ? "✓" : ""}
+          {task.done ? <Glyph name="check" size={11} /> : null}
         </button>
         <div style={{ flex: 1 }} />
         <button onClick={() => { const d = task.dueDate ? "" : (new Date().toISOString().slice(0, 10)); patchSidebarTask({ dueDate: d }); }} style={{ display: "flex", alignItems: "center", gap: 5, background: "transparent", border: "none", color: cs.muted, cursor: "pointer" }}><span>{isAr ? "تاريخ الاستحقاق" : "Due Date"}</span></button>
-        <button onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}>✕</button>
+        <button aria-label="Close details" title="Close details" onClick={() => setSidebarSelection({ type: null, id: null })} style={{ width: 24, height: 24, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 16 }}><Glyph name="close" size={16} /></button>
       </div>
       {pomodoroActive && pomodoroTaskId === task.id ? (
         <div style={{ background: accent + "15", border: `1px solid ${accent}44`, borderRadius: 10, padding: "10px 12px", marginBottom: 10, textAlign: "center" }}>
@@ -233,8 +235,9 @@ export function TaskSidebar({
                     fontSize: 10,
                     flexShrink: 0
                   }}
+                  aria-label="Toggle done" aria-pressed={!!sub.done}
                 >
-                  {sub.done ? "✓" : ""}
+                  {sub.done ? <Glyph name="check" size={11} /> : null}
                 </span>
                 {editingSubId === sub.id ? (
                   <input
@@ -293,7 +296,7 @@ export function TaskSidebar({
                   }}
                   title={isAr ? "إعادة تسمية" : "Rename"}
                 >
-                  ✎
+                  <Glyph name="edit" size={13} />
                 </button>
               </button>
             ))}
@@ -360,3 +363,4 @@ export function TaskSidebar({
     </div>
   );
 }
+

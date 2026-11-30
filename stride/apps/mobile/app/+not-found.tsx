@@ -1,9 +1,10 @@
+import { lazySheet, useTheme } from "@/constants/theme";
 import { Link, Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { Text, View } from '@/components/Themed';
 
-export default function NotFoundScreen() {
+export default function NotFoundScreen() { useTheme();
   return (
     <>
       <Stack.Screen options={{ title: 'Oops!' }} />
@@ -18,7 +19,7 @@ export default function NotFoundScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   container: {
     flex: 1,
     alignItems: 'center',
@@ -37,4 +38,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#2e78b7',
   },
-});
+}));
+

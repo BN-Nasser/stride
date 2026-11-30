@@ -61,3 +61,83 @@ body {
   background: linear-gradient(180deg, #6366f1, #8b5cf6);
   border-radius: 8px;
 }
+
+
+/* ===== App shell: Quill toolbar contrast (dark) ===== */
+.stride-note-quill .ql-toolbar .ql-stroke { stroke: #cbd5e1; }
+.stride-note-quill .ql-toolbar .ql-fill { fill: #cbd5e1; }
+.stride-note-quill .ql-toolbar .ql-picker,
+.stride-note-quill .ql-toolbar .ql-picker-label { color: #cbd5e1; }
+.stride-note-quill .ql-toolbar .ql-picker-options { background: #12121c; border-color: rgba(255, 255, 255, 0.15); color: #e2e8f0; }
+.stride-note-quill .ql-toolbar button:hover .ql-stroke,
+.stride-note-quill .ql-toolbar button.ql-active .ql-stroke,
+.stride-note-quill .ql-toolbar .ql-picker-label:hover .ql-stroke,
+.stride-note-quill .ql-toolbar .ql-picker-item:hover .ql-stroke { stroke: var(--stride-accent, #6366f1); }
+.stride-note-quill .ql-toolbar button:hover .ql-fill,
+.stride-note-quill .ql-toolbar button.ql-active .ql-fill { fill: var(--stride-accent, #6366f1); }
+.stride-note-quill .ql-toolbar .ql-picker-label:hover,
+.stride-note-quill .ql-toolbar .ql-picker-item:hover,
+.stride-note-quill .ql-toolbar .ql-picker-label.ql-active,
+.stride-note-quill .ql-toolbar .ql-picker-item.ql-selected { color: var(--stride-accent, #6366f1); }
+.stride-note-quill .ql-editor.ql-blank::before { color: #64748b; }
+
+/* ===== Light theme (applies inside the app shell only) ===== */
+html.light { --background: #f4f5fa; --foreground: #0f172a; }
+html.light .stride-app { color-scheme: light; color: #0f172a; }
+html.light .stride-app[class*="bg-[#08080f]"],
+html.light .stride-app [class*="bg-[#08080f]"],
+html.light .stride-app [class*="bg-[#0a0a12]"] { background-color: #f4f5fa; }
+html.light .stride-app [class*="bg-[#0f0f1a]"],
+html.light .stride-app [class*="bg-[#12121c]"],
+html.light .stride-app [class*="bg-[#0c0c14]"] { background-color: #ffffff; }
+html.light .stride-app .text-white:not(.btn-solid) { color: #0f172a; }
+html.light .stride-app .text-slate-100,
+html.light .stride-app .text-slate-200 { color: #1e293b; }
+html.light .stride-app .text-slate-300,
+html.light .stride-app .text-slate-400 { color: #475569; }
+html.light .stride-app .text-slate-500 { color: #64748b; }
+html.light .stride-app .text-slate-600 { color: #94a3b8; }
+html.light .stride-app .text-indigo-300 { color: color-mix(in srgb, var(--stride-accent, #6366f1) 80%, #000); }
+html.light .stride-app .text-amber-400 { color: #b45309; }
+html.light .stride-app .text-emerald-400 { color: #047857; }
+html.light .stride-app .text-red-400,
+html.light .stride-app .text-red-300 { color: #b91c1c; }
+html.light .stride-app .bg-white\/5,
+html.light .stride-app .bg-white\/10,
+html.light .stride-app .bg-white\/\[0\.03\],
+html.light .stride-app .bg-white\/\[0\.04\],
+html.light .stride-app .bg-white\/\[0\.06\],
+html.light .stride-app .bg-black\/30 { background-color: #ffffff; }
+html.light .stride-app .hover\:bg-white\/5:hover,
+html.light .stride-app .hover\:bg-white\/10:hover { background-color: rgba(15, 23, 42, 0.06); }
+html.light .stride-app .border-white\/5,
+html.light .stride-app .border-white\/10,
+html.light .stride-app .border-white\/20 { border-color: rgba(15, 23, 42, 0.14); }
+html.light .stride-app .border-white { border-color: #0f172a; }
+html.light .stride-app .border-slate-600 { border-color: #94a3b8; }
+html.light .stride-app input,
+html.light .stride-app textarea { color: #0f172a; }
+html.light .stride-app input::placeholder { color: #94a3b8; }
+html.light .stride-note-quill .ql-toolbar { background: #f1f5f9 !important; border-color: rgba(15, 23, 42, 0.14) !important; }
+html.light .stride-note-quill .ql-container { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.14) !important; }
+html.light .stride-note-quill .ql-editor { color: #1e293b !important; }
+html.light .stride-note-quill .ql-toolbar .ql-stroke { stroke: #334155; }
+html.light .stride-note-quill .ql-toolbar .ql-fill { fill: #334155; }
+html.light .stride-note-quill .ql-toolbar .ql-picker,
+html.light .stride-note-quill .ql-toolbar .ql-picker-label { color: #334155; }
+html.light .stride-note-quill .ql-toolbar .ql-picker-options { background: #ffffff; color: #1e293b; border-color: rgba(15, 23, 42, 0.14); }
+html.light .stride-note-quill .ql-toolbar button:hover .ql-stroke,
+html.light .stride-note-quill .ql-toolbar button.ql-active .ql-stroke { stroke: var(--stride-accent, #6366f1); }
+
+/* Notes: each block takes its direction from its own text (Arabic right-to-left, English left-to-right) without changing stored content. Explicit alignment classes above still win. */
+.stride-note-quill .ql-editor > p,
+.stride-note-quill .ql-editor > h1,
+.stride-note-quill .ql-editor > h2,
+.stride-note-quill .ql-editor > h3,
+.stride-note-quill .ql-editor > blockquote,
+.stride-note-quill .ql-editor > ul > li,
+.stride-note-quill .ql-editor > ol > li {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+html[dir="rtl"] .stride-note-quill .ql-editor.ql-blank::before { right: 15px; left: auto; text-align: right; direction: rtl; }

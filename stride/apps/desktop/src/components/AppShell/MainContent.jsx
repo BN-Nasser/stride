@@ -57,8 +57,8 @@ export const MainContent = React.memo((P) => {
     iconMode, graphSettings, setGraphSettings, GRAPH_SETTINGS_DEFAULT, graphPrefs,
     visibleHabitsForFolder, selectedFolderTasks, coreFolderPages, notes, setNotes, habits,
     COURSES, HABITS, getCourseIcon, last7, donS, totS, recDays, noteCount, cloudSync, isDemoMode,
-    handleExportBackup, handleImportBackup, setSettings, iconLibrary, setIconLibrary,
-    renameFolder, user, configured, authError, signIn, logout, NAV_CATALOG,
+    handleExportBackup, handleImportBackup, parseBackupFile, applyBackup, setSettings, iconLibrary, setIconLibrary,
+    renameFolder, user, configured, authError, signIn, emailAuth, resetPassword, logout, NAV_CATALOG,
     bottomNavOrder, bottomNavVisible, sideNavOrder, sideNavVisible, RAIL_CATALOG, railOrder, railVisible,
     notificationLog, setNotificationLog, markNotificationsRead, settingsPreferredTab,
     setNotificationCenterOpen, notificationCenterOpen,
@@ -469,7 +469,7 @@ export const MainContent = React.memo((P) => {
 
           {tab === "settings" && (
             <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: isMobile ? "0" : "12px 0 8px" }}>
-              <SettingsPanel isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
+              <SettingsPanel notes={notes} onExportBackup={handleExportBackup} onParseBackup={parseBackupFile} onApplyBackup={applyBackup} isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onEmailAuth={emailAuth} onResetPassword={resetPassword} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
             </div>
           )}
 
@@ -607,3 +607,4 @@ export const MainContent = React.memo((P) => {
     </div>
   );
 });
+

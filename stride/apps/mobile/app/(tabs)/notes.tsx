@@ -17,9 +17,11 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import { exportNoteDoc, exportNotePdf, previewNotePdf } from "@/lib/noteExport";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview, useStrideStore } from "@stride/shared";
 import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
-import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme, screenBg } from "@/constants/theme";
+import { useT } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 import { GlassCard } from "@/components/ui/GlassCard";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
@@ -30,7 +32,9 @@ const SCREEN_H = Dimensions.get("window").height;
 
 type SidebarTab = "folders" | "notes";
 
-export default function NotesScreen() {
+export default function NotesScreen() { useTheme();
+  const tr = useT();
+  const folderLabel = (f: { id: string; name?: string | null }) => (f.id === "notes_root" && (!f.name || f.name === "All Notes") ? tr("ntAll") : f.name || "");
   const { notes, setNotes, createNote, updateNote, deleteNote, createFolder, renameFolder, moveFolder, deleteFolder } = useNotesStore();
   const lang = useStrideStore((s) => s.settings?.lang) || "en";
   const isAr = lang === "ar";
@@ -60,31 +64,47 @@ export default function NotesScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("folders");
   const drawerW = Math.round(SCREEN_W * 0.75);
-  const drawerX = useRef(new Animated.Value(-drawerW)).current;
+  const drawerX = useRef(new Animated.Value(isAr ? drawerW : -drawerW)).current;
 
   const selected = list.find((n) => n.id === active) || null;
   const selectedHtml = String((selected as any)?.html || (selected as any)?.body || "");
   const [editorSeedHtml, setEditorSeedHtml] = useState(selectedHtml);
   const [draftHtml, setDraftHtml] = useState(selectedHtml);
+  // The last html the editor itself emitted (typed or seeded). Lets the seed effect below tell an
+  // external store change (cloud adoption / conflict resolution) apart from the editor's own
+  // autosave echo, so a remote change re-seeds the mounted editor instead of leaving a stale
+  // visible draft that the next keystroke would silently push back over the adopted content.
+  const lastEditorHtmlRef = useRef(selectedHtml);
+  // Live mirrors read by the autosave timer at fire time, so a timer scheduled before a remote
+  // adoption cannot write a stale draft afterwards: the adoption updates both refs (via the
+  // re-seed) and the fired timer then sees draft == store and skips.
+  const draftHtmlLiveRef = useRef(draftHtml);
+  useEffect(() => { draftHtmlLiveRef.current = draftHtml; }, [draftHtml]);
+  const selectedHtmlLiveRef = useRef(selectedHtml);
+  useEffect(() => { selectedHtmlLiveRef.current = selectedHtml; }, [selectedHtml]);
 
   useEffect(() => {
     if (!active && list[0]?.id) setActive(list[0].id);
   }, [active, list]);
 
   useEffect(() => {
-    // Reset editor content only when switching note, to avoid cursor-jump loops.
+    // Re-seed when switching note or when the store copy of the open note changes from outside
+    // the editor (remote adoption, conflict resolution). Skipping the autosave echo (store html
+    // equals what the editor last emitted) avoids cursor-jump loops on local typing.
     const htmlForCurrent = String((selected as any)?.html || (selected as any)?.body || "");
+    if (htmlForCurrent === lastEditorHtmlRef.current) return;
+    lastEditorHtmlRef.current = htmlForCurrent;
     setEditorSeedHtml(htmlForCurrent);
     setDraftHtml(htmlForCurrent);
-  }, [selected?.id]);
+  }, [selected?.id, selectedHtml]);
 
   useEffect(() => {
     if (!selected) return;
     const t = setTimeout(() => {
-      const normalizedBody = stripHtml(draftHtml);
-      const currentHtml = String((selected as any)?.html || (selected as any)?.body || "");
-      if (draftHtml !== currentHtml) {
-        updateNote(selected.id, { html: draftHtml, body: normalizedBody, updatedAt: Date.now() } as any);
+      const d = draftHtmlLiveRef.current;
+      const cur = selectedHtmlLiveRef.current;
+      if (d !== cur && d === lastEditorHtmlRef.current) {
+        updateNote(selected.id, { html: d, body: stripHtml(d), updatedAt: Date.now() } as any);
       }
     }, 350);
     return () => clearTimeout(t);
@@ -158,7 +178,7 @@ export default function NotesScreen() {
     Animated.timing(drawerX, { toValue: 0, duration: 220, useNativeDriver: true }).start();
   };
   const closeDrawer = () => {
-    Animated.timing(drawerX, { toValue: -drawerW, duration: 200, useNativeDriver: true }).start(() => {
+    Animated.timing(drawerX, { toValue: isAr ? drawerW : -drawerW, duration: 200, useNativeDriver: true }).start(() => {
       setDrawerOpen(false);
     });
   };
@@ -168,13 +188,13 @@ export default function NotesScreen() {
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dy) < 14,
       onPanResponderMove: (_, g) => {
         if (!drawerOpen) return;
-        if (g.dx < 0) {
-          drawerX.setValue(Math.max(-drawerW, g.dx));
+        if (isAr ? g.dx > 0 : g.dx < 0) {
+          drawerX.setValue(isAr ? Math.min(drawerW, g.dx) : Math.max(-drawerW, g.dx));
         }
       },
       onPanResponderRelease: (_, g) => {
         if (!drawerOpen) return;
-        if (g.dx < -48) closeDrawer();
+        if (isAr ? g.dx > 48 : g.dx < -48) closeDrawer();
         else Animated.timing(drawerX, { toValue: 0, duration: 140, useNativeDriver: true }).start();
       },
     })
@@ -212,9 +232,9 @@ export default function NotesScreen() {
               closeDrawer();
             }}
             onLongPress={() => {
-              Alert.alert(f.name || "Folder", "Folder options", [
+              Alert.alert(folderLabel(f) || tr("tkFolder"), tr("ntFolderOpts"), [
                 {
-                  text: "Rename",
+                  text: tr("ntRename"),
                   onPress: () => {
                     setRenameFolderId(f.id);
                     setRenameFolderDraft(String(f.name || ""));
@@ -222,21 +242,21 @@ export default function NotesScreen() {
                   },
                 },
                 {
-                  text: "Color…",
+                  text: tr("ntColor"),
                   onPress: () => {
                     setFolderColorId(f.id);
                     setFolderColorOpen(true);
                   },
                 },
                 {
-                  text: "Move to…",
+                  text: tr("ntMoveTo"),
                   onPress: () => {
                     setMoveFolderId(f.id);
                     setMoveFolderOpen(true);
                   },
                 },
                 {
-                  text: "Add subfolder",
+                  text: tr("ntAddSub"),
                   onPress: () => {
                     setNewFolderParentId(f.id);
                     setNewFolderName("");
@@ -244,16 +264,16 @@ export default function NotesScreen() {
                   },
                 },
                 {
-                  text: "Delete",
+                  text: tr("ntDelete"),
                   style: "destructive",
                   onPress: () => {
-                    Alert.alert("Delete folder", "Delete this folder and subfolders? Notes will be moved to All Notes.", [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Delete", style: "destructive", onPress: () => deleteFolder(f.id) },
+                    Alert.alert(tr("ntDelFolder"), tr("ntDelFolderQ"), [
+                      { text: tr("hbCancel"), style: "cancel" },
+                      { text: tr("ntDelete"), style: "destructive", onPress: () => deleteFolder(f.id) },
                     ]);
                   },
                 },
-                { text: "Cancel", style: "cancel" },
+                { text: tr("hbCancel"), style: "cancel" },
               ]);
             }}
             style={[styles.sbRow, { paddingLeft: 12 + depth * 16 }, activeF && styles.sbRowOn]}
@@ -284,7 +304,7 @@ export default function NotesScreen() {
               style={{ marginRight: 10 }}
             />
             <Text style={[styles.sbRowTxt, activeF && { color: colors.primary, fontFamily: fontFamily.bold }]} numberOfLines={1}>
-              {f.name}
+              {folderLabel(f)}
             </Text>
             {cnt > 0 ? <Text style={styles.sbCount}>{cnt}</Text> : null}
           </Pressable>
@@ -299,7 +319,7 @@ export default function NotesScreen() {
     const id = `note_${Date.now()}`;
     createNote({
       id,
-      title: "Untitled",
+      title: tr("ntUntitled"),
       body: "",
       html: "",
       folderId: folderFilter === "all" ? undefined : folderFilter,
@@ -352,14 +372,14 @@ export default function NotesScreen() {
   return (
     <View style={styles.screen}>
       {/* Compact header (no bulky top padding) */}
-      <LinearGradient colors={["#0f0f1a", "#08080f"]} style={styles.header}>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.header}>
         <Pressable onPress={openDrawer} style={styles.menuBtn} hitSlop={10}>
-          <Text style={styles.menuTxt}>☰</Text>
+          <LucideIcon name="menu" size={20} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Notes</Text>
+          <Text style={styles.headerTitle}>{isAr ? "الملاحظات" : tr("ntNotes")}</Text>
           <Text style={styles.headerSub} numberOfLines={1}>
-            {selected ? (selected.title || "Untitled") : "Pick a note"}
+            {selected ? (selected.title || tr("ntUntitled")) : tr("ntPick")}
           </Text>
         </View>
         <Pressable onPress={newNote} style={styles.headerAction} hitSlop={10}>
@@ -373,8 +393,8 @@ export default function NotesScreen() {
         <TextInput
           value={q}
           onChangeText={setQ}
-          placeholder="Search…"
-          placeholderTextColor={colors.mutedDark}
+          placeholder={isAr ? "بحث…" : tr("ntSearchPh")}
+          placeholderTextColor={colors.muted}
           style={styles.search}
         />
         {q.trim() ? (
@@ -390,10 +410,11 @@ export default function NotesScreen() {
           <View style={styles.noteMetaRow}>
             <TextInput
               value={selected.title ?? ""}
+              onFocus={() => { if (selected.title === tr("ntUntitled")) updateNote(selected.id, { title: "" }); }}
               onChangeText={(t) => updateNote(selected.id, { title: t, updatedAt: Date.now() })}
               style={styles.title}
-              placeholder="Title"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={isAr ? "العنوان" : tr("ntTitle")}
+              placeholderTextColor={colors.muted}
             />
 
             {/* Folder picker button INSIDE toolbar area (native, compact) */}
@@ -417,6 +438,30 @@ export default function NotesScreen() {
             <Pressable onPress={() => setMetaSheetOpen(true)} style={styles.iconBtn} hitSlop={10}>
               <LucideIcon name="palette" size={18} color={colors.secondary} />
             </Pressable>
+            <Pressable
+              accessibilityLabel={isAr ? "تصدير الملاحظة (Word)" : "Export note"}
+              onPress={() => void exportNoteDoc(String((selected as any)?.title || tr("ntNote")), draftHtml || selectedHtml)}
+              style={styles.iconBtn}
+              hitSlop={10}
+            >
+              <LucideIcon name="download" size={18} color={colors.text} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={isAr ? "معاينة PDF" : tr("ntPdf")}
+              onPress={() => void previewNotePdf(String((selected as any)?.title || tr("ntNote")), draftHtml || selectedHtml)}
+              style={styles.pdfBtn}
+              hitSlop={6}
+            >
+              <Text style={styles.pdfTxt}>{isAr ? "معاينة PDF" : tr("ntPdf")}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel={isAr ? "تصدير PDF" : "Export PDF"}
+              onPress={() => void exportNotePdf(String((selected as any)?.title || tr("ntNote")), draftHtml || selectedHtml)}
+              style={styles.pdfBtn}
+              hitSlop={6}
+            >
+              <Text style={styles.pdfTxt}>{isAr ? "تصدير PDF" : "Export PDF"}</Text>
+            </Pressable>
           </View>
 
           <LinearGradient
@@ -427,7 +472,10 @@ export default function NotesScreen() {
             <NotesWebViewEditor
               initialHtml={editorSeedHtml}
               rtlUi={isAr}
-              onChange={(html) => setDraftHtml(html)}
+              onChange={(html) => {
+                lastEditorHtmlRef.current = html;
+                setDraftHtml(html);
+              }}
             />
           </View>
 
@@ -448,14 +496,14 @@ export default function NotesScreen() {
               }}
               hitSlop={10}
             >
-              <Text style={styles.del}>Delete</Text>
+              <Text style={styles.del}>{isAr ? "حذف" : tr("ntDelete")}</Text>
             </Pressable>
           </View>
         </View>
       ) : (
         <View style={styles.empty}>
-          <Text style={styles.emptyEmoji}>📝</Text>
-          <Text style={styles.emptyTitle}>No note selected</Text>
+          <LucideIcon name="file-text" size={44} color={colors.muted} />
+          <Text style={styles.emptyTitle}>{isAr ? "لم تُختر ملاحظة" : tr("ntNoSel")}</Text>
         </View>
       )}
 
@@ -471,6 +519,9 @@ export default function NotesScreen() {
                 width: drawerW,
                 transform: [{ translateX: drawerX }],
               },
+              isAr
+                ? { right: 0, borderLeftWidth: 1, borderLeftColor: colors.border }
+                : { left: 0, borderRightWidth: 1, borderRightColor: colors.border },
             ]}
           >
             <View style={styles.drawerTop}>
@@ -478,20 +529,20 @@ export default function NotesScreen() {
                 onPress={() => setSidebarTab("folders")}
                 style={[styles.drawerTab, sidebarTab === "folders" && styles.drawerTabOn]}
               >
-                <Text style={[styles.drawerTabTxt, sidebarTab === "folders" && styles.drawerTabTxtOn]}>📁 Folders</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><LucideIcon name="folder" size={14} color={colors.text} /><Text style={[styles.drawerTabTxt, sidebarTab === "folders" && styles.drawerTabTxtOn]}>{tr("ntFolders")}</Text></View>
               </Pressable>
               <Pressable
                 onPress={() => setSidebarTab("notes")}
                 style={[styles.drawerTab, sidebarTab === "notes" && styles.drawerTabOn]}
               >
-                <Text style={[styles.drawerTabTxt, sidebarTab === "notes" && styles.drawerTabTxtOn]}>📝 All Notes</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><LucideIcon name="file-text" size={14} color={colors.text} /><Text style={[styles.drawerTabTxt, sidebarTab === "notes" && styles.drawerTabTxtOn]}>{tr("ntAll")}</Text></View>
               </Pressable>
             </View>
 
             {sidebarTab === "folders" ? (
               <ScrollView style={styles.drawerBody} showsVerticalScrollIndicator={false}>
                 <View style={styles.drawerSectionRow}>
-                  <Text style={styles.drawerSection}>Folders</Text>
+                  <Text style={styles.drawerSection}>{tr("ntFolders")}</Text>
                   <Pressable
                     onPress={() => {
                       setNewFolderParentId(null);
@@ -507,7 +558,7 @@ export default function NotesScreen() {
                   <View style={styles.sbChevSpacer} />
                   <LucideIcon name="layout-grid" size={18} color={folderFilter === "all" ? colors.primary : colors.muted} style={{ marginRight: 10 }} />
                   <Text style={[styles.sbRowTxt, folderFilter === "all" && { color: colors.primary, fontFamily: fontFamily.bold }]}>
-                    All notes
+                    {tr("ntAll")}
                   </Text>
                   {list.length ? <Text style={styles.sbCount}>{list.length}</Text> : null}
                 </Pressable>
@@ -518,7 +569,7 @@ export default function NotesScreen() {
             ) : (
               <ScrollView style={styles.drawerBody} showsVerticalScrollIndicator={false}>
                 <View style={styles.drawerSectionRow}>
-                  <Text style={styles.drawerSection}>Notes</Text>
+                  <Text style={styles.drawerSection}>{tr("ntNotes")}</Text>
                   <Pressable onPress={newNote} hitSlop={10}>
                     <LucideIcon name="plus-circle" size={18} color={colors.primary} />
                   </Pressable>
@@ -555,7 +606,7 @@ export default function NotesScreen() {
                           <LucideIcon name={noteIcon} size={18} color={on ? colors.primary : colors.muted} style={{ marginRight: 10 }} />
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.noteRowTitle, on && { color: colors.primary, fontFamily: fontFamily.bold }]} numberOfLines={1}>
-                              {n.title || "Untitled"}
+                              {n.title || tr("ntUntitled")}
                             </Text>
                             <Text style={styles.noteRowSub} numberOfLines={1}>
                               {notePreview(stripHtml(String((n as any)?.html || (n as any)?.body || "")), 64)}
@@ -569,7 +620,7 @@ export default function NotesScreen() {
                   })
                 ) : (
                   <View style={{ padding: 16 }}>
-                    <Text style={{ color: colors.muted, fontFamily: fontFamily.regular }}>No notes match this filter.</Text>
+                    <Text style={{ color: colors.muted, fontFamily: fontFamily.regular }}>{tr("ntNoMatch")}</Text>
                   </View>
                 )}
                 <View style={{ height: 16 }} />
@@ -584,16 +635,16 @@ export default function NotesScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setNewFolderModal(false)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>New note folder</Text>
+            <Text style={styles.modalTitle}>{tr("ntNewFolder")}</Text>
             <TextInput
               style={styles.modalInp}
               value={newFolderName}
               onChangeText={setNewFolderName}
-              placeholder="Folder name"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("ntFolderName")}
+              placeholderTextColor={colors.muted}
             />
             <Pressable onPress={addFolder} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Create</Text>
+              <Text style={styles.modalOkTxt}>{tr("ntCreate")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -603,13 +654,13 @@ export default function NotesScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setRenameFolderOpen(false)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>{isAr ? "إعادة تسمية المجلد" : "Rename folder"}</Text>
+            <Text style={styles.modalTitle}>{isAr ? "إعادة تسمية المجلد" : tr("ntRenFolder")}</Text>
             <TextInput
               style={styles.modalInp}
               value={renameFolderDraft}
               onChangeText={setRenameFolderDraft}
-              placeholder={isAr ? "اسم المجلد" : "Folder name"}
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("ntFolderName")}
+              placeholderTextColor={colors.muted}
               autoFocus
               onSubmitEditing={() => {
                 const id = renameFolderId;
@@ -629,7 +680,7 @@ export default function NotesScreen() {
               }}
               style={styles.modalOk}
             >
-              <Text style={styles.modalOkTxt}>{isAr ? "حفظ" : "Save"}</Text>
+              <Text style={styles.modalOkTxt}>{isAr ? "حفظ" : tr("hbSave")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -640,7 +691,7 @@ export default function NotesScreen() {
           <Pressable style={styles.sheetBackdrop} onPress={() => setMoveFolderOpen(false)} />
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>{isAr ? "نقل المجلد" : "Move folder"}</Text>
+              <Text style={styles.sheetTitle}>{isAr ? "نقل المجلد" : tr("ntMoveFolder")}</Text>
               <Pressable onPress={() => setMoveFolderOpen(false)} hitSlop={10}>
                 <LucideIcon name="x" size={18} color={colors.muted} />
               </Pressable>
@@ -655,7 +706,7 @@ export default function NotesScreen() {
                 style={styles.sheetRow}
               >
                 <LucideIcon name="home" size={18} color={colors.accent} style={{ marginRight: 10 }} />
-                <Text style={styles.sheetRowTxt}>{isAr ? "جذر (Root)" : "Root"}</Text>
+                <Text style={styles.sheetRowTxt}>{isAr ? "جذر (Root)" : tr("ntRoot")}</Text>
               </Pressable>
 
               {(() => {
@@ -678,9 +729,9 @@ export default function NotesScreen() {
                           >
                             <LucideIcon name="folder" size={18} color={colors.muted} style={{ marginRight: 10 }} />
                             <Text style={styles.sheetRowTxt} numberOfLines={1}>
-                              {f.name}
+                              {folderLabel(f)}
                             </Text>
-                            {disabled ? <Text style={styles.sheetHint}>{isAr ? "غير متاح" : "Not allowed"}</Text> : null}
+                            {disabled ? <Text style={styles.sheetHint}>{isAr ? "غير متاح" : tr("ntNotAllowed")}</Text> : null}
                           </Pressable>
                           {renderTargets(f.id, depth + 1)}
                         </View>
@@ -700,7 +751,7 @@ export default function NotesScreen() {
           <Pressable style={styles.sheetBackdrop} onPress={() => setFolderColorOpen(false)} />
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>{isAr ? "لون المجلد" : "Folder color"}</Text>
+              <Text style={styles.sheetTitle}>{isAr ? "لون المجلد" : tr("ntFolderColor")}</Text>
               <Pressable onPress={() => setFolderColorOpen(false)} hitSlop={10}>
                 <LucideIcon name="x" size={18} color={colors.muted} />
               </Pressable>
@@ -745,12 +796,12 @@ export default function NotesScreen() {
           <Pressable style={styles.sheetBackdrop} onPress={() => setMetaSheetOpen(false)} />
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Note appearance</Text>
+              <Text style={styles.sheetTitle}>{tr("ntAppearance")}</Text>
               <Pressable onPress={() => setMetaSheetOpen(false)} hitSlop={10}>
                 <LucideIcon name="x" size={18} color={colors.muted} />
               </Pressable>
             </View>
-            <Text style={styles.pickerLabel}>Color</Text>
+            <Text style={styles.pickerLabel}>{tr("ntColorPlain")}</Text>
             <View style={styles.swatches}>
               {NOTE_COLORS.filter((x) => x !== "transparent").map((c) => (
                 <Pressable
@@ -763,7 +814,7 @@ export default function NotesScreen() {
                 />
               ))}
             </View>
-            <Text style={styles.pickerLabel}>Cover</Text>
+            <Text style={styles.pickerLabel}>{tr("ntCover")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               {COVER_TEMPLATES.map((cv) => (
                 <Pressable
@@ -786,7 +837,7 @@ export default function NotesScreen() {
               }}
               style={styles.resetBtn}
             >
-              <Text style={styles.resetTxt}>Reset style</Text>
+              <Text style={styles.resetTxt}>{tr("ntResetStyle")}</Text>
             </Pressable>
           </View>
         </View>
@@ -798,7 +849,7 @@ export default function NotesScreen() {
           <Pressable style={styles.sheetBackdrop} onPress={() => setPickFolderOpen(false)} />
           <View style={styles.sheet}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Move note to folder</Text>
+              <Text style={styles.sheetTitle}>{tr("ntMoveNote")}</Text>
             <Pressable onPress={() => setPickFolderOpen(false)} hitSlop={10}>
                 <LucideIcon name="x" size={18} color={colors.muted} />
               </Pressable>
@@ -813,7 +864,7 @@ export default function NotesScreen() {
                 <Pressable key={f.id} onPress={() => assignFolder(f.id)} style={styles.sheetRow}>
                   <LucideIcon name="folder" size={18} color={colors.accent} style={{ marginRight: 10 }} />
                   <Text style={styles.sheetRowTxt} numberOfLines={1}>
-                    {f.name}
+                    {folderLabel(f)}
                   </Text>
                 </Pressable>
               ))}
@@ -826,8 +877,8 @@ export default function NotesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const styles = lazySheet(() => ({
+  screen: { flex: 1, backgroundColor: screenBg() },
 
   header: {
     flexDirection: "row",
@@ -888,9 +939,11 @@ const styles = StyleSheet.create({
   },
 
   editorWrap: { flex: 1, paddingHorizontal: space.lg, paddingTop: 10, paddingBottom: 10 },
-  noteMetaRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  noteMetaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10, rowGap: 8 },
   title: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: "100%",
+    minWidth: 0,
     fontFamily: fontFamily.bold,
     fontSize: 20,
     color: colors.text,
@@ -898,6 +951,8 @@ const styles = StyleSheet.create({
     borderColor: colors.white10,
     paddingVertical: 8,
   },
+  pdfBtn: { height: 40, paddingHorizontal: 12, borderRadius: radius.md, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  pdfTxt: { color: colors.text, fontFamily: fontFamily.semibold, fontSize: 12 },
   iconBtn: {
     width: 40,
     height: 40,
@@ -931,10 +986,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     bottom: 0,
-    left: 0,
     backgroundColor: colors.surface,
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
     paddingTop: 46,
   },
   drawerTop: { flexDirection: "row", paddingHorizontal: 12, gap: 8, marginBottom: 10 },
@@ -952,7 +1004,7 @@ const styles = StyleSheet.create({
   drawerTabTxtOn: { color: colors.primary },
   drawerBody: { paddingHorizontal: 12 },
   drawerSectionRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, marginBottom: 6, paddingHorizontal: 6 },
-  drawerSection: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.mutedDark, textTransform: "uppercase", letterSpacing: 0.6 },
+  drawerSection: { fontFamily: fontFamily.bold, fontSize: 12, color: colors.muted, textTransform: "uppercase", letterSpacing: 0.6 },
 
   noteRowCard: {
     marginHorizontal: 8,
@@ -1034,7 +1086,7 @@ const styles = StyleSheet.create({
 
   folderSwatches: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 6 },
   folderSwatch: { width: 26, height: 26, borderRadius: 99, borderWidth: 2, borderColor: "rgba(255,255,255,0.25)" },
-});
+}));
 
 function gradientColors(s: string): [string, string] | null {
   if (!s || !s.startsWith("linear-gradient")) return null;
@@ -1056,3 +1108,4 @@ function stripHtml(s: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+

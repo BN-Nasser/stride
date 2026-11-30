@@ -1,6 +1,10 @@
 import React, { useMemo } from "react";
 import { Text, type TextStyle } from "react-native";
-import * as Lucide from "lucide-react-native";
+import { ICON_REGISTRY } from "@/lib/lucideRegistry";
+
+// Static registry instead of `import * as Lucide`: the namespace import bundled ~3,400 icon modules
+// and exhausted file descriptors on a cold Metro cache. Regenerate lib/lucideRegistry.ts when adding icon names.
+const Lucide = ICON_REGISTRY;
 
 const ICON_ALIASES: Record<string, string> = {
   // Legacy / mismatched names that appear across app data
@@ -162,9 +166,10 @@ export default function LucideIcon({
     const mapped = ICON_ALIASES[raw] || raw;
     if (typeof mapped !== "string" || !mapped) return null;
     const pascal = toPascalCase(mapped);
-    const actualLucide = (Lucide as any).default || Lucide;
+    const actualLucide = Lucide as any;
     const comp = actualLucide[pascal] ?? actualLucide[mapped];
-    return typeof comp === "function" ? (comp as React.ComponentType<any>) : null;
+    // lucide-react-native icons are forwardRef objects (typeof "object"), not plain functions
+    return comp && (typeof comp === "function" || typeof comp === "object") ? (comp as React.ComponentType<any>) : null;
   }, [iconName]);
 
   if (!IconComponent) {
@@ -184,4 +189,5 @@ export default function LucideIcon({
 
   return <IconComponent size={size} color={color} strokeWidth={strokeWidth} style={style} />;
 }
+
 

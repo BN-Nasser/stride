@@ -21,7 +21,13 @@ const resolvedReact = require.resolve("react", { paths: [projectRoot] });
 const resolvedRN = require.resolve("react-native", { paths: [projectRoot] });
 const resolvedExpoRouterEntry = require.resolve("expo-router/entry", { paths: [projectRoot] });
 
+const lucideRoot = path.resolve(path.dirname(require.resolve("lucide-react-native", { paths: [projectRoot] })), "../..");
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // Per-icon deep imports used by lib/lucideRegistry.ts (not listed in the package "exports").
+  if (moduleName.startsWith("lucide-react-native/dist/esm/icons/")) {
+    return { type: "sourceFile", filePath: path.join(lucideRoot, moduleName.slice("lucide-react-native/".length)) };
+  }
   if (moduleName === "expo-router/entry" || moduleName.includes("expo-router/entry")) {
     return { type: "sourceFile", filePath: resolvedExpoRouterEntry };
   }
@@ -47,3 +53,4 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 };
 
 module.exports = config;
+

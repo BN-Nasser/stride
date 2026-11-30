@@ -1,9 +1,10 @@
 import React from "react";
+import { newestPreimport, restoreLastPreimport } from "./utils/backupKeys";
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMessage: "" };
+    this.state = { hasError: false, errorMessage: "", recoverMsg: "" };
   }
 
   static getDerivedStateFromError(error) {
@@ -59,6 +60,24 @@ export default class ErrorBoundary extends React.Component {
             >
               {this.state.errorMessage}
             </pre>
+            {newestPreimport() ? (
+              <div style={{ marginTop: 12 }}>
+                <p style={{ color: "#94a3b8", fontSize: 13, margin: "0 0 8px" }}>
+                  A copy of your data from before the last import is on this device. Restoring it keeps the current (failed) data under a separate saved copy first. Nothing is sent to the cloud.
+                </p>
+                <button
+                  data-testid="restore-preimport"
+                  onClick={async () => {
+                    const r = await restoreLastPreimport();
+                    if (r.ok) window.location.reload(); else this.setState({ recoverMsg: r.error });
+                  }}
+                  style={{ background: "#2563eb", color: "#fff", border: 0, borderRadius: 8, padding: "8px 14px", cursor: "pointer", fontWeight: 600 }}
+                >
+                  Restore last pre-import copy
+                </button>
+                {this.state.recoverMsg ? <span style={{ marginLeft: 10, color: "#fca5a5", fontSize: 12 }}>{this.state.recoverMsg}</span> : null}
+              </div>
+            ) : null}
           </div>
         </div>
       );
@@ -67,3 +86,4 @@ export default class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+

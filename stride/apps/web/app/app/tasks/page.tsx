@@ -14,19 +14,21 @@ import { useTaskStore } from "@stride/shared";
 import { useMemo, useState } from "react";
 import { SortableTaskRow } from "@/components/app/tasks/SortableTaskRow";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
 import { toDateKey } from "@stride/shared";
 import type { StrideTask } from "@stride/shared";
 
 export default function TasksPage() {
   const { tasks, setTasks, createTask, updateTask, deleteTask } = useTaskStore();
+  const t = useT();
   const [filter, setFilter] = useState<"all" | "open" | "done">("all");
   const [title, setTitle] = useState("");
 
   const list = useMemo(() => {
-    let t = tasks;
-    if (filter === "open") t = t.filter((x) => !x.done);
-    if (filter === "done") t = t.filter((x) => x.done);
-    return [...t].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    let arr = tasks;
+    if (filter === "open") arr = arr.filter((x) => !x.done);
+    if (filter === "done") arr = arr.filter((x) => x.done);
+    return [...arr].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
   }, [tasks, filter]);
 
   const sensors = useSensors(
@@ -37,7 +39,7 @@ export default function TasksPage() {
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
     if (!over || active.id === over.id) return;
-    const ids = list.map((t) => t.id);
+    const ids = list.map((x) => x.id);
     const oldIndex = ids.indexOf(String(active.id));
     const newIndex = ids.indexOf(String(over.id));
     if (oldIndex < 0 || newIndex < 0) return;
@@ -67,13 +69,13 @@ export default function TasksPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Tasks</h1>
-        <p className="text-slate-400">Create, filter, reorder, and complete tasks.</p>
+        <h1 className="text-2xl font-bold text-white">{t("tasks")}</h1>
+        <p className="text-slate-400">{t("tasksSub")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {(["all", "open", "done"] as const).map((f) => (
-          <Button key={f} variant={filter === f ? "default" : "outline"} size="sm" type="button" onClick={() => setFilter(f)}>
-            {f}
+          <Button key={f} variant={filter === f ? "accent" : "outline"} size="sm" type="button" onClick={() => setFilter(f)}>
+            {t(f === "all" ? "fAll" : f === "open" ? "fOpen" : "fDone")}
           </Button>
         ))}
       </div>
@@ -81,23 +83,25 @@ export default function TasksPage() {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="New task title"
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); }}
+          placeholder={t("newTask")}
           className="flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white"
         />
-        <Button type="button" onClick={add}>
-          Add
+        <Button variant="accent" type="button" onClick={add}>
+          {t("add")}
         </Button>
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={list.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={list.map((x) => x.id)} strategy={verticalListSortingStrategy}>
           <ul className="space-y-2">
-            {list.map((t: StrideTask) => (
-              <SortableTaskRow key={t.id} task={t} onToggle={() => updateTask(t.id, { done: !t.done, completedOn: !t.done ? toDateKey() : null })} onDelete={() => deleteTask(t.id)} />
+            {list.map((tk: StrideTask) => (
+              <SortableTaskRow key={tk.id} task={tk} onToggle={() => updateTask(tk.id, { done: !tk.done, completedOn: !tk.done ? toDateKey() : null })} onDelete={() => deleteTask(tk.id)} />
             ))}
           </ul>
         </SortableContext>
       </DndContext>
-      {list.length === 0 && <p className="text-center text-slate-500">No tasks yet — add one above.</p>}
+      {list.length === 0 && <p className="text-center text-slate-500">{t("noTasks")}</p>}
     </div>
   );
 }
+

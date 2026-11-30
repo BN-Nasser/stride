@@ -1,10 +1,17 @@
+import { clearSyncBaselines } from "@stride/shared";
+import SyncScopeCard from "./SyncScopeCard";
+import CaptureShortcutRow from "./CaptureShortcutRow";
+import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
+import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
 import { BackgroundCropModal } from "../../components/BackgroundCropModal";
+import { DoodleBackgroundSection } from "./DoodleBackgroundSection";
 import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon, LucideIcon } from "../../components/icons/Icons";
 import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseKeys.js";
+import { Glyph } from "../../components/common/Glyph";
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS PANEL
@@ -13,15 +20,15 @@ import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseK
 export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
   if (settingsTab !== group) return null;
   return (
-    <div className="section-card" style={{ background: `linear-gradient(160deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: isMobile ? "16px" : "18px", marginBottom: 14, boxShadow: "0 10px 30px rgba(0,0,0,0.24)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <span style={{ width: 26, height: 26, borderRadius: 9, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}88`, background: `linear-gradient(145deg, ${accent}2d, ${accent}12)`, color: accent, boxShadow: `0 0 0 1px ${accent}22 inset` }}>
-          <SettingsGlyph icon={icon} size={13} color={accent} />
+    <section className="section-card" aria-label={title} style={{ background: `linear-gradient(180deg, ${bg.card}, ${bg.surface}ee)`, border: `1px solid ${bg.border}aa`, borderRadius: 20, padding: isMobile ? "18px" : "22px 24px", marginBottom: 18, boxShadow: "0 1px 0 rgba(255,255,255,0.04) inset, 0 12px 32px rgba(0,0,0,0.22)" }}>
+      <header style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${bg.border}66` }}>
+        <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}55`, background: `linear-gradient(145deg, ${accent}30, ${accent}10)`, color: accent }}>
+          <SettingsGlyph icon={icon} size={16} color={accent} />
         </span>
-        <div style={{ fontWeight: 800, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: accent, textTransform: "uppercase", letterSpacing: 1.1 }}>{title}</div>
-      </div>
+        <h3 style={{ margin: 0, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 16, color: bg.text, letterSpacing: 0.2 }}>{title}</h3>
+      </header>
       {children}
-    </div>
+    </section>
   );
 };
 
@@ -50,6 +57,9 @@ const MiniAppPreview = ({ th }) => {
 };
 
 export function SettingsPanel({
+  onExportBackup,
+  onParseBackup,
+  onApplyBackup,
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
   setSettings,
@@ -58,6 +68,7 @@ export function SettingsPanel({
   iconLibrary,
   setIconLibrary,
   courses,
+  notes,
   habits,
   folders,
   onAddFolder,
@@ -72,6 +83,8 @@ export function SettingsPanel({
   configured,
   authError,
   onSignIn,
+  onEmailAuth,
+  onResetPassword,
   onLogout,
   cloudSync,
   isDemoMode,
@@ -95,12 +108,36 @@ export function SettingsPanel({
   const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
   const compactSettingsLayout = viewportW < 980;
   const extraWideSettingsLayout = viewportW >= 1600;
+  const [backupMsg, setBackupMsg] = useState("");
   const [resetConfirm, setResetConfirm] = useState(false);
   const [newIcon, setNewIcon] = useState("");
   const [newFolderName, setNewFolderName] = useState("");
   const [editingFolderId, setEditingFolderId] = useState(null);
   const [editingFolderName, setEditingFolderName] = useState("");
   const [showSetupHint, setShowSetupHint] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailMode, setEmailMode] = useState("signin");
+  const [emailVal, setEmailVal] = useState("");
+  const [emailPw, setEmailPw] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNote, setEmailNote] = useState({ ok: false, text: "" });
+  const submitEmail = async (e) => {
+    e?.preventDefault?.();
+    if (emailBusy || !onEmailAuth) return;
+    setEmailBusy(true);
+    setEmailNote({ ok: false, text: "" });
+    const r = await onEmailAuth(emailMode, emailVal, emailPw);
+    setEmailBusy(false);
+    if (!r.ok) setEmailNote({ ok: false, text: r.message });
+    else setEmailPw("");
+  };
+  const submitReset = async () => {
+    if (emailBusy || !onResetPassword) return;
+    setEmailBusy(true);
+    const r = await onResetPassword(emailVal);
+    setEmailBusy(false);
+    setEmailNote({ ok: r.ok, text: r.message });
+  };
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [fbLocal, setFbLocal] = useState(() => readLocalFirebaseEnv());
   const [showFirebaseKeyForm, setShowFirebaseKeyForm] = useState(false);
@@ -333,6 +370,7 @@ export function SettingsPanel({
     { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts", desc: settings.lang === "ar" ? "أوامر سريعة" : "Keyboard commands" },
     { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About", desc: settings.lang === "ar" ? "النُسخة والحالة" : "Version and status" },
   ];
+  const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
   const premiumFeatureList = [
     "Subscribe Calendar",
     "Calendar",
@@ -391,7 +429,7 @@ export function SettingsPanel({
   }).filter(group => group.entries.length > 0);
 
   return (
-    <div className="settings-premium-root" style={{ paddingBottom: 26, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
+    <div className="settings-premium-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
       <style>{`
         .settings-premium-root .section-card {
           backdrop-filter: blur(10px);
@@ -427,7 +465,7 @@ export function SettingsPanel({
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
       <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, alignSelf: "start", background: `linear-gradient(180deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderRight: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 16 : "16px 0 0 16px", padding: 12, boxShadow: "0 10px 30px rgba(0,0,0,0.24)", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
-        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8, fontWeight: 700 }}>{settings.lang === "ar" ? "لوحة التحكم" : "Settings Hub"}</div>
+        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "9px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 12 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
             {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
@@ -441,14 +479,14 @@ export function SettingsPanel({
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (
-              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "10px 12px", borderRadius: 11, border: `1px solid ${active ? accent : bg.border}`, background: active ? `linear-gradient(135deg, ${accent}35, ${accent}16)` : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, boxShadow: active ? `0 10px 22px ${accent}24, inset 0 0 0 1px ${accent}55` : "none" }}>
+              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "11px 14px", borderRadius: 12, minHeight: 48, border: `1px solid ${active ? accent : bg.border}`, background: active ? `linear-gradient(135deg, ${accent}35, ${accent}16)` : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, boxShadow: active ? `0 10px 22px ${accent}24, inset 0 0 0 1px ${accent}55` : "none" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "24" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
                     <SettingsGlyph icon={tab.icon} size={12} color={active ? accent : bg.muted} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{tab.label}</div>
-                    <div style={{ fontSize: 9, color: active ? accent : bg.muted, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tab.desc}</div>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700 }}>{tab.label}</div>
+                    <div style={{ fontSize: 11, color: active ? accent : bg.muted, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tab.desc}</div>
                   </div>
                 </div>
               </button>
@@ -461,8 +499,8 @@ export function SettingsPanel({
 
         <div style={{ background: `linear-gradient(135deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: "14px 16px", marginBottom: 14, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", boxShadow: "0 10px 30px rgba(0,0,0,0.22)" }}>
           <div>
-            <div style={{ fontSize: 11, color: accent, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "مركز الإعدادات" : "Settings Command Center"}</div>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 14, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "تحكم كامل، أسلوب موحد، وتجربة احترافية" : "Unified controls, polished style, pro-grade experience"}</div>
+            <div style={{ fontSize: 11, color: accent, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 18, fontWeight: 800, color: bg.text }}>{tabMeta ? `${tabMeta.label} · ${tabMeta.desc}` : ""}</div>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "الوضع" : "Mode"}: {THEMES[settings.theme]?.name || settings.theme}</span>
@@ -484,7 +522,7 @@ export function SettingsPanel({
           </div>
         )}
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Smart List" group="smartlist" icon="smartlist">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" icon="smartlist">
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
               {["Today", "Next 7 days", "Due soon", "High priority", "Pinned", "Repeating"].map(key => (
@@ -498,7 +536,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Notifications" group="notifications" icon="notifications">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
               {[
@@ -621,11 +659,11 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Date & Time" group="datetime" icon="datetime">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time"} group="datetime" icon="datetime">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
             <label style={{ fontSize: 11, color: bg.muted }}>
               Week starts on
-              <select value={settings.weekStart || "monday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
+              <select value={settings.weekStart || "saturday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
                 <option value="sunday">Sunday</option>
                 <option value="monday">Monday</option>
                 <option value="saturday">Saturday</option>
@@ -645,7 +683,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Integrations & Import" group="integrations" icon="integrations">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import"} group="integrations" icon="integrations">
           <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Calendar</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8, marginBottom: 12 }}>
             {calendarProviders.map(item => {
@@ -678,7 +716,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Collaborate" group="collaborate" icon="collaborate">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التعاون" : "Collaborate"} group="collaborate" icon="collaborate">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
               <div style={{ fontSize: 11, color: bg.muted }}>Max sharing members</div>
@@ -691,7 +729,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Shortcuts" group="shortcuts" icon="shortcuts">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاختصارات" : "Shortcuts"} group="shortcuts" icon="shortcuts">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
             {[
               { k: "A", d: "Quick add task" },
@@ -707,7 +745,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="About" group="about" icon="about">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "حول" : "About"} group="about" icon="about">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Product</div>
@@ -722,12 +760,19 @@ export function SettingsPanel({
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Pro</div>
             </div>
           </div>
+          <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", fontSize: isMobile ? "var(--mob-font-base)" : 11, color: bg.muted, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 10, marginBottom: 2 }}>{settings.lang === "ar" ? "تراخيص الأطراف الثالثة" : "Third-party licences"}</div>
+            {settings.lang === "ar"
+              ? <>رسومات الإيموجي: <bdi>Twemoji</bdi> (<bdi>Twitter</bdi> و<bdi>Jason Sofonia</bdi> و<bdi>Justine De Caires</bdi> ومساهمون آخرون، مشروع <bdi>jdecked/twemoji</bdi>)، ترخيص <bdi>CC BY 4.0</bdi> (<bdi>creativecommons.org/licenses/by/4.0</bdi>). الرسومات بدون تعديل. نص الترخيص الكامل في الملف <bdi>THIRD_PARTY_LICENSES.md</bdi>.</>
+              : <>Emoji graphics: Twemoji by Twitter, Jason Sofonia, Justine De Caires and other contributors (jdecked/twemoji), licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Graphics are used unmodified. Full licence text: THIRD_PARTY_LICENSES.md, included with the app.</>}
+          </div>
+          <OfflineEmojiDownload bg={bg} accent={accent} isMobile={isMobile} isAr={settings.lang === "ar"} />
         </Section>
 
         {/* Language */}
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.language} group="appearance" icon="language">
           <div style={{ display: "flex", background: bg.surface, borderRadius: 12, padding: 4, border: `1px solid ${bg.border}` }}>
-            {[{ id: "en", label: "English 🇬🇧" }, { id: "ar", label: "العربية 🇪🇬" }].map(l => (
+            {[{ id: "en", label: "English" }, { id: "ar", label: "العربية" }].map(l => (
               <button key={l.id} onClick={() => setSettings(p => ({ ...p, lang: l.id }))} style={{
                 flex: 1, padding: "8px 20px", borderRadius: 8, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer",
                 background: settings.lang === l.id ? accent : "transparent",
@@ -738,7 +783,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Navigation Layout" group="appearance" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "تخطيط التنقل" : "Navigation Layout"} group="appearance" icon="features">
           <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "مكان الشريط الجانبي" : "Side strip position"}</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             {[{ id: "left", label: settings.lang === "ar" ? "يسار" : "Left" }, { id: "right", label: settings.lang === "ar" ? "يمين" : "Right" }].map(pos => (
@@ -766,7 +811,7 @@ export function SettingsPanel({
                         opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
                         zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
                       }}>
-                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                      <button onClick={() => toggleNavItem("bottomNavVisible", bottomNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? <Glyph name="check" size={11} /> : null}</div></button>
                       <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
                       <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
                         <LucideIcon name="grip-vertical" size={14} />
@@ -796,7 +841,7 @@ export function SettingsPanel({
                         opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
                         zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
                       }}>
-                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                      <button onClick={() => toggleNavItem("sideNavVisible", sideNavVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? <Glyph name="check" size={11} /> : null}</div></button>
                       <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
                       <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
                         <LucideIcon name="grip-vertical" size={14} />
@@ -827,7 +872,7 @@ export function SettingsPanel({
                       opacity: isDragging ? 0.7 : 1, transform: isDragging ? "scale(1.02)" : "scale(1)", transition: "all 0.1s ease",
                       zIndex: isDragging ? 10 : 1, position: isDragging ? "relative" : "static"
                     }}>
-                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? "✓" : ""}</div></button>
+                    <button onClick={() => toggleNavItem("railVisible", railVisible || [], item.id)} style={{ width: 18, height: 18, borderRadius: 5, border: `1px solid ${enabled ? accent : bg.border}`, background: enabled ? accent + "22" : "transparent", color: enabled ? accent : bg.muted, cursor: "pointer", fontSize: 11, padding: 0, display: "flex", alignItems: "center", justifyItems: "center" }}><div style={{ width: "100%", textAlign: "center"}}>{enabled ? <Glyph name="check" size={11} /> : null}</div></button>
                     <span style={{ width: 20, height: 20, borderRadius: 6, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}><SettingsGlyph icon={item.icon || "more"} size={11} color={bg.muted} /></span>
                     <div style={{ fontSize: 11, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</div>
                     <div style={{ display: "flex", alignItems: "center", cursor: "grab", color: bg.muted }}>
@@ -878,7 +923,7 @@ export function SettingsPanel({
                     <MiniAppPreview th={th} />
                     {isActive && (
                       <div style={{ position: "absolute", top: 4, right: 4, background: themeAccent, color: "#fff", borderRadius: "50%", width: 14, height: 14, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 900 }}>
-                        ✓
+                        <Glyph name="check" size={9} />
                       </div>
                     )}
                   </button>
@@ -943,7 +988,7 @@ export function SettingsPanel({
                         style={{ textAlign: "left", padding: 5, borderRadius: 10, cursor: "pointer", background: active ? accent + "22" : "transparent", border: `1px solid ${active ? accent : bg.border}`, color: bg.text, transition: "all 0.2s" }}
                       >
                         <div style={{ height: 52, borderRadius: 8, border: `1px solid ${bg.border}`, ...getBackgroundPreviewStyle(s.id, bg, customBackgroundMap), position: "relative", overflow: "hidden" }}>
-                          {active && <div style={{ position: "absolute", top: 5, right: 5, fontSize: 10, background: accent, color: "#fff", borderRadius: 999, padding: "1px 6px", fontWeight: 800 }}>✓</div>}
+                          {active && <div style={{ position: "absolute", top: 5, right: 5, fontSize: 10, background: accent, color: "#fff", borderRadius: 999, padding: "1px 6px", fontWeight: 800, display: "inline-flex", alignItems: "center" }}><Glyph name="check" size={10} /></div>}
                           {s.isCustom && (
                             <span
                               onClick={(e) => { e.stopPropagation(); removeCustomBackground(s.id); }}
@@ -963,6 +1008,7 @@ export function SettingsPanel({
             ))}
             {!filteredBackgroundGroups.length && <div style={{ fontSize: 11, color: bg.muted, textAlign: "center", padding: "10px 0" }}>{settings.lang === "ar" ? "لا توجد نتائج مطابقة" : "No matching backgrounds"}</div>}
           </div>
+          <DoodleBackgroundSection bg={bg} accent={accent} lang={settings.lang} isMobile={isMobile} />
         </Section>
 
         {/* Font */}
@@ -1054,18 +1100,17 @@ export function SettingsPanel({
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
 
-                {/* Email Sign-in Card */}
+                {/* Email Sign-in Card (email + password; runs only when the user submits) */}
                 <button
-                  onClick={() => { if (configured) onSignIn?.(); else setShowSetupHint(true); }}
+                  type="button"
+                  onClick={() => { if (configured) setEmailOpen((v) => !v); else setShowSetupHint(true); }}
                   style={{
                     display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 14,
-                    background: bg.surface, border: `1px solid ${bg.border}`,
-                    cursor: "pointer", transition: "all 0.2s", position: "relative", overflow: "hidden", textAlign: "left"
+                    background: bg.surface, border: `1px solid ${emailOpen ? accent : bg.border}`,
+                    cursor: "pointer", transition: "all 0.2s", textAlign: "start"
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.boxShadow = `0 4px 20px ${accent}22`; }}
-                  onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.boxShadow = "none"; }}
                 >
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: `0 4px 12px ${accent}33` }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="2" y="4" width="20" height="16" rx="2"/>
                       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
@@ -1079,8 +1124,34 @@ export function SettingsPanel({
                       {settings.lang === "ar" ? "استخدم بريدك الإلكتروني وكلمة المرور" : "Use your email and password"}
                     </div>
                   </div>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
+                {emailOpen && configured && (
+                  <form onSubmit={submitEmail} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 16px", borderRadius: 14, background: bg.surface, border: `1px solid ${bg.border}` }}>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {["signin", "signup"].map((m) => (
+                        <button key={m} type="button" onClick={() => { setEmailMode(m); setEmailNote({ ok: false, text: "" }); }}
+                          style={{ flex: 1, padding: "8px 10px", borderRadius: 9, cursor: "pointer", fontWeight: 700, fontSize: 12, border: `1px solid ${emailMode === m ? accent : bg.border}`, background: emailMode === m ? `${accent}22` : "transparent", color: emailMode === m ? accent : bg.muted }}>
+                          {m === "signin" ? (settings.lang === "ar" ? "دخول" : "Sign in") : (settings.lang === "ar" ? "حساب جديد" : "Create account")}
+                        </button>
+                      ))}
+                    </div>
+                    <input type="email" autoComplete="email" required value={emailVal} onChange={(e) => setEmailVal(e.target.value)} placeholder={(settings.lang === "ar" ? "البريد الإلكتروني" : "Email")}
+                      style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.card, color: bg.text, fontSize: 13, outline: "none" }} />
+                    <input type="password" autoComplete={emailMode === "signup" ? "new-password" : "current-password"} required minLength={6} value={emailPw} onChange={(e) => setEmailPw(e.target.value)} placeholder={(settings.lang === "ar" ? "كلمة المرور" : "Password")}
+                      style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.card, color: bg.text, fontSize: 13, outline: "none" }} />
+                    <button type="submit" disabled={emailBusy}
+                      style={{ padding: "11px 14px", borderRadius: 10, border: "none", cursor: emailBusy ? "default" : "pointer", background: accent, color: "#fff", fontWeight: 800, fontSize: 13, opacity: emailBusy ? 0.7 : 1 }}>
+                      {emailBusy ? (settings.lang === "ar" ? "جارٍ المعالجة..." : "Please wait...") : emailMode === "signup" ? (settings.lang === "ar" ? "إنشاء حساب" : "Create account") : (settings.lang === "ar" ? "تسجيل الدخول" : "Sign in")}
+                    </button>
+                    {emailMode === "signin" && (
+                      <button type="button" onClick={submitReset} disabled={emailBusy}
+                        style={{ alignSelf: "flex-start", background: "transparent", border: "none", color: accent, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0, textDecoration: "underline", textUnderlineOffset: 3 }}>
+                        {settings.lang === "ar" ? "نسيت كلمة المرور؟" : "Forgot password?"}
+                      </button>
+                    )}
+                    {emailNote.text && <div role="status" style={{ fontSize: 11, color: emailNote.ok ? "#22c55e" : "#fca5a5" }}>{emailNote.text}</div>}
+                  </form>
+                )}
               </div>
 
               {/* Info Banner */}
@@ -1120,6 +1191,31 @@ export function SettingsPanel({
                 </button>
               )}
 
+              {/* Local backup file (export / import) */}
+              <div data-testid="backup-block" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+                <button type="button" onClick={() => onExportBackup?.()} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, cursor: "pointer" }}>
+                  {settings.lang === "ar" ? "تصدير نسخة احتياطية" : "Export backup"}
+                </button>
+                <label style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 600, cursor: "pointer" }}>
+                  {settings.lang === "ar" ? "استيراد نسخة احتياطية" : "Import backup"}
+                  <input data-testid="backup-import-input" type="file" accept="application/json,.json" style={{ display: "none" }} onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    const parsed = await onParseBackup?.(f);
+                    if (!parsed?.ok) { setBackupMsg(parsed?.error || "Import failed"); return; }
+                    const list = parsed.categories.map((c) => `${c.key} (${c.count})`).join(", ");
+                    const ok = window.confirm(settings.lang === "ar"
+                      ? `سيتم استبدال هذه الأقسام فقط على هذا الجهاز بمحتوى الملف:\n${list}\n\nأي أقسام أخرى لن تتغير. سيتم حفظ نسخة من بيانات الجهاز الحالية كملف قبل الاستبدال. متابعة؟`
+                      : `Only these categories on this device will be replaced with the file's contents:\n${list}\n\nAll other categories stay as they are. A copy of the current device data is saved to a file first. Continue?`);
+                    if (!ok) { setBackupMsg(settings.lang === "ar" ? "تم الإلغاء" : "Cancelled, nothing changed"); return; }
+                    const r = await onApplyBackup?.(parsed);
+                    setBackupMsg(r?.ok ? (settings.lang === "ar" ? "تم الاستيراد" : `Imported: ${r.restored.join(", ")}`) : (r?.error || "Import failed"));
+                  }} />
+                </label>
+                {backupMsg && <span data-testid="backup-msg" style={{ fontSize: 12, color: bg.muted }}>{backupMsg}</span>}
+              </div>
+
               {/* Setup hint for unconfigured Firebase */}
               {!configured && (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1127,7 +1223,7 @@ export function SettingsPanel({
                     {settings.lang === "ar" ? "إعداد Firebase" : "Setup Firebase"}
                   </button>
                   <button onClick={handleCopyEnvTemplate} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, padding: "8px 12px", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, cursor: "pointer" }}>
-                    {copiedEnv ? "Copied ✓" : "Copy .env template"}
+                    {copiedEnv ? <>Copied <Glyph name="check" size={12} /></> : "Copy .env template"}
                   </button>
                 </div>
               )}
@@ -1237,7 +1333,7 @@ export function SettingsPanel({
               <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px 18px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 10, background: cloudSync?.status === "error" ? "#7f1d1d22" : `${accent}15`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    {cloudSync?.status === "saving" ? "🔄" : cloudSync?.status === "pulling" ? "☁️" : cloudSync?.status === "error" ? "⚠️" : "✅"}
+                    {cloudSync?.status === "saving" ? <Glyph name="sync" size={16} /> : cloudSync?.status === "pulling" ? <Glyph name="cloud" size={16} /> : cloudSync?.status === "error" ? <Glyph name="warn" size={16} /> : <Glyph name="checkCircle" size={16} />}
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: bg.text }}>
@@ -1253,6 +1349,9 @@ export function SettingsPanel({
                   </div>
                 </div>
               </div>
+
+              <SyncScopeCard lang={settings.lang} bg={bg} accent={accent} folders={folders} notes={notes} courses={courses} />
+              <CaptureShortcutRow lang={settings.lang} bg={bg} accent={accent} />
 
               {/* Sign Out Button */}
               <button
@@ -1323,7 +1422,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Mode" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "وضع الأيقونات" : "Icon Mode"} group="features" icon="features">
           <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
             {[{ id: "specific", label: "Specific per item" }, { id: "generic", label: "General icons" }].map(m => (
               <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconMode: m.id }))} style={{
@@ -1337,7 +1436,7 @@ export function SettingsPanel({
           <div style={{ fontSize: 11, color: bg.muted }}>Use `General icons` if your courses/habits are different from defaults.</div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Style" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "نمط الأيقونات" : "Icon Style"} group="features" icon="features">
           <div style={{ display: "flex", gap: 8 }}>
             {[{ id: "modern", label: "Modern (TickTick-style)" }, { id: "emoji", label: "Emoji" }].map(m => (
               <button key={m.id} onClick={() => setSettings(p => ({ ...p, iconStyle: m.id }))} style={{
@@ -1388,7 +1487,7 @@ export function SettingsPanel({
                 ) : (
                   <span style={{ flex: 1, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.text }}>{f.name}</span>
                 )}
-                <button onClick={() => { if (editingFolderId === f.id) { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } else { setEditingFolderId(f.id); setEditingFolderName(f.name); } }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>{editingFolderId === f.id ? "✓" : "Edit"}</button>
+                <button onClick={() => { if (editingFolderId === f.id) { const v = editingFolderName.trim(); if (v) onRenameFolder(f.id, v); setEditingFolderId(null); setEditingFolderName(""); } else { setEditingFolderId(f.id); setEditingFolderName(f.name); } }} style={{ background: "transparent", border: `1px solid ${bg.border}`, color: bg.muted, borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>{editingFolderId === f.id ? <Glyph name="check" size={12} /> : "Edit"}</button>
                 <button onClick={() => onDeleteFolder(f.id)} style={{ background: "#7f1d1d22", border: "1px solid #7f1d1d", color: "#ef4444", borderRadius: 7, padding: "3px 8px", fontSize: 11, cursor: "pointer" }}>Delete</button>
               </div>
             ))}
@@ -1426,7 +1525,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Icon Library" group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "مكتبة الأيقونات" : "Icon Library"} group="features" icon="features">
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
             <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add icon name or emoji" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
             <button onClick={() => {
@@ -1498,7 +1597,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Danger Zone */}
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title="Danger Zone" group="more" icon="more">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "منطقة الخطر" : "Danger Zone"} group="more" icon="more">
           {!resetConfirm ? (
             <button onClick={() => setResetConfirm(true)} style={{ width: "100%", background: "#7f1d1d22", border: "1px solid #7f1d1d", borderRadius: 10, color: "#ef4444", padding: "10px", cursor: "pointer", fontWeight: 600, fontSize: isMobile ? "var(--mob-font-base)" : 13 }}>{t.resetData}</button>
           ) : (
@@ -1506,19 +1605,34 @@ export function SettingsPanel({
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: "#fca5a5", marginBottom: 10 }}>{t.resetConfirm}</div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={async () => {
+                  // Fence in-flight sync cycles and forget baselines BEFORE any data is removed, so a cycle that
+                  // finishes after this cannot push the emptied state or re-persist an old baseline. Cloud is untouched.
+                  try { freezeStorageForReset(); } catch { }
+                  try { clearSyncBaselines(); } catch { }
+                  let drained = false;
+                  try { drained = await drainPendingWrites(); } catch { }
+                  let failed = !drained; // a write that never settled could still land after deletion: do not delete
                   try {
-                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" ? window.storage : null;
-                    if (artifactStore) {
-                      const keys = await artifactStore.list();
-                      for (const k of (keys.keys || [])) {
-                        await artifactStore.delete(k);
+                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" && typeof window.storage.delete === "function" ? window.storage : null;
+                    if (artifactStore && drained) {
+                      const res = await artifactStore.list();
+                      if (!res || res.error) failed = true;
+                      for (const k of ((res && res.keys) || [])) {
+                        if (!/^mlpv\d+_/.test(k)) continue; // only the app's own key families (data and unresolved markers)
+                        const ok = await artifactStore.delete(k);
+                        if (ok === false) failed = true;
                       }
-                    } else if (typeof window !== "undefined") {
-                      Object.keys(window.localStorage)
-                        .filter((k) => k.startsWith("mlpv4_"))
-                        .forEach((k) => window.localStorage.removeItem(k));
                     }
-                  } catch { }
+                    if (drained) Object.keys(window.localStorage)
+                      .filter((k) => /^mlpv\d+_/.test(k))
+                      .forEach((k) => window.localStorage.removeItem(k));
+                  } catch { failed = true; }
+                  if (failed) {
+                    try { window.alert(settings.lang === "ar" ? "تعذّر مسح كل البيانات. تم إيقاف الحفظ مؤقتًا. أعد تحميل التطبيق ثم حاول إعادة الضبط مرة أخرى." : "Reset could not clear all saved data. Saving is paused. Reload the app, then try Reset again."); } catch { }
+                    return;
+                  }
+                  // Only after every data key is gone: drop the two app-owned migration flags so boot takes the fresh-install path.
+                  try { ["folder_pages_refactored_v22", "independent_progress_v24"].forEach((k) => window.localStorage.removeItem(k)); } catch { }
                   window.location.reload();
                 }} style={{ flex: 1, background: "#ef4444", border: "none", borderRadius: 8, color: "#fff", padding: "8px", cursor: "pointer", fontWeight: 700 }}>Reset</button>
                 <button onClick={() => setResetConfirm(false)} style={{ flex: 1, background: "#1a2235", border: "none", borderRadius: 8, color: "#94a3b8", padding: "8px", cursor: "pointer" }}>{t.cancel}</button>
@@ -1534,3 +1648,4 @@ export function SettingsPanel({
 // ═══════════════════════════════════════════════════════════════
 // GRAPH VIEW
 // ═══════════════════════════════════════════════════════════════
+

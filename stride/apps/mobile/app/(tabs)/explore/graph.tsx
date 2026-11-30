@@ -2,13 +2,14 @@ import { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Dimensions } from "react-native";
 import Svg, { Line, Circle } from "react-native-svg";
 import { useStrideStore } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
+import { useT } from "@/lib/prefs";
 
 const { width: WIN_W } = Dimensions.get("window");
 const W = Math.min(WIN_W - 32, 400);
-const H = 480;
 
-export default function GraphScreen() {
+export default function GraphScreen() { useTheme();
+  const tr = useT();
   const tasks = useStrideStore((s) => s.tasks);
   const habitDefs = useStrideStore((s) => s.habitDefs);
   const courseDefs = useStrideStore((s) => s.courseDefs);
@@ -23,7 +24,7 @@ export default function GraphScreen() {
     const push = (id: string, lab: string, c: string) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      n.push({ id, lab: lab.slice(0, 14), c, x: 24 + col * cellX, y: 28 + row * cellY });
+      n.push({ id, lab, c, x: 24 + col * cellX, y: 28 + row * cellY });
       i++;
     };
     if (graphSettings.showHabits !== false) {
@@ -39,14 +40,14 @@ export default function GraphScreen() {
     }
     return { nodes: n, links: lk };
   }, [tasks, habitDefs, courseDefs, graphSettings.showHabits, graphSettings.showCourses]);
+  // Canvas fits the rows in use instead of a fixed tall box, so small graphs have no dead space.
+  const canvasH = Math.max(140, 28 + Math.ceil(nodes.length / 4) * 56 + 24);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.pad}>
-      <Text style={styles.hint}>
-        Same task / habit / course data as desktop. Indigo = tasks, emerald = habits, violet = courses.
-      </Text>
-      <View style={styles.canvas}>
-        <Svg width={W} height={H}>
+      <Text style={styles.hint}>{tr("grHint")}</Text>
+      <View style={[styles.canvas, { height: canvasH }]}>
+        <Svg width={W} height={canvasH}>
           {links.map((l, idx) => (
             <Line
               key={idx}
@@ -63,24 +64,23 @@ export default function GraphScreen() {
           ))}
         </Svg>
       </View>
-      <Text style={styles.legendTitle}>Key</Text>
-      {nodes.slice(0, 12).map((n) => (
+      <Text style={styles.legendTitle}>{tr("grKey")}</Text>
+      {nodes.map((n) => (
         <Text key={n.id} style={styles.legendLine} numberOfLines={1}>
-          ● {n.lab}
+          <Text style={{ color: n.c }}>● </Text>
+          {n.lab}
         </Text>
       ))}
-      {nodes.length > 12 ? <Text style={styles.more}>+{nodes.length - 12} more…</Text> : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const styles = lazySheet(() => ({
+  screen: { flex: 1, backgroundColor: screenBg() },
   pad: { padding: space.lg, paddingBottom: 100 },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginBottom: 12 },
   canvas: {
     width: W,
-    height: H,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -90,4 +90,5 @@ const styles = StyleSheet.create({
   legendTitle: { fontFamily: fontFamily.bold, color: colors.text, marginTop: 16, marginBottom: 8 },
   legendLine: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.muted, marginBottom: 4 },
   more: { fontFamily: fontFamily.regular, fontSize: 12, color: colors.mutedDark, marginTop: 4 },
-});
+}));
+

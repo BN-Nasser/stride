@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { TODAY } from "../../config/appData";
 import { toDateKey } from "../../utils/helpers";
 import { parseTimeToMinutes } from "../../utils/taskBoardHelpers";
+import { Glyph } from "../common/Glyph";
+import { weekColumn, DEFAULT_WEEK_START } from "@stride/shared";
 
 export default function TaskCalendarView({
   bg, accent, isRTL, t, isMobile, iconBtnBase, priorityColor,
@@ -10,7 +12,7 @@ export default function TaskCalendarView({
   calendarSpanDays, setCalendarSpanDays,
   showTimeGrid, slotMinutes, setCalendarSlotMinutes,
   overlapDensityMode, setOverlapDensityMode,
-  weekLabels, calendarMonth, setCalendarMonth,
+  weekLabels, weekStart = DEFAULT_WEEK_START, calendarMonth, setCalendarMonth,
   selectedCalendarDate, setSelectedCalendarDate,
   calendarDragTaskId, setCalendarDragTaskId,
   calendarResizeTaskId,
@@ -36,7 +38,7 @@ export default function TaskCalendarView({
     const month = calendarMonth.getMonth();
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
-    const startOffset = firstDay.getDay(); 
+    const startOffset = weekColumn(firstDay.getDay(), weekStart);
     const cells = [];
     for (let i = 0; i < startOffset; i++) cells.push(null);
     for (let d = 1; d <= lastDay.getDate(); d++) {
@@ -44,7 +46,7 @@ export default function TaskCalendarView({
     }
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
-  }, [calendarMonth]);
+  }, [calendarMonth, weekStart]);
 
   const timelineDates = useMemo(() => {
     const dates = [];
@@ -52,15 +54,13 @@ export default function TaskCalendarView({
     if (Number.isNaN(base.getTime())) return dates;
     let daysCount = 1;
     if (calendarMode === "week") {
-      const dayRaw = base.getDay();
-      const diffToStart = isRTL ? (dayRaw === 6 ? 0 : dayRaw + 1) : dayRaw; // Adjust depending on start of week
+      const diffToStart = weekColumn(base.getDay(), weekStart); // days since the week start (Saturday by default)
       base.setDate(base.getDate() - diffToStart);
       daysCount = 7;
     } else if (calendarMode === "multi-day") {
       daysCount = calendarSpanDays || 3;
     } else if (calendarMode === "multi-week") {
-      const dayRaw = base.getDay();
-      const diffToStart = isRTL ? (dayRaw === 6 ? 0 : dayRaw + 1) : dayRaw;
+      const diffToStart = weekColumn(base.getDay(), weekStart); // days since the week start (Saturday by default)
       base.setDate(base.getDate() - diffToStart);
       daysCount = (calendarSpanDays || 2) * 7;
     }
@@ -71,11 +71,11 @@ export default function TaskCalendarView({
       dates.push({
         iso: toDateKey(d),
         label: `${dayNames[d.getDay()]} ${d.getDate()}`,
-        isWeekend: d.getDay() === 0 || d.getDay() === 6
+        isWeekend: d.getDay() === 5 // weekend is Friday only
       });
     }
     return dates;
-  }, [selectedCalendarDate, calendarMode, calendarSpanDays, isRTL]);
+  }, [selectedCalendarDate, calendarMode, calendarSpanDays, isRTL, weekStart]);
 
   const selectedDateTasks = useMemo(() => byDate[selectedCalendarDate] || [], [byDate, selectedCalendarDate]);
 
@@ -182,7 +182,7 @@ export default function TaskCalendarView({
                   const count = (byDate[cell] || []).length;
                   const done = (byDate[cell] || []).filter(x => x.done).length;
                   const selected = cell === selectedCalendarDate;
-                  const isTodayCell = cell === TODAY;
+                  const isTodayCell = cell === toDateKey();
                   const preview = (byDate[cell] || []).slice(0, 1)[0];
                   return (
                     <button key={cell} onClick={() => setSelectedCalendarDate(cell)} style={{ height: 82, textAlign: "left", padding: 6, borderRadius: 8, cursor: "pointer", background: selected ? accent + "22" : bg.surface, border: `1px solid ${selected ? accent : (isTodayCell ? accent + "88" : bg.border)}`, color: bg.text, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
@@ -208,7 +208,7 @@ export default function TaskCalendarView({
                   const done = isTaskDone(task);
                   return (
                     <div key={task.id} onClick={() => onSelectTask?.(task.id)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, cursor: "pointer" }}>
-                      <button onClick={() => toggleTask(task.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? "✓" : ""}</button>
+                      <button aria-label="Toggle done" title="Toggle done" onClick={() => toggleTask(task.id)} style={{ width: 22, height: 22, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center" }}>{done ? <Glyph name="check" size={11} /> : null}</button>
                       <span style={{ flex: 1, fontSize: 14, textDecoration: done ? "line-through" : "none" }}>{task.title}</span>
                       <span style={{ fontSize: 12, color: bg.muted }}>{folder?.name || "Inbox"}</span>
                       {task.repeat && task.repeat !== "none" && <span style={{ fontSize: 12, color: bg.muted }}>{t[task.repeat] || task.repeat}</span>}
@@ -250,7 +250,7 @@ export default function TaskCalendarView({
                         moveTaskToDate(droppedId, day.iso);
                         setCalendarDragTaskId(null);
                       }}
-                      style={{ background: day.isWeekend ? `${accent}12` : bg.surface, border: `1px solid ${calendarDragTaskId ? accent + "55" : bg.border}`, borderRadius: 10, padding: 8, minHeight: 220, minWidth: dayColumnMinWidth, boxShadow: day.iso === TODAY ? `inset 0 0 0 1px ${accent}66` : "none" }}
+                      style={{ background: day.isWeekend ? `${accent}12` : bg.surface, border: `1px solid ${calendarDragTaskId ? accent + "55" : bg.border}`, borderRadius: 10, padding: 8, minHeight: 220, minWidth: dayColumnMinWidth, boxShadow: day.iso === toDateKey() ? `inset 0 0 0 1px ${accent}66` : "none" }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
                         <div style={{ fontSize: 11, fontWeight: 800, color: accent }}>{day.label}</div>
@@ -300,7 +300,7 @@ export default function TaskCalendarView({
                             );
                           })}
 
-                          {day.iso === TODAY && (
+                          {day.iso === toDateKey() && (
                             <div style={{ position: "absolute", left: 0, right: 0, top: `${(nowMinutes / (24 * 60)) * 100}%`, borderTop: "1px solid #ef4444", zIndex: 22 }}>
                               <span style={{ position: "absolute", left: 4, top: -8, fontSize: 8, color: "#ef4444", background: bg.card, padding: "0 3px", fontWeight: 700 }}>Now</span>
                             </div>
@@ -367,7 +367,7 @@ export default function TaskCalendarView({
                               <div style={{ fontSize: 9, color: bg.muted }}>{task.dueTime || "All day"} · {(task.estimateMin || 30)}m</div>
                               <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
                                 <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, -1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>◀ Day</button>
-                                <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>Day ▶</button>
+                                <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>Day <Glyph name="chevR" size={10} /></button>
                                 <button onClick={(e) => { e.stopPropagation(); resizeTaskDays(task.id, -1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>-Dur</button>
                                 <button onClick={(e) => { e.stopPropagation(); resizeTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>+Dur</button>
                               </div>
@@ -385,3 +385,4 @@ export default function TaskCalendarView({
         </div>
   );
 }
+

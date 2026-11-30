@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
 import { toDateKey } from "../utils/helpers";
+import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
 
 export function CalendarView({
   cs, accent, isMobile, settings, t, tasks, habits, setTab, setSidebarSelection, icons,
@@ -15,7 +16,8 @@ export function CalendarView({
   const month = currentMonth.getMonth();
   const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
 
-  const firstDayOfMonth = new Date(year, month, 1).getDay();
+  const weekStart = weekStartFromSetting(settings.weekStart);
+  const firstDayOfMonth = weekColumn(new Date(year, month, 1).getDay(), weekStart);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const daysInPrevMonth = new Date(year, month, 0).getDate();
 
@@ -213,7 +215,8 @@ export function CalendarView({
   };
 
   const monthName = currentMonth.toLocaleDateString(isAr ? "ar" : "en", { month: "long", year: "numeric" });
-  const weekDays = isAr ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const weekDaysAll = isAr ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const weekDays = orderedWeekdays(weekStart).map(i => weekDaysAll[i]);
 
   const buildCalendar = () => {
     const cells = [];

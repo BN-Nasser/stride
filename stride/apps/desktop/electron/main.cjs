@@ -1,10 +1,14 @@
-const { app, BrowserWindow, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification } = require("electron");
+const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
+const { createCaptureQueue } = require("./captureQueue.cjs");
+const { createQuickCapture, prepareLinuxShortcuts } = require("./quickCapture.cjs");
 
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
+// Quick Capture on Linux Wayland: global shortcuts go through the XDG portal; must be set before app ready.
+prepareLinuxShortcuts(app);
 
 if (!app.isPackaged) {
   app.on('web-contents-created', (e, webContents) => {
@@ -49,28 +53,193 @@ if (!gotTheLock) {
 
   let tray = null;
   let mainWindow = null;
+  // Quick Capture: global shortcut + hidden always-on-top window. It never writes the store; captures go through a queue file to the main window.
+  const quickCapture = createQuickCapture({
+    electron: { BrowserWindow, globalShortcut, ipcMain, screen },
+    fs, path,
+    queue: createCaptureQueue({ file: path.join(app.getPath("userData"), "stride-capture-queue.json"), fs }),
+    configFile: path.join(app.getPath("userData"), "stride-capture-config.json"),
+    preload: path.join(__dirname, "preload.cjs"),
+    getMainWindow: () => mainWindow,
+    log: (...a) => { try { console.log("[quick-capture]", ...a); } catch { /* no console */ } },
+  });
   let localServer = null;
 
   const STORAGE_FILE = path.join(app.getPath("userData"), "stride-storage.json");
 
-  function readStorageMap() {
+  const STORAGE_BAK = STORAGE_FILE + ".bak";
+  const STORAGE_TMP = STORAGE_FILE + ".tmp";
+  let corruptCopied = false;
+  let storageBlocked = false;
+  let backupDegraded = false;
+  // In-process durable-write revision: bumped by every acknowledged write (set, delete, setMany). A caller reads it BEFORE
+  // reading the keys it will base a batch on, and storage:setMany refuses the batch if any write landed since. Not persisted:
+  // it only has to be meaningful between a read and the apply inside one session.
+  let storageRev = 0;
+
+  function parseStorageFile(file) {
+    const raw = fs.readFileSync(file, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("bad shape");
+    return parsed;
+  }
+
+  function tryParse(file) {
     try {
-      if (!fs.existsSync(STORAGE_FILE)) return {};
-      const raw = fs.readFileSync(STORAGE_FILE, "utf8");
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return fs.existsSync(file) ? parseStorageFile(file) : null;
     } catch {
-      return {};
+      return undefined; // exists but unreadable
     }
   }
 
-  function writeStorageMap(map) {
+  // Keep BOTH failed files (primary and backup) as evidence, once per run.
+  function preserveFailedFiles(includeBak) {
+    if (corruptCopied) return;
+    corruptCopied = true;
+    const ts = Date.now();
+    for (const [src, tag] of includeBak ? [[STORAGE_FILE, ".corrupt-"], [STORAGE_BAK, ".bak-corrupt-"]] : [[STORAGE_FILE, ".corrupt-"]]) {
+      try {
+        if (fs.existsSync(src)) fs.copyFileSync(src, STORAGE_FILE + tag + ts);
+      } catch {}
+    }
+  }
+
+  // Same on-disk format as before (one JSON object). The primary file is replaced atomically
+  // (temp file + fsync + rename) and the previous good copy is kept as a .bak. A torn or
+  // unparseable primary falls back to the last good copy. If primary AND backup are both unusable
+  // the store is blocked: nothing is written over the evidence and nothing reads as "empty data".
+  // Parsed-storage cache. Valid only while the primary file keeps the exact on-disk identity
+  // (dev:ino:mtimeMs:ctimeMs:size) captured at fill time: an external atomic replacement changes
+  // ino, an in-place edit changes mtimeMs, and an in-place edit with a restored mtime still
+  // changes ctimeMs on Linux/macOS (change time cannot be set back). Own successful writes
+  // refresh it; any failed write drops it. The cached object is frozen before it is ever
+  // returned, so no caller can mutate cached truth (strict mode throws, sloppy mode no-ops);
+  // the one mutating caller (storage:set) writes a copy. Maps containing nested objects are
+  // never cached, so a shallow freeze is always sufficient.
+  // Windows caveat: ctime there is creation time, so a same-size in-place edit with a restored
+  // mtime could be missed; atomic replacements and normal edits are still caught.
+  let storageCacheKey = null;
+  let storageCacheMap = null;
+
+  function storageIdentity(file) {
+    const st = fs.statSync(file);
+    return st.dev + ":" + st.ino + ":" + st.mtimeMs + ":" + st.ctimeMs + ":" + st.size;
+  }
+
+  function dropStorageCache() {
+    storageCacheKey = null;
+    storageCacheMap = null;
+  }
+
+  // Cache only flat maps (all values primitives). Returns the frozen cached object or null.
+  function fillStorageCache(map) {
     try {
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(map), "utf8");
+      if (!Object.values(map).every((v) => v === null || typeof v !== "object")) {
+        dropStorageCache();
+        return null;
+      }
+      storageCacheKey = storageIdentity(STORAGE_FILE);
+      storageCacheMap = Object.freeze(map);
+      return storageCacheMap;
+    } catch {
+      dropStorageCache();
+      return null;
+    }
+  }
+
+  function readStorageMap() {
+    if (storageBlocked) return {};
+    if (storageCacheMap) {
+      try {
+        if (storageIdentity(STORAGE_FILE) === storageCacheKey) return storageCacheMap;
+      } catch {}
+      dropStorageCache();
+    }
+    const p = tryParse(STORAGE_FILE);
+    if (p) {
+      fillStorageCache(p);
+      return p;
+    }
+    dropStorageCache();
+    const b = tryParse(STORAGE_BAK);
+    if (p === null) {
+      if (b) return b;
+      if (b === null) return {}; // genuinely fresh install
+    } else if (b) {
+      preserveFailedFiles(false);
+      return b;
+    }
+    // primary unreadable (or missing) and backup unreadable: block and keep evidence
+    preserveFailedFiles(true);
+    storageBlocked = true;
+    return {};
+  }
+
+  function writeStorageMap(map) {
+    if (storageBlocked) return false;
+    try {
+      const data = JSON.stringify(map);
+      const fd = fs.openSync(STORAGE_TMP, "w");
+      try {
+        fs.writeSync(fd, data, 0, "utf8");
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      // Refresh the last-good backup via its own temp file so a failed copy can never damage it.
+      try {
+        if (fs.existsSync(STORAGE_FILE)) {
+          parseStorageFile(STORAGE_FILE);
+          fs.copyFileSync(STORAGE_FILE, STORAGE_BAK + ".tmp");
+          fs.renameSync(STORAGE_BAK + ".tmp", STORAGE_BAK);
+        }
+        backupDegraded = false;
+      } catch {
+        backupDegraded = true;
+        try { fs.rmSync(STORAGE_BAK + ".tmp", { force: true }); } catch {}
+      }
+      fs.renameSync(STORAGE_TMP, STORAGE_FILE);
+      // The written map is cached frozen; storage:set hands us a private copy, so freezing it
+      // cannot affect any caller-held state.
+      fillStorageCache(map);
+      storageRev += 1;
       return true;
     } catch {
+      dropStorageCache();
       return false;
     }
+  }
+
+  // Startup gate. Returns true when it is safe to open the app.
+  function resolveStorageAtStartup() {
+    readStorageMap();
+    if (!storageBlocked) return true;
+    const choice = dialog.showMessageBoxSync({
+      type: "error",
+      title: "Stride data needs recovery",
+      message: "Stride could not read your saved data",
+      detail:
+        "The main data file and its backup are both unreadable. Nothing has been changed or deleted: " +
+        "copies of both files were saved next to them in " + app.getPath("userData") + ". " +
+        "Stride will not sync or save anything until you choose.\n\n" +
+        "Quit keeps everything as is. Start fresh sets the unreadable files aside (they are kept) and opens an empty Stride.",
+      buttons: ["Quit (keep files)", "Start fresh (keep failed files)"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (choice !== 1) {
+      app.isQuiting = true;
+      app.quit();
+      return false;
+    }
+    const ts = Date.now();
+    for (const [src, tag] of [[STORAGE_FILE, ".failed-"], [STORAGE_BAK, ".bak-failed-"]]) {
+      try {
+        if (fs.existsSync(src)) fs.renameSync(src, STORAGE_FILE + tag + ts);
+      } catch {}
+    }
+    storageBlocked = false;
+    return true;
   }
 
   // MIME types for the local file server
@@ -86,13 +255,33 @@ if (!gotTheLock) {
   function startLocalServer() {
     return new Promise((resolve) => {
       const server = http.createServer((req, res) => {
-        let filePath = path.join(DIST_DIR, req.url === "/" ? "index.html" : req.url.split("?")[0]);
-        if (!fs.existsSync(filePath)) filePath = DIST_INDEX;
+        // Resolve the request inside DIST_DIR only (blocks ../ and encoded traversal).
+        let rel;
+        try {
+          rel = decodeURIComponent(String(req.url || "/").split("?")[0].split("#")[0]);
+        } catch {
+          res.writeHead(400);
+          res.end("Bad request");
+          return;
+        }
+        if (rel.includes("\0")) {
+          res.writeHead(400);
+          res.end("Bad request");
+          return;
+        }
+        const resolved = path.resolve(DIST_DIR, "." + path.sep + (rel === "/" ? "index.html" : rel.replace(/^[\\/]+/, "")));
+        const insideDist = resolved === DIST_DIR || resolved.startsWith(DIST_DIR + path.sep);
+        let filePath = DIST_INDEX;
+        try {
+          if (insideDist && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) filePath = resolved;
+        } catch {
+          filePath = DIST_INDEX;
+        }
         const ext = path.extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || "application/octet-stream";
         try {
           const data = fs.readFileSync(filePath);
-          res.writeHead(200, { "Content-Type": contentType });
+          res.writeHead(200, { "Content-Type": contentType, "X-Stride-App": "1" });
           res.end(data);
         } catch {
           res.writeHead(404);
@@ -100,18 +289,55 @@ if (!gotTheLock) {
         }
       });
 
+      // The origin MUST stay http://127.0.0.1:49174: the Firebase session (IndexedDB) and local
+      // sync state (localStorage) are scoped to it. Never fall back to a random port (that would
+      // silently create a fresh storage origin). If the port stays busy, stop with a clear message.
       const FIXED_PORT = 49174;
-      server.listen(FIXED_PORT, "127.0.0.1", () => {
-        localServer = server;
-        resolve(`http://127.0.0.1:${server.address().port}`);
-      }).on('error', (e) => {
-        if (e.code === 'EADDRINUSE') {
-          server.listen(0, "127.0.0.1", () => {
-            localServer = server;
-            resolve(`http://127.0.0.1:${server.address().port}`);
-          });
-        }
-      });
+      const RETRY_MS = 300;
+      const MAX_WAIT_MS = 12000;
+      const startedAt = Date.now();
+
+      const failBusy = () => {
+        const probe = http.get({ host: "127.0.0.1", port: FIXED_PORT, path: "/", timeout: 1500 }, (r) => {
+          const isStride = r.headers["x-stride-app"] === "1";
+          r.resume();
+          explain(isStride);
+        });
+        probe.on("error", () => explain(false));
+        probe.on("timeout", () => { probe.destroy(); explain(false); });
+        const explain = (isStride) => {
+          const msg = isStride
+            ? "Another Stride window is already running (possibly under a different profile). Close it and start Stride again."
+            : "Port 49174 is in use by another program. Stride needs this port to keep your sign-in and local sync data. Close the program using it and start Stride again.";
+          console.error("[Stride] " + msg);
+          dialog.showMessageBox({ type: "error", title: "Stride cannot start", message: "Stride cannot start safely", detail: msg, buttons: ["Quit"] })
+            .finally(() => app.quit());
+        };
+      };
+
+      const tryListen = () => {
+        const onError = (e) => {
+          server.removeListener("listening", onListening);
+          if (e.code === "EADDRINUSE" && Date.now() - startedAt < MAX_WAIT_MS) {
+            setTimeout(tryListen, RETRY_MS);
+          } else if (e.code === "EADDRINUSE") {
+            failBusy();
+          } else {
+            console.error("[Stride] local server error", e);
+            dialog.showErrorBox("Stride cannot start", String(e && e.message ? e.message : e));
+            app.quit();
+          }
+        };
+        const onListening = () => {
+          server.removeListener("error", onError);
+          localServer = server;
+          resolve(`http://127.0.0.1:${server.address().port}`);
+        };
+        server.once("error", onError);
+        server.once("listening", onListening);
+        server.listen(FIXED_PORT, "127.0.0.1");
+      };
+      tryListen();
     });
   }
 
@@ -154,12 +380,16 @@ if (!gotTheLock) {
   }
 
   function createMainWindow() {
+    // Fit the window to the usable screen area so the bottom navigation is never cut off.
+    const work = screen.getPrimaryDisplay().workAreaSize;
+    const winW = Math.min(1280, work.width);
+    const winH = Math.min(840, work.height);
     const win = new BrowserWindow({
       title: "Stride",
-      width: 1280,
-      height: 840,
-      minWidth: 980,
-      minHeight: 640,
+      width: winW,
+      height: winH,
+      minWidth: Math.min(980, winW),
+      minHeight: Math.min(640, winH),
       backgroundColor: "#080b14",
       autoHideMenuBar: true,
       frame: false,
@@ -176,6 +406,7 @@ if (!gotTheLock) {
     });
 
     mainWindow = win;
+    quickCapture.attachMainWindow(win);
 
     win.on('maximize', () => win.webContents.send('window-maximized-change', true));
     win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
@@ -208,12 +439,14 @@ if (!gotTheLock) {
     }
 
     if (target.kind === "url") {
+      quickCapture.setAppUrl(target.value);
       win.loadURL(target.value).catch(err => {
         console.error("Load Error:", err);
         app.quit();
       });
     } else {
       startLocalServer().then((localUrl) => {
+        quickCapture.setAppUrl(localUrl);
         win.loadURL(localUrl).catch(err => {
           console.error("Load Error:", err);
           app.quit();
@@ -274,26 +507,95 @@ if (!gotTheLock) {
       return { ok: false, error: String(error?.message || error) };
     }
   });
+  ipcMain.handle("storage:status", async () => {
+    try { readStorageMap(); } catch {}
+    return { blocked: storageBlocked, backupDegraded, rev: storageRev };
+  });
   ipcMain.handle("storage:get", async (_event, key) => {
     try {
       const map = readStorageMap();
+      // A blocked store (primary and backup unreadable) reports an empty map; that must not read as "key missing".
+      if (storageBlocked) return { error: true };
       if (!Object.prototype.hasOwnProperty.call(map, String(key))) {
         return null;
       }
       return { value: String(map[String(key)]) };
     } catch {
-      return null;
+      // A read error must not look like a missing key: the renderer would treat it as an empty fresh install.
+      return { error: true };
     }
   });
   ipcMain.handle("storage:set", async (_event, key, value) => {
     try {
       const map = readStorageMap();
-      map[String(key)] = String(value);
-      return writeStorageMap(map);
+      // readStorageMap may return the frozen cache; never mutate it, write a copy.
+      const next = Object.assign({}, map);
+      next[String(key)] = String(value);
+      return writeStorageMap(next);
     } catch {
       return false;
     }
   });
+  // Own-store maintenance for an explicit reset. Both go through the same read/atomic-write path as storage:set,
+  // and neither works while the store is blocked (unreadable data is never rewritten).
+  ipcMain.handle("storage:list", async () => {
+    try {
+      const map = readStorageMap();
+      if (storageBlocked) return { error: true, keys: [] };
+      return { keys: Object.keys(map) };
+    } catch {
+      return { error: true, keys: [] };
+    }
+  });
+  ipcMain.handle("storage:delete", async (_event, key) => {
+    try {
+      const map = readStorageMap();
+      if (storageBlocked) return false;
+      const k = String(key);
+      if (!Object.prototype.hasOwnProperty.call(map, k)) return true;
+      const next = Object.assign({}, map);
+      delete next[k];
+      return writeStorageMap(next);
+    } catch {
+      return false;
+    }
+  });
+  // Atomic multi-key apply. All entries land in ONE temp+fsync+rename of the primary file, or none do. Refused (nothing
+  // written) when the caller's expected revision is stale, i.e. some other write was acknowledged after the caller read its
+  // base, or when the store is blocked. Values must be strings, like storage:set.
+  ipcMain.handle("storage:setMany", async (_event, expectedRev, entries) => {
+    try {
+      if (storageBlocked) return { ok: false, reason: "blocked", rev: storageRev };
+      if (!entries || typeof entries !== "object" || Array.isArray(entries)) return { ok: false, reason: "bad-args", rev: storageRev };
+      const keys = Object.keys(entries);
+      if (!keys.length || keys.some((k) => typeof entries[k] !== "string")) return { ok: false, reason: "bad-args", rev: storageRev };
+      const map = readStorageMap();
+      if (storageBlocked) return { ok: false, reason: "blocked", rev: storageRev };
+      if (expectedRev !== storageRev) return { ok: false, reason: "stale", rev: storageRev };
+      const next = Object.assign({}, map);
+      for (const k of keys) next[k] = entries[k];
+      if (!writeStorageMap(next)) return { ok: false, reason: "write", rev: storageRev };
+      return { ok: true, rev: storageRev };
+    } catch {
+      return { ok: false, reason: "write", rev: storageRev };
+    }
+  });
+  // Independent device backup (see deviceBackup.cjs): a scheduled one-way snapshot of this device's stored data into one chosen file.
+  // It reads only the local store and has no account, sync or network dependency.
+  const deviceBackup = require("./deviceBackup.cjs").createDeviceBackup({
+    userDataDir: app.getPath("userData"),
+    getSnapshot: () => { const map = readStorageMap(); return { blocked: storageBlocked, map }; },
+    protectedPaths: [STORAGE_FILE, STORAGE_BAK, STORAGE_TMP],
+    appVersion: app.getVersion(),
+  });
+  ipcMain.handle("backup:getConfig", async () => ({ config: deviceBackup.getConfig(), status: deviceBackup.getStatus() }));
+  ipcMain.handle("backup:setConfig", async (_event, cfg) => deviceBackup.setConfig(cfg));
+  ipcMain.handle("backup:runNow", async () => deviceBackup.runNow());
+  ipcMain.handle("backup:chooseFile", async () => {
+    const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
+    return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };
+  });
+  setTimeout(() => { try { const st = deviceBackup.start(); if (st && st.overdue) deviceBackup.runNow(); } catch {} }, 5000);
   ipcMain.handle("app:savePdf", async (_event, payload = {}) => {
     const html = String(payload.html || "").trim();
     const suggestedName = String(payload.suggestedName || "note.pdf");
@@ -387,6 +689,7 @@ if (!gotTheLock) {
         { label: `Stride Notes (v${app.getVersion()})`, enabled: false },
         { type: "separator" },
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
+        { label: "Quick Capture", click: () => quickCapture.show() },
         { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
       ]);
       tray.setContextMenu(contextMenu);
@@ -408,11 +711,14 @@ if (!gotTheLock) {
       } catch (e2) {}
     }
 
+    if (!resolveStorageAtStartup()) return;
     createMainWindow();
+    quickCapture.start();
   });
 
   app.on("window-all-closed", () => { /* Stay in tray */ });
   app.on("before-quit", () => {
+    quickCapture.dispose();
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("notifications:stop");
@@ -422,3 +728,4 @@ if (!gotTheLock) {
     }
   });
 }
+

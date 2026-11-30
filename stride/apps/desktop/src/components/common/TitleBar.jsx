@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase }) => {
+export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase, signedIn = true }) => {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -32,7 +32,10 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
     flexShrink: 0
   };
 
-  const syncColor = isDirty
+  const localOnly = !signedIn;
+  const syncColor = localOnly ? "#94a3b8" : cloudSync?.status === "conflict" || cloudSync?.status === "error"
+    ? "#f87171"
+    : isDirty
     ? "#fbbf24"
     : cloudSync?.status === "error"
     ? "#fca5a5"
@@ -40,7 +43,11 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
       ? "#34d399"
       : "#94a3b8";
 
-  const syncText = isDirty
+  const syncText = localOnly ? "Local only" : cloudSync?.status === "conflict"
+    ? "Sync paused: choose"
+    : cloudSync?.status === "error"
+    ? "Not synced (error)"
+    : isDirty
     ? "Unsaved"
     : cloudSync?.status === "saving"
     ? "Syncing"
@@ -61,7 +68,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
     <nav style={{
       height: 32,
       width: '100%',
-      background: 'linear-gradient(180deg, rgba(7,10,16,0.9), rgba(8,11,18,0.62))',
+      background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : 'linear-gradient(180deg, rgba(7,10,16,0.9), rgba(8,11,18,0.62))',
       borderBottom: `1px solid ${cs.border}3a`,
       display: 'flex',
       alignItems: 'center',
@@ -83,8 +90,8 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
           <button
             type="button"
             onClick={onSyncClick}
-            disabled={!isDirty || isSyncing}
-            title="Sync now"
+            disabled={localOnly || !isDirty || isSyncing}
+            title={localOnly ? "Sign in to sync" : "Sync now"}
             style={{
               width: 18,
               height: 18,
@@ -116,7 +123,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
               <path d="M3 16a9 9 0 0 0 15 3l3-3" />
             </svg>
           </button>
-          <span style={{ fontWeight: 700, letterSpacing: 0.2 }}>cloud {syncText}</span>
+          <span style={{ fontWeight: 700, letterSpacing: 0.2 }} title={localOnly ? "Data is saved on this device only. Sign in under Settings > Account to sync." : cloudSync?.status === "error" ? (cloudSync?.error || "Sync failed. Your data is safe on this device.") : cloudSync?.status === "conflict" ? "Cloud and this device differ. Nothing is syncing until you choose." : undefined}>{localOnly ? (isRTL ? "محلي فقط" : "Local only") : cloudSync?.status === "conflict" ? (isRTL ? "المزامنة متوقفة: اختر" : "Sync paused: choose") : cloudSync?.status === "error" ? (isRTL ? "لم تتم المزامنة (خطأ)" : "Not synced (error)") : `cloud ${syncText}`}</span>
         </span>
         
         {!isDemoMode && (
@@ -165,3 +172,4 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
     </nav>
   );
 };
+

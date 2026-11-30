@@ -1,7 +1,7 @@
 import React, { memo, useMemo } from "react";
 import { Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { colors } from "@/constants/theme";
+import { colors, lazySheet, useTheme } from "@/constants/theme";
 
 export type CircularProgressProps = {
   size: number;
@@ -22,7 +22,7 @@ function CircularProgressImpl({
   color = colors.primary,
   strokeWidth = 3,
   trackColor = "rgba(148,163,184,0.32)",
-}: CircularProgressProps) {
+}: CircularProgressProps) { useTheme();
   const { radius, circumference, dashOffset, label } = useMemo(() => {
     const clamped = clamp01(progress);
     const r = Math.max(0, (size - strokeWidth) / 2);
@@ -84,4 +84,5 @@ function CircularProgressImpl({
 
 export const CircularProgress = memo(CircularProgressImpl);
 export default CircularProgress;
+
 

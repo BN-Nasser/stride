@@ -32,7 +32,8 @@ export function setupQuill() {
     const TableModule = Quill.import('modules/table');
     const TableContainer = Quill.import('formats/table-container');
     const TableRow = Quill.import('formats/table-row');
-    const TableCell = Quill.import('formats/table-cell');
+    // Quill 2.x registers the cell blot as 'formats/table' (blotName 'table'); there is no 'formats/table-cell'.
+    const TableCell = Quill.import('formats/table');
 
     if (TableModule) Quill.register(TableModule, true);
     if (TableContainer) Quill.register(TableContainer, true);
@@ -58,23 +59,10 @@ export function setupQuill() {
           node.style.wordBreak = 'break-word';
           return node;
         }
-        static formats(domNode) {
-          const formats = super.formats(domNode) || {};
-          if (domNode.style.backgroundColor) formats['cell-background'] = domNode.style.backgroundColor;
-          if (domNode.style.width) formats['cell-width'] = domNode.style.width;
-          if (domNode.style.borderColor) formats['cell-border-color'] = domNode.style.borderColor;
-          if (domNode.style.borderWidth) formats['cell-border-width'] = domNode.style.borderWidth;
-          return formats;
-        }
-        format(name, value) {
-          if (name === 'cell-background') this.domNode.style.backgroundColor = value;
-          else if (name === 'cell-width') this.domNode.style.width = value;
-          else if (name === 'cell-border-color') this.domNode.style.borderColor = value;
-          else if (name === 'cell-border-width') this.domNode.style.borderWidth = value;
-          else super.format(name, value);
-        }
+        // formats()/format() intentionally not overridden: Quill 2 cells return the row id string from
+        // formats(); cell-background/width/border are handled by the registered style attributors below.
       }
-      RoyalTableCell.blotName = 'table-cell';
+      RoyalTableCell.blotName = TableCell.blotName;
       RoyalTableCell.tagName = 'TD';
       Quill.register(RoyalTableCell, true);
     }
@@ -90,6 +78,22 @@ export function setupQuill() {
         { scope: Parchment.Scope.BLOCK }
       );
       Quill.register(ListStyleAttributor, true);
+    }
+
+    // Cell styling formats (background, width, border) used by the notes table tools.
+    // Registered as inline-style attributors so Quill's formats whitelist accepts them.
+    if (Parchment?.StyleAttributor && Parchment?.Scope) {
+      const cellAttrs = [
+        ["cell-background", "background-color"],
+        ["cell-width", "width"],
+        ["cell-border-color", "border-color"],
+        ["cell-border-width", "border-width"],
+      ];
+      cellAttrs.forEach(([name, css]) => {
+        if (!Quill.imports[`formats/${name}`] && !Quill.imports[`attributors/style/${name}`]) {
+          Quill.register(new Parchment.StyleAttributor(name, css, { scope: Parchment.Scope.BLOCK_ATTRIBUTE }), true);
+        }
+      });
     }
 
     const Embed = Quill.import("blots/embed");
@@ -181,5 +185,6 @@ export function setupQuill() {
   const AlignAttribute = Quill.import('attributors/style/align');
   Quill.register(AlignAttribute, true);
 }
+
 
 

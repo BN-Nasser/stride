@@ -1,5 +1,6 @@
 import React from "react";
 import { countSubDeep, flatSubsDeep } from "../utils/subtasks";
+import { Glyph } from "../components/common/Glyph";
 
 export function CoursesView({
   cs, accent, isMobile, settings,
@@ -42,8 +43,9 @@ export function CoursesView({
                       transition: "all 0.2s",
                       boxShadow: task.done ? "0 0 8px #10b98144" : "none"
                     }}
+                    aria-label="Toggle done" aria-pressed={!!task.done}
                   >
-                    {task.done ? "✓" : ""}
+                    {task.done ? <Glyph name="check" size={11} /> : null}
                   </button>
                   <button onClick={(e) => { e.stopPropagation(); setOpenSubtaskId(null); setSidebarSelection({ type: "task", id: task.id }); setExpSubtaskTaskId(isExp ? null : task.id); }} style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", color: cs.text, cursor: "pointer", padding: 0 }}>
                     <div style={{ flex: 1, textAlign: "left" }}>
@@ -63,8 +65,9 @@ export function CoursesView({
                         <button 
                           onClick={(e) => { e.stopPropagation(); toggleSubtask(task.id, sub.id); }}
                           style={{ width: 20, height: 20, borderRadius: "50%", border: `2px solid ${sub.done ? "#10b981" : cs.border}`, background: sub.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s" }}
+                          aria-label="Toggle done" aria-pressed={!!sub.done}
                         >
-                          {sub.done ? "✓" : ""}
+                          {sub.done ? <Glyph name="check" size={11} /> : null}
                         </button>
                         <div 
                           onClick={(e) => { e.stopPropagation(); setSidebarSelection({ type: "task", id: task.id, subId: sub.id }); setOpenSubtaskId(sub.id); }}

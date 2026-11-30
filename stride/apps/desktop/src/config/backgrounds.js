@@ -100,5 +100,17 @@ export function getBackgroundPreviewStyle(styleId, bg, customBackgroundMap, scen
       backgroundPosition: "center",
     };
   }
+  if (SCENIC_BACKGROUNDS[styleId]) {
+    return {
+      backgroundColor: bg.surface,
+      backgroundImage: `url("${SCENIC_BACKGROUNDS[styleId].image}")`,
+      backgroundSize: "cover",
+      backgroundPosition: "center",
+    };
+  }
+  if (ATMOSPHERE_BACKGROUNDS[styleId]) {
+    return { backgroundColor: bg.surface, backgroundImage: ATMOSPHERE_BACKGROUNDS[styleId] };
+  }
   return { background: bg.surface };
 }
+

@@ -1,3 +1,6 @@
+import { colors, activeTheme, useTheme, screenBg } from "@/constants/theme";
+import { MobileBackdrop } from "@/components/backgrounds/MobileBackdrop";
+import { View } from "react-native";
 import "react-native-gesture-handler";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import {
@@ -17,12 +20,16 @@ import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import { StrideProvider } from "@/providers/StrideProvider";
+import { NotificationSync } from "@/components/NotificationSync";
+import { useT } from "@/lib/prefs";
+import { followSharedTheme } from "@/lib/theme-follow";
 
 export { ErrorBoundary } from "expo-router";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  useEffect(() => followSharedTheme(), []);
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -49,6 +56,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <BottomSheetModalProvider>
         <StrideProvider>
+          <NotificationSync />
           <RootLayoutNav />
         </StrideProvider>
       </BottomSheetModalProvider>
@@ -56,16 +64,19 @@ export default function RootLayout() {
   );
 }
 
-function RootLayoutNav() {
+function RootLayoutNav() { useTheme();
   const colorScheme = useColorScheme();
+  const t = useT();
 
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={activeTheme ? (activeTheme.isLight ? DefaultTheme : DarkTheme) : colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <MobileBackdrop />
       <Stack
         screenOptions={{
-          contentStyle: { backgroundColor: "#08080f" },
-          headerStyle: { backgroundColor: "#0f0f1a" },
-          headerTintColor: "#f8fafc",
+          contentStyle: { backgroundColor: screenBg() },
+          headerStyle: { backgroundColor: colors.surface },
+          headerTintColor: colors.text,
           headerTitleStyle: { fontFamily: "Inter_600SemiBold" },
         }}
       >
@@ -73,8 +84,10 @@ function RootLayoutNav() {
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="settings" options={{ title: t("settings") }} />
       </Stack>
+      </View>
     </ThemeProvider>
   );
 }
+

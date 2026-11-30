@@ -1,12 +1,19 @@
 import React, { forwardRef, useCallback } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { BottomSheetModal, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import { BottomSheetModal, BottomSheetBackdrop, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
 import { auth } from "@/lib/firebase";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useStrideStore } from "@stride/shared";
+import { useLang } from "@/lib/prefs";
+
+const AR: Record<string, string> = {
+  More: "المزيد", "Hidden tabs": "التبويبات المخفية", "Bottom bar customize": "تخصيص الشريط السفلي",
+  Shown: "ظاهر", Hidden: "مخفي", Home: "الرئيسية", Tasks: "المهام", Habits: "العادات", Notes: "الملاحظات",
+  Explore: "استكشاف", Stats: "الإحصائيات", Pomodoro: "بومودورو", Settings: "الإعدادات", "Sign Out": "تسجيل الخروج", Login: "تسجيل الدخول",
+};
 
 const TAB_META: Record<string, { label: string; icon: string; path: string }> = {
   index: { label: "Home", icon: "home", path: "/" },
@@ -21,8 +28,10 @@ type Props = {
   hiddenRoutes?: string[];
 };
 
-export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRoutes = [] }, ref) => {
+export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRoutes = [] }, ref) => { useTheme();
   const router = useRouter();
+  const lang = useLang();
+  const L = (k: string) => (lang === "ar" ? AR[k] ?? k : k);
   const settings = useStrideStore((s) => s.settings);
   const baseKeys = Object.keys(TAB_META);
   const order = (settings?.bottomNavOrder || baseKeys).filter((x) => baseKeys.includes(x));
@@ -58,15 +67,15 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
       snapPoints={["78%"]}
       enablePanDownToClose
       backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f0f1a" }}
+      backgroundStyle={{ backgroundColor: colors.surface }}
       handleIndicatorStyle={{ backgroundColor: colors.border }}
     >
-      <View style={styles.container}>
-        <Text style={styles.title}>More</Text>
+      <BottomSheetScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.title}>{L("More")}</Text>
 
         {hiddenRoutes.length ? (
           <>
-            <Text style={styles.sectionTitle}>Hidden tabs</Text>
+            <Text style={styles.sectionTitle}>{L("Hidden tabs")}</Text>
             <View style={styles.grid}>
               {hiddenRoutes.map((r) => {
                 const m = TAB_META[r];
@@ -76,7 +85,7 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
                     <View style={[styles.iconBox, { backgroundColor: "rgba(99,102,241,0.15)" }]}>
                       <LucideIcon name={m.icon} size={22} color="#a5b4fc" />
                     </View>
-                    <Text style={styles.itemText}>{m.label}</Text>
+                    <Text style={styles.itemText}>{L(m.label)}</Text>
                   </Pressable>
                 );
               })}
@@ -85,25 +94,27 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
         ) : null}
 
         <View style={styles.grid}>
+          {hiddenRoutes.includes("stats") ? null : (
           <Pressable style={styles.item} onPress={() => handleNavigate("/stats")}>
             <View style={[styles.iconBox, { backgroundColor: "rgba(59,130,246,0.15)" }]}>
               <LucideIcon name="bar-chart-2" size={24} color="#3b82f6" />
             </View>
-            <Text style={styles.itemText}>Stats</Text>
+            <Text style={styles.itemText}>{L("Stats")}</Text>
           </Pressable>
+          )}
 
           <Pressable style={styles.item} onPress={() => handleNavigate("/explore")}>
             <View style={[styles.iconBox, { backgroundColor: "rgba(245,158,11,0.15)" }]}>
               <LucideIcon name="timer" size={24} color="#f59e0b" />
             </View>
-            <Text style={styles.itemText}>Pomodoro</Text>
+            <Text style={styles.itemText}>{L("Pomodoro")}</Text>
           </Pressable>
 
           <Pressable style={styles.item} onPress={() => handleNavigate("/settings")}>
             <View style={[styles.iconBox, { backgroundColor: "rgba(100,116,139,0.15)" }]}>
               <LucideIcon name="settings" size={24} color="#94a3b8" />
             </View>
-            <Text style={styles.itemText}>Settings</Text>
+            <Text style={styles.itemText}>{L("Settings")}</Text>
           </Pressable>
 
           {auth?.currentUser ? (
@@ -111,19 +122,19 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
               <View style={[styles.iconBox, { backgroundColor: "rgba(239,68,68,0.15)" }]}>
                 <LucideIcon name="log-out" size={24} color="#ef4444" />
               </View>
-              <Text style={styles.itemText}>Sign Out</Text>
+              <Text style={styles.itemText}>{L("Sign Out")}</Text>
             </Pressable>
           ) : (
             <Pressable style={styles.item} onPress={() => handleNavigate("/login")}>
               <View style={[styles.iconBox, { backgroundColor: "rgba(16,185,129,0.15)" }]}>
                 <LucideIcon name="log-in" size={24} color="#10b981" />
               </View>
-              <Text style={styles.itemText}>Login</Text>
+              <Text style={styles.itemText}>{L("Login")}</Text>
             </Pressable>
           )}
         </View>
 
-        <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Bottom bar customize</Text>
+        <Text style={[styles.sectionTitle, { marginTop: 12 }]}>{L("Bottom bar customize")}</Text>
         <View style={styles.listCard}>
           {order.filter((id) => TAB_META[id]).map((id, idx, arr) => {
             const meta = TAB_META[id];
@@ -132,7 +143,7 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
               <View key={id} style={styles.row}>
                 <View style={styles.rowLeft}>
                   <LucideIcon name={meta.icon} size={16} color={colors.muted} />
-                  <Text style={styles.rowTxt}>{meta.label}</Text>
+                  <Text style={styles.rowTxt}>{L(meta.label)}</Text>
                 </View>
                 <View style={styles.rowActions}>
                   <Pressable
@@ -142,7 +153,7 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
                     }}
                     style={[styles.toggle, shown && styles.toggleOn]}
                   >
-                    <Text style={styles.toggleTxt}>{shown ? "Shown" : "Hidden"}</Text>
+                    <Text style={styles.toggleTxt}>{L(shown ? "Shown" : "Hidden")}</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => {
@@ -171,15 +182,15 @@ export const MoreBottomSheet = forwardRef<BottomSheetModal, Props>(({ hiddenRout
             );
           })}
         </View>
-      </View>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 });
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   container: {
-    flex: 1,
     padding: 24,
+    paddingBottom: 48,
   },
   title: {
     fontSize: 22,
@@ -265,4 +276,5 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.semibold,
     fontSize: 11,
   },
-});
+}));
+

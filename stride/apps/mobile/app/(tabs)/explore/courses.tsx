@@ -14,12 +14,15 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone } from "@stride/shared";
+import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone, courseCursor, withSessionDone, courseWithCompletion, toDateKey, type CourseProgressMap } from "@stride/shared";
 import type { CourseDefinition, CourseSession } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import {colors, fontFamily, radius, space, lazySheet, useTheme, screenBg, accentStrongFor, accentTextOn } from "@/constants/theme";
+import {useT, useAccent, useLang } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { GlassCard } from "@/components/ui/GlassCard";
+import CourseActionsSheet from "@/components/courses/CourseActionsSheet";
+import { useCourseActions } from "@/components/courses/useCourseActions";
 
 const ACCENTS = ["#6366F1", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444"];
 
@@ -27,8 +30,13 @@ function sessionTree(sess: CourseSession) {
   return normalizeSubtasks((sess.subtasks ?? sess.subs ?? []) as unknown[]);
 }
 
-export default function CoursesScreen() {
-  const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, deleteCourse, addSession } =
+export default function CoursesScreen() { useTheme();
+  const tr = useT();
+  const accent = useAccent();
+  const ar = useLang() === "ar";
+  const courseActions = useCourseActions(ar);
+  const [actionsForId, setActionsForId] = useState<string | null>(null);
+  const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, addSession } =
     useCourseStore();
   const [editing, setEditing] = useState<CourseDefinition | null>(null);
   const [editName, setEditName] = useState("");
@@ -44,7 +52,7 @@ export default function CoursesScreen() {
   const patchCourses = (fn: (c: CourseDefinition[]) => CourseDefinition[]) => {
     useStrideStore.setState((st) => ({ courseDefs: fn(st.courseDefs) }));
   };
-  const setProgress = (fn: (p: Record<string, number>) => Record<string, number>) => {
+  const setProgress = (fn: (p: CourseProgressMap) => CourseProgressMap) => {
     useStrideStore.setState((st) => ({ progress: fn(st.progress) }));
   };
 
@@ -54,20 +62,17 @@ export default function CoursesScreen() {
   const advanceSession = (cid: string) => {
     const c = courseDefs.find((x) => x.id === cid);
     if (!c) return;
-    const curIdx = typeof progress[cid] === 'number' ? progress[cid] : (progress[cid] as any)?.percent || 0;
+    const curIdx = courseCursor(progress[cid], c.sessions.length);
     
     if (!isCourseSessionFullyDone(courseDefs, cid, curIdx)) {
-      Alert.alert("Session in progress", "Please finish all tasks in the current session before advancing.");
+      Alert.alert(tr("crInProgress"), tr("crFinishFirst"));
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const nextIdx = curIdx + 1;
-    setProgress((p) => ({ ...p, [cid]: nextIdx }));
-    if (nextIdx >= c.sessions.length) {
-      patchCourses((prev) =>
-        prev.map((cd) => (cd.id === cid ? { ...cd, done: true, completedAt: Date.now() } : cd))
-      );
-    }
+    // Keep desktop's shape: progress[cid] is the list of finished session indices (legacy numbers are normalised).
+    const nextDone = withSessionDone(progress[cid], curIdx, true);
+    setProgress((p) => ({ ...p, [cid]: nextDone }));
+    patchCourses((prev) => prev.map((cd) => (cd.id === cid ? courseWithCompletion(cd, nextDone, toDateKey()) : cd)));
   };
 
   const addRootCourse = () => {
@@ -89,10 +94,7 @@ export default function CoursesScreen() {
 
   const renderCourse = ({ item: c }: { item: CourseDefinition }) => {
     const open = expanded[c.id];
-    const curIdx = Math.min(
-      typeof progress[c.id] === 'number' ? (progress[c.id] as number) : ((progress[c.id] as any)?.percent || 0), 
-      Math.max(0, c.sessions.length - 1)
-    );
+    const curIdx = Math.min(courseCursor(progress[c.id], c.sessions.length), Math.max(0, c.sessions.length - 1));
     
     let totalItems = 0;
     let doneItems = 0;
@@ -109,6 +111,7 @@ export default function CoursesScreen() {
         <Pressable
           onPress={() => toggleExp(c.id)}
           onLongPress={() => {
+            if (c.locked) return;
             setEditing(c);
             setEditName(c.name || "");
             setEditColor(c.color || colors.primary);
@@ -121,11 +124,15 @@ export default function CoursesScreen() {
           <View style={styles.cardTitle}>
             <Text style={styles.courseName}>{c.name}</Text>
             <View style={styles.metaRow}>
-              <Text style={styles.metaText}>{totalPct}% complete</Text>
+              <Text style={styles.metaText}>{"⁦"}{totalPct}{"⁩"}% {tr("crComplete")}</Text>
               <Text style={styles.metaDot}>•</Text>
-              <Text style={styles.metaText}>{c.sessions.length} sessions</Text>
+              <Text style={styles.metaText}>{"⁦"}{c.sessions.length}{"⁩"} {tr("crSessionsWord")}</Text>
             </View>
           </View>
+          {c.locked ? <LucideIcon name="lock" size={16} color={colors.muted} /> : null}
+          <Pressable onPress={() => setActionsForId(c.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Course actions">
+            <LucideIcon name="more-horizontal" size={20} color={colors.muted} />
+          </Pressable>
           <LucideIcon name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
         </Pressable>
 
@@ -152,14 +159,14 @@ export default function CoursesScreen() {
                       {sessDone ? <LucideIcon name="check" size={12} color="#fff" /> : <Text style={styles.sessNum}>{si + 1}</Text>}
                     </View>
                     <Text style={[styles.sessName, sessDone && styles.textMuted]}>{sess.name}</Text>
-                    {isCurrent && <View style={[styles.currBadge, { backgroundColor: sessionColor }]}><Text style={styles.currBadgeTxt}>CURRENT</Text></View>}
+                    {isCurrent && <View style={[styles.currBadge, { backgroundColor: sessionColor }]}><Text style={styles.currBadgeTxt}>{tr("crCurrent")}</Text></View>}
                     <LucideIcon name={sessOpen ? "chevron-up" : "chevron-down"} size={16} color={colors.mutedDark} />
                   </Pressable>
 
                   {sessOpen && (
                     <View style={styles.sessBody}>
                       {flat.length === 0 ? (
-                        <Text style={styles.emptySess}>No items in this session.</Text>
+                        <Text style={styles.emptySess}>{tr("crNoItems")}</Text>
                       ) : (
                         flat.map((sub) => (
                           <Pressable
@@ -183,8 +190,8 @@ export default function CoursesScreen() {
                       {isCurrent && (
                         <View style={styles.addRow}>
                             <TextInput
-                            placeholder="Add task to session..."
-                            placeholderTextColor={colors.mutedDark}
+                            placeholder={tr("crAddTaskPh")}
+                            placeholderTextColor={colors.muted}
                             style={styles.addInp}
                             value={newSubByKey[sessId] ?? ""}
                             onChangeText={(t) => setNewSubByKey((m) => ({ ...m, [sessId]: t }))}
@@ -212,25 +219,27 @@ export default function CoursesScreen() {
             <View style={styles.courseActions}>
                 <Pressable
                 onPress={() => {
+                    if (c.locked) { Alert.alert(ar ? "المقرر مقفل" : "Course is locked", ar ? "افتح القفل لإضافة جلسة." : "Unlock the course to add a session."); return; }
                     setSessionModalCourseId(c.id);
                     setSessionModalName("");
                 }}
                 style={styles.actionBtnSecondary}
                 >
-                <LucideIcon name="plus-circle" size={16} color={colors.secondary} />
-                <Text style={styles.secondaryTxt}>Add Session</Text>
+                <LucideIcon name="plus-circle" size={16} color={accent} />
+                <Text style={styles.secondaryTxt}>{tr("crAddSession")}</Text>
                 </Pressable>
 
                 <Pressable onPress={() => advanceSession(c.id)} style={styles.actionBtnPrimary}>
                     <LucideIcon name="arrow-right-circle" size={18} color="#fff" />
-                    <Text style={styles.primaryTxt}>Advance Session</Text>
+                    <Text style={styles.primaryTxt}>{tr("crAdvance")}</Text>
                 </Pressable>
 
                 <Pressable
                 onPress={() => {
-                    Alert.alert("Delete Course", `Are you sure you want to remove "${c.name}"?`, [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Delete", style: "destructive", onPress: () => deleteCourse(c.id) },
+                    if (c.locked) { Alert.alert(ar ? "المقرر مقفل" : "Course is locked", ar ? "افتح القفل لحذفه." : "Unlock the course to delete it."); return; }
+                    Alert.alert(tr("crDeleteCourse"), tr("crRemoveQ") + (ar ? "\n\nسيتم أيضًا حذف تقدم هذا المقرر نهائيًا." : "\n\nThis course's progress is deleted with it and cannot be restored."), [
+                    { text: tr("hbCancel"), style: "cancel" },
+                    { text: tr("ntDelete"), style: "destructive", onPress: () => courseActions.remove(c.id) },
                     ]);
                 }}
                 style={styles.actionBtnDanger}
@@ -246,19 +255,19 @@ export default function CoursesScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#08080F", "#10101A"]} style={styles.topSection}>
-        <Text style={styles.headerTitle}>Academic Tracking</Text>
-        <Text style={styles.headerSub}>Deep session & subtask management</Text>
+      <LinearGradient colors={[colors.bg, colors.surface]} style={styles.topSection}>
+        <Text style={styles.headerTitle}>{tr("crHeader")}</Text>
+        <Text style={styles.headerSub}>{tr("crSub")}</Text>
         <View style={styles.compose}>
             <TextInput
             style={styles.inp}
-            placeholder="e.g. Computer Science 101"
-            placeholderTextColor={colors.mutedDark}
+            placeholder={tr("crCoursePh")}
+            placeholderTextColor={colors.muted}
             value={newCourseName}
             onChangeText={setNewCourseName}
             />
-            <Pressable onPress={addRootCourse} style={styles.go}>
-                <LucideIcon name="plus" size={24} color="#fff" />
+            <Pressable onPress={addRootCourse} style={[styles.go, { backgroundColor: accentStrongFor(accent) }]}>
+                <LucideIcon name="plus" size={24} color={accentTextOn(accent)} />
             </Pressable>
         </View>
       </LinearGradient>
@@ -271,7 +280,7 @@ export default function CoursesScreen() {
         ListEmptyComponent={
             <View style={styles.emptyContainer}>
                 <LucideIcon name="book-open" size={48} color={colors.mutedDark} />
-                <Text style={styles.empty}>Start your academic journey by creating a course above.</Text>
+                <Text style={styles.empty}>{tr("crEmpty")}</Text>
             </View>
         }
       />
@@ -280,17 +289,17 @@ export default function CoursesScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setSessionModalCourseId(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>New Session</Text>
+            <Text style={styles.modalTitle}>{tr("crNewSession")}</Text>
             <TextInput
               style={styles.modalInp}
-              placeholder="Session Title (e.g. Week 1)"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("crSessionPh")}
+              placeholderTextColor={colors.muted}
               value={sessionModalName}
               onChangeText={setSessionModalName}
               autoFocus
             />
-            <Pressable onPress={commitSession} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Create Session</Text>
+            <Pressable onPress={commitSession} style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("crCreateSession")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -300,18 +309,18 @@ export default function CoursesScreen() {
         <View style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setEditing(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Course Settings</Text>
+            <Text style={styles.modalTitle}>{tr("crSettings")}</Text>
             <TextInput
               style={styles.modalInp}
-              placeholder="Course name"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("crCourseNamePh")}
+              placeholderTextColor={colors.muted}
               value={editName}
               onChangeText={setEditName}
             />
             <View style={styles.editorRow}>
               <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
                 <LucideIcon name={editing?.iconKey || "graduation-cap"} size={17} color={colors.text} />
-                <Text style={styles.iconPickTxt}>Change Icon</Text>
+                <Text style={styles.iconPickTxt}>{tr("hbChangeIcon")}</Text>
               </Pressable>
               <View style={styles.colorRow}>
                 {ACCENTS.map((c) => (
@@ -328,9 +337,9 @@ export default function CoursesScreen() {
                 }));
                 setEditing(null);
               }}
-              style={styles.modalOk}
+              style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}
             >
-              <Text style={styles.modalOkTxt}>Save Changes</Text>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("crSaveChanges")}</Text>
             </Pressable>
           </View>
         </View>
@@ -348,12 +357,26 @@ export default function CoursesScreen() {
           setIconPickerOpen(false);
         }}
       />
+      <CourseActionsSheet
+        visible={!!actionsForId}
+        course={courseDefs.find((x) => x.id === actionsForId) ?? null}
+        index={courseDefs.findIndex((x) => x.id === actionsForId)}
+        count={courseDefs.length}
+        ar={ar}
+        actions={courseActions}
+        onClose={() => setActionsForId(null)}
+        onEdit={(c) => { setEditing(c); setEditName(c.name || ""); setEditColor(c.color || colors.primary); }}
+        onDelete={(c) => Alert.alert(tr("crDeleteCourse"), tr("crRemoveQ") + (ar ? "\n\nسيتم أيضًا حذف تقدم هذا المقرر نهائيًا." : "\n\nThis course's progress is deleted with it and cannot be restored."), [
+          { text: tr("hbCancel"), style: "cancel" },
+          { text: tr("ntDelete"), style: "destructive", onPress: () => courseActions.remove(c.id) },
+        ])}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const styles = lazySheet(() => ({
+  screen: { flex: 1, backgroundColor: screenBg() },
   topSection: { padding: space.lg, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: colors.border },
   headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text, letterSpacing: -1 },
   headerSub: { fontFamily: fontFamily.medium, fontSize: 14, color: colors.muted, marginTop: 4 },
@@ -460,6 +483,7 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: "row", gap: 10, flex: 1, justifyContent: "flex-end" },
   colorDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 3 },
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 16, alignItems: "center" },
-  modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff", fontSize: 16 },
+  modalOkTxt: { fontFamily: fontFamily.bold, color: colors.onAccent, fontSize: 16 },
   emptySess: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.mutedDark, textAlign: "center", marginVertical: 10 }
-});
+}));
+

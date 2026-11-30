@@ -6,15 +6,20 @@ import {
   indexedDBLocalPersistence,
   browserLocalPersistence,
   browserPopupRedirectResolver,
+  connectAuthEmulator,
   type Auth,
 } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore, connectFirestoreEmulator, type Firestore } from "firebase/firestore";
 
 export interface StrideFirebaseEnv {
   apiKey?: string;
   authDomain?: string;
   projectId?: string;
   appId?: string;
+  /** Test builds only: route Auth and Firestore to local emulators. Never set in production builds. */
+  /** Opt in to long-polling transport (web builds that hit stuck WebChannel write streams). */
+  forceLongPolling?: boolean;
+  emulator?: { authUrl: string; firestoreHost: string; firestorePort: number };
 }
 
 let app: FirebaseApp | null = null;
@@ -83,12 +88,22 @@ export function initFirebase(
   } catch {
     auth = getAuth(app);
   }
-  db = getFirestore(app);
+  // WebChannel write streams can hang permanently after page unload in some browser/emulator
+  // combinations (observed on RN-web export against the Firestore emulator). Long polling avoids
+  // the stuck stream. Applied only where the caller opts in (mobile web export); desktop unchanged.
+  db = env.forceLongPolling && typeof window !== "undefined" ? initializeFirestore(app, { experimentalForceLongPolling: true }) : getFirestore(app);
   provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
+  if (env.emulator) {
+    // Fail closed: once the emulator is requested, both clients are pointed at it.
+    // If the emulator is down, requests fail locally and nothing reaches production.
+    connectAuthEmulator(auth, env.emulator.authUrl, { disableWarnings: true });
+    connectFirestoreEmulator(db, env.emulator.firestoreHost, env.emulator.firestorePort);
+  }
   return { app, auth, db, provider };
 }
 
 export function getFirebaseClients(): { auth: Auth | null; db: Firestore | null; provider: GoogleAuthProvider | null } {
   return { auth, db, provider };
 }
+

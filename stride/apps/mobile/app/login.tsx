@@ -6,12 +6,12 @@ import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
 import { GoogleAuthProvider, signInWithCredential } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
-import { colors, fontFamily, radius } from "@/constants/theme";
+import { colors, fontFamily, radius, lazySheet, useTheme } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 
 WebBrowser.maybeCompleteAuthSession();
 
-export default function LoginScreen() {
+export default function LoginScreen() { useTheme();
   const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
 
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
@@ -31,7 +31,7 @@ export default function LoginScreen() {
   }, [response]);
 
   return (
-    <LinearGradient colors={["#0c0a1a", "#1e1b4b", "#08080f"]} style={styles.grad} start={{ x: 0.2, y: 0 }} end={{ x: 1, y: 1 }}>
+    <LinearGradient colors={["#0c0a1a", "#1e1b4b", colors.bg]} style={styles.grad} start={{ x: 0.2, y: 0 }} end={{ x: 1, y: 1 }}>
       <View style={styles.glow} />
       <Text style={styles.logo}>STRIDE</Text>
       <Text style={styles.sub}>One account. Tasks, habits, and notes in sync.</Text>
@@ -56,7 +56,7 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = lazySheet(() => ({
   grad: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
   glow: {
     position: "absolute",
@@ -98,4 +98,5 @@ const styles = StyleSheet.create({
   btnInner: { flexDirection: "row", alignItems: "center", gap: 10 },
   btnText: { fontFamily: fontFamily.bold, color: "#111827", fontSize: 16 },
   hint: { marginTop: 20, fontFamily: fontFamily.medium, color: "#fbbf24", fontSize: 12, textAlign: "center" },
-});
+}));
+

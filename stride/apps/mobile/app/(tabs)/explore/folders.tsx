@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, createFolderEntry, renameStrideFolder, deleteFolderCascade, type StrideFolder } from "@stride/shared";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn, screenBg } from "@/constants/theme";
+import {useT, useAccent } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 
 function flattenFolders(list: StrideFolder[], parentId: string | null, depth: number): { f: StrideFolder; depth: number }[] {
@@ -26,7 +27,9 @@ function flattenFolders(list: StrideFolder[], parentId: string | null, depth: nu
   return out;
 }
 
-export default function LifeFoldersScreen() {
+export default function LifeFoldersScreen() { useTheme();
+  const tr = useT();
+  const accent = useAccent();
   const folders = useStrideStore((s) => s.folders);
   const rows = useMemo(() => flattenFolders(folders, null, 0), [folders]);
   const [renameId, setRenameId] = useState<string | null>(null);
@@ -52,10 +55,10 @@ export default function LifeFoldersScreen() {
   };
 
   const remove = (f: StrideFolder) => {
-    Alert.alert("Delete folder", `Remove "${f.name}" and nested folders?`, [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(tr("fdDelFolder"), tr("fdRemoveQ"), [
+      { text: tr("hbCancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: tr("ntDelete"),
         style: "destructive",
         onPress: () => {
           applyFolders(deleteFolderCascade(folders, f.id));
@@ -83,7 +86,7 @@ export default function LifeFoldersScreen() {
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.hint}>Same folder tree as desktop. Tasks can use folderId to live under a folder.</Text>
+      <Text style={styles.hint}>{tr("fdHint")}</Text>
       <Pressable
         style={styles.addRoot}
         onPress={() => {
@@ -91,17 +94,17 @@ export default function LifeFoldersScreen() {
           setAddName("");
         }}
       >
-        <LucideIcon name="plus-circle" size={22} color={colors.primary} />
-        <Text style={styles.addRootTxt}>New root folder</Text>
+        <LucideIcon name="plus-circle" size={22} color={accent} />
+        <Text style={[styles.addRootTxt, { color: accent }]}>{tr("fdAddRoot")}</Text>
       </Pressable>
       <FlatList
         data={rows}
         keyExtractor={(r) => r.f.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No folders — add a root folder.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr("fdEmpty")}</Text>}
         renderItem={({ item: { f, depth } }) => (
           <View style={[styles.row, { paddingLeft: 12 + depth * 18 }]}>
-            <View style={[styles.dot, { backgroundColor: f.color || colors.primary }]} />
+            <View style={[styles.dot, { backgroundColor: f.color || accent }]} />
             <View style={styles.rowBody}>
               <Text style={styles.name}>{f.name}</Text>
               <Text style={styles.id}>{f.id}</Text>
@@ -129,16 +132,16 @@ export default function LifeFoldersScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setRenameId(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Rename folder</Text>
+            <Text style={styles.modalTitle}>{tr("ntRenFolder")}</Text>
             <TextInput
               style={styles.modalInp}
               value={renameText}
               onChangeText={setRenameText}
-              placeholder="Name"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("fdName")}
+              placeholderTextColor={colors.muted}
             />
-            <Pressable onPress={commitRename} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Save</Text>
+            <Pressable onPress={commitRename} style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("hbSave")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -148,16 +151,16 @@ export default function LifeFoldersScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setAddParentId(null)} />
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>New folder</Text>
+            <Text style={styles.modalTitle}>{tr("fdNewFolder")}</Text>
             <TextInput
               style={styles.modalInp}
               value={addName}
               onChangeText={setAddName}
-              placeholder="Folder name"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("ntFolderName")}
+              placeholderTextColor={colors.muted}
             />
-            <Pressable onPress={commitAdd} style={styles.modalOk}>
-              <Text style={styles.modalOkTxt}>Create</Text>
+            <Pressable onPress={commitAdd} style={[styles.modalOk, { backgroundColor: accentStrongFor(accent) }]}>
+              <Text style={[styles.modalOkTxt, { color: accentTextOn(accent) }]}>{tr("ntCreate")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -166,8 +169,8 @@ export default function LifeFoldersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const styles = lazySheet(() => ({
+  screen: { flex: 1, backgroundColor: screenBg() },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, padding: space.lg, paddingBottom: 8 },
   addRoot: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: space.lg, marginBottom: 12 },
   addRootTxt: { fontFamily: fontFamily.semibold, color: colors.primary, fontSize: 15 },
@@ -204,5 +207,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   modalOk: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
-  modalOkTxt: { fontFamily: fontFamily.bold, color: "#fff" },
-});
+  modalOkTxt: { fontFamily: fontFamily.bold, color: colors.onAccent },
+}));
+

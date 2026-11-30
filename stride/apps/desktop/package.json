@@ -34,7 +34,9 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "src/assets/fonts/**/*",
+      "!node_modules/**/*"
     ],
     "linux": {
       "target": [
@@ -78,6 +80,7 @@
     "@capacitor/android": "^8.2.0",
     "@capacitor/cli": "^8.2.0",
     "@capacitor/core": "^8.2.0",
+    "@twemoji/svg": "15.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",

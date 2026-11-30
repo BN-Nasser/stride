@@ -1,0 +1,16 @@
+// @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
+import test from "node:test"; import assert from "node:assert/strict";
+import { htmlToText, noteStats, noteOutline, findInNote } from "./noteText";
+test("text + stats incl Arabic", () => {
+  const h = "<h1>عنوان</h1><p>Hello &amp; world <b>again</b></p><ul><li>one</li><li>two</li></ul>";
+  assert.equal(htmlToText(h), "عنوان\nHello & world again\none\ntwo");
+  assert.equal(noteStats(h).words, 6); assert.equal(noteStats("").words, 0); assert.equal(noteStats("<p>a</p>").minutes, 1);
+});
+test("outline", () => assert.deepEqual(noteOutline("<h2>A <i>b</i></h2><p>x</p><h1>C</h1>").map((o) => [o.level, o.text]), [[2, "A b"], [1, "C"]]));
+test("find: case, whole word, arabic marks", () => {
+  assert.equal(findInNote("<p>Cat cat concat</p>", "cat").length, 3);
+  assert.equal(findInNote("<p>Cat cat concat</p>", "cat", { wholeWord: true }).length, 2);
+  assert.equal(findInNote("<p>Cat cat</p>", "cat", { caseSensitive: true }).length, 1);
+  assert.equal(findInNote("<p>مُحَمَّد محمد</p>", "محمد").length, 2);
+  assert.equal(findInNote("<p>x</p>", "  ").length, 0);
+});

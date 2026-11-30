@@ -8,10 +8,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25 hover:opacity-95",
+        default: "btn-solid bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25 hover:opacity-95",
+        accent: "btn-solid text-white shadow-lg hover:opacity-95 bg-[var(--stride-accent,#6366f1)]",
         outline: "border border-white/10 bg-white/5 backdrop-blur-xl hover:bg-white/10",
         ghost: "hover:bg-white/5",
-        destructive: "bg-red-600 text-white hover:bg-red-700",
+        destructive: "btn-solid bg-red-600 text-white hover:bg-red-700",
       },
       size: {
         default: "h-10 px-4 py-2",
@@ -42,3 +43,4 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 Button.displayName = "Button";
 
 export { Button, buttonVariants };
+

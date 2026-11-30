@@ -7,13 +7,16 @@ import {
   toDateKey,
   longestStreakFromDates,
   getHabits,
+  habitDoneAt,
+  habitDoneDays,
   type HabitDefinition,
 } from "@stride/shared";
 import type { HabitDayMap } from "@stride/shared";
-import { colors, fontFamily, radius, space, shadows } from "@/constants/theme";
+import {colors, fontFamily, radius, space, shadows, lazySheet, useTheme, accentStrongFor, accentTextOn, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { NOTE_COLORS } from "@/constants/iconPool";
+import { useT, useAccent } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 function currentStreak(doneByDay: Record<string, boolean>): number {
@@ -34,7 +37,7 @@ function currentStreak(doneByDay: Record<string, boolean>): number {
   return streak;
 }
 
-function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) {
+function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) { useTheme();
   const cells = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -46,7 +49,9 @@ function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) {
   return <View style={styles.heatRow}>{cells}</View>;
 }
 
-export default function HabitsScreen() {
+export default function HabitsScreen() { useTheme();
+  const tr = useT();
+  const accentC = useAccent();
   const { habitDefs, habits, markHabitDone, createHabit, updateHabit } = useHabitStore();
   const [name, setName] = useState("");
   const today = toDateKey();
@@ -65,11 +70,9 @@ export default function HabitsScreen() {
   };
 
   const renderHabit = ({ item: h }: { item: HabitDefinition }) => {
-    const done = Boolean(habitMap?.[h.id]?.[today]);
-    const byDay = habitMap[h.id] || {};
-    const dates = Object.entries(byDay)
-      .filter(([, v]) => v)
-      .map(([d]) => d);
+    const done = habitDoneAt(habitMap, h.id, today);
+    const dates = habitDoneDays(habitMap, h.id);
+    const byDay: Record<string, boolean> = Object.fromEntries(dates.map((d) => [d, true]));
     const best = longestStreakFromDates(dates);
     const cur = currentStreak(byDay);
 
@@ -82,9 +85,9 @@ export default function HabitsScreen() {
         }}
         onLongPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-          Alert.alert("Archive habit", `Hide "${h.nameEn || h.name}" from the list?`, [
-            { text: "Cancel", style: "cancel" },
-            { text: "Archive", style: "destructive", onPress: () => updateHabit(h.id, { archived: true }) },
+          Alert.alert(tr("hbArchiveTitle"), tr("hbHideQ"), [
+            { text: tr("hbCancel"), style: "cancel" },
+            { text: tr("hbArchive"), style: "destructive", onPress: () => updateHabit(h.id, { archived: true }) },
           ]);
         }}
       >
@@ -100,9 +103,9 @@ export default function HabitsScreen() {
           <View style={styles.cardInfo}>
             <Text style={styles.habitName} numberOfLines={1}>{h.nameEn || h.name}</Text>
             <View style={styles.streakBadge}>
-              <Text style={styles.streakTxt}>🔥 {cur} Day Streak</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><LucideIcon name="flame" size={13} color={colors.accent} /><Text style={styles.streakTxt}>{"⁦"}{cur}{"⁩"} {tr("hbDayStreak")}</Text></View>
               <View style={styles.dotSeparator} />
-              <Text style={styles.bestTxt}>Best {best}</Text>
+              <Text style={styles.bestTxt}>{tr("hbBest")} {"⁦"}{best}{"⁩"}</Text>
             </View>
           </View>
           <Pressable
@@ -118,7 +121,7 @@ export default function HabitsScreen() {
           </Pressable>
         </View>
         <View style={styles.cardBottom}>
-          <Text style={styles.historyLbl}>Last 7 Days</Text>
+          <Text style={styles.historyLbl}>{tr("hbLast7")}</Text>
           <Last7 habitId={h.id} map={habitMap} />
         </View>
       </GlassCard>
@@ -127,23 +130,23 @@ export default function HabitsScreen() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
-        <Text style={styles.heroTitle}>Habits</Text>
-        <Text style={styles.heroSub}>Daily check-ins, streaks, 7-day glance · long press to archive</Text>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
+        <Text style={styles.heroTitle}>{tr("hbTitle")}</Text>
+        <Text style={styles.heroSub}>{tr("hbSub")}</Text>
       </LinearGradient>
 
       <View style={styles.compose}>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="New habit name…"
-          placeholderTextColor={colors.mutedDark}
+          placeholder={tr("hbNew")}
+          placeholderTextColor={colors.muted}
           style={styles.input}
           onSubmitEditing={add}
         />
         <Pressable onPress={add} style={styles.addWrap}>
-          <LinearGradient colors={[colors.accent, "#059669"]} style={styles.addBtn}>
-            <Text style={styles.addTxt}>Add</Text>
+          <LinearGradient colors={[accentStrongFor(accentC), accentStrongFor(accentC)]} style={styles.addBtn}>
+            <Text style={[styles.addTxt, { color: accentTextOn(accentC) }]}>{tr("hbAdd")}</Text>
           </LinearGradient>
         </Pressable>
       </View>
@@ -154,9 +157,9 @@ export default function HabitsScreen() {
         contentContainerStyle={styles.listPad}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>🔥</Text>
-            <Text style={styles.emptyTitle}>Start a streak</Text>
-            <Text style={styles.emptySub}>Create your first habit — we will track today and the last 7 days.</Text>
+            <LucideIcon name="flame" size={40} color={colors.muted} />
+            <Text style={styles.emptyTitle}>{tr("hbEmpty")}</Text>
+            <Text style={styles.emptySub}>{tr("hbEmptySub")}</Text>
           </View>
         }
         renderItem={renderHabit}
@@ -166,18 +169,18 @@ export default function HabitsScreen() {
         <View style={styles.modalWrap}>
           <Pressable style={styles.modalBackdrop} onPress={() => setEditing(null)} />
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Habit editor</Text>
+            <Text style={styles.modalTitle}>{tr("hbEditor")}</Text>
             <TextInput
               value={editName}
               onChangeText={setEditName}
-              placeholder="Habit name"
-              placeholderTextColor={colors.mutedDark}
+              placeholder={tr("hbNamePh")}
+              placeholderTextColor={colors.muted}
               style={styles.modalInp}
             />
             <View style={styles.modalRow}>
               <Pressable style={styles.iconPickBtn} onPress={() => setIconPickerOpen(true)}>
                 <LucideIcon name={editing?.iconKey || "flame"} size={18} color={editing?.color || colors.text} />
-                <Text style={styles.iconPickTxt}>Change icon</Text>
+                <Text style={styles.iconPickTxt}>{tr("hbChangeIcon")}</Text>
               </Pressable>
               
               <View style={styles.modalSwatches}>
@@ -204,7 +207,7 @@ export default function HabitsScreen() {
                   setEditing(null);
                 }}
               >
-                <Text style={styles.archiveTxt}>Archive</Text>
+                <Text style={styles.archiveTxt}>{tr("hbArchive")}</Text>
               </Pressable>
             </View>
             <Pressable
@@ -221,7 +224,7 @@ export default function HabitsScreen() {
                 setEditing(null);
               }}
             >
-              <Text style={styles.saveTxt}>Save</Text>
+              <Text style={styles.saveTxt}>{tr("hbSave")}</Text>
             </Pressable>
           </View>
         </View>
@@ -241,8 +244,8 @@ export default function HabitsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const styles = lazySheet(() => ({
+  screen: { flex: 1, backgroundColor: screenBg() },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
   heroSub: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginTop: 4 },
@@ -303,7 +306,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.white05
   },
-  historyLbl: { fontFamily: fontFamily.semibold, fontSize: 10, color: colors.mutedDark, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
+  historyLbl: { fontFamily: fontFamily.semibold, fontSize: 10, color: colors.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
   heatRow: { flexDirection: "row", gap: 6 },
   heatCell: {
     flex: 1,
@@ -358,4 +361,5 @@ const styles = StyleSheet.create({
   archiveTxt: { color: colors.danger, fontFamily: fontFamily.bold, fontSize: 12 },
   saveBtn: { marginTop: 12, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: 12, alignItems: "center" },
   saveTxt: { color: "#fff", fontFamily: fontFamily.bold, fontSize: 14 },
-});
+}));
+

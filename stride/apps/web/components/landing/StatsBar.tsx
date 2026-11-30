@@ -1,30 +1,14 @@
 "use client";
 
-import { motion, useInView } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 
-function Counter({ end, label }: { end: number; label: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const visible = useInView(ref, { once: true });
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!visible) return;
-    const dur = 1200;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / dur);
-      setN(Math.floor(end * p));
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }, [visible, end]);
-  return (
-    <div ref={ref} className="text-center">
-      <div className="text-3xl font-black text-indigo-300 md:text-4xl">{n.toLocaleString()}+</div>
-      <div className="mt-1 text-xs text-slate-500 md:text-sm">{label}</div>
-    </div>
-  );
-}
+// Capability facts only. No usage numbers, uptime or ratings: none are measured.
+const FACTS = [
+  { title: "Tasks, notes, habits, courses", body: "One app for the whole day" },
+  { title: "English and Arabic", body: "Right-to-left support in the desktop app" },
+  { title: "Windows and Linux desktop app", body: "Downloads not published yet" },
+  { title: "Local storage first", body: "Your data lives on your device" },
+];
 
 export function StatsBar() {
   return (
@@ -35,16 +19,12 @@ export function StatsBar() {
         viewport={{ once: true }}
         className="mx-auto grid max-w-6xl gap-8 md:grid-cols-4"
       >
-        <Counter end={10000} label="Tasks Completed" />
-        <Counter end={500} label="Active Users" />
-        <div className="text-center">
-          <div className="text-3xl font-black text-sky-300 md:text-4xl">99.9%</div>
-          <div className="mt-1 text-xs text-slate-500 md:text-sm">Uptime</div>
-        </div>
-        <div className="text-center">
-          <div className="text-3xl font-black text-emerald-400 md:text-4xl">4.9★</div>
-          <div className="mt-1 text-xs text-slate-500 md:text-sm">Rating</div>
-        </div>
+        {FACTS.map((f) => (
+          <div key={f.title} className="text-center">
+            <div className="text-lg font-bold text-indigo-300 md:text-xl">{f.title}</div>
+            <div className="mt-1 text-xs text-slate-500 md:text-sm">{f.body}</div>
+          </div>
+        ))}
       </motion.div>
     </section>
   );

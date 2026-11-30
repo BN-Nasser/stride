@@ -1,10 +1,33 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useStatsStore, useStrideStore } from "@stride/shared";
+import { useStatsStore, useStrideStore, normalizeHabitMap, doneSessionIndices } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useSyncUi } from "@/lib/sync-ui";
+import { useLang, useT } from "@/lib/prefs";
 
-export default function StatsScreen() {
+function useSyncCardLabel(): string {
+  const ar = useLang() === "ar";
+  const L = (en: string, a: string) => (ar ? a : en);
+  const [signedIn, setSignedIn] = useState<boolean>(!!(auth as any)?.currentUser);
+  useEffect(() => {
+    try { return onAuthStateChanged(auth as any, (u) => setSignedIn(!!u)); } catch { return undefined; }
+  }, []);
+  const { status, pending, dirty, conflict } = useSyncUi();
+  if (!signedIn) return L("Not signed in", "غير مسجل الدخول");
+  if (conflict) return L("Paused: choose a version", "متوقفة: اختر نسخة");
+  if (status === "error") return L("Sync failed", "فشلت المزامنة");
+  if (pending || status === "pulling" || status === "saving") return L("Syncing", "جارٍ المزامنة");
+  if (dirty) return L("Unsaved changes", "تغييرات غير محفوظة");
+  return L("Synced", "تمت المزامنة");
+}
+
+export default function StatsScreen() { useTheme();
+  const tr = useT();
+  const syncLabel = useSyncCardLabel();
   const summary = useStatsStore();
   const tasks = useStrideStore((s) => s.tasks);
   const habits = useStrideStore((s) => s.habits);
@@ -14,30 +37,30 @@ export default function StatsScreen() {
   const open = tasks.filter((t) => !t.done).length;
   const pct = summary.productivityScore;
   const totalSessions = courseDefs.reduce((n, c) => n + (c.sessions?.length || 0), 0);
-  const doneSessions = courseDefs.reduce((n, c) => n + Math.min(progress[c.id] ?? 0, c.sessions?.length || 0), 0);
+  const doneSessions = courseDefs.reduce((n, c) => n + doneSessionIndices(progress[c.id]).filter((i) => i < (c.sessions?.length || 0)).length, 0);
 
   const last7 = Array.from({ length: 7 }).map((_, idx) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - idx));
     const key = d.toISOString().slice(0, 10);
     const dayDone = tasks.filter((t) => t.completedOn === key).length;
-    const habitsDone = Object.values(habits || {}).filter((h: any) => Boolean(h?.[key])).length;
+    const habitsDone = Object.values(normalizeHabitMap(habits)[key] || {}).filter((v) => v === true).length;
     return { key, val: dayDone + habitsDone };
   });
   const peak = Math.max(1, ...last7.map((x) => x.val));
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <LinearGradient colors={["#12121c", "#08080f"]} style={styles.hero}>
-        <Text style={styles.heroTitle}>Statistics</Text>
-        <Text style={styles.heroSub}>Live summary from your local workspace</Text>
+      <LinearGradient colors={[colors.surface, colors.bg]} style={styles.hero}>
+        <Text style={styles.heroTitle}>{tr("stTitle")}</Text>
+        <Text style={styles.heroSub}>{tr("stSub")}</Text>
       </LinearGradient>
 
       <View style={styles.ringWrap}>
         <LinearGradient colors={[colors.primary, colors.accent]} style={styles.ringOuter}>
           <View style={styles.ringInner}>
             <Text style={styles.ringScore}>{pct}</Text>
-            <Text style={styles.ringLabel}>Productivity</Text>
+            <Text style={styles.ringLabel}>{tr("stProductivity")}</Text>
           </View>
         </LinearGradient>
       </View>
@@ -53,35 +76,35 @@ export default function StatsScreen() {
 
       <View style={styles.grid}>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Open tasks</Text>
+          <Text style={styles.cardLabel}>{tr("stOpenTasks")}</Text>
           <Text style={styles.cardVal}>{open}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Completed</Text>
+          <Text style={styles.cardLabel}>{tr("stCompleted")}</Text>
           <Text style={styles.cardVal}>{done}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Notes</Text>
+          <Text style={styles.cardLabel}>{tr("stNotes")}</Text>
           <Text style={styles.cardVal}>{summary.notesCount}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Habits today</Text>
+          <Text style={styles.cardLabel}>{tr("stHabitsToday")}</Text>
           <Text style={styles.cardVal}>{summary.habitsCompletedToday}</Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Course sessions</Text>
+          <Text style={styles.cardLabel}>{tr("stCourseSessions")}</Text>
           <Text style={styles.cardVal}>
             {doneSessions}/{totalSessions}
           </Text>
         </GlassCard>
         <GlassCard style={styles.card}>
-          <Text style={styles.cardLabel}>Sync status</Text>
-          <Text style={styles.cardVal}>synced</Text>
+          <Text style={styles.cardLabel}>{tr("stSyncStatus")}</Text>
+          <Text style={styles.cardVal}>{syncLabel}</Text>
         </GlassCard>
       </View>
 
       <View style={styles.weekCard}>
-        <Text style={styles.weekTitle}>Last 7 days</Text>
+        <Text style={styles.weekTitle}>{tr("hbLast7")}</Text>
         <View style={styles.weekBars}>
           {last7.map((d) => (
             <View key={d.key} style={styles.weekCol}>
@@ -95,8 +118,8 @@ export default function StatsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const styles = lazySheet(() => ({
+  screen: { flex: 1, backgroundColor: screenBg() },
   content: { paddingBottom: 120 },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
@@ -149,4 +172,5 @@ const styles = StyleSheet.create({
   weekCol: { flex: 1, alignItems: "center", justifyContent: "flex-end" },
   weekBar: { width: "100%", borderRadius: 6, backgroundColor: colors.primary },
   weekVal: { color: colors.muted, fontFamily: fontFamily.medium, fontSize: 11, marginTop: 4 },
-});
+}));
+
