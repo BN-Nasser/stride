@@ -37,10 +37,10 @@ function htmlSizes(html: string): number[] {
   while ((m = tag.exec(html))) {
     const t = m[0];
     const ds = /\bdata-size\s*=\s*["']?(\d+)/i.exec(t);
-    const src = /\b(?:src|data-src)\s*=\s*["']([^"']+)["']/i.exec(t);
-    const att = /note-attachment|data-attachment|data-name/i.test(t);
+    const src = /\b(?:data-src|src)\s*=\s*["']([^"']+)["']/i.exec(t);
+    const att = /note-attachment|data-attachment/i.test(t);
     const isImg = /^<img/i.test(t);
-    if (ds) out.push(parseInt(ds[1], 10));
+    if (ds && parseInt(ds[1], 10) > 0) out.push(parseInt(ds[1], 10));
     else if ((att || isImg) && src) out.push(src[1].length);
   }
   return out;
@@ -63,14 +63,15 @@ function deltaSizes(delta: any): number[] {
 export function noteAttachmentBytes(note: any): number {
   try {
     let total = 0;
-    const c = note?.content ?? note?.html ?? note?.body;
+    const c = note?.html ?? note?.content ?? note?.body;
     if (typeof c === 'string') {
       const t = c.trim();
       if (t.startsWith('{') || t.startsWith('[')) { try { total += deltaSizes(JSON.parse(t)).reduce((a, b) => a + b, 0); } catch { total += htmlSizes(c).reduce((a, b) => a + b, 0); } }
       else total += htmlSizes(c).reduce((a, b) => a + b, 0);
     } else if (c && typeof c === 'object') total += deltaSizes(c).reduce((a, b) => a + b, 0);
     if (note?.delta) total += deltaSizes(note.delta).reduce((a, b) => a + b, 0);
-    for (const a of Array.isArray(note?.attachments) ? note.attachments : []) total += num(a?.size) || srcLen(a?.src) || srcLen(a?.url);
+    for (const a of Array.isArray(note?.attachments) ? note.attachments : []) total += num(a?.size) || srcLen(a?.data) || srcLen(a?.src) || srcLen(a?.url);
+    for (const im of Array.isArray(note?.images) ? note.images : []) total += num(im?.size) || srcLen(im?.src) || srcLen(im?.data);
     return total;
   } catch {
     try { return JSON.stringify(note).length; } catch { return Number.MAX_SAFE_INTEGER; }
