@@ -5,7 +5,7 @@ export type CalView = "day" | "threeDay" | "week" | "month";
 /** First day of the week containing `key`. weekStart 0..6 (Sun=0). Stride default 6 (Saturday). */
 export function weekStartKey(key: string, weekStart: number = 6): string {
   weekStart = weekStartOrSaturday(weekStart);
-  const dow = fromDayKey(key).getDay();
+  const dow = fromDayKey(key).getUTCDay(); // fromDayKey is UTC midnight: read it with UTC getters (local getDay is a day off west of UTC)
   return addDaysKey(key, -((dow - weekStart + 7) % 7));
 }
 export function visibleDays(view: CalView, anchor: string, weekStart: number = 6): string[] {
@@ -15,8 +15,8 @@ export function visibleDays(view: CalView, anchor: string, weekStart: number = 6
   if (view === "week") { const s = weekStartKey(anchor, weekStart); return [0, 1, 2, 3, 4, 5, 6].map((i) => addDaysKey(s, i)); }
   const first = anchor.slice(0, 8) + "01";
   const s = weekStartKey(first, weekStart);
-  const next = new Date(fromDayKey(first).getFullYear(), fromDayKey(first).getMonth() + 1, 1);
-  const lastKey = addDaysKey(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`, -1);
+  const f = fromDayKey(first), next = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, 1));
+  const lastKey = addDaysKey(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-01`, -1);
   const n = Math.ceil((diffDayKeys(s, lastKey) + 1) / 7) * 7;
   return Array.from({ length: n }, (_, i) => addDaysKey(s, i));
 }
@@ -24,8 +24,8 @@ export function stepAnchor(view: CalView, anchor: string, dir: 1 | -1): string {
   if (view === "day") return addDaysKey(anchor, dir);
   if (view === "threeDay") return addDaysKey(anchor, 3 * dir);
   if (view === "week") return addDaysKey(anchor, 7 * dir);
-  const d = fromDayKey(anchor); const t = new Date(d.getFullYear(), d.getMonth() + dir, 1);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-01`;
+  const d = fromDayKey(anchor); const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + dir, 1));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 export interface TimedItem { id: string; date: string; endDate?: string; startMin?: number; endMin?: number }
 /** All-day bar: items with no time. Timeline: items with a start time. */
