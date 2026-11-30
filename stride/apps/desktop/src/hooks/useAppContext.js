@@ -86,6 +86,6 @@ export function useAppContext() {
     ROOT_MY_LIFE_NAME,
     ROOT_CONTENT_FOLDER_ID,
     ROOT_CONTENT_FOLDER_NAME,
-    TODAY,
+    TODAY: S.liveTodayKey,
   };
 }

@@ -1,8 +1,9 @@
-import { BACKUP_KEYS, BACKUP_EXTRAS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
+import { BACKUP_KEYS, BACKUP_EXTRAS, CORE_STORAGE_KEYS, checkShape, PREIMPORT_PREFIX } from "../utils/backupKeys";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { useStorage } from "./useStorage";
+import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
-import { useStrideCloudSync } from "@stride/shared";
+import { useStrideCloudSync, weekStartFromSetting, weekColumn } from "@stride/shared";
+import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
@@ -29,7 +30,7 @@ export function useAppState({
   const { user, loading: authLoading, error: authError, configured, signIn, emailAuth, resetPassword, logout } = useGoogleAuth();
   const isDemoMode = !configured;
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
-  const [settings, setSettings, sL] = useStorage("mlpv4_settings", {
+  const [settings, setSettings, sL, sF, sP] = useStorage("mlpv4_settings", {
     lang: "en",
     theme: "deep_navy",
     accent: "blue",
@@ -62,27 +63,28 @@ export function useAppState({
     autoSyncEnabled: true,
     autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
-  });
-  const [icons, setIcons, iL] = useStorage("mlpv5_icons", DEFAULT_ICONS);
-  const [iconLibrary, setIconLibrary, ilL] = useStorage("mlpv6_icon_library", []);
-  const [courseDefs, setCourseDefs, cdL] = useStorage("mlpv5_course_defs", COURSES_BASE);
-  const [habitDefs, setHabitDefs, hdL] = useStorage("mlpv5_habit_defs", HABITS_BASE);
-  const [folders, setFolders, fdL] = useStorage("mlpv4_folders", [
+  }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [icons, setIcons, iL, iF, iP] = useStorage("mlpv5_icons", DEFAULT_ICONS, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [iconLibrary, setIconLibrary, ilL, ilF, ilP] = useStorage("mlpv6_icon_library", [], (v) => Array.isArray(v));
+  const [courseDefs, setCourseDefs, cdL, cdF, cdP] = useStorage("mlpv5_course_defs", COURSES_BASE, (v) => Array.isArray(v));
+  const [habitDefs, setHabitDefs, hdL, hdF, hdP] = useStorage("mlpv5_habit_defs", HABITS_BASE, (v) => Array.isArray(v));
+  const [folders, setFolders, fdL, fdF, fdP] = useStorage("mlpv4_folders", [
     { id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null },
-  ]);
-  const [tasks, setTasks, tkL] = useStorage("mlpv4_tasks", []);
+  ], (v) => Array.isArray(v));
+  const [tasks, setTasks, tkL, tkF, tkP] = useStorage("mlpv4_tasks", [], (v) => Array.isArray(v));
   const [customFilters, setCustomFilters] = useStorage("mlpv4_custom_filters", []);
   const [customTags, setCustomTags] = useStorage("mlpv4_custom_tags", []);
-  const [graphSettings, setGraphSettings, gsL] = useStorage("mlpv4_graph_settings", GRAPH_SETTINGS_DEFAULT);
-  const [progress, setProgress, pL] = useStorage("mlpv4_prog", {});
-  const [subProg, setSubProg, spL] = useStorage("mlpv4_sub", {});
-  const [habits, setHabits, hL] = useStorage("mlpv4_hab", {});
-  const [habHist, setHabHist] = useStorage("mlpv4_hist", {});
-  const [notes, setNotes] = useStorage("mlpv4_notes", []);
+  const [graphSettings, setGraphSettings, gsL, gsF, gsP] = useStorage("mlpv4_graph_settings", GRAPH_SETTINGS_DEFAULT, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [progress, setProgress, pL, pF, pP] = useStorage("mlpv4_prog", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [subProg, setSubProg, spL, spF, spP] = useStorage("mlpv4_sub", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [habits, setHabits, hL, hF, hP] = useStorage("mlpv4_hab", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [habHist, setHabHist, hhL, hhF, hhP] = useStorage("mlpv4_hist", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [notes, setNotes, nsL, nsF, nsP] = useStorage("mlpv4_notes", [], (v) => Array.isArray(v) || (!!v && typeof v === "object" && Array.isArray(v.notes)));
   const noteCount = Array.isArray(notes) ? notes.length : Array.isArray(notes?.notes) ? notes.notes.length : 0;
 
   useEffect(() => {
     // Guard: if notes is already in a valid final format, do nothing
+    if (nsF) return; // unreadable/unknown shape: never migrate or reset it
     if (Array.isArray(notes)) return;
     if (notes && typeof notes === "object" && Array.isArray(notes.notes) && Array.isArray(notes.folders)) return;
     // Needs migration or initialization
@@ -99,7 +101,7 @@ export function useAppState({
       return;
     }
     setNotes([]);
-  }, [notes, setNotes, TODAY]);
+  }, [notes, setNotes, TODAY, nsF]);
 
   const [notificationLog, setNotificationLog] = useStorage("mlpv4_notification_log", []);
   const notifications = notificationLog;
@@ -134,11 +136,11 @@ export function useAppState({
     if (!id) return;
     setNotificationLog(prev => (prev || []).map(item => String(item.id) === String(id) ? { ...item, read: true, readAt: item.readAt || Date.now() } : item));
   };
-  const [coreFolderPages, setCoreFolderPages, cfpL] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT);
-  const [folderPages, setFolderPages, fpL] = useStorage("mlpv4_folder_pages", [
+  const [coreFolderPages, setCoreFolderPages, cfpL, cfpF, cfpP] = useStorage("mlpv4_core_folder_pages", CORE_FOLDER_PAGES_DEFAULT, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  const [folderPages, setFolderPages, fpL, fpF, fpP] = useStorage("mlpv4_folder_pages", [
     { id: "courses", name: "Courses", nameAr: "كورسَات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" },
     { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }
-  ]);
+  ], (v) => Array.isArray(v));
 
   useEffect(() => {
     // Wait for all essential storage to be hydrated
@@ -175,9 +177,9 @@ export function useAppState({
       localStorage.setItem(importFlagV24, "true");
     }
   }, [folders, fdL, cdL, hdL, fpL, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, setProgress]);
-  const [folderPageItems, setFolderPageItems, fpiL] = useStorage("mlpv4_folder_page_items", {});
+  const [folderPageItems, setFolderPageItems, fpiL, fpiF, fpiP] = useStorage("mlpv4_folder_page_items", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
-  const [recStart, setRecStart, rL] = useStorage("mlpv4_rec", TODAY);
+  const [recStart, setRecStart, rL, rF, rP] = useStorage("mlpv4_rec", TODAY, (v) => typeof v === "string");
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 900 : false);
 
   const courseDefsSanitizedRef = useRef(false);
@@ -437,7 +439,8 @@ export function useAppState({
       setLiveTodayKey(prev => {
         if (prev === nextKey) return prev;
         didCenterDayRef.current = false;
-        setTodayFocusDate(nextKey);
+        // Follow the live day only when the selection was following it; keep a day the user picked on purpose.
+        setTodayFocusDate((f) => (f === prev ? nextKey : f));
         return nextKey;
       });
     };
@@ -614,7 +617,7 @@ export function useAppState({
     .filter(Boolean);
   const MORE_TABS = ["notes", "stats"];
 
-  const todayH = habits[TODAY] || {};
+  const todayH = habits[liveTodayKey] || {};
   const focusDayHabits = habits[todayFocusDate] || {};
   const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
   const visibleTodayHabits = visibleHabitsForFolder;
@@ -669,7 +672,7 @@ export function useAppState({
   const selectedCourseForSidebar = selectedGenericItemForSidebar;
   const habDone = visibleTodayHabits.filter(h => focusDayHabits[h.id]).length;
   const statusOf = (task) => task?.status || (task?.done ? "done" : "open");
-  const tasksToday = (tasks || []).filter(x => x.dueDate === TODAY && statusOf(x) === "open").length;
+  const tasksToday = (tasks || []).filter(x => x.dueDate === liveTodayKey && statusOf(x) === "open").length;
   const todayDateKey = liveTodayKey;
   const quickPanelDate = tab === "today" ? todayFocusDate : todayDateKey;
   const quickPanelDateLabel = (tab === "today" && todayFocusDate !== todayDateKey)
@@ -798,7 +801,9 @@ export function useAppState({
     didCenterDayRef.current = false;
     setTodayFocusDate(todayDateKey);
     setDayCenterTick(v => v + 1);
-  }, [tab, todayDateKey]);
+    // Runs on entering the Today tab only (not on day rollover, which syncDay handles without dropping a chosen day).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   const todayFocusTasks = useMemo(() => (tasks || [])
     .filter((task) => task.dueDate === todayFocusDate)
@@ -836,11 +841,10 @@ export function useAppState({
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [tasks, activeFolderScope]);
 
   function getHabitWeekDone(hid) {
-    const base = new Date(`${TODAY}T00:00:00`);
+    const base = new Date(`${liveTodayKey}T00:00:00`);
     const day = base.getDay();
-    const diffToMonday = (day + 6) % 7;
-    const weekStart = new Date(base);
-    weekStart.setDate(base.getDate() - diffToMonday);
+    const weekStart = new Date(base); // first day of the week (Saturday by default)
+    weekStart.setDate(base.getDate() - weekColumn(day, weekStartFromSetting(settings.weekStart)));
     let done = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date(weekStart);
@@ -854,7 +858,7 @@ export function useAppState({
   const activeHabitWeekDone = useMemo(() => {
     const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
     return activeHabitEditor ? getHabitWeekDone(activeHabitEditor.id) : 0;
-  }, [HABITS, habitEditorId, habHist, TODAY]);
+  }, [HABITS, habitEditorId, habHist, liveTodayKey]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -1012,8 +1016,8 @@ export function useAppState({
   const totS = useMemo(() => allActiveCourses.reduce((a, c) => a + (c.sessions || []).length, 0), [allActiveCourses]);
   const donS = useMemo(() => allActiveCourses.reduce((a, c) => a + (progress[c.id] || 0), 0), [allActiveCourses, progress]);
   const ovPct = useMemo(() => totS ? Math.round(donS / totS * 100) : 0, [totS, donS]);
-  const recDays = Math.max(0, Math.floor((new Date(TODAY) - new Date(recStart || TODAY)) / (864e5)));
-  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5))), [TODAY]);
+  const recDays = Math.max(0, Math.floor((new Date(liveTodayKey) - new Date(recStart || liveTodayKey)) / (864e5)));
+  const last7 = useMemo(() => Array.from({ length: 7 }, (_, i) => toDateKey(new Date(Date.now() - (6 - i) * 864e5))), [liveTodayKey]);
 
   const quickUpcomingTasks = useMemo(() => allOpenTasks
     .filter(t => t.dueDate && t.dueDate > todayDateKey)
@@ -1047,8 +1051,20 @@ export function useAppState({
   // Extras layer: user content outside the core sync payload. Mirrors the stored keys (only keys that exist on this device).
   const [extrasMirror, setExtrasMirror] = useState({});
   const [extrasLoaded, setExtrasLoaded] = useState(false);
+  const [extrasReadFailed, setExtrasReadFailed] = useState(false);
+  const [resetFrozenState, setResetFrozenState] = useState(isStorageFrozenForReset());
+  useEffect(() => { const f = () => setResetFrozenState(true); window.addEventListener(RESET_FROZEN_EVENT, f); return () => window.removeEventListener(RESET_FROZEN_EVENT, f); }, []);
   // Storage health (desktop): blocked when both the data file and its backup are unreadable.
   // While unknown or blocked, cloud sync stays off so empty defaults can never be synced.
+  const otherFailed = sF || iF || ilF || cdF || hdF || fdF || tkF || gsF || pF || spF || hF || cfpF || fpF || fpiF || rF;
+  const anyReadFailed = !!(hhF || nsF || otherFailed);
+  const anyWritesPaused = !!(hhP || nsP || sP || iP || ilP || cdP || hdP || fdP || tkP || gsP || pP || spP || hP || cfpP || fpP || fpiP || rP);
+  const [writeFailed, setWriteFailed] = useState(false);
+  useEffect(() => {
+    const onFail = () => setWriteFailed(true);
+    window.addEventListener("mlpv4-storage-write-failed", onFail);
+    return () => window.removeEventListener("mlpv4-storage-write-failed", onFail);
+  }, []);
   const [storageHealth, setStorageHealth] = useState(() => (typeof window !== "undefined" && window.storage && typeof window.storage.status === "function") ? { checked: false, blocked: false, backupDegraded: false } : { checked: true, blocked: false, backupDegraded: false });
   useEffect(() => {
     if (typeof window === "undefined" || !window.storage || typeof window.storage.status !== "function") return undefined;
@@ -1069,30 +1085,88 @@ export function useAppState({
     let alive = true;
     (async () => {
       const init = {};
-      for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKey(key); if (v !== undefined) init[name] = v; }
-      if (alive) { setExtrasMirror((prev) => ({ ...init, ...prev })); setExtrasLoaded(true); }
+      let failed = false;
+      // Strict: missing is fine (fresh), but a read error, a parse failure or the wrong shape means the mirror is unknown and
+      // must not be treated as empty (that would let sync push or overwrite as if the user had no extras).
+      for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) {
+        try { const v = await readStoreKeyStrict(key); if (v !== undefined) { if (checkShape(name, v)) failed = true; else init[name] = v; } }
+        catch { failed = true; }
+      }
+      if (alive) { if (failed) setExtrasReadFailed(true); setExtrasMirror((prev) => ({ ...init, ...prev })); setExtrasLoaded(true); }
     })();
     const byKey = Object.fromEntries(Object.entries(BACKUP_EXTRAS).map(([name, [key]]) => [key, name]));
     const onEvt = (e) => { const d = e && e.detail; if (d && byKey[d.key]) setExtrasMirror((prev) => ({ ...prev, [byKey[d.key]]: d.value })); };
     window.addEventListener("mlpv4-storage-sync", onEvt);
     return () => { alive = false; window.removeEventListener("mlpv4-storage-sync", onEvt); };
   }, []);
-  const applyExtras = useCallback((items) => {
+  // Resolves true only when every extras key was durably written. Sync awaits this before advancing the extras baseline.
+  // Returns a provenance result {provenance, applied, failed, edited} (names). "edited" = a non-apply writer (the user/app) touched that
+  // key while its apply was in flight, so the stored value is not provably the cloud one: sync must ask, never baseline it.
+  const applyExtras = useCallback(async (items) => {
+    const writes = [], applied = [], failed = [], edited = [];
     Object.entries(items || {}).forEach(([name, value]) => {
       const def = BACKUP_EXTRAS[name];
-      if (!def || value === undefined || value === null || checkShape(name, value)) return; // malformed cloud value: skip, never store
-      writeStoreKey(def[0], value).catch(() => {});
-      try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ }
+      if (!def) return; // an extras name this app version does not know (newer client): skipped by design, nothing to store here
+      // Known name with a null or malformed cloud value: never stored, and NOT a successful adoption.
+      if (value === undefined || value === null || checkShape(name, value)) { failed.push(name); return; }
+      if (isStorageFrozenForReset()) { failed.push(name); return; }
+      const seq0 = userSeqOf(def[0]);
+      // The mirror/UI event fires only AFTER the store acks: before that the value is not durable.
+      writes.push(writeStoreKey(def[0], value, true).then(() => { try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key: def[0], value } })); } catch { /* ignore */ } if (userSeqOf(def[0]) !== seq0) edited.push(name); else applied.push(name); }).catch(() => { failed.push(name); }));
     });
+    await Promise.all(writes);
+    return { provenance: true, ok: failed.length === 0 && edited.length === 0, applied, failed, edited };
+  }, []);
+  const confirmApplied = useCallback((sinceMs) => writesDurableSince(sinceMs), []);
+  // Atomic apply (Electron store with setMany). The context is taken at the start of every sync cycle, before local data is read; any user
+  // change to synced data afterwards makes applyAtomic refuse with nothing stored or published. In a plain browser (no setMany) beginAtomic
+  // returns undefined and sync keeps using the per-key path.
+  const syncedStorageKeys = useMemo(() => [...Object.values(CORE_STORAGE_KEYS), ...Object.values(BACKUP_EXTRAS).map((d) => d[0])], []);
+  const beginAtomic = useCallback(() => (typeof window !== "undefined" && window.storage && typeof window.storage.setMany === "function" ? beginApplyCtx(syncedStorageKeys) : undefined), [syncedStorageKeys]);
+  const applyAtomic = useCallback(async (ctx, applyCore, items, isCurrent, resetScope) => { const resetValues = {}; const r = await applyBatch(ctx, (stageDirect) => {
+    // Cloud choice: values the chosen cloud copy does not hold are reset in the SAME all-or-nothing write, never left next to it.
+    if (resetScope && resetScope.core) {
+      const emptyCore = { settings: {}, icons: DEFAULT_ICONS, iconLibrary: [], courseDefs: COURSES_BASE, habitDefs: HABITS_BASE, folders: [{ id: ROOT_MY_LIFE_ID, name: ROOT_MY_LIFE_NAME, color: "#3b82f6", parentId: null }], folderPages: [{ id: "courses", name: "Courses", nameAr: "كورسَات", folderId: ROOT_MY_LIFE_ID, pageType: "courses" }, { id: "habits", name: "Habits", nameAr: "العادات", folderId: ROOT_MY_LIFE_ID, pageType: "habits" }], tasks: [], graphSettings: GRAPH_SETTINGS_DEFAULT, progress: {}, subProg: {}, habits: {}, habHist: {}, notes: [], recStart: TODAY };
+      for (const [name, v] of Object.entries(emptyCore)) { const key = CORE_STORAGE_KEYS[name]; if (key) stageDirect(key, v); }
+    }
+    if (resetScope && Array.isArray(resetScope.extras)) {
+      const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, journalEntries: [], countdowns: [], quotesLibrary: DEFAULT_QUOTES_LIBRARY,
+        // Same values as the default the Today view stores for this key.
+        quotesPrefs: { enabled: true, mode: "mixed", categories: { motivational: true, islamic: true, quran: true }, animationsEnabled: true, maxShowsPerQuote: 5, cooldownDays: 7, autoFetch: true, autoFetchEveryDays: 3, rotateEveryMinutes: 180, fontFamily: "ui", fontSize: 14, animationStyle: "aurora", animationSpeed: 1, animationOpacity: 1 } };
+      for (const name of resetScope.extras) { const def = BACKUP_EXTRAS[name]; if (def && Object.prototype.hasOwnProperty.call(emptyExtras, name)) { stageDirect(def[0], emptyExtras[name]); resetValues[name] = emptyExtras[name]; } }
+    }
+    if (applyCore) applyCore();
+    for (const [name, value] of Object.entries(items || {})) {
+      const def = BACKUP_EXTRAS[name];
+      if (!def) continue; // extras name from a newer client: skipped by design
+      if (value === undefined || value === null || checkShape(name, value) || isStorageFrozenForReset()) throw new Error("extras value not storable: " + name);
+      stageDirect(def[0], value);
+    }
+  }, isCurrent);
+    // Revision evidence, not time: the apply wrote no user-write sequence numbers (applies bypass markUser). If the user-write counter is still
+    // at this value when the applied content renders, that content is the applied remote data. Any user write moves the counter and
+    // permanently disowns the claim, so an edit made during or after the apply stays "Unsaved".
+    if (r && r.ok && Array.isArray(r.applied) && r.applied.length > 0 && Array.isArray(r.touched) && r.touched.length === 0) applyClaimRef.current = { seq: userSeqNow(), confirmed: false };
+    // Tell sync which default values this reset stored, so it records them as the baseline and does not upload them as if the user typed them.
+    return r && r.ok && Object.keys(resetValues).length > 0 ? { ...r, resetValues } : r;
   }, []);
 
+  const applyClaimRef = useRef(null);
   const syncPayloadVersionRef = useRef(0);
   const syncPayloadHash = useMemo(() => {
-    syncPayloadVersionRef.current += 1;
-    return String(syncPayloadVersionRef.current);
+    // The canonical JSON text itself is the identity: dirty is decided by full equality, so two different payloads can never look the same.
+    // Key order changes read as "changed" (the safe side). On a serialize failure fall back to a fresh counter (always "changed").
+    try {
+      return "j" + JSON.stringify([syncPayload, extrasMirror]);
+    } catch {
+      syncPayloadVersionRef.current += 1;
+      return "v" + syncPayloadVersionRef.current;
+    }
   }, [syncPayload, extrasMirror]);
 
-  const cloudSetters = useMemo(
+  // Applied remote data is stored through these setters, in one synchronous run. The user-write counter after each call is the last write that
+  // belongs to the apply; any later user write moves the counter and disowns the claim (revision evidence, not time).
+  const cloudSettersRaw = useMemo(
     () => ({
       setSettings,
       setIcons,
@@ -1112,14 +1186,23 @@ export function useAppState({
     }),
     [setSettings, setIcons, setIconLibrary, setCourseDefs, setHabitDefs, setFolders, setTasks, setGraphSettings, setProgress, setSubProg, setHabits, setHabHist, setNotes, setRecStart, setFolderPages]
   );
+  const cloudSetters = useMemo(() => {
+    const out = {};
+    for (const [name, fn] of Object.entries(cloudSettersRaw)) out[name] = (...args) => { const r = fn(...args); applyClaimRef.current = { seq: userSeqNow(), confirmed: false }; return r; };
+    return out;
+  }, [cloudSettersRaw]);
 
   // Step 4: cloudSync only when user explicitly presses Ctrl+S (isSyncPending=true)
   const cloudSync = useStrideCloudSync({
     db,
     user,
-    ready: loaded && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
+    // notes/habHist must be hydrated and readable: an unread key is init [], which would push as an intentional deletion.
+    ready: loaded && hhL && nsL && !resetFrozenState && !anyReadFailed && !extrasReadFailed && extrasLoaded && storageHealth.checked && !storageHealth.blocked,
     extras: extrasMirror,
     applyExtras,
+    confirmApplied,
+    beginAtomic,
+    applyAtomic,
     enabled: Boolean(user) && configured && isSyncPending,
     payload: syncPayload,
     payloadHash: syncPayloadHash,
@@ -1136,9 +1219,19 @@ export function useAppState({
       const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
     } catch { return undefined; }
   };
-  const writeStoreKey = async (key, value) => {
-    const str = JSON.stringify(value);
-    if (window.storage && typeof window.storage.set === "function") await window.storage.set(key, str); else window.localStorage.setItem(key, str);
+  // Export path: a read or parse failure must abort the backup instead of silently leaving that key out.
+  const readStoreKeyStrict = async (key) => {
+    if (window.storage && typeof window.storage.get === "function") {
+      const r = await window.storage.get(key);
+      if (r && r.error) throw new Error("storage read failed: " + key);
+      return r && r.value != null ? JSON.parse(r.value) : undefined;
+    }
+    const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : undefined;
+  };
+  const writeStoreKey = async (key, value, apply) => {
+    if (isStorageFrozenForReset()) { registerObligation(key, () => Promise.resolve(false)); throw new Error("storage frozen: " + key); }
+    const ok = await persistKey(key, JSON.stringify(value), apply ? { apply: true } : undefined);
+    if (!ok) throw new Error("storage write failed: " + key);
   };
   const downloadJson = (name, obj) => {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
@@ -1149,11 +1242,13 @@ export function useAppState({
   };
   const buildBackupObject = async () => {
     const extras = {};
-    for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKey(key); if (v !== undefined) extras[name] = v; }
+    for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKeyStrict(key); if (v !== undefined) extras[name] = v; }
     return { format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data: syncPayload, extras };
   };
   const handleExportBackup = async () => {
-    try { downloadJson(`stride-backup-${new Date().toISOString().slice(0, 10)}.json`, await buildBackupObject()); } catch { /* ignore */ }
+    // A backup built while some saved data could not be read would silently omit it and look complete.
+    if (anyReadFailed) { try { window.alert(settings?.lang === "ar" ? "تعذّرت قراءة بعض بياناتك المحفوظة، لذلك لم يتم إنشاء نسخة احتياطية كاملة." : "Some of your saved data could not be read, so a complete backup cannot be made right now."); } catch {} return; }
+    try { downloadJson(`stride-backup-${new Date().toISOString().slice(0, 10)}.json`, await buildBackupObject()); } catch { try { window.alert(settings?.lang === "ar" ? "تعذّر إنشاء النسخة الاحتياطية لأن بعض البيانات لم تُقرأ." : "The backup was not created because some saved data could not be read."); } catch {} }
   };
   const typeOk = (kind, v) => (kind === "array" ? Array.isArray(v) : kind === "object" ? (v && typeof v === "object" && !Array.isArray(v)) : v !== undefined && v !== null);
   const coreTypeOk = (k, v) => (["tasks","courseDefs","habitDefs","folders","folderPages","iconLibrary"].includes(k) ? Array.isArray(v) : k === "recStart" ? typeof v === "string" : k === "notes" ? (Array.isArray(v) || (v && typeof v === "object")) : v && typeof v === "object");
@@ -1179,6 +1274,7 @@ export function useAppState({
   };
   // Step 2: save a copy of what is on the device (downloaded as a file AND kept as the last 3 local copies), then replace only the listed categories.
   const applyBackup = async (parsed) => {
+    if (anyReadFailed) return { ok: false, error: "Some saved data could not be read on this device. Nothing was changed." };
     try {
       const before = await buildBackupObject();
       // Safety gate: replacement only proceeds when a non-empty backup of this device was built, kept locally AND handed to a file download.
@@ -1192,7 +1288,7 @@ export function useAppState({
       } catch { return backupErr; }
       try { downloadJson(`stride-before-import-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, before); } catch { return backupErr; }
       const map = { settings: "setSettings", icons: "setIcons", iconLibrary: "setIconLibrary", courseDefs: "setCourseDefs", habitDefs: "setHabitDefs", folders: "setFolders", folderPages: "setFolderPages", tasks: "setTasks", graphSettings: "setGraphSettings", progress: "setProgress", subProg: "setSubProg", habits: "setHabits", habHist: "setHabHist", notes: "setNotes", recStart: "setRecStart" };
-      parsed.core.forEach((k) => cloudSetters[map[k]]?.(parsed.data[k]));
+      parsed.core.forEach((k) => cloudSettersRaw[map[k]]?.(parsed.data[k]));
       for (const k of parsed.ext) await writeStoreKey(BACKUP_EXTRAS[k][0], parsed.extras[k]);
       // Extras live in hooks that only read storage at start: reload so they pick the restored values up.
       if (parsed.ext.length) setTimeout(() => { try { window.location.reload(); } catch { /* ignore */ } }, 1200);
@@ -1214,11 +1310,19 @@ export function useAppState({
   useEffect(() => {
     if (cloudSync.status === "synced" && isSyncPending) {
       // Mark clean only up to the snapshot this cycle actually pushed/read (edits made mid-cycle stay dirty)
+      // Only a cycle that ended synced (durable apply acknowledged) confirms an apply claim, and only if no user write happened since the apply.
+      { const c = applyClaimRef.current; if (c && userSeqNow() === c.seq) c.confirmed = true; }
       lastSyncedPayloadHashRef.current = cloudSync.syncedPayloadHash || syncPayloadHash;
       setIsDirty((cloudSync.syncedPayloadHash || syncPayloadHash) !== syncPayloadHash);
       setIsSyncPending(false);
     }
   }, [cloudSync.status, cloudSync.syncedPayloadHash, isSyncPending, syncPayloadHash]);
+
+  // Claim lifecycle: it never outlives an error, a new cycle (pending going true), an account change or a Reset.
+  useEffect(() => { if (cloudSync.status === "error") applyClaimRef.current = null; }, [cloudSync.status]);
+  useEffect(() => { if (isSyncPending) { const c = applyClaimRef.current; if (c && c.confirmed) applyClaimRef.current = null; } }, [isSyncPending]);
+  useEffect(() => { applyClaimRef.current = null; }, [user?.uid]);
+  useEffect(() => { const f = () => { applyClaimRef.current = null; }; window.addEventListener(RESET_FROZEN_EVENT, f); return () => window.removeEventListener(RESET_FROZEN_EVENT, f); }, []);
 
   // Step 4: Initialize sync baseline when local state is fully loaded
   useEffect(() => {
@@ -1232,16 +1336,20 @@ export function useAppState({
   // Step 4: Mark as dirty only when payload diverges from last synced baseline
   useEffect(() => {
     if (!loaded) return;
+    const claim = applyClaimRef.current;
+    if (claim && claim.confirmed && userSeqNow() === claim.seq && lastSyncedPayloadHashRef.current && syncPayloadHash !== lastSyncedPayloadHashRef.current) lastSyncedPayloadHashRef.current = syncPayloadHash;
     const nextDirty = Boolean(syncPayloadHash) && syncPayloadHash !== lastSyncedPayloadHashRef.current;
     if (nextDirty !== isDirty) {
       setIsDirty(nextDirty);
     }
-  }, [loaded, syncPayloadHash, isDirty]);
+  }, [loaded, syncPayloadHash, isDirty, isSyncPending, cloudSync.status]);
 
   // Step 4: Show "Unsaved" when dirty or actively syncing
   const syncIcon = isDemoMode ? "save" : isSyncPending && cloudSync.status === "saving" ? "refresh-cw" : isSyncPending && cloudSync.status === "pulling" ? "cloud" : cloudSync.status === "error" ? "alert-triangle" : isDirty && !isSyncPending ? "save" : cloudSync.status === "synced" || !isSyncPending ? "check" : "cloud";
   const manualSync = () => {
     // Step 4: Manual trigger for Ctrl+S — enables sync for one cycle
+    // After an error the cycle does not re-run by itself (isSyncPending stays true). A deliberate user action retries once.
+    if (cloudSync.status === "error" && isSyncPending) { cloudSync.retry?.(); return; }
     if (!isDirty) return; // Nothing to sync
     setIsSyncPending(true);
   };
@@ -1339,7 +1447,8 @@ export function useAppState({
   const folderPageList = useMemo(() => folderPageItems[folderPageKey] || [], [folderPageItems, folderPageKey]);
 
   return {
-    storageHealth,
+    // A key that exists but cannot be read is reported through the existing storage-health banner (and keeps cloud sync gated).
+    storageHealth: { ...storageHealth, writeFailed, blocked: storageHealth.blocked || anyReadFailed, readIssue: anyReadFailed ? { notes: !!nsF, history: !!hhF, other: !!(otherFailed), writesPaused: !!anyWritesPaused } : null },
     user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
@@ -1428,7 +1537,7 @@ export function useAppState({
     activeHabitWeekDone, getHabitWeekDone,
     pushNotificationEntry, markNotificationsRead, markNotificationRead,
     ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, ROOT_CONTENT_FOLDER_ID, ROOT_CONTENT_FOLDER_NAME,
-    GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY,
+    GRAPH_SETTINGS_DEFAULT, CORE_FOLDER_PAGES_DEFAULT, PAGE_TYPES, TODAY: liveTodayKey,
     THEMES, ACCENTS, FONTS, toDateKey, reorderByIds,
     flattenSubtasks, normalizeSubtasks,
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { STRIDE_DEVELOPER, useStrideStore, ACCENT_PRESETS, type StrideSettings } from "@stride/shared";
+import { STRIDE_DEVELOPER, useStrideStore, clearSyncBaselines, ACCENT_PRESETS, type StrideSettings } from "@stride/shared";
 import { Button } from "@/components/ui/button";
 import { Mail, ExternalLink, Check } from "lucide-react";
 import { useT, useLang, type Lang } from "@/lib/i18n";
@@ -26,6 +26,7 @@ export default function SettingsPage() {
     if (!window.confirm(t("confirm1"))) return;
     if (!window.confirm(t("confirm2"))) return;
     localStorage.removeItem("stride-web-hydrated");
+    clearSyncBaselines();
     useStrideStore.getState().resetToDefaults();
     window.location.reload();
   };

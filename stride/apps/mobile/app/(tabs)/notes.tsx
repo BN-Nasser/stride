@@ -20,7 +20,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { exportNoteDoc, exportNotePdf, previewNotePdf } from "@/lib/noteExport";
 import { useNotesStore, getNotes, getNotesFolderList, notePreview, useStrideStore } from "@stride/shared";
 import NotesWebViewEditor from "@/components/notes/NotesWebViewEditor";
-import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import { useT } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -878,7 +878,7 @@ export default function NotesScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
 
   header: {
     flexDirection: "row",

@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { useStrideCloudSync, useStrideStore, selectSyncPayload, type StrideSyncPayload } from "@stride/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { useStrideCloudSync, useStrideStore, selectSyncPayload, getDeviceSyncOwner, type StrideSyncPayload } from "@stride/shared";
 import { useShallow } from "zustand/react/shallow";
 import { auth, db, ensureFirestorePersistence } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
 
 const LS_KEY = "stride-web-hydrated";
+// Raw stored value that could not be parsed. While set, local persistence is blocked so the value is never overwritten.
+let unreadableLocalRaw: string | null = null;
 
 function cloudSettersFromStore() {
   return {
@@ -90,6 +92,9 @@ function cloudSettersFromStore() {
 
 export function StrideProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  // True when the stored local copy could not be loaded. The store then holds defaults, not this device's data, so NOTHING may be
+  // uploaded or compared: cloud sync stays off until the data is readable (or the user resolves it through a recovery path).
+  const [localLoadBlocked, setLocalLoadBlocked] = useState(false);
   const [user, setUser] = useState<import("firebase/auth").User | null>(null);
 
   const configured = Boolean(auth && db);
@@ -97,7 +102,24 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const rawPayload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
   // Firestore rejects undefined fields; a JSON round trip drops them (same shape local storage reloads).
   const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
-  const setters = useMemo(() => cloudSettersFromStore(), []);
+  // Setters run only when sync applies cloud data. A browser that just adopted the cloud copy holds that exact content, so it must not
+  // read as "Unsaved". The marker is the content of the store right after the setters ran (same tick), compared to the payload by
+  // full equality: an edit made after the apply changes the content and stays "Unsaved". It counts only after a cycle ends synced.
+  const adoptedRef = useRef<string | null>(null);
+  const [adoptedHash, setAdoptedHash] = useState("");
+  const setters = useMemo(() => {
+    const base = cloudSettersFromStore() as Record<string, (...a: any[]) => any>;
+    return Object.fromEntries(
+      Object.entries(base).map(([k, f]) => [
+        k,
+        (...a: any[]) => {
+          const r = f(...a);
+          adoptedRef.current = JSON.stringify(JSON.parse(JSON.stringify(selectSyncPayload(useStrideStore.getState()))));
+          return r;
+        },
+      ])
+    ) as ReturnType<typeof cloudSettersFromStore>;
+  }, []);
 
   // The shared sync hook runs one cycle each time it is (re)enabled. Like desktop, a cycle runs once on
   // sign-in (conflict check) and then only when the user asks (Sync now). Edits stay "Unsaved" until a
@@ -107,11 +129,17 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const cloud = useStrideCloudSync({
     db,
     user,
-    ready,
-    enabled: Boolean(user) && configured && syncPending,
+    ready: ready && !localLoadBlocked,
+    enabled: Boolean(user) && configured && syncPending && !localLoadBlocked,
     payload,
     payloadHash,
     setters,
+    // Choosing the cloud copy makes this device equal it: first back to this browser's empty state (with the default folder), then the cloud data.
+    resetLocalToEmpty: (scope) => {
+      if (!scope.core) return;
+      useStrideStore.getState().resetToDefaults();
+      useStrideStore.setState({ folders: [{ id: "my_life", name: "My Life", color: "#3b82f6", parentId: null }] });
+    },
   });
 
   useEffect(() => {
@@ -130,10 +158,26 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash;
+  useEffect(() => {
+    // A failed cycle never adopts: drop the marker so a later success cannot claim content whose apply was not confirmed.
+    if (cloud.status === "error") {
+      adoptedRef.current = null;
+      setAdoptedHash("");
+    }
+    if (cloud.status === "synced" && adoptedRef.current !== null) {
+      setAdoptedHash(adoptedRef.current);
+      adoptedRef.current = null;
+    }
+  }, [cloud.status, cloud.lastSync, payloadHash]);
+  useEffect(() => {
+    adoptedRef.current = null;
+    setAdoptedHash("");
+  }, [user?.uid]);
+  const dirty = Boolean(user) && (cloud.syncedPayloadHash || "") !== payloadHash && adoptedHash !== payloadHash;
   useEffect(() => {
     useSyncUi.getState().set({
       signedIn: Boolean(user),
+      uid: user?.uid ?? null,
       status: cloud.status,
       pending: syncPending,
       dirty,
@@ -147,11 +191,24 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = typeof window !== "undefined" ? localStorage.getItem(LS_KEY) : null;
       if (raw) {
-        const parsed = JSON.parse(raw) as Partial<StrideSyncPayload>;
-        useStrideStore.getState().hydrate(parsed);
+        try {
+          const parsed = JSON.parse(raw) as Partial<StrideSyncPayload>;
+          if (!parsed || typeof parsed !== "object") throw new Error("not an object");
+          useStrideStore.getState().hydrate(parsed);
+        } catch {
+          // Fail closed: the stored value exists but cannot be read. Never overwrite it. Keep it in this tab, try a best-effort
+          // evidence copy, and tell the UI that local saving is off.
+          unreadableLocalRaw = raw;
+          setLocalLoadBlocked(true);
+          try { localStorage.setItem(`${LS_KEY}-unreadable-${Date.now()}`, raw); } catch { /* evidence copy is best effort */ }
+          useSyncUi.getState().set({ localSaveError: "This browser's saved copy could not be read. It was not overwritten. Cloud sync is paused so nothing in your account is overwritten. Changes made now are not saved on this device." });
+        }
       }
     } catch {
-      /* ignore */
+      // Storage itself threw on read: we cannot tell "nothing stored" from "stored but unreadable", so fail closed.
+      unreadableLocalRaw = unreadableLocalRaw ?? "";
+      setLocalLoadBlocked(true);
+      useSyncUi.getState().set({ localSaveError: "This browser's storage could not be read. Cloud sync is paused so nothing on this device or in your account is overwritten." });
     }
     const st = useStrideStore.getState();
     if (!st.folders?.length) {
@@ -165,10 +222,14 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const unsub = useStrideStore.subscribe((s) => {
+      if (unreadableLocalRaw !== null) return; // fail closed: never overwrite a stored value we could not read
       try {
-        localStorage.setItem(LS_KEY, JSON.stringify(selectSyncPayload(s)));
+        const out = JSON.stringify(selectSyncPayload(s));
+        localStorage.setItem(LS_KEY, out);
+        if (localStorage.getItem(LS_KEY) !== out) throw new Error("readback mismatch");
+        if (useSyncUi.getState().localSaveError) useSyncUi.getState().set({ localSaveError: "" });
       } catch {
-        /* ignore */
+        useSyncUi.getState().set({ localSaveError: "This browser could not save your changes on this device (storage full or blocked). Changes are only in this tab until sync succeeds." });
       }
     });
     return () => unsub();
@@ -188,24 +249,51 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
 
   const c = cloud.conflict;
   const [confirmReplace, setConfirmReplace] = useState(false);
+  // Account isolation: data on this device that was last synced with a DIFFERENT account must not be shown to the signed-in account
+  // (pages, counts, scores) before an explicit choice. Decided from the device owner marker in the same render the user changes, so
+  // there is no flash, plus the sync conflict reason. Nothing is cleared or copied by this: the data stays on the device.
+  const foreignOwner = user ? getDeviceSyncOwner() : "";
+  const gated = Boolean(user) && ((foreignOwner !== "" && foreignOwner !== user!.uid) || c?.reason === "other-account");
+  const otherAccount = c?.reason === "other-account";
+  const gateBox = { width: 480, maxWidth: "92vw", maxHeight: "88vh", overflow: "auto", padding: 20, borderRadius: 14, background: "#fff", color: "#111", font: "14px system-ui, sans-serif" } as const;
+  if (gated && !c) {
+    const stuck = cloud.status === "error" || localLoadBlocked;
+    return (
+      <div role="dialog" aria-modal="true" data-testid="account-gate" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", background: "#08080f" }}>
+        <div style={gateBox}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{stuck ? "This device's data could not be checked or switched" : "Checking this device's data"}</h2>
+          <p style={{ margin: "0 0 8px" }}>
+            This device holds data that was not synced with this account. It stays hidden until you choose what to do with it.
+          </p>
+          {stuck && cloud.error && <p data-testid="account-gate-error" style={{ margin: "0 0 8px" }}>{cloud.error}</p>}
+          <div style={{ display: "flex", gap: 8 }}>
+            {stuck && cloud.status === "error" && <button onClick={() => cloud.retry()} style={{ padding: "8px 14px" }}>Try again</button>}
+            <button onClick={() => { if (auth) void signOut(auth); }} style={{ padding: "8px 14px" }}>Sign out</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <>
-      {children}
+      {gated ? null : children}
       {c && (
-        <div role="dialog" aria-modal="true" data-testid="sync-conflict" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.6)" }}>
+        <div role="dialog" aria-modal="true" data-testid="sync-conflict" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", background: gated ? "#08080f" : "rgba(0,0,0,0.6)" }}>
           <div style={{ width: 480, maxWidth: "92vw", maxHeight: "88vh", overflow: "auto", padding: 20, borderRadius: 14, background: "#fff", color: "#111", font: "14px system-ui, sans-serif" }}>
             <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{c.reason === "other-account" ? "This device has data from another account" : "This device and the cloud have different data"}</h2>
             {c.reason === "other-account" && (
               <p style={{ margin: "0 0 8px" }}>
-                Data on this device was last synced with {c.deviceOwnerEmail || "a different account"}. You are signed in as {c.signedInEmail || "another account"}. Nothing was uploaded.
+                This device holds data that was not synced with the account you are signed in to. It is hidden until you choose. Nothing was uploaded.
               </p>
             )}
             <p style={{ margin: "0 0 8px" }}>Nothing has been changed. Cloud sync is paused until you choose.</p>
-            <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
-              {c.categories.map((x) => (
-                <li key={x.key}>{x.key}: cloud {x.cloud}, this device {x.device}</li>
-              ))}
-            </ul>
+            {!otherAccount && (
+              <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
+                {c.categories.map((x) => (
+                  <li key={x.key}>{x.key}: cloud {x.cloud}, this device {x.device}</li>
+                ))}
+              </ul>
+            )}
             {!confirmReplace ? (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button onClick={() => cloud.resolveConflict("cloud")} style={{ padding: "8px 14px" }}>Use cloud data on this device</button>
@@ -217,11 +305,16 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
               <div style={{ border: "1px solid #dc2626", padding: 10, borderRadius: 8 }}>
                 <p style={{ margin: "0 0 8px" }}>
                   {c.reason === "other-account"
-                    ? `This copies the local data of ${c.deviceOwnerEmail || "the previous account"} INTO ${c.signedInEmail || "this account"} and replaces its cloud data. Only continue if both accounts are yours.`
+                    ? "This copies the data on this device into the account you are signed in to and replaces that account's cloud data. Only continue if both accounts are yours."
                     : "This replaces the cloud copy with this device's data. A copy of the cloud data is kept on this device."}
                 </p>
                 <button onClick={() => { setConfirmReplace(false); cloud.resolveConflict("device"); }} style={{ padding: "8px 14px", marginRight: 8 }}>Replace cloud</button>
                 <button onClick={() => setConfirmReplace(false)} style={{ padding: "8px 14px" }}>Cancel</button>
+              </div>
+            )}
+            {gated && !confirmReplace && (
+              <div style={{ marginTop: 10 }}>
+                <button onClick={() => { if (auth) void signOut(auth); }} style={{ padding: "8px 14px" }}>Sign out</button>
               </div>
             )}
             {!c.canReplaceCloud && <p style={{ color: "#dc2626", margin: "8px 0 0" }}>Replacing the cloud is disabled: a local copy of the cloud data could not be saved.</p>}

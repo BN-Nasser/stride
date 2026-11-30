@@ -1,7 +1,12 @@
+import { clearSyncBaselines } from "@stride/shared";
+import SyncScopeCard from "./SyncScopeCard";
+import CaptureShortcutRow from "./CaptureShortcutRow";
+import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
 import { BackgroundCropModal } from "../../components/BackgroundCropModal";
+import { DoodleBackgroundSection } from "./DoodleBackgroundSection";
 import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon, LucideIcon } from "../../components/icons/Icons";
@@ -63,6 +68,7 @@ export function SettingsPanel({
   iconLibrary,
   setIconLibrary,
   courses,
+  notes,
   habits,
   folders,
   onAddFolder,
@@ -657,7 +663,7 @@ export function SettingsPanel({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 8 }}>
             <label style={{ fontSize: 11, color: bg.muted }}>
               Week starts on
-              <select value={settings.weekStart || "monday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
+              <select value={settings.weekStart || "saturday"} onChange={e => setSettings(p => ({ ...p, weekStart: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text }}>
                 <option value="sunday">Sunday</option>
                 <option value="monday">Monday</option>
                 <option value="saturday">Saturday</option>
@@ -1002,6 +1008,7 @@ export function SettingsPanel({
             ))}
             {!filteredBackgroundGroups.length && <div style={{ fontSize: 11, color: bg.muted, textAlign: "center", padding: "10px 0" }}>{settings.lang === "ar" ? "لا توجد نتائج مطابقة" : "No matching backgrounds"}</div>}
           </div>
+          <DoodleBackgroundSection bg={bg} accent={accent} lang={settings.lang} isMobile={isMobile} />
         </Section>
 
         {/* Font */}
@@ -1343,6 +1350,9 @@ export function SettingsPanel({
                 </div>
               </div>
 
+              <SyncScopeCard lang={settings.lang} bg={bg} accent={accent} folders={folders} notes={notes} courses={courses} />
+              <CaptureShortcutRow lang={settings.lang} bg={bg} accent={accent} />
+
               {/* Sign Out Button */}
               <button
                 onClick={onLogout}
@@ -1595,19 +1605,34 @@ export function SettingsPanel({
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: "#fca5a5", marginBottom: 10 }}>{t.resetConfirm}</div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={async () => {
+                  // Fence in-flight sync cycles and forget baselines BEFORE any data is removed, so a cycle that
+                  // finishes after this cannot push the emptied state or re-persist an old baseline. Cloud is untouched.
+                  try { freezeStorageForReset(); } catch { }
+                  try { clearSyncBaselines(); } catch { }
+                  let drained = false;
+                  try { drained = await drainPendingWrites(); } catch { }
+                  let failed = !drained; // a write that never settled could still land after deletion: do not delete
                   try {
-                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" ? window.storage : null;
-                    if (artifactStore) {
-                      const keys = await artifactStore.list();
-                      for (const k of (keys.keys || [])) {
-                        await artifactStore.delete(k);
+                    const artifactStore = typeof window !== "undefined" && window.storage && typeof window.storage.list === "function" && typeof window.storage.delete === "function" ? window.storage : null;
+                    if (artifactStore && drained) {
+                      const res = await artifactStore.list();
+                      if (!res || res.error) failed = true;
+                      for (const k of ((res && res.keys) || [])) {
+                        if (!/^mlpv\d+_/.test(k)) continue; // only the app's own key families (data and unresolved markers)
+                        const ok = await artifactStore.delete(k);
+                        if (ok === false) failed = true;
                       }
-                    } else if (typeof window !== "undefined") {
-                      Object.keys(window.localStorage)
-                        .filter((k) => k.startsWith("mlpv4_"))
-                        .forEach((k) => window.localStorage.removeItem(k));
                     }
-                  } catch { }
+                    if (drained) Object.keys(window.localStorage)
+                      .filter((k) => /^mlpv\d+_/.test(k))
+                      .forEach((k) => window.localStorage.removeItem(k));
+                  } catch { failed = true; }
+                  if (failed) {
+                    try { window.alert(settings.lang === "ar" ? "تعذّر مسح كل البيانات. تم إيقاف الحفظ مؤقتًا. أعد تحميل التطبيق ثم حاول إعادة الضبط مرة أخرى." : "Reset could not clear all saved data. Saving is paused. Reload the app, then try Reset again."); } catch { }
+                    return;
+                  }
+                  // Only after every data key is gone: drop the two app-owned migration flags so boot takes the fresh-install path.
+                  try { ["folder_pages_refactored_v22", "independent_progress_v24"].forEach((k) => window.localStorage.removeItem(k)); } catch { }
                   window.location.reload();
                 }} style={{ flex: 1, background: "#ef4444", border: "none", borderRadius: 8, color: "#fff", padding: "8px", cursor: "pointer", fontWeight: 700 }}>Reset</button>
                 <button onClick={() => setResetConfirm(false)} style={{ flex: 1, background: "#1a2235", border: "none", borderRadius: 8, color: "#94a3b8", padding: "8px", cursor: "pointer" }}>{t.cancel}</button>

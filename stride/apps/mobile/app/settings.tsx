@@ -13,15 +13,18 @@ import {
 } from "react-native";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { LinearGradient } from "expo-linear-gradient";
-import { STRIDE_DEVELOPER, useStrideStore, type GraphSettings, type StrideSettings } from "@stride/shared";
+import { STRIDE_DEVELOPER, useStrideStore, clearSyncBaselines, type GraphSettings, type StrideSettings } from "@stride/shared";
 import { useT, useLang, useAccent, ACCENT_PRESETS, type Lang } from "@/lib/prefs";
 import { MMKV } from "react-native-mmkv";
 import { router } from "expo-router";
 import { auth } from "@/lib/firebase";
+import { resetExtras } from "@/lib/extrasMirror";
 import { useSyncUi } from "@/lib/sync-ui";
 import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
-import {colors, fontFamily, radius, lazySheet, useTheme, accentStrongFor, accentTextOn, ensureContrast } from "@/constants/theme";
+import { SyncScopeSection } from "@/components/SyncScopeSection";
+import {colors, fontFamily, radius, lazySheet, useTheme, accentStrongFor, accentTextOn, ensureContrast, screenBg } from "@/constants/theme";
+import { BackgroundPickerSection } from "@/components/backgrounds/BackgroundPickerSection";
 
 const storage = new MMKV({ id: "stride-mobile" });
 
@@ -105,6 +108,8 @@ export default function SettingsScreen() { useTheme();
         onPress: () => {
           storage.delete("stride-sync");
           storage.delete("onboarding_done");
+          clearSyncBaselines();
+          resetExtras();
           useStrideStore.getState().resetToDefaults();
           router.replace("/onboarding");
         },
@@ -135,6 +140,7 @@ export default function SettingsScreen() { useTheme();
 
       {accountEmail ? <SyncRow ar={lang === "ar"} /> : null}
       {accountEmail ? <AutoSyncRow ar={lang === "ar"} /> : null}
+      {accountEmail ? <SyncScopeSection ar={lang === "ar"} /> : null}
       <BackupSection ar={lang === "ar"} />
 
       <View style={styles.links}>
@@ -188,6 +194,10 @@ export default function SettingsScreen() { useTheme();
       </View>
 
       <ThemeSection ar={lang === "ar"} />
+      <BackgroundPickerSection />
+      <Pressable onPress={() => router.push("/mobile-settings")} accessibilityRole="button" style={styles.card}>
+        <Text style={styles.cardTitle}>{lang === "ar" ? "إعدادات الجهاز: الإشعارات والتاريخ والقوائم" : "Device settings: notifications, date and time, smart lists"}</Text>
+      </Pressable>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t("graph")}</Text>
@@ -313,7 +323,7 @@ function AutoSyncRow({ ar }: { ar: boolean }) { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  wrap: { flex: 1, backgroundColor: colors.bg },
+  wrap: { flex: 1, backgroundColor: screenBg() },
   content: { padding: 20, paddingBottom: 40 },
   h1: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text },
   profileRow: { flexDirection: "row", alignItems: "center", marginTop: 20, marginBottom: 8, gap: 16 },

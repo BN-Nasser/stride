@@ -1,6 +1,7 @@
 import React from "react";
 import { LucideIcon } from "./icons/Icons";
 import { DailyFocusOrbit } from "./DailyFocusOrbit";
+import { toDateKey } from "../utils/helpers";
 
 export function QuickPanel({
   cs, accent, isMobile, lang, tasks,
@@ -9,7 +10,10 @@ export function QuickPanel({
 }) {
   const isAr = lang === "ar";
 
-  const todayDateKey = new Date().toISOString().slice(0, 10);
+  // Local calendar day (the UTC date is a different day for hours after local midnight). Re-evaluated on each render; the app re-renders at local midnight.
+  const todayDateKey = toDateKey();
+  // progress[cid] is a number[] of done session indexes (legacy: a count). A comparison against the array itself is NaN for 0 or 2+ entries.
+  const isSessDone = (cid, idx) => { const p = (progress || {})[cid]; return Array.isArray(p) ? p.includes(idx) : (p || 0) > idx; };
   
   // Combine standalone tasks and current course sessions
   let openTasksCount = (tasks || []).filter(x => !x.done).length;
@@ -17,19 +21,16 @@ export function QuickPanel({
 
   (visibleCoursesForFolder || []).forEach(c => {
     if (!c || c.locked) return;
-    const curIdx = progress[c.id] || 0;
     const sessions = (c.sessions || []).filter(Boolean);
     
     // Total open sessions for "Open Tasks"
-    const openSess = sessions.filter((_, idx) => idx >= curIdx).length;
+    const openSess = sessions.filter((_, idx) => !isSessDone(c.id, idx)).length;
     openTasksCount += openSess;
 
     // Sessions for today
     sessions.forEach((s, idx) => {
       if (!s) return;
-      const p = progress[c.id];
-      const isDone = Array.isArray(p) ? p.includes(idx) : (p || 0) > idx;
-      if (isDone) return;
+      if (isSessDone(c.id, idx)) return;
       
       const sessDue = s.dueDate === todayDateKey;
       const subDue = (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
@@ -48,14 +49,13 @@ export function QuickPanel({
 
   const todayCourses = (visibleCoursesForFolder || []).filter(c => {
     if (!c || c.locked) return false;
-    const curIdx = progress[c.id] || 0;
     const sessions = (c.sessions || []).filter(Boolean);
     const hasAnyDates = !!c.dueDate || sessions.some(s => !!s.dueDate);
     if (!hasAnyDates) return true; // Default to today if no dates
 
     const courseMatches = c.dueDate === todayDateKey;
-    const sessionMatches = sessions.some((s, idx) => idx >= curIdx && s.dueDate === todayDateKey);
-    const subtaskMatches = sessions.some((s, idx) => idx >= curIdx && (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
+    const sessionMatches = sessions.some((s, idx) => !isSessDone(c.id, idx) && s.dueDate === todayDateKey);
+    const subtaskMatches = sessions.some((s, idx) => !isSessDone(c.id, idx) && (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey));
     return courseMatches || sessionMatches || subtaskMatches;
   });
 

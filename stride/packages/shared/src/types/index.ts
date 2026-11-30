@@ -25,6 +25,12 @@ export interface StrideTask {
   dueDate?: string;
   dueTime?: string;
   repeat?: TaskRepeat;
+  /** Rich repeat rule for repeats the legacy `repeat` string cannot express (see utils/repeat.ts). Optional; absent on every existing task. */
+  repeatRule?: import("../utils/repeat").RepeatRule;
+  /** Kanban: id of the custom board column the task sits in (see utils/board.ts). Optional; absent means the column follows `status`. */
+  columnId?: string;
+  /** Kanban: card order inside its column. Optional. */
+  boardOrder?: number;
   reminder?: TaskReminder;
   estimateMin?: number;
   tags: string[];
@@ -39,6 +45,10 @@ export interface StrideTask {
   order?: number;
   iconKey?: string;
   color?: string;
+  /** Z01: how many times the due date was changed (postponed). Optional; absent = 0. Never reset by sync. */
+  dueChangeCount?: number;
+  /** Z25: last edit time (ms). Optional; absent = createdAt. Set by the store on edit, not by sync. */
+  modifiedAt?: number;
 }
 
 export interface StrideFolder {
@@ -49,6 +59,9 @@ export interface StrideFolder {
   color?: string;
   parentId: string | null;
   iconKey?: string;
+  /** Z38: emoji icon and background key. Optional. Per-device view settings are NOT here (local storage only). */
+  emoji?: string;
+  background?: string;
 }
 
 export interface FolderPage {
@@ -87,6 +100,8 @@ export interface Subtaskish {
   children?: unknown[];
   subs?: unknown[];
 }
+
+export type CourseProgressMap = Record<string, number | number[]>;
 
 export interface CourseDefinition {
   id: string;
@@ -187,7 +202,8 @@ export interface StrideSyncPayload {
   folderPages: FolderPage[];
   tasks: StrideTask[];
   graphSettings: GraphSettings;
-  progress: Record<string, number>;
+  /** Per course: finished session indices (number[], what desktop writes) or a legacy count (number). Use doneSessionIndices() to read. */
+  progress: CourseProgressMap;
   subProg: Record<string, unknown>;
   habits: HabitDayMap;
   habHist: Record<string, unknown>;

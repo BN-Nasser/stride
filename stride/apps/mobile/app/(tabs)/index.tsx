@@ -3,9 +3,9 @@ import { View, Text, StyleSheet, Pressable, ScrollView, Dimensions } from "react
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useStrideStore, useHabitStore, toDateKey } from "@stride/shared";
+import { useStrideStore, useHabitStore, toDateKey, habitDoneAt, coursesProgressPercent } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { useT, useAccent } from "@/lib/prefs";
@@ -28,6 +28,7 @@ export default function HomeDashboard() { useTheme();
   const habitDefs = useStrideStore((s) => s.habitDefs);
   const habits = useStrideStore((s) => s.habits);
   const progress = useStrideStore((s) => s.progress);
+  const courseDefs = useStrideStore((s) => s.courseDefs);
   
   const today = toDateKey();
 
@@ -36,16 +37,13 @@ export default function HomeDashboard() { useTheme();
     const completedToday = tasks.filter(t => t.done && t.completedOn === today).length;
 
     const totalHabits = habitDefs.filter(h => !h.archived).length;
-    const doneHabits = habitDefs.filter(h => habits[today]?.[h.id]).length;
+    const doneHabits = habitDefs.filter(h => habitDoneAt(habits, h.id, today)).length;
     const habitPct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
 
-    const courseIds = Object.keys(progress);
-    const coursePct = courseIds.length > 0
-      ? Math.round(courseIds.reduce((acc, id) => acc + ((progress[id] as any)?.percent || 0), 0) / courseIds.length)
-      : 0;
+    const coursePct = coursesProgressPercent(courseDefs, progress as any);
 
     return { openTasks, completedToday, habitPct, coursePct, totalHabits, doneHabits };
-  }, [tasks, habitDefs, habits, progress, today]);
+  }, [tasks, habitDefs, habits, progress, courseDefs, today]);
 
   const focusTasks = useMemo(() => {
     const rank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -165,7 +163,7 @@ export default function HomeDashboard() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   scrollContent: { paddingBottom: 100 },
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 24, paddingTop: 60, marginBottom: 20 },
   welcome: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted, textTransform: "uppercase", letterSpacing: 1 },

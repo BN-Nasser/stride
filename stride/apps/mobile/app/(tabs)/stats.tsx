@@ -1,8 +1,8 @@
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useStatsStore, useStrideStore } from "@stride/shared";
+import { useStatsStore, useStrideStore, normalizeHabitMap, doneSessionIndices } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -37,14 +37,14 @@ export default function StatsScreen() { useTheme();
   const open = tasks.filter((t) => !t.done).length;
   const pct = summary.productivityScore;
   const totalSessions = courseDefs.reduce((n, c) => n + (c.sessions?.length || 0), 0);
-  const doneSessions = courseDefs.reduce((n, c) => n + Math.min(progress[c.id] ?? 0, c.sessions?.length || 0), 0);
+  const doneSessions = courseDefs.reduce((n, c) => n + doneSessionIndices(progress[c.id]).filter((i) => i < (c.sessions?.length || 0)).length, 0);
 
   const last7 = Array.from({ length: 7 }).map((_, idx) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - idx));
     const key = d.toISOString().slice(0, 10);
     const dayDone = tasks.filter((t) => t.completedOn === key).length;
-    const habitsDone = Object.values(habits || {}).filter((h: any) => Boolean(h?.[key])).length;
+    const habitsDone = Object.values(normalizeHabitMap(habits)[key] || {}).filter((v) => v === true).length;
     return { key, val: dayDone + habitsDone };
   });
   const peak = Math.max(1, ...last7.map((x) => x.val));
@@ -119,7 +119,7 @@ export default function StatsScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   content: { paddingBottom: 120 },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },

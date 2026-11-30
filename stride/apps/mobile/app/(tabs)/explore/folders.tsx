@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, createFolderEntry, renameStrideFolder, deleteFolderCascade, type StrideFolder } from "@stride/shared";
-import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
+import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn, screenBg } from "@/constants/theme";
 import {useT, useAccent } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 
@@ -170,7 +170,7 @@ export default function LifeFoldersScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, padding: space.lg, paddingBottom: 8 },
   addRoot: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: space.lg, marginBottom: 12 },
   addRootTxt: { fontFamily: fontFamily.semibold, color: colors.primary, fontSize: 15 },

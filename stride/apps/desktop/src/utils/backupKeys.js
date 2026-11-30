@@ -10,11 +10,14 @@ export const BACKUP_EXTRAS = {
   coreFolderPages: ["mlpv4_core_folder_pages", "any"], folderPageItems: ["mlpv4_folder_page_items", "object"],
   folderPageNotebooks: ["mlpv4_folder_page_notebooks", "object"], focusRecords: ["mlpv4_pomo_records", "array"],
   focusDailyLog: ["mlpv4_pomo_daily", "object"], quotesLibrary: ["mlpv4_quotes_library", "any"], quotesPrefs: ["mlpv4_quotes_prefs", "any"],
+  journalEntries: ["mlpv4_journal_entries", "array"], countdowns: ["mlpv4_countdowns", "array"],
 };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string";
 const idOk = (v) => typeof v === "string" || typeof v === "number";
 const arrOfObjs = (v, strFields = []) => Array.isArray(v) && v.every((e) => isObj(e) && (e.id === undefined || idOk(e.id)) && strFields.every((f) => e[f] === undefined || e[f] === null || isStr(e[f])));
+// progress/subProg values: a finite count (legacy) or an array of finite session numbers (what desktop markSessionDone writes).
+const progOk = (x) => (typeof x === "number" && Number.isFinite(x)) || (Array.isArray(x) && x.every((n) => typeof n === "number" && Number.isFinite(n)));
 const dayMap = (v) => isObj(v) && Object.values(v).every((d) => isObj(d) && Object.values(d).every((x) => typeof x === "boolean" || typeof x === "number"));
 // Deep-enough shape check so wrongly shaped nested data is rejected BEFORE it is stored (stored bad shapes can crash rendering).
 // Returns an error string or "" when fine.
@@ -23,7 +26,7 @@ export function checkShape(key, v) {
     case "settings": return isObj(v) && (v.lang === undefined || v.lang === "en" || v.lang === "ar") && (v.theme === undefined || isStr(v.theme)) ? "" : "settings";
     case "graphSettings": return isObj(v) ? "" : "graphSettings";
     case "icons": return isObj(v) && Object.values(v).every(isStr) ? "" : "icons";
-    case "progress": case "subProg": return isObj(v) && Object.values(v).every((x) => typeof x === "number" && Number.isFinite(x)) ? "" : key;
+    case "progress": case "subProg": return isObj(v) && Object.values(v).every(progOk) ? "" : key;
     case "habits": case "habHist": return dayMap(v) ? "" : key;
     case "tasks": return arrOfObjs(v, ["text", "title", "list", "dueDate"]) && v.every((e) => e.text !== undefined || e.title !== undefined) ? "" : "tasks";
     case "courseDefs": case "habitDefs": case "folders": return arrOfObjs(v, ["name", "nameAr", "title"]) && v.every((e) => e.id !== undefined) ? "" : key;
@@ -33,6 +36,8 @@ export function checkShape(key, v) {
     case "recStart": return isStr(v) && (v === "" || /^\d{4}-\d{2}-\d{2}/.test(v)) ? "" : key;
     case "customFilters": case "customTags": return arrOfObjs(v, ["name", "label"]) ? "" : key;
     case "focusRecords": return arrOfObjs(v) ? "" : key;
+    case "journalEntries": return Array.isArray(v) && v.every((e) => isObj(e) && isStr(e.date) && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && (e.text === undefined || isStr(e.text))) ? "" : key;
+    case "countdowns": return arrOfObjs(v, ["title", "date"]) && v.every((e) => e.id !== undefined) ? "" : key;
     case "folderPageItems": case "folderPageNotebooks": case "focusDailyLog": return isObj(v) ? "" : key;
     default: return "";
   }

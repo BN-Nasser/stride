@@ -1,7 +1,7 @@
 import React from "react";
 import { MoreIcon, EditIcon, TrashIcon, LucideIcon } from "../components/icons/Icons";
-import { TODAY } from "../config/appData";
 import { toDateKey } from "../utils/helpers";
+import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
 
 export function HabitsView({
   cs, accent, isMobile, settings, t, icons,
@@ -13,17 +13,17 @@ export function HabitsView({
 }) {
   const getWeekDays = () => {
     const today = new Date();
-    const diffToMonday = (today.getDay() + 6) % 7;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - diffToMonday);
+    const ws = weekStartFromSetting(settings?.weekStart);
+    const monday = new Date(today); // first day of the week (Saturday by default)
+    monday.setDate(today.getDate() - weekColumn(today.getDay(), ws));
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
       const iso = toDateKey(d);
       return {
         iso,
-        label: ["Mo","Tu","We","Th","Fr","Sa","Su"][i],
-        isToday: iso === TODAY
+        label: ["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()],
+        isToday: iso === toDateKey()
       };
     });
   };
@@ -68,7 +68,7 @@ export function HabitsView({
               gap: 12, padding: "14px 16px 10px"
             }}>
               {/* أيقونة */}
-              <div onClick={(e) => { e.stopPropagation(); toggleHab(habit.id, TODAY); }} style={{
+              <div onClick={(e) => { e.stopPropagation(); toggleHab(habit.id, toDateKey()); }} style={{
                 width: 50, height: 50, borderRadius: 14,
                 background: isDoneToday ? habit.color : habit.color + "22",
                 border: `2px solid ${habit.color}55`,

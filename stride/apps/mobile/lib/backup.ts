@@ -16,6 +16,8 @@ const isObj = (v: any) => v !== null && typeof v === "object" && !Array.isArray(
 const isStr = (v: any) => typeof v === "string";
 const idOk = (v: any) => typeof v === "string" || typeof v === "number";
 const arrOfObjs = (v: any, strFields: string[] = []) => Array.isArray(v) && v.every((e: any) => isObj(e) && (e.id === undefined || idOk(e.id)) && strFields.every((f) => e[f] === undefined || e[f] === null || isStr(e[f])));
+// progress/subProg values: a finite count (legacy) or an array of finite session numbers (what desktop markSessionDone writes).
+const progOk = (x: any) => (typeof x === "number" && Number.isFinite(x)) || (Array.isArray(x) && x.every((n: any) => typeof n === "number" && Number.isFinite(n)));
 const dayMap = (v: any) => isObj(v) && Object.values(v).every((d: any) => isObj(d) && Object.values(d).every((x: any) => typeof x === "boolean" || typeof x === "number"));
 // Deep-enough shape check so wrongly shaped nested data is rejected BEFORE it is stored (stored bad shapes can crash rendering).
 // Returns an error string or "" when fine.
@@ -24,7 +26,7 @@ export function checkShape(key: string, v: any): string {
     case "settings": return isObj(v) && (v.lang === undefined || v.lang === "en" || v.lang === "ar") && (v.theme === undefined || isStr(v.theme)) ? "" : "settings";
     case "graphSettings": return isObj(v) ? "" : "graphSettings";
     case "icons": return isObj(v) && Object.values(v).every(isStr) ? "" : "icons";
-    case "progress": case "subProg": return isObj(v) && Object.values(v).every((x: any) => typeof x === "number" && Number.isFinite(x)) ? "" : key;
+    case "progress": case "subProg": return isObj(v) && Object.values(v).every(progOk) ? "" : key;
     case "habits": case "habHist": return dayMap(v) ? "" : key;
     case "tasks": return arrOfObjs(v, ["text", "title", "list", "dueDate"]) && v.every((e: any) => e.text !== undefined || e.title !== undefined) ? "" : "tasks";
     case "courseDefs": case "habitDefs": case "folders": return arrOfObjs(v, ["name", "nameAr", "title"]) && v.every((e: any) => e.id !== undefined) ? "" : key;

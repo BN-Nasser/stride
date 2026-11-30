@@ -10,7 +10,7 @@ import {
   useNotesStore,
   getNotes
 } from "@stride/shared";
-import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, shadows, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import {useLang, useT, useAccent } from "@/lib/prefs";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -164,7 +164,7 @@ export default function ExploreHomeScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   hero: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: space.lg },
   head: { fontFamily: fontFamily.extrabold, fontSize: 32, color: colors.text, marginBottom: 16 },
   searchBox: {

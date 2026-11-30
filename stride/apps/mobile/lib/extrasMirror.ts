@@ -6,7 +6,7 @@ import { migrateLegacy } from "@/lib/pomoRecords";
 // Only keys that actually exist on this device are present (absent is not the same as empty). Keys this app does not
 // edit (for example desktop's filters or quotes) are held as received and sent back unchanged, so a mobile push can
 // never erase them. Persisted immediately, never debounced.
-export const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs"] as const;
+export const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns"] as const;
 
 const kv = new MMKV({ id: "stride-extras" });
 const isObjLocal = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -28,6 +28,11 @@ function commit(next: Record<string, unknown>) {
   listeners.forEach((l) => l());
 }
 
+/** Local reset: drop the device copy of the extras layer (cloud is untouched). */
+export function resetExtras() {
+  commit({});
+}
+
 export function getExtras(): Record<string, unknown> {
   return mirror;
 }
@@ -42,7 +47,11 @@ export function patchExtras(patch: Record<string, unknown>) {
 export function applyCloudExtras(items: Record<string, unknown>) {
   const next = { ...mirror };
   for (const k of EXTRAS_KEYS) if (items && items[k] !== undefined && items[k] !== null) next[k] = items[k];
-  commit(next);
+  // Persist FIRST: if the store write throws, the in-memory mirror stays on the old device values, so the UI and a later push never
+  // see cloud values that never reached storage (the sync reports the throw as a failed apply).
+  kv.set("mirror", JSON.stringify(next));
+  mirror = next;
+  listeners.forEach((l) => l());
 }
 
 export function useExtras(): Record<string, unknown> {

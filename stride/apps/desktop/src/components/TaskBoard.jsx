@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
+import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -30,6 +31,7 @@ export function TaskBoard({
   const fieldStyle = { background: bg.surface, border: `1px solid ${bg.border}33`, borderRadius: 8, padding: "9px 12px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" };
   const pillStyle = (active) => ({ padding: "6px 14px", borderRadius: 99, border: "none", background: active ? accent + "22" : "transparent", color: active ? accent : bg.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: active ? 600 : 400, transition: "all 0.15s" });
 
+  const LIVE_TODAY = toDateKey(); // live local day; the useState(TODAY) initial values below stay as load-time defaults
   const [title, setTitle] = useState("");
   const [folderId, setFolderId] = useState(ROOT_MY_LIFE_ID);
   const [priority, setPriority] = useState("medium");
@@ -121,17 +123,17 @@ export function TaskBoard({
 
   const addTask = () => {
     const clean = (title || "").trim(); if (!clean) return;
-    const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || TODAY, dueDate: dueDate || TODAY, dueTime: dueTime || "", repeat, reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
+    const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || LIVE_TODAY, dueDate: dueDate || LIVE_TODAY, dueTime: dueTime || "", repeat, reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
     setTasks(p => [task, ...(p || [])]); setTitle(""); setNote(""); setLocation(""); setTagsInput(""); setSubtaskInput(""); setDueTime(""); setRepeat("none"); setReminder("none"); setReminder2("none"); setConstantReminder(false); setReminderChannel(defaultNotifyChannel || "notification"); setReminderSound(defaultNotifySound || "tick"); setEstimateMin(25);
   };
-  const setTaskStatus = (id, status) => setTasks(p => (p || []).map(x => (x.id !== id ? x : { ...x, status, done: status === "done", completedOn: status === "done" ? TODAY : null, completedAt: status === "done" ? Date.now() : null })));
+  const setTaskStatus = (id, status) => setTasks(p => (p || []).map(x => (x.id !== id ? x : { ...x, status, done: status === "done", completedOn: status === "done" ? LIVE_TODAY : null, completedAt: status === "done" ? Date.now() : null })));
   const toggleTask = (id) => setTasks(p => {
     let generated = null;
     const next = (p || []).map(x => {
       if (x.id !== id) return x;
       const willDone = !isTaskDone(x);
       if (willDone && x.repeat && x.repeat !== "none") generated = { ...x, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, dueDate: nextDateFromRepeat(x.dueDate, x.repeat), status: "open", done: false, createdAt: Date.now() };
-      return { ...x, status: willDone ? "done" : "open", done: willDone, completedOn: willDone ? TODAY : null, completedAt: willDone ? Date.now() : null };
+      return { ...x, status: willDone ? "done" : "open", done: willDone, completedOn: willDone ? LIVE_TODAY : null, completedAt: willDone ? Date.now() : null };
     });
     return generated ? [generated, ...next] : next;
   });
@@ -147,36 +149,37 @@ export function TaskBoard({
   const renameTask = (id, ot) => { setRenamingTaskId(id); setRenamingTaskTitle(ot || ""); };
   const confirmRenameTask = () => { const v = renamingTaskTitle?.trim(); if (v && renamingTaskId) setTasks(p => (p || []).map(x => x.id === renamingTaskId ? { ...x, title: v } : x)); setRenamingTaskId(null); setRenamingTaskTitle(""); };
   const cancelRenameTask = () => { setRenamingTaskId(null); setRenamingTaskTitle(""); };
-  const moveTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const d = new Date(`${(task.dueDate || TODAY)}T00:00:00`); if (Number.isNaN(d.getTime())) return task; d.setDate(d.getDate() + delta); const s = new Date(`${task.startDate || task.dueDate || TODAY}T00:00:00`); if (!Number.isNaN(s.getTime())) s.setDate(s.getDate() + delta); return { ...task, startDate: toDateKey(s), dueDate: toDateKey(d) }; }));
-  const resizeTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const s = task.startDate || task.dueDate || TODAY, e = new Date(`${task.dueDate || s}T00:00:00`), sTs = new Date(`${s}T00:00:00`).getTime(); if (Number.isNaN(sTs) || Number.isNaN(e.getTime())) return task; e.setDate(e.getDate() + delta); if (e.getTime() < sTs) e.setTime(sTs); return { ...task, dueDate: toDateKey(e) }; }));
-  const moveTaskToDate = (id, dk) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const od = task.dueDate || TODAY, os = task.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return task; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); return { ...task, dueDate: dk, startDate: toDateKey(nsd) }; }));
-  const moveTaskToDateTime = (id, dk, mm) => setTasks(p => (p || []).map(t => { if (t.id !== id) return t; const od = t.dueDate || TODAY, os = t.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return t; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); const sm = Math.max(0, Math.min(1439, Math.round(Number(mm) || 0))), hh = String(Math.floor(sm / 60)).padStart(2, "0"), mi = String(sm % 60).padStart(2, "0"); return { ...t, dueDate: dk, startDate: toDateKey(nsd), dueTime: `${hh}:${mi}` }; }));
+  const moveTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const d = new Date(`${(task.dueDate || LIVE_TODAY)}T00:00:00`); if (Number.isNaN(d.getTime())) return task; d.setDate(d.getDate() + delta); const s = new Date(`${task.startDate || task.dueDate || LIVE_TODAY}T00:00:00`); if (!Number.isNaN(s.getTime())) s.setDate(s.getDate() + delta); return { ...task, startDate: toDateKey(s), dueDate: toDateKey(d) }; }));
+  const resizeTaskDays = (id, delta) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const s = task.startDate || task.dueDate || LIVE_TODAY, e = new Date(`${task.dueDate || s}T00:00:00`), sTs = new Date(`${s}T00:00:00`).getTime(); if (Number.isNaN(sTs) || Number.isNaN(e.getTime())) return task; e.setDate(e.getDate() + delta); if (e.getTime() < sTs) e.setTime(sTs); return { ...task, dueDate: toDateKey(e) }; }));
+  const moveTaskToDate = (id, dk) => setTasks(p => (p || []).map(task => { if (task.id !== id) return task; const od = task.dueDate || LIVE_TODAY, os = task.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return task; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); return { ...task, dueDate: dk, startDate: toDateKey(nsd) }; }));
+  const moveTaskToDateTime = (id, dk, mm) => setTasks(p => (p || []).map(t => { if (t.id !== id) return t; const od = t.dueDate || LIVE_TODAY, os = t.startDate || od, odd = new Date(`${od}T00:00:00`), osd = new Date(`${os}T00:00:00`), ndd = new Date(`${dk}T00:00:00`); if (Number.isNaN(odd.getTime()) || Number.isNaN(ndd.getTime())) return t; const diff = Math.round((ndd.getTime() - odd.getTime()) / 86400000), nsd = new Date(osd); nsd.setDate(nsd.getDate() + diff); const sm = Math.max(0, Math.min(1439, Math.round(Number(mm) || 0))), hh = String(Math.floor(sm / 60)).padStart(2, "0"), mi = String(sm % 60).padStart(2, "0"); return { ...t, dueDate: dk, startDate: toDateKey(nsd), dueTime: `${hh}:${mi}` }; }));
   const resizeTaskEstimate = (id, nm) => setTasks(p => (p || []).map(t => t.id === id ? { ...t, estimateMin: nm } : t));
 
   const quickAddTask = () => {
     const cl = (quickTitle || "").trim(); if (!cl) return;
-    const task = { id: `task_${Date.now()}`, title: cl, folderId: quickFolderId || myLifeFolderId, priority: quickPriority, taskType: quickTaskType, startDate: quickDate || TODAY, dueDate: quickDate || TODAY, dueTime: "", repeat: "none", reminder: "none", reminderList: [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
-    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); setQuickTaskType("personal"); setQuickDate(TODAY); setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
+    const task = { id: `task_${Date.now()}`, title: cl, folderId: quickFolderId || myLifeFolderId, priority: quickPriority, taskType: quickTaskType, startDate: quickDate || LIVE_TODAY, dueDate: quickDate || LIVE_TODAY, dueTime: "", repeat: "none", reminder: "none", reminderList: [], constantReminder: false, reminderChannel: defaultNotifyChannel || "notification", reminderSound: defaultNotifySound || "tick", estimateMin: 25, tags: [], subtasks: [], note: "", location: "", pinned: false, done: false, createdAt: Date.now() };
+    setTasks(p => [task, ...(p || [])]); setQuickTitle(""); setQuickPriority("medium"); setQuickTaskType("personal"); setQuickDate(LIVE_TODAY); setQuickDateMenuOpen(false); setQuickMetaMenuOpen(false); setQuickAddOpen(false);
   };
   const quickTomorrow = toDateKey(new Date(Date.now() + 86400000));
-  const quickDateLabel = quickDate === TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
+  const quickDateLabel = quickDate === LIVE_TODAY ? (isRTL ? "اليوم" : "Today") : quickDate === quickTomorrow ? (isRTL ? "غدًا" : "Tomorrow") : quickDate;
   const emptyArtStyle = { width: 74, height: 74, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center", background: `radial-gradient(circle at 30% 30%, ${accent}33, ${bg.surface})`, border: `1px solid ${bg.border}`, boxShadow: `0 10px 30px ${accent}22`, margin: "0 auto 10px", fontSize: 30 };
   const priorityColor = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
-  const weekLabels = isRTL ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-  const calendarAnchorDate = selectedCalendarDate || TODAY;
+  const weekStart = weekStartFromSetting(settings?.weekStart);
+  const weekLabels = orderedWeekdays(weekStart).map(i => (isRTL ? ["ح", "ن", "ث", "ر", "خ", "ج", "س"] : ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"])[i]);
+  const calendarAnchorDate = selectedCalendarDate || LIVE_TODAY;
   const showTimeGrid = ["day", "week", "multi-day"].includes(calendarMode);
   const slotMinutes = [15, 30, 60].includes(calendarSlotMinutes) ? calendarSlotMinutes : 30;
   const minuteSlots = Array.from({ length: 24 * (60 / slotMinutes) + 1 }, (_, i) => Math.min(1440, i * slotMinutes));
   const gridHeight = Math.max(560, (24 * (60 / slotMinutes)) * 16);
   const snapMinutes = (m) => { const s = Math.max(0, Math.min(1439, Math.round(m || 0))), sn = Math.round(s / slotMinutes) * slotMinutes; return Math.max(0, Math.min(1440 - slotMinutes, sn)); };
   const startResizeTimedTask = (e, tid, ce) => { e.preventDefault(); e.stopPropagation(); const sy = (e.touches?.[0]?.clientY ?? e.clientY); if (sy == null) return; const sd = Math.max(slotMinutes, Math.min(Number(ce) || 45, 480)), ph = gridHeight / 1440; setCalendarResizeTaskId(tid); const onMove = (mv) => { if (mv.cancelable) mv.preventDefault(); const y = (mv.touches?.[0]?.clientY ?? mv.clientY); if (y == null) return; const dm = Math.round((y - sy) / Math.max(ph, 0.1) / slotMinutes) * slotMinutes; resizeTaskEstimate(tid, Math.max(slotMinutes, Math.min(480, sd + dm))); }; const onEnd = () => { setCalendarResizeTaskId(null); window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onEnd); window.removeEventListener("touchmove", onMove); window.removeEventListener("touchend", onEnd); }; window.addEventListener("mousemove", onMove); window.addEventListener("mouseup", onEnd); window.addEventListener("touchmove", onMove, { passive: false }); window.addEventListener("touchend", onEnd); };
-  const prevMonth = () => { if (calendarMode === "month") { setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1)); return; } const s = Math.max(1, calendarSpanDays || 1), d = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); d.setDate(d.getDate() - s); setSelectedCalendarDate(toDateKey(d)); };
-  const nextMonth = () => { if (calendarMode === "month") { setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)); return; } const s = Math.max(1, calendarSpanDays || 1), d = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); d.setDate(d.getDate() + s); setSelectedCalendarDate(toDateKey(d)); };
-  const goToday = () => { const n = new Date(`${TODAY}T00:00:00`); setCalendarMonth(new Date(n.getFullYear(), n.getMonth(), 1)); setSelectedCalendarDate(TODAY); };
-  useEffect(() => { if (calendarMode !== "month") return; const a = new Date(`${selectedCalendarDate || TODAY}T00:00:00`); if (!Number.isNaN(a.getTime())) setCalendarMonth(new Date(a.getFullYear(), a.getMonth(), 1)); }, [calendarMode, selectedCalendarDate]);
+  const prevMonth = () => { if (calendarMode === "month") { setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1)); return; } const s = Math.max(1, calendarSpanDays || 1), d = new Date(`${selectedCalendarDate || LIVE_TODAY}T00:00:00`); d.setDate(d.getDate() - s); setSelectedCalendarDate(toDateKey(d)); };
+  const nextMonth = () => { if (calendarMode === "month") { setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)); return; } const s = Math.max(1, calendarSpanDays || 1), d = new Date(`${selectedCalendarDate || LIVE_TODAY}T00:00:00`); d.setDate(d.getDate() + s); setSelectedCalendarDate(toDateKey(d)); };
+  const goToday = () => { const n = new Date(`${LIVE_TODAY}T00:00:00`); setCalendarMonth(new Date(n.getFullYear(), n.getMonth(), 1)); setSelectedCalendarDate(LIVE_TODAY); };
+  useEffect(() => { if (calendarMode !== "month") return; const a = new Date(`${selectedCalendarDate || LIVE_TODAY}T00:00:00`); if (!Number.isNaN(a.getTime())) setCalendarMonth(new Date(a.getFullYear(), a.getMonth(), 1)); }, [calendarMode, selectedCalendarDate]);
   const doneCount = (tasks || []).filter(x => isTaskDone(x)).length, openCount = (tasks || []).filter(x => isTaskOpen(x)).length;
   const requestNotificationPermission = async () => { /* Electron handles permissions natively */ };
-  const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: TODAY, completedAt: Date.now() } : x)); };
+  const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: LIVE_TODAY, completedAt: Date.now() } : x)); };
   const clearCompleted = () => setTasks(p => (p || []).filter(x => !isTaskDone(x)));
   const timelineMin = timelineItems.length ? Math.min(...timelineItems.map(x => x._startTs)) : Date.now(), timelineMax = timelineItems.length ? Math.max(...timelineItems.map(x => x._endTs)) : Date.now() + 86400000, timelineRange = Math.max(1, timelineMax - timelineMin);
   const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
@@ -202,7 +205,7 @@ export function TaskBoard({
         quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={quickPriority} setQuickPriority={setQuickPriority}
         quickTaskType={quickTaskType} setQuickTaskType={setQuickTaskType} quickDate={quickDate} setQuickDate={setQuickDate}
         quickDateLabel={quickDateLabel} quickDateMenuOpen={quickDateMenuOpen} setQuickDateMenuOpen={setQuickDateMenuOpen}
-        quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} TODAY={TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
+        quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} LIVE_TODAY={LIVE_TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
       />
       <TaskToolbar
         search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}
@@ -234,7 +237,7 @@ export function TaskBoard({
           bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile} iconBtnBase={iconBtnBase} priorityColor={priorityColor}
           tasks={tasks} folders={folders} filtered={filtered} calendarMode={calendarMode} setCalendarMode={setCalendarMode}
           calendarSpanDays={calendarSpanDays} setCalendarSpanDays={setCalendarSpanDays} showTimeGrid={showTimeGrid} slotMinutes={slotMinutes}
-          calendarVisibleOpen={true} calendarVisibleDone={true} weekLabels={weekLabels} calendarMonth={calendarMonth} setCalendarMonth={setCalendarMonth}
+          calendarVisibleOpen={true} calendarVisibleDone={true} weekLabels={weekLabels} weekStart={weekStart} calendarMonth={calendarMonth} setCalendarMonth={setCalendarMonth}
           selectedCalendarDate={selectedCalendarDate} setSelectedCalendarDate={setSelectedCalendarDate}
           calendarDragTaskId={calendarDragTaskId} setCalendarDragTaskId={setCalendarDragTaskId} calendarResizeTaskId={calendarResizeTaskId}
           prevMonth={prevMonth} nextMonth={nextMonth} goToday={goToday} toggleTask={toggleTask} onSelectTask={onSelectTask}

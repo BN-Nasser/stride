@@ -1,3 +1,4 @@
+import { getDeviceSyncOwner } from "@stride/shared";
 import SyncConflictDialog from "./components/SyncConflictDialog";
 import React from "react";
 import "./App.css";
@@ -16,9 +17,12 @@ import { useAppContext } from "./hooks/useAppContext";
 import { AppFolderTree, AppTaskCtxMenu, AppSelectionPanel, AppCourseCard, AppMovePickerOrchestrator } from "./components/AppUIParts";
 import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
+import { DoodleBackdrop } from "./components/DoodleBackdrop";
+import { useCaptureBridge } from "./hooks/useCaptureBridge";
 
 export default function App() {
   const ctx = useAppContext();
+  useCaptureBridge({ loaded: ctx.loaded, notes: ctx.notes, setNotes: ctx.setNotes, courseDefs: ctx.courseDefs, setCourseDefs: ctx.setCourseDefs });
   const {
     authLoading, loaded, cs, accent, isRTL, fontStyle, settings, tab, bgParallaxOffset,
     notificationCenterOpen, setNotificationCenterOpen, overdueOpenCount, isMobile, notificationLog, setTab, setSidebarSelection,
@@ -275,11 +279,30 @@ export default function App() {
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
-      {(ctx.storageHealth?.blocked || ctx.storageHealth?.backupDegraded) && (
+      {(ctx.storageHealth?.blocked || ctx.storageHealth?.backupDegraded || ctx.storageHealth?.writeFailed) && (
         <div role="alert" data-testid="storage-health-banner" style={{ padding: "8px 14px", background: ctx.storageHealth.blocked ? "#7f1d1d" : "#78350f", color: "#fff", fontSize: 13, fontWeight: 600 }}>
-          {ctx.storageHealth.blocked
+          {ctx.storageHealth.readIssue
+            ? (() => {
+                const ri = ctx.storageHealth.readIssue;
+                const partsEn = [ri.notes && "notes", ri.history && "habit history", ri.other && "other data"].filter(Boolean);
+                const partsAr = [ri.notes && "الملاحظات", ri.history && "سجل العادات", ri.other && "بيانات أخرى"].filter(Boolean);
+                return isRTL
+                  ? `تعذّرت قراءة جزء من بياناتك المحفوظة (${partsAr.join("، ")}). تم إيقاف المزامنة السحابية ولا يتم حفظ التغييرات على هذا الجزء حاليًا.`
+                  : `Stride could not read part of your saved data (${partsEn.join(", ")}). Cloud sync is paused, and changes to that data are not being saved.`;
+              })()
+            : ctx.storageHealth.blocked
             ? (isRTL ? "تعذّرت قراءة بيانات ستورايد المحفوظة. تم إيقاف الحفظ والمزامنة حتى تختار الاسترداد." : "Stride cannot read its saved data. Saving and sync are stopped until you choose recovery.")
+            : ctx.storageHealth.writeFailed && !ctx.storageHealth.backupDegraded
+            ? (isRTL ? "تحذير: تعذّر حفظ بعض التغييرات على القرص. قد تفقد آخر تعديلاتك عند إغلاق التطبيق." : "Warning: some changes could not be saved to disk. Your latest edits may be lost when the app closes.")
             : (isRTL ? "تحذير: تعذّر تحديث النسخة الاحتياطية المحلية. بياناتك تُحفظ لكن الحماية ناقصة." : "Warning: the local backup copy could not be updated. Your data is still saved, but protection is reduced.")}
+        </div>
+      )}
+      {ctx.user && !cloudSync.conflict && (() => { const o = getDeviceSyncOwner(); return o && o !== ctx.user.uid; })() && (
+        <div data-testid="owner-gate" style={{ position: "absolute", inset: 0, zIndex: 9998, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: cs.bg || "#0b1020", color: cs.text }}>
+          <div>{cloudSync.status === "error" ? (isRTL ? "تعذّر فحص بيانات هذا الجهاز أو تبديلها" : "This device's data could not be checked or switched") : (isRTL ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data")}</div>
+          {cloudSync.status === "error" && cloudSync.error && <div data-testid="owner-gate-error" style={{ maxWidth: 420, textAlign: "center", fontSize: 13, opacity: 0.85 }}>{cloudSync.error}</div>}
+          {cloudSync.status === "error" && <button data-testid="owner-gate-retry" onClick={() => cloudSync.retry && cloudSync.retry()} style={{ padding: "10px 16px", borderRadius: 10, cursor: "pointer", background: "transparent", color: cs.text, border: "1px solid " + (cs.border || "rgba(128,128,128,0.45)") }}>{isRTL ? "إعادة المحاولة" : "Try again"}</button>}
+          <button data-testid="owner-gate-signout" onClick={() => logout && logout()} style={{ padding: "10px 16px", borderRadius: 10, cursor: "pointer", background: "transparent", color: cs.text, border: "1px solid " + (cs.border || "rgba(128,128,128,0.45)") }}>{isRTL ? "تسجيل الخروج" : "Sign out"}</button>
         </div>
       )}
       {cloudSync.conflict && <SyncConflictDialog cs={cs} accent={accent} isRTL={isRTL} cloudSync={cloudSync} />}
@@ -287,6 +310,7 @@ export default function App() {
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
+        <DoodleBackdrop bg={cs} />
 
       <RailNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setSettingsPreferredTab={ctx.setSettingsPreferredTab}

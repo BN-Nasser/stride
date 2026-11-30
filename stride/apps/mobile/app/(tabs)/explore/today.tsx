@@ -1,8 +1,8 @@
 import { View, Text, StyleSheet, FlatList, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useTaskStore, useHabitStore, toDateKey, getHabits, type StrideTask } from "@stride/shared";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { useTaskStore, useHabitStore, toDateKey, getHabits, habitDoneAt, type StrideTask } from "@stride/shared";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import { useT, useAccent } from "@/lib/prefs";
 
 export default function TodayScreen() { useTheme();
@@ -50,7 +50,7 @@ export default function TodayScreen() { useTheme();
         keyExtractor={(h) => h.id}
         scrollEnabled={false}
         renderItem={({ item: h }) => {
-          const done = Boolean(habitMap[h.id]?.[today]);
+          const done = habitDoneAt(habitMap, h.id, today);
           return (
             <Pressable
               onPress={() => {
@@ -70,7 +70,7 @@ export default function TodayScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   hero: { padding: space.lg },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 22, color: "#fff" },
   heroSub: { fontFamily: fontFamily.regular, fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 6 },

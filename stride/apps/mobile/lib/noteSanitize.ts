@@ -27,6 +27,53 @@ function safeSrc(v: string): string | null {
   return null;
 }
 
+/** Quill 2 stores every list as <ol><li data-list="bullet|ordered|checked|unchecked" class="ql-indent-N"><span class="ql-ui"></span>..</li></ol>.
+ *  Turn those flat runs into real nested ul/ol groups for export: bullet, checked and unchecked become ul (checked and unchecked get a
+ *  ballot box character as text), ordered stays ol, nesting follows ql-indent-N, and the empty ql-ui span is dropped. Lists without
+ *  data-list (Quill 1 notes) pass through untouched. Input is already sanitized output, so tags are well formed. */
+const LIST_BLOCK = /<(ol|ul)((?:\s[^>]*)?)>((?:(?!<ol|<ul|<\/ol>|<\/ul>)[\s\S])*)<\/\1>/g;
+const LI_ITEM = /<li((?:\s[^>]*)?)>([\s\S]*?)<\/li>/g;
+function normalizeQuillLists(html: string): string {
+  const out = html.replace(LIST_BLOCK, (whole, _tag: string, _attrs: string, inner: string) => {
+    if (!/<li[^>]*\sdata-list="/.test(inner)) return whole;
+    const items: { kind: string; level: number; cls: string; body: string }[] = [];
+    for (const m of inner.matchAll(LI_ITEM)) {
+      const attrs = m[1] || "";
+      const kind = /\sdata-list="([a-z]+)"/.exec(attrs)?.[1] || "bullet";
+      const indent = /\bql-indent-(\d)\b/.exec(attrs)?.[1];
+      const cls = (/\sclass="([^"]*)"/.exec(attrs)?.[1] || "").split(/\s+/).filter((c) => c && !/^ql-indent-\d$/.test(c)).join(" ");
+      const mark = kind === "checked" ? "\u2611 " : kind === "unchecked" ? "\u2610 " : "";
+      items.push({ kind, level: indent ? Number(indent) : 0, cls, body: mark + m[2].replace(/<span class="ql-ui"><\/span>/g, "") });
+    }
+    if (!items.length) return whole;
+    let res = "";
+    const stack: { tag: string; liOpen: boolean }[] = [];
+    const closeTop = () => {
+      const top = stack.pop()!;
+      if (top.liOpen) res += "</li>";
+      res += `</${top.tag}>`;
+    };
+    for (const it of items) {
+      const tag = it.kind === "ordered" ? "ol" : "ul";
+      while (stack.length > it.level + 1) closeTop();
+      if (stack.length === it.level + 1 && stack[it.level].tag !== tag) closeTop();
+      while (stack.length < it.level + 1) {
+        const parent = stack[stack.length - 1];
+        if (parent && !parent.liOpen) { res += "<li>"; parent.liOpen = true; }
+        stack.push({ tag, liOpen: false });
+        res += `<${tag}>`;
+      }
+      const top = stack[stack.length - 1];
+      if (top.liOpen) res += "</li>";
+      res += `<li${it.cls ? ` class="${it.cls}"` : ""}>${it.body}`;
+      top.liOpen = true;
+    }
+    while (stack.length) closeTop();
+    return res;
+  });
+  return out.replace(/<span class="ql-ui"><\/span>/g, "").replace(/\sdata-list="[a-z]+"/g, "");
+}
+
 export function sanitizeNoteHtml(html: string): string {
   let out = "";
   const stack: (string | null)[] = [];
@@ -57,6 +104,7 @@ export function sanitizeNoteHtml(html: string): string {
             if (s) a += ` src="${esc(s)}"`;
           } else if (tag === "img" && k === "alt") a += ` alt="${esc(v)}"`;
           else if ((tag === "td" || tag === "th") && (k === "colspan" || k === "rowspan") && /^\d{1,2}$/.test(v)) a += ` ${k}="${v}"`;
+          else if (tag === "li" && k === "data-list" && /^(bullet|ordered|checked|unchecked)$/.test(v)) a += ` data-list="${v}"`;
           else if (k === "dir" && /^(ltr|rtl|auto)$/i.test(v)) a += ` dir="${v.toLowerCase()}"`;
           else if (k === "class") {
             const c = v.split(/\s+/).filter((x) => /^ql-[a-z0-9-]+$/.test(x));
@@ -87,5 +135,5 @@ export function sanitizeNoteHtml(html: string): string {
     if (top === "skip") skip -= 1;
     else if (top) out += `</${top}>`;
   }
-  return out;
+  return normalizeQuillLists(out);
 }

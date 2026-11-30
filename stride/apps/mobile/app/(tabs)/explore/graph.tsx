@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Dimensions } from "react-native";
 import Svg, { Line, Circle } from "react-native-svg";
 import { useStrideStore } from "@stride/shared";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import { useT } from "@/lib/prefs";
 
 const { width: WIN_W } = Dimensions.get("window");
@@ -76,7 +76,7 @@ export default function GraphScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   pad: { padding: space.lg, paddingBottom: 100 },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: colors.muted, marginBottom: 12 },
   canvas: {

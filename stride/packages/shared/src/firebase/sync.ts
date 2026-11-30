@@ -1,6 +1,11 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
 import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs, runTransaction, query } from "firebase/firestore";
+import { SYNC_RULES_KEY, parseSyncRules, SyncRules } from "../utils/selectiveSync";
+import { filteredView, mergeForPush, mergeForPull, lostExcluded, wouldWipeRemote, resolveConflict as resolveConflictMerged } from "../utils/selectiveSyncMerge";
+import { guardedOr, mergeTasksForPush, mergeTasksForPull, mergeCourseDefsForPush, mergeCourseDefsForPull } from "../utils/selectiveSyncGate";
+import { FolderLike, withSubtrees, noteIncludedExt, mergeNotesForPush, mergeNotesForPull, mergeRecordForPush, mergeRecordForPull } from "../utils/selectiveSyncExt";
+import { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras } from "../utils/selectiveSyncExtras";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 
@@ -195,9 +200,35 @@ function readBaseline(uid: string): { local: string; remote: string } | null {
 }
 
 const EXTRAS_BASELINE_PREFIX = "stride_sync_extras_baseline_";
+// Durable "extras apply unresolved" marker. Set BEFORE downloaded extras are written and cleared only after every key was acked and the
+// extras baseline advanced. While it exists, this device's extras are a mix of old and cloud values and are NEVER uploaded (not by a
+// normal push, not by "use this device"); the next cycle re-applies the cloud extras instead of prompting.
+const EXTRAS_PENDING_PREFIX = "stride_sync_extras_pending_";
+// Marker value: "1" = apply started/failed, no snapshot yet; "s:<content>" = this device's extras as of the failed apply boundary. A later fingerprint mismatch means the user edited extras since: that is a real local edit, so the cycle
+// asks instead of silently re-applying the cloud copy over it.
+function readExtrasPendingVal(uid: string): string | null {
+  try { const v = kvStore()?.getItem(EXTRAS_PENDING_PREFIX + uid); return v ? v : null; } catch { return "?"; } // unreadable: fail closed, no snapshot
+}
+function setExtrasPending(uid: string, val: string = "1"): boolean {
+  try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, val); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === val; } catch { return false; }
+}
+const EXTRAS_SNAPSHOT_MAX = 200000;
+const ABSENT = "~absent~";
+// Marker "k:" + JSON {allowed, st, prov}. allowed: per key, the values this device may legitimately hold mid-apply (pre-apply + every
+// cloud value tried): the value-only fallback for a host that reports no provenance. st: with a provenance host, the exact per-key
+// state: "p" = not applied (must still hold v, the pre-apply value), "a" = applied (must still hold v, the cloud value we wrote),
+// "e" = a non-apply writer touched it while its apply was in flight (always a conflict). prov = a provenance result was seen.
+type ExMarker = { allowed: Record<string, string[]>; st: Record<string, { s: "p" | "a" | "e"; v: string }>; prov: boolean };
+function parseExMarker(v: string | null): ExMarker | null {
+  if (!v || !v.startsWith("k:")) return null;
+  try { const o = JSON.parse(v.slice(2)); return o && typeof o === "object" && o.allowed && o.st ? o : null; } catch { return null; }
+}
+function clearExtrasPending(uid: string): void {
+  try { kvStore()?.removeItem(EXTRAS_PENDING_PREFIX + uid); } catch { /* best effort */ }
+}
 // Optional "extras" layer (user content that is not part of the core payload) is stored in its OWN document
 // users/{uid}/apps/my-life-pro/extras/v1 so older clients, which only read the data/ shards, never see it.
-const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs"];
+const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns"];
 
 function readExtrasBaseline(uid: string): { local: string; remote: string } | null {
   try {
@@ -218,8 +249,52 @@ function writeExtrasBaseline(uid: string, local: string, remote: string): void {
   }
 }
 
+// Forget the extras baseline for an account whose cloud has NO extras document. A baseline describes a document that exists; keeping the
+// old one after a "use the cloud copy" choice would make a later, unrelated cloud extras write look like a conflict with local edits.
+// Two shapes, by host:
+//  - keepNeutral (desktop: the reset stores default values, so the device is not empty): the baseline is rewritten as the real post-reset
+//    local text with remote "". The next cycle reads the device as unchanged since the reset, does not upload the defaults, and a later
+//    cloud extras write is applied silently. If that write cannot be read back, the removal path below runs and the next cycle uploads the
+//    reset defaults once (no value is lost or overwritten; case 7g in the QA harness pins this fallback).
+//  - default (mobile and web: the reset removes the extras keys, localAfterReset is "{}"): the baseline key is removed. If removal fails, a
+//    neutral baseline (local = localAfterReset, remote "") is written, which matches the device after the reset and gives the same outcome.
+// If nothing can be written the old baseline stays: the worst case is one extra "different-data" prompt for extras, never a lost or
+// overwritten value, and the failure is logged. Returns whether the baseline is now consistent.
+function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string, keepNeutral: boolean = false): boolean {
+  try {
+    const kv = kvStore();
+    if (kv) {
+      // keepNeutral: the host reset stores default values, so the device is not empty. Record exactly what it holds (remote "") so the next
+      // cycle sees "unchanged since the reset" and does not upload the defaults.
+      // KNOWN LIMITATION: if this write fails, the old path below runs and the next cycle uploads the reset defaults once (the previous behavior,
+      // no value is lost or overwritten). Case 7g in the QA harness pins this fallback.
+      if (keepNeutral) {
+        try {
+          kv.setItem(EXTRAS_BASELINE_PREFIX + uid, JSON.stringify({ local: localAfterReset, remote: "" }));
+          const v0 = readExtrasBaseline(uid);
+          if (v0 && v0.remote === "" && v0.local === localAfterReset) return true;
+        } catch { /* fall through to the removal path */ }
+      }
+      kv.removeItem(EXTRAS_BASELINE_PREFIX + uid);
+      if (kv.getItem(EXTRAS_BASELINE_PREFIX + uid) === null) return true;
+      kv.setItem(EXTRAS_BASELINE_PREFIX + uid, JSON.stringify({ local: localAfterReset, remote: "" }));
+      const v = readExtrasBaseline(uid);
+      if (v && v.remote === "" && v.local === localAfterReset) return true;
+    }
+  } catch {
+    /* fall through */
+  }
+  try { console.warn("stride sync: could not reset the extras baseline after choosing the cloud copy; the next extras change may ask once."); } catch { /* no console */ }
+  return false;
+}
+
 function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
-  if (!remoteObj) return localHasAny ? "push" : "none";
+  if (!remoteObj) {
+    // The cloud has no extras document. A neutral baseline (remote "") whose local text equals what this device holds now was written right
+    // after a cloud choice: the device holds only the host's reset values, which are not user data, so nothing is pushed until the user edits extras.
+    if (base && base.remote === "" && base.local === localStr) return "none";
+    return localHasAny ? "push" : "none";
+  }
   if (remoteStr === localStr) return "none";
   if (base) {
     if (remoteStr === base.remote) return "push";
@@ -251,12 +326,57 @@ function writeBaseline(uid: string, local: string, remote: string, email: string
   }
 }
 
+let baselineEpoch = 0;
+
+/**
+ * Forget every stored sync baseline (core, extras, owner) after a deliberate local reset, so the next
+ * cycle sees "device never synced, local pristine" and applies the cloud copy instead of reading the
+ * emptied local state as an intentional deletion to push. Local backups are kept. Mounted sync hooks
+ * also drop their in-memory baseline on the next cycle. Never touches the cloud.
+ */
+export function clearSyncBaselines(): void {
+  baselineEpoch++;
+  try {
+    const kv = kvStore();
+    if (!kv) return;
+    const drop: string[] = [];
+    for (let i = 0; i < kv.length; i++) {
+      const k = kv.key(i);
+      if (k && (k.startsWith(BASELINE_KEY_PREFIX) || k.startsWith(EXTRAS_BASELINE_PREFIX) || k.startsWith(EXTRAS_PENDING_PREFIX) || k === OWNER_KEY || k === OWNER_EMAIL_KEY)) drop.push(k);
+    }
+    drop.forEach((k) => kv.removeItem(k));
+  } catch {
+    /* best effort */
+  }
+}
+
+// Cloud choice on a device that belongs to ANOTHER account: before any local data is replaced, durably record that the device no longer
+// belongs to its previous owner ("pending:<uid>" matches nobody, so both accounts are gated until the choice completes). Without this,
+// a failed owner write AFTER the apply leaves the new account's data under the old owner's marker, and the old account signing back in
+// would upload that data into its own cloud. Returns false (nothing changed) when the marker cannot be read back.
+function markOwnerPending(uid: string): boolean {
+  try {
+    const kv = kvStore(); if (!kv) return false;
+    kv.setItem(OWNER_KEY, "pending:" + uid);
+    // The stored owner email names the previous owner; once the marker no longer does, it must not be shown for this device.
+    try { kv.removeItem(OWNER_EMAIL_KEY); } catch { /* best effort */ }
+    return kv.getItem(OWNER_KEY) === "pending:" + uid;
+  } catch {
+    return false;
+  }
+}
+
 function readOwner(): string {
   try {
     return kvStore()?.getItem(OWNER_KEY) || "";
   } catch {
     return "";
   }
+}
+
+/** The uid this device's data was last synced with ("" when unknown). Lets a host hold back the previous account's content. */
+export function getDeviceSyncOwner(): string {
+  return readOwner();
 }
 
 const SUMMARY_KEYS = ["tasks", "courseDefs", "habitDefs", "folders", "folderPages", "notes", "iconLibrary", "progress", "subProg", "habits", "habHist", "settings", "icons", "graphSettings", "recStart"] as const;
@@ -301,12 +421,111 @@ function saveLocalBackup(uid: string, payload: unknown, kind: string = "presync"
       if (k && k.startsWith(prefix)) keys.push(k);
     }
     keys.sort();
-    while (keys.length > 3) kv.removeItem(keys.shift() as string);
+    // The copy kept before a cloud choice may be the only copy of unsynced edits: retries and account switching must not push it out.
+    const keep = kind === "devicebeforecloud" ? 25 : 3;
+    while (keys.length > keep) kv.removeItem(keys.shift() as string);
     return true;
   } catch {
     return false;
   }
 }
+
+/** Saves a backup and reads it back: true only when the newest stored copy is byte-identical to what was meant to be saved. */
+function saveLocalBackupVerified(uid: string, payload: unknown, kind: string): boolean {
+  try {
+    if (!saveLocalBackup(uid, payload, kind)) return false;
+    const kv = kvStore();
+    if (!kv) return false;
+    const prefix = `stride_${kind}_backup_${uid}_`;
+    let newest = "";
+    for (let i = 0; i < kv.length; i++) {
+      const k = kv.key(i);
+      if (k && k.startsWith(prefix) && k > newest) newest = k;
+    }
+    return newest !== "" && kv.getItem(newest) === JSON.stringify(payload);
+  } catch {
+    return false;
+  }
+}
+
+const CORE_DOMAIN_KEYS = ["settings", "icons", "iconLibrary", "courseDefs", "habitDefs", "folders", "folderPages", "tasks", "graphSettings", "progress", "subProg", "habits", "habHist", "notes", "recStart"] as const;
+
+// ---- Selective sync (per device, key stride_sync_rules_v1, never synced). Default all=true => every helper below is the identity. ----
+function activeSyncRules(): SyncRules | null {
+  let r: SyncRules;
+  try { r = parseSyncRules(kvStore()?.getItem(SYNC_RULES_KEY)); } catch { return null; }
+  return r.all ? null : r;
+}
+function selFolders(p: any): FolderLike[] {
+  const n = p && p.notes;
+  const nf = n && typeof n === "object" && !Array.isArray(n) && Array.isArray(n.folders) ? n.folders : [];
+  return [...(Array.isArray(p?.folders) ? p.folders : []), ...nf];
+}
+function uniqById(a: any[]): any[] { const seen = new Set<string>(); const out: any[] = []; for (const x of a) { const id = x && x.id; if (typeof id !== "string" || seen.has(id)) continue; seen.add(id); out.push(x); } return out; }
+function selNotes(p: any): { arr: any[]; wrap: (a: any[]) => any } {
+  const n = p && p.notes;
+  if (Array.isArray(n)) return { arr: n, wrap: (a) => a };
+  if (n && typeof n === "object" && Array.isArray(n.notes)) return { arr: n.notes, wrap: (a) => ({ ...n, notes: a }) };
+  return { arr: [], wrap: (a) => a };
+}
+const SEL_ARRAYS: Array<[string, "task" | "course"]> = [["tasks", "task"], ["folderPages", "task"], ["courseDefs", "course"]];
+/** The comparable view of a payload (hash, diff, baselines): excluded items removed. Identity when syncing everything. */
+function viewPayload(p: any): any {
+  const rules = activeSyncRules();
+  if (!rules || !p) return p;
+  const rx = withSubtrees(selFolders(p), rules);
+  const out: any = { ...p };
+  for (const [k, kind] of SEL_ARRAYS) if (Array.isArray(p[k])) out[k] = filteredView(kind, p[k], rx);
+  if (p.notes !== undefined) { const n = selNotes(p); out.notes = n.wrap(n.arr.filter((x: any) => noteIncludedExt(x, rules, selFolders(p))).sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))); }
+  for (const k of ["progress", "subProg"]) if (p[k] && typeof p[k] === "object") out[k] = mergeRecordForPush(p[k], {}, rules);
+  return out;
+}
+/** Payload to write to the cloud: local included items plus the REMOTE copy of every excluded item. Throws (fail closed) if any excluded remote item would be lost. */
+function mergePayloadForPush(local: any, remote: any): any {
+  const rules = activeSyncRules();
+  if (!rules) return local;
+  const folders = [...selFolders(local), ...selFolders(remote || {})];
+  const rx = withSubtrees(folders, rules);
+  const out: any = { ...local };
+  const r = remote || {};
+  for (const [k, kind] of SEL_ARRAYS) {
+    if (!Array.isArray(local[k]) && !Array.isArray(r[k])) continue;
+    // Never throws: on any failure or if an excluded remote item would be lost, this category is written back as the untouched remote copy.
+    out[k] = guardedOr(() => {
+      const merged: any[] = k === "tasks" ? mergeTasksForPush(local[k] || [], r[k] || [], rules, folders) : k === "courseDefs" ? mergeCourseDefsForPush(local[k] || [], r[k] || [], rules) : mergeForPush(kind, local[k] || [], r[k] || [], rx);
+      if (lostExcluded(kind, r[k] || [], merged, rx).length) throw new Error("selective guard");
+      return merged;
+    }, r[k] || []);
+  }
+  const ln = selNotes(local), rn = selNotes(r);
+  const mn = guardedOr(() => {
+    const m = mergeNotesForPush(ln.arr, rn.arr, rules, folders) as any[];
+    const have = new Set(m.map((x) => x.id));
+    if (rn.arr.some((x: any) => !noteIncludedExt(x, rules, folders) && !have.has(x.id)) || wouldWipeRemote(rn.arr, m)) throw new Error("selective guard");
+    return m;
+  }, rn.arr as any[]);
+  out.notes = ln.wrap(mn);
+  for (const k of ["progress", "subProg"]) out[k] = mergeRecordForPush(local[k] || {}, r[k] || {}, rules);
+  return out;
+}
+/** Payload to apply locally: remote included items plus ALL local excluded items. */
+function mergePayloadForPull(local: any, remote: any): any {
+  const rules = activeSyncRules();
+  if (!rules) return remote;
+  const folders = [...selFolders(local), ...selFolders(remote)];
+  const rx = withSubtrees(folders, rules);
+  const out: any = { ...remote };
+  const l = local || {};
+  for (const [k, kind] of SEL_ARRAYS) {
+    if (!Array.isArray(l[k]) && !Array.isArray(remote[k])) continue;
+    out[k] = guardedOr(() => (k === "tasks" ? mergeTasksForPull(l[k] || [], remote[k] || [], rules, folders) : k === "courseDefs" ? mergeCourseDefsForPull(l[k] || [], remote[k] || [], rules) : mergeForPull(kind, l[k] || [], remote[k] || [], rx)) as any[], l[k] || []);
+  }
+  const ln = selNotes(l), rn = selNotes(remote);
+  out.notes = rn.wrap(guardedOr(() => mergeNotesForPull(ln.arr, rn.arr, rules, folders) as any[], ln.arr));
+  for (const k of ["progress", "subProg"]) out[k] = mergeRecordForPull(l[k] || {}, remote[k] || {}, rules);
+  return out;
+}
+void resolveConflictMerged;
 
 function applyRemoteData(remote: Record<string, any>, setters: CloudSyncSetters): void {
   if (!remote || typeof remote !== "object") return;
@@ -373,7 +592,23 @@ export interface UseStrideCloudSyncParams {
   /** Optional extras layer: only keys that are actually stored on this device. Omit to disable. */
   extras?: Record<string, unknown>;
   /** Applies cloud extras (only the keys present in the cloud) to the device. */
-  applyExtras?: (items: Record<string, unknown>) => void;
+  // May return a promise; false (or a rejection) means the extras were not durably stored on this device.
+  applyExtras?: (items: Record<string, unknown>) => void | boolean | Promise<void | boolean>;
+  // Optional durability ack for applied cloud data: resolves false when a local write failed after sinceMs.
+  // Without it (web, mobile) behavior is unchanged.
+  confirmApplied?: (sinceMs: number) => boolean | Promise<boolean>;
+  // Optional atomic local apply (desktop). beginAtomic() is called at the start of every cycle, BEFORE the local data is read, and
+  // returns an opaque context. applyAtomic() then stores core and extras as ONE all-or-nothing unit and refuses (ok:false, nothing
+  // changed, nothing published) when the user changed synced data on this device after the context was taken, when the store refuses,
+  // or when isCurrent() is false (reset/account switch). Without both, the per-key apply path below is used unchanged.
+  /**
+   * Host reset of the synced core data to its own canonical empty state. Used when the user chooses the cloud copy and the cloud
+   * lacks domains this device holds, so no value of another account (or of an older state) survives next to the cloud copy and is
+   * later uploaded as if the user had chosen it. Without it, such a choice is refused when the data belongs to another account.
+   */
+  resetLocalToEmpty?: (scope: { core: boolean; extras: boolean }) => void;
+  beginAtomic?: () => unknown;
+  applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean, resetScope?: { core: boolean; extras: string[] }) => Promise<{ ok: boolean; reason?: string; /** Values the host stored for the extras names it reset (hosts whose reset stores defaults). Sync records them as the post-reset baseline. */ resetValues?: Record<string, unknown> }>;
 }
 
 export function useStrideCloudSync({
@@ -388,11 +623,15 @@ export function useStrideCloudSync({
   storage,
   extras,
   applyExtras,
-}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown } } {
+  confirmApplied,
+  resetLocalToEmpty,
+  beginAtomic,
+  applyAtomic,
+}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
   const [status, setStatus] = useState("idle");
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
-  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; nonce: number } | null>(null);
+  const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean; nonce: number } | null>(null);
   const [tick, setTick] = useState(0);
   const [syncedPayloadHash, setSyncedPayloadHash] = useState("");
   // A captured cloud document for replace validation: id is "" (root), "data/<shard>", or "extras/v1";
@@ -403,12 +642,22 @@ export function useStrideCloudSync({
   extrasRef.current = extras;
   const applyExtrasRef = useRef(applyExtras);
   applyExtrasRef.current = applyExtras;
+  const confirmAppliedRef = useRef(confirmApplied);
+  confirmAppliedRef.current = confirmApplied;
+  const beginAtomicRef = useRef(beginAtomic);
+  beginAtomicRef.current = beginAtomic;
+  const applyAtomicRef = useRef(applyAtomic);
+  applyAtomicRef.current = applyAtomic;
+  const resetLocalRef = useRef(resetLocalToEmpty);
+  resetLocalRef.current = resetLocalToEmpty;
+  const conflictReasonRef = useRef("");
   if (storage) activeKv = storage;
   const deviceUntouchedRef = useRef(deviceUntouched);
   deviceUntouchedRef.current = deviceUntouched;
   const localExportRef = useRef<unknown>(null);
   const decisionRef = useRef<"cloud" | "device" | null>(null);
   const baselineRef = useRef<{ uid: string; local: string; remote: string } | null>(null);
+  const baselineEpochRef = useRef(baselineEpoch);
   const lastRemoteHashRef = useRef("");
   const lastWrittenHashRef = useRef("");
   const recentWriteHashesRef = useRef(new Set<string>());
@@ -483,6 +732,16 @@ export function useStrideCloudSync({
   // Baseline is kept per uid so switching accounts never mixes data.
   useEffect(() => {
     if (!enabled || !ready || !docRef || !db || !user?.uid) return;
+    // A reset since the conflict was detected makes its snapshot, backup and local payload stale: drop it and re-detect.
+    if (baselineEpochRef.current !== baselineEpoch) {
+      baselineEpochRef.current = baselineEpoch;
+      baselineRef.current = null;
+      if (conflictRef.current || decisionRef.current) {
+        conflictRef.current = null;
+        decisionRef.current = null;
+        setConflict(null);
+      }
+    }
     if (conflictRef.current && !decisionRef.current) {
       setStatus("conflict");
       return;
@@ -542,12 +801,18 @@ export function useStrideCloudSync({
           // Legacy whole-doc mode: the root token above is the entire cloud state.
         }
       }
-      return { rec, hash: stringifySafe(rec), empty: Object.keys(rec).length === 0, docs };
+      return { rec, hash: stringifySafe(rec), viewHash: stringifySafe(viewPayload(rec)), empty: Object.keys(rec).length === 0, docs };
     };
 
     // The complete shard/notes write set for a local payload. Shared by the batched push and the
     // transactional conflict replace so both write identical content.
-    const buildLocalWrites = (localPayload: StrideSyncPayload): Array<{ id: string; content: Record<string, unknown> }> => {
+    // True when this device has a durable synced baseline for this uid (set per cycle). Lets an emptied notes blob
+    // (delete-all-notes) propagate on the first cycle of a session; a reset clears the baseline so it cannot.
+    let durableBaseOk = false;
+    // forceNotes: an explicit, backup-verified "use this device" replace must write the notes docs even when the device
+    // has no notes and no baseline, otherwise the confirmed replace leaves cloud notes behind and a later routine
+    // cycle (which then has a baseline) deletes them silently.
+    const buildLocalWrites = (localPayload: StrideSyncPayload, forceNotes = false): Array<{ id: string; content: Record<string, unknown> }> => {
       const writes: Array<{ id: string; content: Record<string, unknown> }> = [];
       const shards = {
         core: {
@@ -571,23 +836,26 @@ export function useStrideCloudSync({
       };
       Object.entries(shards).forEach(([id, content]) => writes.push({ id, content }));
       const normalizedLocalNotes = normalizeNotesBlob(localPayload.notes);
-      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid) {
+      if (!isNotesBlobEmpty(normalizedLocalNotes) || baselineRef.current?.uid === uid || durableBaseOk || forceNotes) {
         makeNotesShardDocs(normalizedLocalNotes).forEach((entry) => writes.push(entry));
       }
       return writes;
     };
 
-    const pushLocal = async (localPayload: StrideSyncPayload) => {
-      if (!isMounted) throw new Error("Sync cancelled");
+    const pushLocal = async (localPayload: StrideSyncPayload, pushEpoch: number = baselineEpoch) => {
+      // A reset (clearSyncBaselines) landing mid-cycle must stop this stale pre-reset snapshot from being written.
+      const cancelled = () => !isMounted || pushEpoch !== baselineEpoch;
+      if (cancelled()) throw new Error("Sync cancelled");
       const dataCol = collection(docRef, "data");
-      const writes = buildLocalWrites(localPayload);
+      const remoteForMerge = activeSyncRules() ? (await fetchRemote()).rec : null;
+      const writes = buildLocalWrites(remoteForMerge ? mergePayloadForPush(localPayload, remoteForMerge) : localPayload);
       let batch = writeBatch(db);
       let opCount = 0;
       let bytes = 0;
       for (const entry of writes) {
         const est = utf8ByteLength(stableStringify(entry.content)) + utf8ByteLength(entry.id) + 512;
         if (opCount > 0 && (opCount >= MAX_BATCH_OPS || bytes + est > MAX_BATCH_BYTES_ESTIMATE)) {
-          if (!isMounted) throw new Error("Sync cancelled");
+          if (cancelled()) throw new Error("Sync cancelled");
           await batch.commit();
           batch = writeBatch(db);
           opCount = 0;
@@ -598,11 +866,12 @@ export function useStrideCloudSync({
         bytes += est;
       }
       if (opCount > 0 && bytes + 1024 > MAX_BATCH_BYTES_ESTIMATE) {
+        if (cancelled()) throw new Error("Sync cancelled");
         await batch.commit();
         batch = writeBatch(db);
         opCount = 0;
       }
-      if (!isMounted) throw new Error("Sync cancelled");
+      if (cancelled()) throw new Error("Sync cancelled");
       batch.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
       await batch.commit();
     };
@@ -623,14 +892,39 @@ export function useStrideCloudSync({
     };
 
     (async () => {
+      const startEpoch = baselineEpoch;
       try {
+        // Taken BEFORE the local data is read: any later change the user makes to synced data makes the atomic apply refuse.
+        const atomicCtx: unknown = typeof beginAtomicRef.current === "function" && typeof applyAtomicRef.current === "function" ? beginAtomicRef.current() : undefined;
         const localPayload = payloadRef.current;
         const cycleHash = payloadHashRef.current;
         const localStable = stringifySafe(localPayload);
+        const localViewStable = stringifySafe(viewPayload(localPayload));
+        // A local reset (clearSyncBaselines) while this cycle is in flight must not be undone by the cycle
+        // finishing later and re-persisting an old baseline, which the next cycle would read as "cloud
+        // unchanged, local changed" and push the emptied device over the cloud.
+        const cycleEpoch = baselineEpoch;
+        const cycleStartMs = Date.now();
+        // A reset ended this cycle's authority: recover the hook (status idle + fresh cycle) instead of letting
+        // providers wait forever on a "synced" that never comes.
+        const cancelIdle = () => { if (!isMounted) return; setStatus("idle"); setTick((n) => n + 1); };
+        // Returns false when a reset invalidated this cycle; callers must stop (no "synced", no stale hash).
+        const commitBase = (bl: { uid: string; local: string; remote: string }): boolean => {
+          if (cycleEpoch !== baselineEpoch) return false;
+          baselineRef.current = bl;
+          writeBaseline(uid, bl.local, bl.remote, user?.email || "");
+          return true;
+        };
+        if (baselineEpochRef.current !== baselineEpoch) { baselineEpochRef.current = baselineEpoch; baselineRef.current = null; }
         if (baselineRef.current && baselineRef.current.uid !== uid) baselineRef.current = null;
         const durable = baselineRef.current?.uid === uid ? baselineRef.current : (() => { const b = readBaseline(uid); return b ? { uid, ...b } : null; })();
-        const base = durable;
+        // Data on this device that was last synced with ANOTHER account is not this account's history: the baseline this account
+        // wrote earlier says nothing about it, so it must never be read as "this account's own unsynced edits" and pushed (that
+        // would overwrite this account's cloud with the other account's data). No baseline here means a conflict, decided by the user.
         const owner = readOwner();
+        const foreignDevice = owner !== "" && owner !== uid && !deviceUntouchedRef.current;
+        const base = foreignDevice ? null : durable;
+        durableBaseOk = Boolean(base);
 
         const remote = await fetchRemote();
         if (!isMounted) return;
@@ -640,10 +934,98 @@ export function useStrideCloudSync({
         if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
+        // Selective sync for extras/v1: only folderPageItems and folderPageNotebooks are folder-scoped. Entries of excluded (or unresolvable) folders are
+        // never pushed over and never overwritten locally; every other extras key syncs as before. Identity when syncing everything.
+        const xr = extrasOn ? activeSyncRules() : null;
+        const xFolders: FolderLike[] = xr ? uniqById([...selFolders(localPayload), ...selFolders((remote as any).rec)]) : [];
+        const xPages: any[] = xr ? uniqById([...(Array.isArray((localPayload as any)?.folderPages) ? (localPayload as any).folderPages : []), ...(Array.isArray((remote as any).rec?.folderPages) ? (remote as any).rec.folderPages : [])]) : [];
+        const xPull = (ri: Record<string, unknown> | null): Record<string, unknown> | null => {
+          if (!ri || !xr) return ri;
+          const m = (mergeExtrasForPull({ items: localE }, { items: ri }, xr, xFolders, xPages) as any)?.items;
+          const out: Record<string, unknown> = {};
+          if (m && typeof m === "object") for (const k of Object.keys(m)) if (k in ri) out[k] = m[k];
+          return out;
+        };
+        const xPush = (ri: Record<string, unknown> | null): Record<string, unknown> | null => {
+          if (!xr) {
+            // Never drop a remote key: carry over every cloud extras key this device does not hold (missing locally, or a key this build does not list),
+            // so a device that never received a key cannot erase it by pushing. Guarded: any problem falls back to the device's own keys only.
+            const out: Record<string, unknown> = { ...localE };
+            try { if (ri && typeof ri === "object") for (const k of Object.keys(ri)) if (!(k in out) && ri[k] !== undefined && ri[k] !== null) out[k] = ri[k]; } catch { /* keep the device keys */ }
+            return out;
+          }
+          const r = { items: ri || {} };
+          const m = (mergeExtrasForPush({ items: localE }, r, xr, xFolders, xPages) as any)?.items;
+          if (!m || typeof m !== "object") return null;
+          if (lostExtras(r, { items: m }, xr, xFolders, xPages).length > 0) return null; // never write a payload that would drop a held remote entry
+          return m;
+        };
         const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
         if (!isMounted) return;
-        const eBase = readExtrasBaseline(uid);
-        const finishExtrasBaseline = (l: string, r: string) => { writeExtrasBaseline(uid, l, r); };
+        const eBase = foreignDevice ? null : readExtrasBaseline(uid);
+        const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) { writeExtrasBaseline(uid, l, r); clearExtrasPending(uid); } };
+        const extrasPendingVal = extrasOn ? readExtrasPendingVal(uid) : null;
+        const extrasPending = extrasPendingVal !== null;
+        let extrasSkippedOnReplace = false;
+        let extrasAtomicDone = false;
+        const useAtomic = () => atomicCtx !== undefined && typeof applyAtomicRef.current === "function";
+        // One all-or-nothing local apply. A refusal changes nothing and ends this cycle in an error; it never retries by itself, so the
+        // next attempt (the user's Sync) starts from a fresh read of the device and of the cloud.
+        let atomicResetValues: Record<string, unknown> | null = null;
+        const atomicApplyAck = async (rec: Record<string, any> | null, items: Record<string, unknown> | null, resetScope?: { core: boolean; extras: string[] }) => {
+          const f = applyAtomicRef.current; if (!f) throw new Error("Could not save the downloaded data on this device. Nothing was changed or marked as synced.");
+          if (items && !extrasPending && localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Nothing was changed.");
+          let r: { ok: boolean; reason?: string; resetValues?: Record<string, unknown> } = { ok: false, reason: "error" };
+          try { r = await f(atomicCtx, rec ? () => applyRemoteDataCb(rec) : null, items, () => cycleEpoch === baselineEpoch, resetScope); } catch { r = { ok: false, reason: "error" }; }
+          if (r && r.ok === true && r.resetValues && typeof r.resetValues === "object") atomicResetValues = r.resetValues;
+          if (!r || r.ok !== true) throw new Error(r && r.reason === "edited" ? "Your data changed on this device while the cloud copy was being downloaded. Nothing was replaced or marked as synced. Press Sync to try again." : "Could not save the downloaded data on this device. Nothing was changed or marked as synced.");
+        };
+        // Applied cloud data must be durably stored locally before any baseline advances or the cycle reports synced.
+        // A failure throws here, before the baseline write, so a retry or restart still sees the old baseline and cannot push stale/default data.
+        let curMarker: ExMarker | null = null;
+        const applyExtrasAck = async (items: Record<string, unknown>) => {
+          const f = applyExtrasRef.current; if (!f) return;
+          if (cycleEpoch === baselineEpoch) {
+            // First apply attempt only: keep the device's own extras aside before cloud values overwrite them (later retries must not
+            // rotate this copy out). The marker must be durably set BEFORE any extras key is written, or a crash mid-apply would look clean.
+            if (!extrasPending) {
+              if (localEHas && !saveLocalBackup(uid, { extras: localE }, "extrasbefore")) throw new Error("Could not back up this device's custom lists and tags before downloading the cloud copy. Custom lists and tags were not changed.");
+            }
+            // Ownership boundary (no timing): before ANY extras key is written, durably record, per key, the only values this device may
+            // legitimately hold while the apply is unfinished: the pre-apply value and every cloud value we try to write. Any other value
+            // later is a genuine user edit. Written before every attempt; a failed write aborts before anything is changed (fail closed).
+            const mk: ExMarker = parseExMarker(extrasPendingVal) || { allowed: {}, st: {}, prov: false };
+            const add = (k: string, v: unknown) => { const a = mk.allowed[k] || (mk.allowed[k] = []); const sv = v === undefined ? ABSENT : stableStringify(v); if (!a.includes(sv)) a.push(sv); };
+            if (!extrasPending) for (const k of EXTRAS_KEYS) add(k, localE[k]);
+            for (const k of EXTRAS_KEYS) if (items[k] !== undefined) add(k, items[k]);
+            for (const k of Object.keys(items)) if (!mk.st[k]) mk.st[k] = { s: "p", v: localE[k] === undefined ? ABSENT : stableStringify(localE[k]) };
+            const mv = "k:" + JSON.stringify(mk);
+            if (mv.length > EXTRAS_SNAPSHOT_MAX || !setExtrasPending(uid, mv)) throw new Error("Could not record the extras download on this device. Custom lists and tags were not changed.");
+            curMarker = mk;
+          }
+          let ok: unknown = true; let res: any = undefined; try { res = await f(items); ok = res; } catch { ok = false; }
+          if (res && typeof res === "object" && res.provenance === true && curMarker && cycleEpoch === baselineEpoch) {
+            // Provenance host: record per key what really happened, even on failure, so a retry can tell unapplied/applied/edited keys apart.
+            curMarker.prov = true;
+            for (const k of (res.applied || []) as string[]) if (items[k] !== undefined) curMarker.st[k] = { s: "a", v: stableStringify(items[k]) };
+            for (const k of (res.edited || []) as string[]) curMarker.st[k] = { s: "e", v: "" };
+            const wrote = setExtrasPending(uid, "k:" + JSON.stringify(curMarker));
+            if ((res.edited || []).length) throw new Error("Custom lists or tags were changed on this device while the cloud copy was being downloaded. Nothing was marked as synced.");
+            if (!wrote) throw new Error("Could not record the extras download on this device. Nothing was marked as synced.");
+            ok = res.ok;
+          }
+          if (ok === false) throw new Error("Could not save the downloaded extras on this device. Nothing was marked as synced.");
+        };
+        const confirmCoreAck = async () => {
+          const f = confirmAppliedRef.current; if (!f) return;
+          let ok: unknown = true; try { ok = await f(cycleStartMs); } catch { ok = false; }
+          if (ok === false) throw new Error("Could not save the downloaded data on this device. Nothing was marked as synced.");
+        };
+        // EVERY baseline write (apply, noop, push, extras none/push) goes through these: a device whose memory holds data that never
+        // reached disk (failed apply, same-session retry that finds "no change") must not baseline it. The ack retries each unresolved
+        // key's persistence from the latest memory value and only passes on a positive store ack.
+        const commitBaseAck = async (bl: { uid: string; local: string; remote: string }): Promise<boolean> => { await confirmCoreAck(); return commitBase(bl); };
+        const finishExtrasAck = async (l: string, r: string) => { await confirmCoreAck(); finishExtrasBaseline(l, r); };
 
         // Resolve a pending user decision first
         const decision = decisionRef.current;
@@ -653,13 +1035,45 @@ export function useStrideCloudSync({
           decisionRef.current = null;
           setConflict(null);
           if (decision === "cloud") {
-            applyRemoteDataCb(c.rec);
-            if (extrasOn && c.extras && applyExtrasRef.current) { applyExtrasRef.current(c.extras); finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
-            { const bl = { uid, local: c.hash, remote: c.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
-            { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+            if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+            // Keep this device's CURRENT data (including edits made after any failed apply) before the cloud copy replaces it.
+            if (!saveLocalBackupVerified(uid, extrasOn ? { ...(payloadRef.current as any), extras: localE } : payloadRef.current, "devicebeforecloud")) throw new Error("Could not save a copy of this device's data before replacing it with the cloud copy. Nothing was changed.");
+            { const prevOwner = readOwner(); if (prevOwner !== "" && prevOwner !== uid && !markOwnerPending(uid)) throw new Error("Could not record that this device now belongs to this account. Nothing was changed."); }
+            // Domains the cloud copy does not hold must not keep this device's values: after the choice the device must equal the cloud
+            // copy (empty where the cloud has nothing), or old values would be uploaded next as if they were chosen.
+            const absentCore = CORE_DOMAIN_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(c.rec, k));
+            // Same for the extras layer: a key the cloud copy lacks must not stay on the device next to it (it would be uploaded later).
+            const absentExtras = extrasOn && !xr ? EXTRAS_KEYS.filter((k) => localE[k] !== undefined && (!c.extras || c.extras[k] === undefined || c.extras[k] === null)) : [];
+            const resetFn = resetLocalRef.current;
+            // Atomic hosts stage the reset inside the same all-or-nothing write as the cloud data (see atomicApplyAck's scope argument).
+            const atomicScope = { core: absentCore.length > 0, extras: absentExtras as string[] };
+            if ((absentCore.length > 0 || absentExtras.length > 0) && !useAtomic()) {
+              if (resetFn) resetFn({ core: absentCore.length > 0, extras: absentExtras.length > 0 });
+              else if (conflictReasonRef.current === "other-account") throw new Error("This device cannot switch to this account's cloud copy safely yet. Nothing was changed, and a copy of this device's data is saved on this device.");
+            }
+          if (useAtomic()) {
+            const exA = extrasOn && c.extras && applyExtrasRef.current ? xPull(c.extras) : null;
+            await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+            if (exA) finishExtrasBaseline(xr ? stableStringify({ ...localE, ...exA }) : stableStringify(exA), stableStringify(c.extras));
+            else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) {
+              // Host reset stored defaults: the baseline is the device's extras as they are after the reset (the scoped keys now hold the reset values).
+              if (atomicResetValues) { const after: Record<string, unknown> = { ...localE }; for (const k of atomicScope.extras) if (Object.prototype.hasOwnProperty.call(atomicResetValues, k)) after[k] = atomicResetValues[k]; resetExtrasBaselineForAbsentCloud(uid, stableStringify(after), true); }
+              else resetExtrasBaselineForAbsentCloud(uid, "{}");
+              clearExtrasPending(uid);
+            }
+          } else {
+          applyRemoteDataCb(mergePayloadForPull(localPayload, c.rec));
+            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
+          }
+            { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
+            // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
+            if (readOwner() !== uid) { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setError("Could not record that this device now belongs to this account. Nothing was uploaded."); setStatus("error"); return; }
+            { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
           }
+          // A device whose marker is "pending:<other uid>" holds data that belongs to that other account's switch: never copy it into this one.
+          { const o = readOwner(); if (o.startsWith("pending:") && o !== "pending:" + uid) throw new Error("This device holds data from another account's unfinished switch, so it cannot be copied into this account. Nothing was uploaded."); }
           // decision === "device": conditional replace. The cloud must still equal the exact snapshot
           // the user was shown and that was backed up locally; any cloud write since then - core,
           // notes or extras - aborts the transaction before any write, and the conflict is re-detected
@@ -680,7 +1094,8 @@ export function useStrideCloudSync({
           } catch {
             backupVerified = false;
           }
-          const writes = buildLocalWrites(localPayload);
+          const xDevItems = extrasOn && localEHas && !extrasPending ? xPush(c.extras) : null;
+          const writes = buildLocalWrites(mergePayloadForPush(localPayload, c.rec), true);
           // A transaction cannot be chunked; refuse rather than replace non-atomically.
           const MAX_REPLACE_TX_WRITES = 450;
           const totalWrites = writes.length + 1 + (extrasOn && localEHas ? 1 : 0);
@@ -706,21 +1121,27 @@ export function useStrideCloudSync({
                 if (!capturedIds.has("data/" + sd.id)) listingMoved = true;
               });
               if (listingMoved) throw new Error("stride-cloud-moved");
+              // A reset (clearSyncBaselines) landed during this cycle: the pre-reset snapshot must not replace the cloud.
+              if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
               await runTransaction(db, async (tx) => {
+                if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
                 for (const d of c.docs) {
                   const ref = d.id === "" ? docRef : doc(docRef, d.id);
                   const snapD = await tx.get(ref);
                   const tok = snapD.exists() ? stringifySafe(snapD.data()) : "";
                   if (tok !== d.token) throw new Error("stride-cloud-moved");
                 }
+                // Re-check after the awaited reads (and on every SDK contention retry) so a reset cannot commit the stale snapshot.
+                if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
                 for (const w of writes) tx.set(doc(dataColTx, w.id), { ...w.content, updatedAt: serverTimestamp() }, { merge: true });
                 tx.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
-                if (extrasOn && localEHas) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
+                if (xDevItems) tx.set(extrasRef0, { items: xDevItems, updatedAt: serverTimestamp() });
               });
             } catch (e: any) {
-              replaceError = e && e.message === "stride-cloud-moved" ? "moved" : "failed";
+              replaceError = e && e.message === "stride-reset-abort" ? "reset" : e && e.message === "stride-cloud-moved" ? "moved" : "failed";
             }
           }
+          if (replaceError === "reset") { cancelIdle(); return; }
           if (replaceError) {
             // Fail closed: no cloud write happened (or, for backup/too-large, none was attempted).
             // Re-detect against fresh state so the user decides on current data with a fresh backup.
@@ -732,22 +1153,34 @@ export function useStrideCloudSync({
               if (!isMounted) return;
               const snapDocs: CloudDocSnap[] = remoteD.docs ? [...remoteD.docs] : [];
               if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
+              if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
               conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
               const freshBackupOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
+              conflictReasonRef.current = "different-data";
               setConflict({ reason: replaceError === "moved" ? "different-data" : "different-data", categories: diffCategories(remoteD.rec, localPayload as any), canReplaceCloud: replaceError === "too-large" ? false : freshBackupOk, deviceOwnerEmail: "", signedInEmail: user?.email || "", nonce: Date.now() });
               setStatus("conflict");
               if (replaceError === "failed") setError("Replace did not complete; the cloud was not changed.");
             } catch (err2: any) {
+              if (!isMounted) return;
+              if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
               setStatus("error");
               setError(err2 instanceof Error ? err2.message : "Sync failed");
             }
             return;
           }
-          if (extrasOn && localEHas) { finishExtrasBaseline(localEStr, localEStr); }
+          if (extrasOn && localEHas && !extrasPending) { if (xDevItems) await finishExtrasAck(localEStr, stableStringify(xDevItems)); }
+          else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); }
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
-          { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+          { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
+          if (extrasSkippedOnReplace) {
+            // Core data now matches this device, but custom lists/tags were NOT uploaded (they were only partly downloaded earlier): never report whole-device adoption.
+            if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+            setError("Your data was uploaded, but custom lists and tags were not: they were only partly downloaded earlier, so the cloud copy of those was kept. A copy of this device's version is saved on this device.");
+            setStatus("error");
+            return;
+          }
+          { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
           setLastSync(new Date().toISOString());
           return;
         }
@@ -755,7 +1188,7 @@ export function useStrideCloudSync({
         let action: "push" | "apply" | "noop" | "conflict" = "push";
         if (remote.empty) {
           action = "push";
-        } else if (remote.hash === localStable) {
+        } else if (remote.hash === localStable || (activeSyncRules() !== null && (remote as any).viewHash === localViewStable)) {
           action = "noop";
         } else if (base) {
           if (remote.hash === base.remote) action = "push";
@@ -766,12 +1199,27 @@ export function useStrideCloudSync({
         }
         // Local data previously belonged to another account: never upload it into this one silently.
         let reason = "different-data";
-        if (remote.empty && !base && owner && owner !== uid && !deviceUntouchedRef.current) {
+        if (foreignDevice && remote.hash !== localStable) {
           action = "conflict";
           reason = "other-account";
         }
 
-        const extrasAct = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        let extrasAct: "none" | "push" | "apply" | "conflict" = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        // Rules active: sides that differ only in held (excluded/unresolvable) entries are equal. Baselines stay full-payload hashes (an excluded-only remote edit applies without touching held entries, or conflicts when this device also changed).
+        if (xr && remoteX.items && extrasAct !== "none") { try { if (stableStringify(extrasView({ items: localE }, xr, xFolders, xPages)) === stableStringify(extrasView({ items: remoteX.items }, xr, xFolders, xPages))) extrasAct = "none"; } catch { /* keep decision */ } }
+        // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
+        if (extrasPending) {
+          if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
+          else {
+            const mk = parseExMarker(extrasPendingVal);
+            const cur = (k: string) => (localE[k] === undefined ? ABSENT : stableStringify(localE[k]));
+            let clean = false;
+            if (mk && mk.prov) clean = Object.keys(mk.st).every((k) => mk.st[k].s !== "e" && cur(k) === mk.st[k].v) && EXTRAS_KEYS.every((k) => mk.st[k] || mk.allowed[k]?.includes(cur(k)) !== false);
+            // No provenance (a host that returns void/boolean, or a crash before any result): value history cannot prove ownership, so
+            // never re-apply silently. The user is asked instead (fail closed).
+            extrasAct = clean ? "apply" : "conflict";
+          }
+        }
         if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
 
         if (action === "apply" || action === "conflict") {
@@ -787,43 +1235,64 @@ export function useStrideCloudSync({
           if (!isMounted) return;
           const snapDocs: CloudDocSnap[] = remoteD.docs ? [...remoteD.docs] : [];
           if (extrasOn) snapDocs.push({ id: "extras/v1", exists: remoteXD.exists, token: remoteXD.token });
+          // A reset during the awaited reads makes this pre-reset snapshot stale: do not publish a conflict from it.
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           conflictRef.current = { rec: remoteD.rec, hash: remoteD.hash, extras: remoteXD.items, docs: snapDocs };
-          localExportRef.current = extrasOn ? { ...(localPayload as any), extras: localE } : localPayload;
+          // No device export while the marker is pending for another uid: that data belongs to the other account and must not be handed to this one.
+          localExportRef.current = (() => { const o = readOwner(); return o.startsWith("pending:") && o !== "pending:" + uid ? null : (extrasOn ? { ...(localPayload as any), extras: localE } : localPayload); })();
           const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
           const extraCats: ConflictCategory[] = [];
+          const xvR: any = xr ? extrasView({ items: remoteXD.items || {} }, xr, xFolders, xPages) : null;
+          const xvL: any = xr ? extrasView({ items: localE }, xr, xFolders, xPages) : null;
           if (extrasOn) for (const k of EXTRAS_KEYS) {
-            const cv = remoteXD.items ? remoteXD.items[k] : undefined; const dv = localE[k];
+            const cv = xr ? (remoteXD.items ? xvR?.items?.[k] : undefined) : (remoteXD.items ? remoteXD.items[k] : undefined); const dv = xr ? xvL?.items?.[k] : localE[k];
             let same = false; try { same = stableStringify(cv ?? null) === stableStringify(dv ?? null); } catch { same = false; }
             if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
           }
-          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk, deviceOwnerEmail: reason === "other-account" ? readOwnerEmail() : "", signedInEmail: user?.email || "", nonce: Date.now() });
+          conflictReasonRef.current = reason;
+          // Marker "pending:<other uid>": the device data belongs to that account's unfinished switch. Copying it into this account is not offered,
+          // and the stored owner email (the previous owner's) is not shown.
+          const ownerNow = readOwner();
+          const devicePendingOther = ownerNow.startsWith("pending:") && ownerNow !== "pending:" + uid;
+          setConflict({ reason, categories: [...diffCategories(remoteD.rec, localPayload as any), ...extraCats], canReplaceCloud: cloudCopyOk && !devicePendingOther, devicePendingOther, deviceOwnerEmail: reason === "other-account" && !ownerNow.startsWith("pending:") ? readOwnerEmail() : "", signedInEmail: user?.email || "", nonce: Date.now() });
           setStatus("conflict");
           return;
         }
         if (action === "apply") {
-          applyRemoteDataCb(remote.rec);
-          { const bl = { uid, local: remote.hash, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+          if (useAtomic()) {
+            const bundleX = extrasOn && extrasAct === "apply" && remoteX.items && applyExtrasRef.current ? xPull(remoteX.items) : null;
+            await atomicApplyAck(mergePayloadForPull(localPayload, remote.rec), bundleX);
+            if (bundleX) extrasAtomicDone = true;
+          } else applyRemoteDataCb(mergePayloadForPull(localPayload, remote.rec));
+          await confirmCoreAck();
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+          { const bl = { uid, local: remote.hash, remote: remote.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
         } else if (action === "noop") {
-          { const bl = { uid, local: localStable, remote: remote.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          { const bl = { uid, local: localStable, remote: remote.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
         } else {
           setStatus("saving");
-          await pushLocal(localPayload);
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+          await pushLocal(localPayload, cycleEpoch);
           const after = await fetchRemote();
           if (!isMounted) return;
-          { const bl = { uid, local: localStable, remote: after.hash }; baselineRef.current = bl; writeBaseline(uid, bl.local, bl.remote, user?.email || ""); }
+          { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
         }
         if (!isMounted) return;
         if (extrasOn) {
-          if (extrasAct === "push") { await pushExtras(localE); finishExtrasBaseline(localEStr, localEStr); }
-          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { applyExtrasRef.current(remoteX.items); finishExtrasBaseline(remoteX.str, remoteX.str); }
-          else if (extrasAct === "none" && remoteX.items) finishExtrasBaseline(remoteX.str, remoteX.str);
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+          if (extrasAct === "push") { if (xr) { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { await pushExtras(m); await finishExtrasAck(localEStr, stableStringify(m)); } } else { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { const ms = stableStringify(m); if (ms !== rx.str) await pushExtras(m); await finishExtrasAck(localEStr, ms); } } }
+          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { if (extrasAtomicDone) { /* applied together with core above */ } else if (useAtomic()) await atomicApplyAck(null, xPull(remoteX.items)); else await applyExtrasAck(xPull(remoteX.items) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(remoteX.items) || {}) }) : remoteX.str, remoteX.str); }
+          else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(xr ? localEStr : remoteX.str, remoteX.str);
           if (!isMounted) return;
         }
-        { setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+        { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
         setLastSync(new Date().toISOString());
         setError("");
       } catch (err: any) {
         if (!isMounted) return;
+        // A reset ended this cycle's authority: whatever threw (including a generic SDK error) must not become a sync error.
+        if ((err instanceof Error && err.message === "Sync cancelled") || startEpoch !== baselineEpoch) { setStatus("idle"); setTick((n) => n + 1); return; }
         setStatus("error");
         setError(err instanceof Error ? err.message : "Sync failed");
       }
@@ -841,8 +1310,16 @@ export function useStrideCloudSync({
     setTick((n) => n + 1);
   }, [conflict]);
 
-  const getConflictExports = useCallback(() => ({ device: localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null }), []);
+  // User-initiated retry after an error: re-runs one cycle. Never called automatically, so a persistent failure cannot loop.
+  const retry = useCallback(() => { setTick((n) => n + 1); }, []);
 
-  return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports };
+  // The marker is re-read at export time: another tab may have turned it into "pending:<other uid>" after the conflict was built.
+  const getConflictExports = useCallback(() => {
+    const o = readOwner();
+    const pendingOther = o.startsWith("pending:") && o !== "pending:" + (user?.uid || "");
+    return { device: pendingOther ? null : localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null };
+  }, [user?.uid]);
+
+  return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports, retry };
 }
 

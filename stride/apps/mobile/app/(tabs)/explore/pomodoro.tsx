@@ -4,12 +4,14 @@ import Svg, { Circle as SvgCircle, Rect, Polygon, Defs, LinearGradient as SvgLin
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MMKV } from "react-native-mmkv";
 import { useLang } from "@/lib/prefs";
+import { shouldNotify } from "@stride/shared";
+import { getMobileSettings } from "@/lib/useMobileSettings";
 import { useExtras, getExtras, patchExtras, migrateLegacyPomodoro } from "@/lib/extrasMirror";
 import { readableRecords, makeRecord, addRecord, bumpDaily, utcDayKey } from "@/lib/pomoRecords";
 
@@ -153,7 +155,8 @@ function syncPomoNotification(endAt: number | null, mode: ModeKey | null, text: 
       try {
         stored = JSON.parse(kv.getString("notif") || "{}");
       } catch {}
-      const want = endAt !== null && mode !== null && endAt - Date.now() > 2000;
+      // The focus-end alert follows the mobile settings: master switch and the "Focus timer end" switch (quiet hours do not apply to focus end).
+      const want = endAt !== null && mode !== null && endAt - Date.now() > 2000 && shouldNotify(getMobileSettings(), "focusEnd", Date.now());
       if (want && stored.id && stored.endAt === endAt) return; // already scheduled for this exact end time
       if (stored.id) {
         await N.cancelScheduledNotificationAsync(stored.id).catch(() => {});
@@ -965,7 +968,7 @@ export default function PomodoroProScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   bg: { ...StyleSheet.absoluteFillObject },
   header: { paddingTop: 60, paddingHorizontal: 24, alignItems: "center" },
   headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 24, color: colors.text, letterSpacing: -0.5 },

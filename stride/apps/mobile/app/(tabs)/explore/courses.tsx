@@ -14,13 +14,15 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone } from "@stride/shared";
+import { useCourseStore, useStrideStore, flatSubsDeep, normalizeSubtasks, isCourseSessionFullyDone, courseCursor, withSessionDone, courseWithCompletion, toDateKey, type CourseProgressMap } from "@stride/shared";
 import type { CourseDefinition, CourseSession } from "@stride/shared";
-import {colors, fontFamily, radius, space, lazySheet, useTheme, accentStrongFor, accentTextOn } from "@/constants/theme";
-import {useT, useAccent } from "@/lib/prefs";
+import {colors, fontFamily, radius, space, lazySheet, useTheme, screenBg, accentStrongFor, accentTextOn } from "@/constants/theme";
+import {useT, useAccent, useLang } from "@/lib/prefs";
 import LucideIcon from "@/components/common/LucideIcon";
 import IconPickerSheet from "@/components/common/IconPickerSheet";
 import { GlassCard } from "@/components/ui/GlassCard";
+import CourseActionsSheet from "@/components/courses/CourseActionsSheet";
+import { useCourseActions } from "@/components/courses/useCourseActions";
 
 const ACCENTS = ["#6366F1", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444"];
 
@@ -31,7 +33,10 @@ function sessionTree(sess: CourseSession) {
 export default function CoursesScreen() { useTheme();
   const tr = useT();
   const accent = useAccent();
-  const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, deleteCourse, addSession } =
+  const ar = useLang() === "ar";
+  const courseActions = useCourseActions(ar);
+  const [actionsForId, setActionsForId] = useState<string | null>(null);
+  const { courseDefs, progress, toggleSessionSub, addSessionSub, createCourse, addSession } =
     useCourseStore();
   const [editing, setEditing] = useState<CourseDefinition | null>(null);
   const [editName, setEditName] = useState("");
@@ -47,7 +52,7 @@ export default function CoursesScreen() { useTheme();
   const patchCourses = (fn: (c: CourseDefinition[]) => CourseDefinition[]) => {
     useStrideStore.setState((st) => ({ courseDefs: fn(st.courseDefs) }));
   };
-  const setProgress = (fn: (p: Record<string, number>) => Record<string, number>) => {
+  const setProgress = (fn: (p: CourseProgressMap) => CourseProgressMap) => {
     useStrideStore.setState((st) => ({ progress: fn(st.progress) }));
   };
 
@@ -57,20 +62,17 @@ export default function CoursesScreen() { useTheme();
   const advanceSession = (cid: string) => {
     const c = courseDefs.find((x) => x.id === cid);
     if (!c) return;
-    const curIdx = typeof progress[cid] === 'number' ? progress[cid] : (progress[cid] as any)?.percent || 0;
+    const curIdx = courseCursor(progress[cid], c.sessions.length);
     
     if (!isCourseSessionFullyDone(courseDefs, cid, curIdx)) {
       Alert.alert(tr("crInProgress"), tr("crFinishFirst"));
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const nextIdx = curIdx + 1;
-    setProgress((p) => ({ ...p, [cid]: nextIdx }));
-    if (nextIdx >= c.sessions.length) {
-      patchCourses((prev) =>
-        prev.map((cd) => (cd.id === cid ? { ...cd, done: true, completedAt: Date.now() } : cd))
-      );
-    }
+    // Keep desktop's shape: progress[cid] is the list of finished session indices (legacy numbers are normalised).
+    const nextDone = withSessionDone(progress[cid], curIdx, true);
+    setProgress((p) => ({ ...p, [cid]: nextDone }));
+    patchCourses((prev) => prev.map((cd) => (cd.id === cid ? courseWithCompletion(cd, nextDone, toDateKey()) : cd)));
   };
 
   const addRootCourse = () => {
@@ -92,10 +94,7 @@ export default function CoursesScreen() { useTheme();
 
   const renderCourse = ({ item: c }: { item: CourseDefinition }) => {
     const open = expanded[c.id];
-    const curIdx = Math.min(
-      typeof progress[c.id] === 'number' ? (progress[c.id] as number) : ((progress[c.id] as any)?.percent || 0), 
-      Math.max(0, c.sessions.length - 1)
-    );
+    const curIdx = Math.min(courseCursor(progress[c.id], c.sessions.length), Math.max(0, c.sessions.length - 1));
     
     let totalItems = 0;
     let doneItems = 0;
@@ -112,6 +111,7 @@ export default function CoursesScreen() { useTheme();
         <Pressable
           onPress={() => toggleExp(c.id)}
           onLongPress={() => {
+            if (c.locked) return;
             setEditing(c);
             setEditName(c.name || "");
             setEditColor(c.color || colors.primary);
@@ -129,6 +129,10 @@ export default function CoursesScreen() { useTheme();
               <Text style={styles.metaText}>{"⁦"}{c.sessions.length}{"⁩"} {tr("crSessionsWord")}</Text>
             </View>
           </View>
+          {c.locked ? <LucideIcon name="lock" size={16} color={colors.muted} /> : null}
+          <Pressable onPress={() => setActionsForId(c.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Course actions">
+            <LucideIcon name="more-horizontal" size={20} color={colors.muted} />
+          </Pressable>
           <LucideIcon name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.muted} />
         </Pressable>
 
@@ -215,6 +219,7 @@ export default function CoursesScreen() { useTheme();
             <View style={styles.courseActions}>
                 <Pressable
                 onPress={() => {
+                    if (c.locked) { Alert.alert(ar ? "المقرر مقفل" : "Course is locked", ar ? "افتح القفل لإضافة جلسة." : "Unlock the course to add a session."); return; }
                     setSessionModalCourseId(c.id);
                     setSessionModalName("");
                 }}
@@ -231,9 +236,10 @@ export default function CoursesScreen() { useTheme();
 
                 <Pressable
                 onPress={() => {
-                    Alert.alert(tr("crDeleteCourse"), tr("crRemoveQ"), [
+                    if (c.locked) { Alert.alert(ar ? "المقرر مقفل" : "Course is locked", ar ? "افتح القفل لحذفه." : "Unlock the course to delete it."); return; }
+                    Alert.alert(tr("crDeleteCourse"), tr("crRemoveQ") + (ar ? "\n\nسيتم أيضًا حذف تقدم هذا المقرر نهائيًا." : "\n\nThis course's progress is deleted with it and cannot be restored."), [
                     { text: tr("hbCancel"), style: "cancel" },
-                    { text: tr("ntDelete"), style: "destructive", onPress: () => deleteCourse(c.id) },
+                    { text: tr("ntDelete"), style: "destructive", onPress: () => courseActions.remove(c.id) },
                     ]);
                 }}
                 style={styles.actionBtnDanger}
@@ -351,12 +357,26 @@ export default function CoursesScreen() { useTheme();
           setIconPickerOpen(false);
         }}
       />
+      <CourseActionsSheet
+        visible={!!actionsForId}
+        course={courseDefs.find((x) => x.id === actionsForId) ?? null}
+        index={courseDefs.findIndex((x) => x.id === actionsForId)}
+        count={courseDefs.length}
+        ar={ar}
+        actions={courseActions}
+        onClose={() => setActionsForId(null)}
+        onEdit={(c) => { setEditing(c); setEditName(c.name || ""); setEditColor(c.color || colors.primary); }}
+        onDelete={(c) => Alert.alert(tr("crDeleteCourse"), tr("crRemoveQ") + (ar ? "\n\nسيتم أيضًا حذف تقدم هذا المقرر نهائيًا." : "\n\nThis course's progress is deleted with it and cannot be restored."), [
+          { text: tr("hbCancel"), style: "cancel" },
+          { text: tr("ntDelete"), style: "destructive", onPress: () => courseActions.remove(c.id) },
+        ])}
+      />
     </View>
   );
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   topSection: { padding: space.lg, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: colors.border },
   headerTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text, letterSpacing: -1 },
   headerSub: { fontFamily: fontFamily.medium, fontSize: 14, color: colors.muted, marginTop: 4 },

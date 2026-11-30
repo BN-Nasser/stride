@@ -1,10 +1,14 @@
-const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification } = require("electron");
+const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
+const { createCaptureQueue } = require("./captureQueue.cjs");
+const { createQuickCapture, prepareLinuxShortcuts } = require("./quickCapture.cjs");
 
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
+// Quick Capture on Linux Wayland: global shortcuts go through the XDG portal; must be set before app ready.
+prepareLinuxShortcuts(app);
 
 if (!app.isPackaged) {
   app.on('web-contents-created', (e, webContents) => {
@@ -49,6 +53,16 @@ if (!gotTheLock) {
 
   let tray = null;
   let mainWindow = null;
+  // Quick Capture: global shortcut + hidden always-on-top window. It never writes the store; captures go through a queue file to the main window.
+  const quickCapture = createQuickCapture({
+    electron: { BrowserWindow, globalShortcut, ipcMain, screen },
+    fs, path,
+    queue: createCaptureQueue({ file: path.join(app.getPath("userData"), "stride-capture-queue.json"), fs }),
+    configFile: path.join(app.getPath("userData"), "stride-capture-config.json"),
+    preload: path.join(__dirname, "preload.cjs"),
+    getMainWindow: () => mainWindow,
+    log: (...a) => { try { console.log("[quick-capture]", ...a); } catch { /* no console */ } },
+  });
   let localServer = null;
 
   const STORAGE_FILE = path.join(app.getPath("userData"), "stride-storage.json");
@@ -58,6 +72,10 @@ if (!gotTheLock) {
   let corruptCopied = false;
   let storageBlocked = false;
   let backupDegraded = false;
+  // In-process durable-write revision: bumped by every acknowledged write (set, delete, setMany). A caller reads it BEFORE
+  // reading the keys it will base a batch on, and storage:setMany refuses the batch if any write landed since. Not persisted:
+  // it only has to be meaningful between a read and the apply inside one session.
+  let storageRev = 0;
 
   function parseStorageFile(file) {
     const raw = fs.readFileSync(file, "utf8");
@@ -184,6 +202,7 @@ if (!gotTheLock) {
       // The written map is cached frozen; storage:set hands us a private copy, so freezing it
       // cannot affect any caller-held state.
       fillStorageCache(map);
+      storageRev += 1;
       return true;
     } catch {
       dropStorageCache();
@@ -387,6 +406,7 @@ if (!gotTheLock) {
     });
 
     mainWindow = win;
+    quickCapture.attachMainWindow(win);
 
     win.on('maximize', () => win.webContents.send('window-maximized-change', true));
     win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
@@ -419,12 +439,14 @@ if (!gotTheLock) {
     }
 
     if (target.kind === "url") {
+      quickCapture.setAppUrl(target.value);
       win.loadURL(target.value).catch(err => {
         console.error("Load Error:", err);
         app.quit();
       });
     } else {
       startLocalServer().then((localUrl) => {
+        quickCapture.setAppUrl(localUrl);
         win.loadURL(localUrl).catch(err => {
           console.error("Load Error:", err);
           app.quit();
@@ -487,17 +509,20 @@ if (!gotTheLock) {
   });
   ipcMain.handle("storage:status", async () => {
     try { readStorageMap(); } catch {}
-    return { blocked: storageBlocked, backupDegraded };
+    return { blocked: storageBlocked, backupDegraded, rev: storageRev };
   });
   ipcMain.handle("storage:get", async (_event, key) => {
     try {
       const map = readStorageMap();
+      // A blocked store (primary and backup unreadable) reports an empty map; that must not read as "key missing".
+      if (storageBlocked) return { error: true };
       if (!Object.prototype.hasOwnProperty.call(map, String(key))) {
         return null;
       }
       return { value: String(map[String(key)]) };
     } catch {
-      return null;
+      // A read error must not look like a missing key: the renderer would treat it as an empty fresh install.
+      return { error: true };
     }
   });
   ipcMain.handle("storage:set", async (_event, key, value) => {
@@ -511,6 +536,66 @@ if (!gotTheLock) {
       return false;
     }
   });
+  // Own-store maintenance for an explicit reset. Both go through the same read/atomic-write path as storage:set,
+  // and neither works while the store is blocked (unreadable data is never rewritten).
+  ipcMain.handle("storage:list", async () => {
+    try {
+      const map = readStorageMap();
+      if (storageBlocked) return { error: true, keys: [] };
+      return { keys: Object.keys(map) };
+    } catch {
+      return { error: true, keys: [] };
+    }
+  });
+  ipcMain.handle("storage:delete", async (_event, key) => {
+    try {
+      const map = readStorageMap();
+      if (storageBlocked) return false;
+      const k = String(key);
+      if (!Object.prototype.hasOwnProperty.call(map, k)) return true;
+      const next = Object.assign({}, map);
+      delete next[k];
+      return writeStorageMap(next);
+    } catch {
+      return false;
+    }
+  });
+  // Atomic multi-key apply. All entries land in ONE temp+fsync+rename of the primary file, or none do. Refused (nothing
+  // written) when the caller's expected revision is stale, i.e. some other write was acknowledged after the caller read its
+  // base, or when the store is blocked. Values must be strings, like storage:set.
+  ipcMain.handle("storage:setMany", async (_event, expectedRev, entries) => {
+    try {
+      if (storageBlocked) return { ok: false, reason: "blocked", rev: storageRev };
+      if (!entries || typeof entries !== "object" || Array.isArray(entries)) return { ok: false, reason: "bad-args", rev: storageRev };
+      const keys = Object.keys(entries);
+      if (!keys.length || keys.some((k) => typeof entries[k] !== "string")) return { ok: false, reason: "bad-args", rev: storageRev };
+      const map = readStorageMap();
+      if (storageBlocked) return { ok: false, reason: "blocked", rev: storageRev };
+      if (expectedRev !== storageRev) return { ok: false, reason: "stale", rev: storageRev };
+      const next = Object.assign({}, map);
+      for (const k of keys) next[k] = entries[k];
+      if (!writeStorageMap(next)) return { ok: false, reason: "write", rev: storageRev };
+      return { ok: true, rev: storageRev };
+    } catch {
+      return { ok: false, reason: "write", rev: storageRev };
+    }
+  });
+  // Independent device backup (see deviceBackup.cjs): a scheduled one-way snapshot of this device's stored data into one chosen file.
+  // It reads only the local store and has no account, sync or network dependency.
+  const deviceBackup = require("./deviceBackup.cjs").createDeviceBackup({
+    userDataDir: app.getPath("userData"),
+    getSnapshot: () => { const map = readStorageMap(); return { blocked: storageBlocked, map }; },
+    protectedPaths: [STORAGE_FILE, STORAGE_BAK, STORAGE_TMP],
+    appVersion: app.getVersion(),
+  });
+  ipcMain.handle("backup:getConfig", async () => ({ config: deviceBackup.getConfig(), status: deviceBackup.getStatus() }));
+  ipcMain.handle("backup:setConfig", async (_event, cfg) => deviceBackup.setConfig(cfg));
+  ipcMain.handle("backup:runNow", async () => deviceBackup.runNow());
+  ipcMain.handle("backup:chooseFile", async () => {
+    const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
+    return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };
+  });
+  setTimeout(() => { try { const st = deviceBackup.start(); if (st && st.overdue) deviceBackup.runNow(); } catch {} }, 5000);
   ipcMain.handle("app:savePdf", async (_event, payload = {}) => {
     const html = String(payload.html || "").trim();
     const suggestedName = String(payload.suggestedName || "note.pdf");
@@ -604,6 +689,7 @@ if (!gotTheLock) {
         { label: `Stride Notes (v${app.getVersion()})`, enabled: false },
         { type: "separator" },
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
+        { label: "Quick Capture", click: () => quickCapture.show() },
         { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
       ]);
       tray.setContextMenu(contextMenu);
@@ -627,10 +713,12 @@ if (!gotTheLock) {
 
     if (!resolveStorageAtStartup()) return;
     createMainWindow();
+    quickCapture.start();
   });
 
   app.on("window-all-closed", () => { /* Stay in tray */ });
   app.on("before-quit", () => {
+    quickCapture.dispose();
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("notifications:stop");
