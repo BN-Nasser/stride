@@ -4,11 +4,12 @@ import { BACKGROUNDS, BACKGROUND_TINTS, DEFAULT_TINT_ID, BACKGROUND_STORAGE_KEY,
 import { COLOR_PLATES, CITIES, colorSvg, citySvg } from './backgroundScenes';
 import { SEASONS, PHOTOS, seasonSvg, photoSvg } from './backgroundScenes2';
 import { ELEMENTS, elementSvg } from './backgroundScenes3';
+import { SKETCHES, sketchSvg } from './backgroundSketch';
 
-export type SeriesId = 'color' | 'city' | 'season' | 'photo' | 'element' | 'doodle';
+export type SeriesId = 'color' | 'city' | 'season' | 'photo' | 'element' | 'sketch' | 'doodle';
 export interface SeriesDef { id: SeriesId; en: string; ar: string }
 export const BACKGROUND_SERIES: SeriesDef[] = [
-  { id: 'color', en: 'Color', ar: 'الألوان' }, { id: 'city', en: 'City', ar: 'المدن' }, { id: 'season', en: 'Season', ar: 'المواسم' }, { id: 'photo', en: 'Photograph', ar: 'صور' }, { id: 'element', en: 'Elements', ar: 'الطبيعة' }, { id: 'doodle', en: 'Doodle', ar: 'رسومات' },
+  { id: 'color', en: 'Color', ar: 'الألوان' }, { id: 'city', en: 'City', ar: 'المدن' }, { id: 'season', en: 'Season', ar: 'المواسم' }, { id: 'photo', en: 'Photograph', ar: 'صور' }, { id: 'element', en: 'Elements', ar: 'الطبيعة' }, { id: 'sketch', en: 'Night Sketch', ar: 'رسم الليل' }, { id: 'doodle', en: 'Doodle', ar: 'رسومات' },
 ];
 export interface SeriesItem { id: string; series: SeriesId; en: string; ar: string }
 export const NONE_ID = 'none';
@@ -18,6 +19,7 @@ export const SERIES_ITEMS: SeriesItem[] = [
   ...SEASONS.map((c) => ({ id: `season:${c.id}`, series: 'season' as const, en: c.en, ar: c.ar })),
   ...PHOTOS.map((c) => ({ id: `photo:${c.id}`, series: 'photo' as const, en: c.en, ar: c.ar })),
   ...ELEMENTS.map((c) => ({ id: `element:${c.id}`, series: 'element' as const, en: c.en, ar: c.ar })),
+  ...SKETCHES.map((c) => ({ id: `sketch:${c.id}`, series: 'sketch' as const, en: c.en, ar: c.ar })),
   ...BACKGROUNDS.filter((b) => b.id !== 'none').map((b) => ({ id: `doodle:${b.id}`, series: 'doodle' as const, en: b.en, ar: b.ar })),
 ];
 export const DEFAULT_SERIES_CHOICE: BackgroundChoice = { id: NONE_ID, tint: DEFAULT_TINT_ID, mode: 'auto', dim: 0 };
@@ -27,7 +29,7 @@ export const seriesOf = (id: string): SeriesId | null => SERIES_ITEMS.find((i) =
 export const isSeriesItemId = (id: unknown): id is string => typeof id === 'string' && SERIES_ITEMS.some((i) => i.id === id);
 /** Series with their items, in gallery order, for a thumbnail grid per series. */
 export const gallery = (): { series: SeriesDef; items: SeriesItem[] }[] => BACKGROUND_SERIES.map((series) => ({ series, items: seriesItems(series.id) }));
-export const SERIES_COMBINATIONS = { color: COLOR_PLATES.length * 2, city: CITIES.length * 2, season: SEASONS.length * 2, photo: PHOTOS.length * 2, element: ELEMENTS.length * 2, doodle: (BACKGROUNDS.length - 1) * BACKGROUND_TINTS.length * 2 };
+export const SERIES_COMBINATIONS = { color: COLOR_PLATES.length * 2, city: CITIES.length * 2, season: SEASONS.length * 2, photo: PHOTOS.length * 2, element: ELEMENTS.length * 2, sketch: SKETCHES.length * 2, doodle: (BACKGROUNDS.length - 1) * BACKGROUND_TINTS.length * 2 };
 
 export function normalizeSeriesChoice(v: unknown): BackgroundChoice {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -50,6 +52,7 @@ export function seriesSvg(choice: BackgroundChoice, appIsDark: boolean): string 
   if (s === 'season') return seasonSvg(key, dark);
   if (s === 'photo') return photoSvg(key, dark);
   if (s === 'element') return elementSvg(key, dark);
+  if (s === 'sketch') return sketchSvg(key, appIsDark); // Night Sketch follows the app's resolved theme, never the stored mode
   return backgroundSvg({ ...c, id: key }, appIsDark);
 }
 /** Plate color behind the art (for letterboxing and status bars). */
@@ -61,6 +64,7 @@ export function seriesPlate(choice: BackgroundChoice, appIsDark: boolean): strin
   if (s === 'season') return dark ? '#1d2a4f' : '#a9d8f0'; // sky top, approximate letterbox color
   if (s === 'photo') return dark ? '#05061a' : '#26406b';
   if (s === 'element') return dark ? '#0b1424' : '#9cc7e0'; // approximate sky top
+  if (s === 'sketch') return appIsDark ? '#14161c' : '#f4f0e6'; // charcoal / paper, resolved theme
   return backgroundPlate({ ...c, id: key }, appIsDark);
 }
 /** Dim overlay alpha (0..0.6) the wiring should draw above the art so text stays readable. */
