@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { View, Text, Pressable, Modal, TextInput, ScrollView, StyleSheet } from "react-native";
 import {
   toolbarRows, layoutToolbarRows, isToolActive, formatFor, listToggleValue, nextIndent, stepFontSize,
-  FONT_SIZES, DEFAULT_FONT_SIZE, TEXT_COLORS, HIGHLIGHT_COLORS, HEADING_LEVELS, ALIGNMENTS, type ToolId,
+  FONT_SIZES, DEFAULT_FONT_SIZE, FONT_FAMILIES, FONT_CSS_MAP, fontPickerOptions, fontLabelFor, TEXT_COLORS, HIGHLIGHT_COLORS, HEADING_LEVELS, ALIGNMENTS, type ToolId,
 } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 
@@ -10,15 +10,17 @@ import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/consta
  *  toolbarLayout.ts; this file only draws it and turns taps into editor commands. Nothing here is stored or synced:
  *  the toolbar has no settings, and formats live only in the note HTML. */
 
-/** Tools left out until shared logic exists: 'font' (the font format stores the family id, but the editor page has
- *  no id-to-CSS mapping) and 'listStyle' (a-b-c / i-ii-iii lists have no Quill format). */
-const HIDE: ToolId[] = ["font", "listStyle"];
+/** Tools left out until shared logic exists: 'listStyle' (a-b-c / i-ii-iii lists have no Quill format).
+ *  'font' uses shared editorFonts.ts: the picker value is the CSS stack from FONT_CSS_MAP, which is what the page whitelists. */
+const HIDE: ToolId[] = ["listStyle"];
+/** Only families that render without a network font are offered. */
+const OFFLINE_FONT_IDS = new Set<string>(FONT_FAMILIES.filter((f) => f.offline).map((f) => f.id));
 
 const LABEL: Record<string, { g: string; en: string; ar: string }> = {
   undo: { g: "↶", en: "Undo", ar: "تراجع" }, redo: { g: "↷", en: "Redo", ar: "إعادة" },
   bold: { g: "B", en: "Bold", ar: "عريض" }, italic: { g: "I", en: "Italic", ar: "مائل" },
   underline: { g: "U", en: "Underline", ar: "تسطير" }, strike: { g: "S", en: "Strikethrough", ar: "يتوسطه خط" },
-  heading: { g: "H", en: "Heading", ar: "عنوان" }, size: { g: "Aa", en: "Text size", ar: "حجم الخط" },
+  font: { g: "F", en: "Font", ar: "الخط" }, heading: { g: "H", en: "Heading", ar: "عنوان" }, size: { g: "Aa", en: "Text size", ar: "حجم الخط" },
   color: { g: "A", en: "Text color", ar: "لون الخط" }, background: { g: "▮", en: "Highlight", ar: "تمييز" },
   bullet: { g: "•", en: "Bullet list", ar: "قائمة نقطية" }, ordered: { g: "1.", en: "Numbered list", ar: "قائمة مرقمة" },
   todo: { g: "☑", en: "To-do list", ar: "قائمة مهام" }, indent: { g: "⇥", en: "Indent", ar: "إزاحة" },
@@ -33,7 +35,7 @@ const HEAD_AR = ["عادي", "عنوان 1", "عنوان 2", "عنوان 3"];
 const ITEM_W = 44;
 const GAP = 8;
 
-type Sheet = null | "more" | "heading" | "size" | "color" | "background" | "align" | "link";
+type Sheet = null | "more" | "font" | "heading" | "size" | "color" | "background" | "align" | "link";
 export type EditorCommand = Record<string, unknown> & { op: string };
 
 function Row({ label, on, onPress, ar }: { label: string; on?: boolean; onPress: () => void; ar: boolean }) {
@@ -86,7 +88,7 @@ export default function EditorToolbar({ rtl, ar, fmt, onCommand }: { rtl: boolea
       case "bullet": case "ordered": case "todo": send("format", { format: "list", value: listToggleValue(tool, fmt) }); break;
       case "indent": case "outdent": send("format", { format: "indent", value: nextIndent(fmt.indent, tool === "indent" ? 1 : -1) || false }); break;
       case "rtl": send("align", { value: isToolActive("rtl", fmt) ? "left" : "right" }); break;
-      case "heading": case "size": case "color": case "background": case "align": setSheet(tool); return;
+      case "font": case "heading": case "size": case "color": case "background": case "align": setSheet(tool); return;
       case "link": setUrl(typeof fmt.link === "string" ? fmt.link : ""); setSheet("link"); return;
       default: break;
     }
@@ -135,6 +137,15 @@ export default function EditorToolbar({ rtl, ar, fmt, onCommand }: { rtl: boolea
             const l = LABEL[tool] || { g: "?", en: tool, ar: tool };
             return <Row ar={ar} key={tool} label={`${l.g}   ${t(l.en, l.ar)}`} on={isToolActive(tool, fmt)} onPress={() => press(tool)} />;
           })}
+        </Shell>
+      ) : null}
+      {sheet === "font" ? (
+        <Shell ar={ar} onClose={close} title={t("Font", "الخط")}>
+          <Row ar={ar} label={t("Default font", "الخط الافتراضي")} on={!fmt.font} onPress={() => { sendFormat(formatFor("font", false)); close(); }} />
+          {fontPickerOptions().filter((o) => OFFLINE_FONT_IDS.has(o.id)).map((o) => (
+            <Row ar={ar} key={o.id} label={o.label} on={fontLabelFor(fmt.font) === o.label}
+              onPress={() => { sendFormat(formatFor("font", FONT_CSS_MAP[o.id])); close(); }} />
+          ))}
         </Shell>
       ) : null}
       {sheet === "heading" ? (
