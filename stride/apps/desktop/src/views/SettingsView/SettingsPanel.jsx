@@ -1,5 +1,7 @@
 import { clearSyncBaselines } from "@stride/shared";
 import SyncScopeCard from "./SyncScopeCard";
+import CloudSyncCard from "./CloudSyncCard";
+import BackupScheduleCard from "./BackupScheduleCard";
 import CaptureShortcutRow from "./CaptureShortcutRow";
 import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
@@ -400,16 +402,6 @@ export function SettingsPanel({
     { id: "integrate_ifttt", icon: "integrations", name: "IFTTT" },
   ];
   const connectedServices = settings.connectedServices || {};
-  const syncIntervalOptions = [
-    { value: 30000, label: settings.lang === "ar" ? "30 ثانية" : "30 seconds" },
-    { value: 60000, label: settings.lang === "ar" ? "1 دقيقة" : "1 minute" },
-    { value: 300000, label: settings.lang === "ar" ? "5 دقائق" : "5 minutes" },
-    { value: 600000, label: settings.lang === "ar" ? "10 دقائق" : "10 minutes" },
-  ];
-  const autoSyncEnabled = settings.autoSyncEnabled !== false;
-  const autoSyncIntervalMs = [30000, 60000, 300000, 600000].includes(Number(settings.autoSyncIntervalMs))
-    ? Number(settings.autoSyncIntervalMs)
-    : 60000;
   const activeBgStyle = backgroundLookup.get(settings.bgStyle) || BG_STYLES[0];
   const normalizedBgQuery = bgQuery.trim().toLowerCase();
   const groupedBackgrounds = [
@@ -1026,31 +1018,15 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
-          <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "14px 16px", marginBottom: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-lg)" : 13, color: bg.text, fontWeight: 700, cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={autoSyncEnabled}
-                  onChange={(e) => setSettings((p) => ({ ...p, autoSyncEnabled: e.target.checked }))}
-                />
-                {settings.lang === "ar" ? "المزامنة التلقائية" : "Auto Sync"}
-              </label>
+          {/* Stage 2: cloud switch + auto-sync status chip replace the legacy Auto Sync
+              checkbox. The legacy checkbox maps to DEFAULT_AUTO_SYNC.enabled=false and
+              auto sync stays OFF until the real-host sync gate closes. */}
+          <CloudSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
 
-              <label style={{ minWidth: 170, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted }}>
-                {settings.lang === "ar" ? "فاصل المزامنة" : "Sync interval"}
-                <select
-                  value={autoSyncIntervalMs}
-                  onChange={(e) => setSettings((p) => ({ ...p, autoSyncIntervalMs: Number(e.target.value) }))}
-                  style={{ width: "100%", marginTop: 4, background: bg.bg, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
-                >
-                  {syncIntervalOptions.map((option) => (
-                    <option key={`sync_int_${option.value}`} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
+          {/* Stage 2: scheduled backup card (keepLast 2, 03:00, json). Startup overdue
+              badge via isBackupOverdue; restore is planned via planRestore only until
+              Stage 7 storage lands. Renders signed-in and signed-out (ownerId local-device). */}
+          <BackupScheduleCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} />
 
           {!user ? (
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
@@ -1215,6 +1191,7 @@ export function SettingsPanel({
                 </label>
                 {backupMsg && <span data-testid="backup-msg" style={{ fontSize: 12, color: bg.muted }}>{backupMsg}</span>}
               </div>
+
 
               {/* Setup hint for unconfigured Firebase */}
               {!configured && (
