@@ -56,7 +56,7 @@ export const MainContent = React.memo((P) => {
     addFolderPageItem, folderPageList, openSubtaskId, setOpenSubtaskId, deleteFolderPageItem,
     setIconTarget, sidebarTaskTitle, setSidebarTaskTitle, addSidebarTask, TODAY, progress, subProg,
     iconMode, graphSettings, setGraphSettings, GRAPH_SETTINGS_DEFAULT, graphPrefs,
-    visibleHabitsForFolder, selectedFolderTasks, coreFolderPages, notes, setNotes, habits,
+    visibleHabitsForFolder, archivedHabitsForFolder, setHabitArchived, selectedFolderTasks, coreFolderPages, notes, setNotes, habits,
     COURSES, HABITS, getCourseIcon, last7, donS, totS, recDays, noteCount, cloudSync, isDemoMode,
     handleExportBackup, handleImportBackup, parseBackupFile, applyBackup, buildBackupText, setSettings, iconLibrary, setIconLibrary,
     renameFolder, user, configured, authError, signIn, emailAuth, resetPassword, logout, NAV_CATALOG,
@@ -374,6 +374,8 @@ export const MainContent = React.memo((P) => {
               setNewHabitInlineName={setNewHabitInlineName}
               addInlineHabit={addInlineHabit}
               visibleHabitsForFolder={visibleHabitsForFolder}
+              archivedHabitsForFolder={archivedHabitsForFolder}
+              setHabitArchived={setHabitArchived}
               todayH={todayH}
               getHabitIcon={getHabitIcon}
               streakFn={streakFn}
