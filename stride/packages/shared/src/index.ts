@@ -77,3 +77,6 @@ export { isSelected, selectionCount, enterSelection, toggleSelected, exitSelecti
 export type { SelState, BulkTask, BulkEnv, BulkResult } from "./utils/mobileSelection";
 export { EMPTY_SELECTION as MOBILE_EMPTY_SELECTION, selectAll as mobileSelectAll, selectRange as mobileSelectRange, pruneSelection as mobilePruneSelection } from "./utils/mobileSelection";
 export * from "./utils/notificationPlan";
+export * from "./utils/toolbarLayout";
+export * from "./utils/backgroundPicker";
+export * from "./utils/quillBundle";
