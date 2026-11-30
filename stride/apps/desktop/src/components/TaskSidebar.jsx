@@ -1,5 +1,7 @@
 import React from "react";
 import { findSubDeep, flatSubsDeep } from "../utils/subtasks";
+import { DEFAULT_FOCUS_PRESETS } from "@stride/shared";
+import { useFocusPresets } from "../utils/stores/focusPresetsStore";
 import { NoteEditorToolbar } from "./NoteEditorToolbar";
 import { RenderedNote } from "./RenderedNote";
 import { Glyph } from "./common/Glyph";
@@ -123,7 +125,7 @@ export function TaskSidebar({
           <button onClick={() => { setPomodoroActive(false); setPomodoroEnd(null); setPomodoroSec(0); setPomodoroTaskId(null); }} style={{ marginTop: 6, background: "#ef444422", border: "1px solid #ef4444", borderRadius: 8, color: "#ef4444", padding: "5px 14px", cursor: "pointer" }}>{isAr ? "إلغاء" : "Cancel"}</button>
         </div>
       ) : (!pomodoroActive && !task.done && (
-        <button onClick={() => { setPomodoroActive(true); setPomodoroEnd(Date.now() + 25 * 60 * 1000); setPomodoroSec(25 * 60); setPomodoroTaskId(task.id); }} style={{ width: "100%", background: accent + "15", border: `1px solid ${accent}44`, borderRadius: 10, padding: "8px", marginBottom: 10, cursor: "pointer", color: accent, fontWeight: 700 }}>{isAr ? "ابدأ جلسة 25 دقيقة" : "Start 25-min session"}</button>
+        <FocusSessionStarter task={task} accent={accent} isAr={isAr} setPomodoroActive={setPomodoroActive} setPomodoroEnd={setPomodoroEnd} setPomodoroSec={setPomodoroSec} setPomodoroTaskId={setPomodoroTaskId} />
       ))}
       <div style={{ borderInlineStart: `3px solid ${pColor}`, paddingInlineStart: 12, marginBottom: 12, flexShrink: 0 }}>
         <input value={task.title || ""} onChange={e => patchSidebarTask({ title: e.target.value })} placeholder={isAr ? "عنوان المهمة" : "Task title"} style={{ width: "100%", background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: 18, fontWeight: 700 }} />
@@ -364,3 +366,26 @@ export function TaskSidebar({
   );
 }
 
+
+// Stage 7 Batch B (F05): preset-driven focus session starter. Replaces the
+// hardcoded 25-minute button; presets come from the shared defaults plus the
+// device-local custom store. Cycles are informational only (the current
+// pomodoro flow runs single sessions).
+function FocusSessionStarter({ task, accent, isAr, setPomodoroActive, setPomodoroEnd, setPomodoroSec, setPomodoroTaskId }) {
+  const [custom] = useFocusPresets();
+  const presets = [...DEFAULT_FOCUS_PRESETS, ...(custom || [])];
+  const [presetId, setPresetId] = React.useState(DEFAULT_FOCUS_PRESETS[0].id);
+  const preset = presets.find((p) => p.id === presetId) || presets[0];
+  return (
+    <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+      <select value={presetId} onChange={(e) => setPresetId(e.target.value)} aria-label={isAr ? "إعداد الجلسة" : "Session preset"}
+        style={{ background: "transparent", border: `1px solid ${accent}44`, borderRadius: 10, color: accent, fontSize: 12, fontWeight: 700, padding: "0 8px", cursor: "pointer", outline: "none" }}>
+        {presets.map((p) => <option key={p.id} value={p.id} style={{ color: "#000" }}>{p.name}</option>)}
+      </select>
+      <button onClick={() => { setPomodoroActive(true); setPomodoroEnd(Date.now() + preset.focusMinutes * 60 * 1000); setPomodoroSec(preset.focusMinutes * 60); setPomodoroTaskId(task.id); }}
+        style={{ flex: 1, background: accent + "15", border: `1px solid ${accent}44`, borderRadius: 10, padding: "8px", cursor: "pointer", color: accent, fontWeight: 700 }}>
+        {isAr ? `ابدأ جلسة ${preset.focusMinutes} دقيقة` : `Start ${preset.focusMinutes}-min session`}
+      </button>
+    </div>
+  );
+}
