@@ -9,6 +9,8 @@ import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
 import { startBackupScheduler } from "../views/SettingsView/backupState";
+// Stage 7b Batch 2 (Y07): device-local list pin/reorder preferences.
+import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from "../utils/stores/listPrefsStore";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -484,6 +486,7 @@ export function useAppState({
   const t = T[settings.lang || "en"] || T.en;
   const isRTL = settings.lang === "ar";
 
+  const [listPrefs, setListPrefs] = useListPrefs();
   const folderChildrenMap = useMemo(() => {
     const map = new Map();
     (folders || []).forEach((folder) => {
@@ -491,8 +494,13 @@ export function useAppState({
       if (!map.has(pid)) map.set(pid, []);
       map.get(pid).push(folder);
     });
+    // Stage 7b Batch 2 (Y07): pinned first, then the device-local custom
+    // order; untouched folders keep their incoming relative order.
+    for (const [pid, list] of map) map.set(pid, applyListPrefs(list, listPrefs));
     return map;
-  }, [folders]);
+  }, [folders, listPrefs]);
+  const toggleListPin = useCallback((id) => setListPrefs((p) => toggleListPinned(p, id)), [setListPrefs]);
+  const moveListOrder = useCallback((siblingIds, id, delta) => setListPrefs((p) => moveListInOrder(p, siblingIds, id, delta)), [setListPrefs]);
 
   const collectFolderScopeIds = (rootId) => {
     if (!rootId || rootId === "all") return null;
@@ -535,7 +543,10 @@ export function useAppState({
     return activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID);
   }), [COURSES, taskBoardPreset, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
 
+  // Stage 7b Batch 2 (H06): archived habits leave the active list; they are
+  // listed in the Archived section of the habits view and can be unarchived.
   const visibleHabitsForFolder = useMemo(() => HABITS.filter(h => {
+    if (h.archived) return false;
     if (!activeFolderScope) return true;
     if (activeFolderId === "today") return true;
     if (activeFolderId === ROOT_MY_LIFE_ID) {
@@ -543,6 +554,18 @@ export function useAppState({
     }
     return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
   }), [HABITS, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
+  const archivedHabitsForFolder = useMemo(() => HABITS.filter(h => {
+    if (!h.archived) return false;
+    if (!activeFolderScope) return true;
+    if (activeFolderId === "today") return true;
+    if (activeFolderId === ROOT_MY_LIFE_ID) {
+      return h.folderId === ROOT_MY_LIFE_ID || h.folderId === ROOT_CONTENT_FOLDER_ID;
+    }
+    return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
+  }), [HABITS, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
+  const setHabitArchived = useCallback((id, archived) => {
+    setHabitDefs(prev => (prev || []).map(h => h.id === id ? { ...h, archived: !!archived } : h));
+  }, [setHabitDefs]);
   const iconMode = settings.iconMode || "specific";
   const resolveIcon = (key, genericFallback) => {
     if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
@@ -1531,7 +1554,8 @@ export function useAppState({
     NAV_CATALOG_IDS, bottomNavOrder, sideNavOrder, bottomNavVisible, sideNavVisible,
     sideNavPosition, RAIL_CATALOG, railOrder, railVisible, desktopRailTabs,
     APP_ORDERED_BOTTOM, PRIMARY_TABS, bottomNavNeedsScroll, desktopSideTabs, MORE_TABS,
-    todayH, focusDayHabits, visibleHabitsForFolder, activeHabitEditor, visibleTodayHabits,
+    todayH, focusDayHabits, visibleHabitsForFolder, archivedHabitsForFolder, setHabitArchived, activeHabitEditor, visibleTodayHabits,
+    listPrefs, setListPrefs, toggleListPin, moveListOrder,
     selectedTaskForSidebar, selectedHabitForSidebar, selectedGenericItemForSidebar,
     selectedCourseForSidebar, habDone, statusOf, tasksToday, todayDateKey,
     quickPanelDate, quickPanelDateLabel, profileName, userPhoto, next7DateKey,
