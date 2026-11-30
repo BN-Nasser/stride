@@ -45,3 +45,16 @@ contextBridge.exposeInMainWorld("storage", {
   setMany: (expectedRev, entries) => ipcRenderer.invoke("storage:setMany", expectedRev, entries),
 });
 
+// Quick Capture bridge. The capture window uses submit/open/hide/getStatus/onShown; the main window uses rendererReady/onApply/ack/setShortcut.
+// The capture window never writes the app store: main queues the capture first, then the main window applies it and acks.
+contextBridge.exposeInMainWorld("strideCapture", {
+  submit: (payload) => ipcRenderer.invoke("capture:submit", payload),
+  open: () => ipcRenderer.invoke("capture:open"),
+  hide: () => ipcRenderer.invoke("capture:hide"),
+  getStatus: () => ipcRenderer.invoke("capture:getStatus"),
+  setShortcut: (accelerator) => ipcRenderer.invoke("capture:setShortcut", accelerator),
+  rendererReady: () => ipcRenderer.invoke("capture:rendererReady"),
+  ack: (id) => ipcRenderer.invoke("capture:ack", id),
+  onApply: (cb) => { const l = (_e, entries) => cb?.(entries); ipcRenderer.on("capture:apply", l); return () => ipcRenderer.removeListener("capture:apply", l); },
+  onShown: (cb) => { const l = () => cb?.(); ipcRenderer.on("capture:shown", l); return () => ipcRenderer.removeListener("capture:shown", l); },
+});
