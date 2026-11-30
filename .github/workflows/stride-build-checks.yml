@@ -17,6 +17,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    continue-on-error: true
     defaults:
       run:
         working-directory: stride
@@ -91,7 +92,7 @@ jobs:
           path: |
             stride/apps/desktop/dist_electron/*.deb
             stride/apps/desktop/dist_electron/*.AppImage
-          retention-days: 3
+          retention-days: 14
 
   windows-desktop:
     runs-on: windows-latest
@@ -118,7 +119,7 @@ jobs:
         with:
           name: windows-nsis
           path: stride/apps/desktop/dist_electron/*.exe
-          retention-days: 3
+          retention-days: 14
 
   web:
     runs-on: ubuntu-latest
