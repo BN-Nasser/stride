@@ -7,7 +7,7 @@ export default function TaskToolbar({
   smartFilter, setSmartFilter, pillStyle,
   statusFilter, setStatusFilter, dueFilter, setDueFilter,
   folderFilter, setFolderFilter, onActiveFolderChange, folders,
-  sortBy, setSortBy, openCount, doneCount, completeFiltered, clearCompleted, fieldStyle
+  sortBy, setSortBy, groupBy, setGroupBy, openCount, doneCount, completeFiltered, clearCompleted, fieldStyle
 }) {
   return (
     <>
@@ -71,6 +71,15 @@ export default function TaskToolbar({
             </select>
             <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ ...fieldStyle, padding: "4px 8px", fontSize: 11 }}>
               <option value="created_desc">{t.createdNewest}</option><option value="due_asc">{t.dueEarliest}</option><option value="priority_desc">{t.highPriority}</option><option value="title_asc">{t.titleAZ}</option>
+            </select>
+            {/* Stage 7 Batch C (Z25): group-by menu (device-local preference). */}
+            <select value={groupBy || "none"} onChange={e => setGroupBy(e.target.value)} title={isRTL ? "تجميع" : "Group by"} style={{ ...fieldStyle, padding: "4px 8px", fontSize: 11 }}>
+              <option value="none">{isRTL ? "بدون تجميع" : "No grouping"}</option>
+              <option value="list">{isRTL ? "تجميع: قائمة" : "Group: list"}</option>
+              <option value="tag">{isRTL ? "تجميع: وسوم" : "Group: tag"}</option>
+              <option value="priority">{isRTL ? "تجميع: أولوية" : "Group: priority"}</option>
+              <option value="dueDate">{isRTL ? "تجميع: تاريخ" : "Group: due date"}</option>
+              <option value="created">{isRTL ? "تجميع: يوم الإنشاء" : "Group: created day"}</option>
             </select>
           </div>
           <div style={{ fontSize: 10, color: bg.muted }}>{openCount} open · {doneCount} done</div>
