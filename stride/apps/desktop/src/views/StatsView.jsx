@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../components/icons/Icons";
+import { fmtClock, fmtDateTime } from "../utils/timeDisplay";
 
 export function StatsView({
   cs, accent, isMobile, settings, t, icons,
@@ -183,7 +184,7 @@ export function StatsView({
 
   const maxHour = Math.max(...focusByHour, 1);
   const bestHour = focusByHour.indexOf(maxHour);
-  const bestHourLabel = `${String(bestHour).padStart(2, "0")}:00`;
+  const bestHourLabel = fmtClock(bestHour * 60, settings);
 
   const achievementScore = Math.min(
     999,
@@ -349,7 +350,7 @@ export function StatsView({
                   title: x.title,
                   sub: x.listLabel || (isAr ? "مهمة" : "Task"),
                   date: dayKey(d),
-                  time: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  time: fmtDateTime(d, settings),
                   type: "task",
                 };
               });
@@ -363,7 +364,7 @@ export function StatsView({
                   title: title || r.label,
                   sub: sub || (isAr ? "جلسة تركيز" : "Focus Session"),
                   date: r.date,
-                  time: r.startedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  time: fmtDateTime(r.startedAt, settings),
                   duration: fmtF(r.durationSec),
                   type: "focus"
                 };
@@ -478,7 +479,7 @@ export function StatsView({
                   <div key={r.id} style={{ display: "flex", gap: 12, paddingBottom: 16, borderBottom: `1px solid ${bg.border}08` }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
-                        <div style={{ fontSize: 10, color: bg.muted, fontWeight: 700 }}>{r.startedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+                        <div style={{ fontSize: 10, color: bg.muted, fontWeight: 700 }}>{fmtDateTime(r.startedAt, settings)}</div>
                         <div style={{ fontSize: 10, color: bg.muted }}>{fmtF(r.durationSec)}</div>
                       </div>
                       <div style={{ fontSize: 13, fontWeight: 800 }}>{r.label}</div>
