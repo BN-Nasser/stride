@@ -52,8 +52,13 @@ export default function TagManager({ lang, bg, accent, isMobile, tasks, setTasks
         <button style={btn} onClick={add}>{ar ? "إضافة" : "Add"}</button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        {(tagDefs || []).map((def) => (
-          <div key={def.id} style={{ display: "flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "7px 10px" }}>
+        {(tagDefs || []).map((def) => {
+          // Stage 7b Batch 2 (Y08): second-level tags render indented under
+          // their parent (defs are already sorted parent-first by sortTags).
+          const depth = Math.min(4, def.name.split("/").length - 1);
+          return (
+          <div key={def.id} style={{ display: "flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "7px 10px", marginInlineStart: depth * 18 }}>
+            {depth > 0 && <span style={{ color: bg.muted, fontSize: 11 }}>↳</span>}
             <span style={{ position: "relative", display: "inline-flex" }}>
               <button style={{ ...iconBtn, padding: 0 }} aria-label="color" onClick={() => setColorFor(colorFor === def.id ? null : def.id)}>
                 <span style={{ width: 14, height: 14, borderRadius: "50%", display: "inline-block", background: TAG_DOT[def.color] || bg.border, border: `1px solid ${bg.border}` }} />
@@ -83,7 +88,8 @@ export default function TagManager({ lang, bg, accent, isMobile, tasks, setTasks
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </div>
-        ))}
+          );
+        })}
         {!(tagDefs || []).length && <div style={{ fontSize: 12, color: bg.muted }}>{ar ? "لا وسوم بعد." : "No tags yet."}</div>}
       </div>
       {deleteTarget && (
