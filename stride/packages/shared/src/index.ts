@@ -51,3 +51,5 @@ export * from "./utils/dragActions";
 export * from "./utils/subscribedToday";
 export * from "./utils/workweek";
 export * from "./utils/stickySettings";
+export * from "./utils/noteText";
+export * from "./utils/selection";
