@@ -71,7 +71,7 @@ export default function TaskCalendarView({
       dates.push({
         iso: toDateKey(d),
         label: `${dayNames[d.getDay()]} ${d.getDate()}`,
-        isWeekend: d.getDay() === 0 || d.getDay() === 6
+        isWeekend: d.getDay() === 5 // weekend is Friday only
       });
     }
     return dates;
@@ -385,4 +385,3 @@ export default function TaskCalendarView({
         </div>
   );
 }
-
