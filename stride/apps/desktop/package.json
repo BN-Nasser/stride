@@ -4,7 +4,7 @@
   "version": "1.1.57",
   "description": "Professional productivity app with tasks, habits, and cloud sync.",
   "author": "MO-NASSER9 <noreply@example.com>",
-  "homepage": "https://github.com/MO-NASSER9/stride",
+  "homepage": "https://github.com/BN-Nasser/stride-releases",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -42,7 +42,7 @@
       "target": [
         "deb"
       ],
-      "maintainer": "MO-NASSER9 <noreply@example.com>",
+      "maintainer": "BN_NASSER",
       "category": "Utility",
       "executableName": "stride",
       "icon": "electron/assets/icon.svg",
