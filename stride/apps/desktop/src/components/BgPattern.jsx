@@ -1,7 +1,25 @@
 import React from "react";
 import { SCENIC_BACKGROUNDS } from "../config/backgrounds";
+import { seriesSvg, seriesPlate, seriesDimAlpha, NONE_ID } from "@stride/shared";
+import { useBackgroundChoice, isDarkColor } from "../hooks/useBackgroundChoice";
 
 export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) {
+  // Per-device background (stride_background_v1, not synced). Any pick other than "none" replaces the legacy settings.bgStyle layer.
+  const choice = useBackgroundChoice();
+  if (choice && choice.id !== NONE_ID) {
+    const appIsDark = isDarkColor(bg && bg.bg);
+    let svg = null; try { svg = seriesSvg(choice, appIsDark); } catch { svg = null; }
+    if (svg) {
+      const layer = { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none", zIndex: 0 };
+      const dim = seriesDimAlpha(choice);
+      return (
+        <>
+          <div data-testid="series-background" style={{ ...layer, backgroundColor: seriesPlate(choice, appIsDark) || (bg && bg.bg), backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundSize: "cover", backgroundPosition: "center" }} />
+          {dim > 0 && <div style={{ ...layer, background: `rgba(0,0,0,${dim.toFixed(2)})` }} />}
+        </>
+      );
+    }
+  }
   const customItem = (customBackgrounds || []).find(item => item?.id === style);
   const scenicItem = SCENIC_BACKGROUNDS[style];
   const scenicSrc = customItem?.image || customItem?.dataUrl || customItem?.url || scenicItem?.image;
