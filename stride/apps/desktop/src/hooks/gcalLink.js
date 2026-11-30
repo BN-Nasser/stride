@@ -1,0 +1,79 @@
+// Stage 3: Google Calendar READ-ONLY secret ICS link, desktop only. The URL is
+// DEVICE-LOCAL (stride_gcal_ics_url_v1): never in settings/sync/extras/selective
+// sync/backups/logs, never written back to Google. Events are parsed with the
+// shared parseIcs and kept in memory only. Tests never fetch a real URL.
+import { useSyncExternalStore } from "react";
+import { parseIcs } from "@stride/shared";
+
+export const GCAL_ICS_URL_KEY = "stride_gcal_ics_url_v1";
+
+// Accept only a plain https ICS/webcal URL; anything else is rejected (never stored).
+export function normalizeIcsUrl(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s || s.length > 2048) return null;
+  const m = /^(https:\/\/|webcal:\/\/)(\S+)$/i.exec(s);
+  if (!m) return null;
+  return "https://" + m[2];
+}
+
+let events = [];
+let status = "idle"; // idle | loading | ok | error
+const listeners = new Set();
+const emit = () => listeners.forEach((l) => l());
+
+function readUrl() { try { return window.localStorage.getItem(GCAL_ICS_URL_KEY) || ""; } catch { return ""; } }
+export function readGcalUrl() { return readUrl(); }
+export function gcalEvents() { return events; }
+export function gcalStatus() { return status; }
+
+export function clearGcalLink() {
+  try { window.localStorage.removeItem(GCAL_ICS_URL_KEY); } catch { /* ignore */ }
+  events = []; status = "idle"; emit();
+}
+
+export async function saveGcalLink(rawUrl, fetcher) {
+  const url = normalizeIcsUrl(rawUrl);
+  if (!url) { status = "error"; emit(); return { ok: false, reason: "invalid-url" }; }
+  try { window.localStorage.setItem(GCAL_ICS_URL_KEY, url); } catch { /* session only */ }
+  return refreshGcal(fetcher);
+}
+
+// fetcher is injectable so tests pass a synthetic ICS source and no real URL is
+// ever fetched there; the app passes window.fetch.
+export async function refreshGcal(fetcher) {
+  const url = readUrl();
+  if (!url) { events = []; status = "idle"; emit(); return { ok: false, reason: "empty" }; }
+  const f = fetcher || (typeof window !== "undefined" && window.fetch && window.fetch.bind(window));
+  if (!f) { status = "error"; emit(); return { ok: false, reason: "no-fetch" }; }
+  status = "loading"; emit();
+  try {
+    const res = await f(url);
+    if (!res || !res.ok) throw new Error("http");
+    const text = await res.text();
+    events = parseIcs(text);
+    status = "ok"; emit();
+    return { ok: true, count: events.length };
+  } catch {
+    events = []; status = "error"; emit();
+    return { ok: false, reason: "fetch-failed" };
+  }
+}
+
+function subscribe(cb) {
+  listeners.add(cb);
+  const onStorage = (e) => { if (!e || e.key === null || e.key === GCAL_ICS_URL_KEY) cb(); };
+  window.addEventListener("storage", onStorage);
+  return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
+}
+let cachedSnapshot = { url: readUrl(), events, status };
+function snapshot() {
+  const url = readUrl();
+  if (url !== cachedSnapshot.url || events !== cachedSnapshot.events || status !== cachedSnapshot.status) {
+    cachedSnapshot = { url, events, status };
+  }
+  return cachedSnapshot;
+}
+export function useGcalLink() {
+  return useSyncExternalStore(subscribe, snapshot, () => cachedSnapshot);
+}
