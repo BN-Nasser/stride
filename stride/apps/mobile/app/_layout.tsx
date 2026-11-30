@@ -1,4 +1,6 @@
-import { colors, activeTheme, useTheme } from "@/constants/theme";
+import { colors, activeTheme, useTheme, screenBg } from "@/constants/theme";
+import { MobileBackdrop } from "@/components/backgrounds/MobileBackdrop";
+import { View } from "react-native";
 import "react-native-gesture-handler";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import {
@@ -68,9 +70,11 @@ function RootLayoutNav() { useTheme();
 
   return (
     <ThemeProvider value={activeTheme ? (activeTheme.isLight ? DefaultTheme : DarkTheme) : colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <MobileBackdrop />
       <Stack
         screenOptions={{
-          contentStyle: { backgroundColor: colors.bg },
+          contentStyle: { backgroundColor: screenBg() },
           headerStyle: { backgroundColor: colors.surface },
           headerTintColor: colors.text,
           headerTitleStyle: { fontFamily: "Inter_600SemiBold" },
@@ -82,6 +86,7 @@ function RootLayoutNav() { useTheme();
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: t("settings") }} />
       </Stack>
+      </View>
     </ThemeProvider>
   );
 }
