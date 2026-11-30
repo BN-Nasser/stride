@@ -18,7 +18,11 @@ import {
 import { useRouter } from "expo-router";
 import { useT, useAccent, useLang } from "@/lib/prefs";
 import { useExtras, getExtras, patchExtras } from "@/lib/extrasMirror";
-import { TaskCalendar } from "@/components/tasks/TaskCalendar";
+import { SpanCalendar } from "@/components/tasks/SpanCalendar";
+import { TaskKanban } from "@/components/tasks/TaskKanban";
+import { TaskTimeline } from "@/components/tasks/TaskTimeline";
+import { SelectionBar } from "@/components/tasks/SelectionBar";
+import { useMobileSettings } from "@/lib/useMobileSettings";
 import { DragHandle } from "@/components/tasks/DragHandle";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
@@ -29,6 +33,27 @@ import {
   toDateKey,
   habitDoneAt,
   calculateProgressDeep,
+  parseQuickAdd,
+  parseAddBar,
+  buildTaskFromAdd,
+  highlightSegments,
+  weekStartFromSetting,
+  kanbanMovePatch,
+  MOBILE_EMPTY_SELECTION,
+  enterSelection,
+  toggleSelected,
+  invertSelection,
+  allSelected,
+  mobileSelectAll,
+  mobilePruneSelection,
+  bulkComplete,
+  bulkTrash,
+  bulkDelete,
+  bulkSetPriority,
+  bulkMove,
+  bulkToggleTag,
+  type SelState,
+  type BulkResult,
   type StrideTask,
   type TaskPriority,
   type SubtaskNode,
@@ -250,7 +275,7 @@ export default function TasksScreen() { useTheme();
       setDrag((d) => (d ? { ...d, dy: d.dy + actual } : d));
     }, 50);
   };
-  const [view, setView] = useState<"list" | "calendar">("list");
+  const [view, setView] = useState<"list" | "calendar" | "kanban" | "timeline">("list");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [pill, setPill] = useState<PillKey>("open");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -416,7 +441,8 @@ export default function TasksScreen() { useTheme();
   }, [folders, activeFolder]);
 
   const baseFiltered = useMemo(() => {
-    let list = tasks;
+    // Trashed tasks (bulk Trash, or trashed on desktop) never show on mobile; restore them from desktop.
+    let list = tasks.filter((t) => (t as any).status !== "trash");
     const needle = q.trim().toLowerCase();
     if (needle) list = list.filter((t) => t.title.toLowerCase().includes(needle) || (t.note || "").toLowerCase().includes(needle));
 
@@ -448,7 +474,7 @@ export default function TasksScreen() { useTheme();
   // For folder views, pills control sub-list filtering
   const folderScopedTasks = useMemo(() => {
     if (!activeFolder) return baseFiltered;
-    let list = tasks.filter((t) => t.folderId === activeFolder.id);
+    let list = tasks.filter((t) => t.folderId === activeFolder.id && (t as any).status !== "trash");
     if (currentFolderPage?.pageType === "tasks") {
       const isBuiltinTasks = currentFolderPage.id === "builtin:tasks";
       list = list.filter((t) => (isBuiltinTasks ? !t.pageId : t.pageId === currentFolderPage.id));
@@ -464,20 +490,29 @@ export default function TasksScreen() { useTheme();
   }, [activeFolder, tasks, q, pill, today, next7, currentFolderPage]);
 
   const add = () => {
-    const v = title.trim();
-    if (!v) return;
+    // Smart add-bar (same parser as desktop quick add): date, time, repeat, priority and #tags are read from the text.
+    const parsed = parseAddBar(title, parseQuickAdd as any, today, { enabled: true });
+    const base: any = buildTaskFromAdd(
+      parsed,
+      { newId: () => `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, today, nowMs: Date.now() },
+      { folderId: activeFolder?.id ?? folders[0]?.id ?? "my_life", priority: "medium", dueDate: today }
+    );
+    if (!base) return;
+    // Parsed repeat rule -> the stored `repeat` value. Only plain "every day/week/month" and weekdays map; other rules are not stored.
+    const rr: any = parsed.repeatRule;
+    if (rr && (rr.interval || 1) === 1) {
+      if (rr.freq === "daily") base.repeat = "daily";
+      else if (rr.freq === "monthly") base.repeat = "monthly";
+      else if (rr.freq === "weekly") {
+        const wd: number[] = Array.isArray(rr.byWeekday) ? [...rr.byWeekday].sort() : [];
+        base.repeat = wd.length === 5 && wd.join(",") === "1,2,3,4,5" ? "weekdays" : wd.length <= 1 ? "weekly" : "none";
+      }
+    }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     createTask({
-      title: v,
-      folderId: activeFolder?.id ?? folders[0]?.id ?? "my_life",
+      ...base,
       // Desktop: a task created while a custom page (tasks or courses) is active belongs to that page.
       pageId: activeFolder && isCustomPage ? currentFolderPage?.id : undefined,
-      priority: "medium",
-      startDate: today,
-      dueDate: today,
-      tags: [],
-      subtasks: [],
-      done: false,
     });
     setTitle("");
   };
@@ -486,7 +521,7 @@ export default function TasksScreen() { useTheme();
   // courses) shows only its own tasks; the builtin Tasks page shows the folder's page-less tasks.
   // The search box filters the calendar the same way it filters the list.
   const calTasks = (() => {
-    let list = tasks;
+    let list = tasks.filter((t) => (t as any).status !== "trash");
     if (activeFolder) {
       list = list.filter((t) => t.folderId === activeFolder.id);
       if (currentFolderPage) {
@@ -514,6 +549,57 @@ export default function TasksScreen() { useTheme();
       done: false,
     });
   };
+
+  // Mobile settings (device-local): week start and weekend drive the calendar.
+  const [mset] = useMobileSettings();
+  const weekStartDow = weekStartFromSetting(mset.datetime.weekStart);
+  const weekendDays = mset.datetime.weekend;
+  const addParse = useMemo(() => parseAddBar(title, parseQuickAdd as any, today, { enabled: true }), [title, today]);
+
+  // Multi-select with bulk actions and undo (Z19 helpers).
+  const [sel, setSel] = useState<SelState>(MOBILE_EMPTY_SELECTION);
+  const [undoInfo, setUndoInfo] = useState<{ text: string; prev: any[]; ids: string[]; added?: string[] } | null>(null);
+  const visibleIds = useMemo(
+    () => ((activeFolder ? folderScopedTasks : baseFiltered) as StrideTask[]).map((x) => x.id),
+    [activeFolder, folderScopedTasks, baseFiltered]
+  );
+  useEffect(() => {
+    setSel((s) => (s.active ? mobilePruneSelection(s, tasks.map((x) => x.id)) : s));
+  }, [tasks]);
+  useEffect(() => {
+    if (view !== "list") setSel(MOBILE_EMPTY_SELECTION);
+  }, [view]);
+  useEffect(() => {
+    if (!undoInfo) return;
+    const h = setTimeout(() => setUndoInfo(null), 8000);
+    return () => clearTimeout(h);
+  }, [undoInfo]);
+  const runBulk = (label: string, fn: (list: any[], ids: string[]) => BulkResult<any>, copies: (cur: any[], ids: string[]) => any[] = () => []) => {
+    const cur = useStrideStore.getState().tasks as any[];
+    const ids = sel.ids.filter((id) => cur.some((x) => x.id === id));
+    if (!ids.length) return;
+    const r = fn(cur, ids);
+    if (!r.changed.length) return;
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const added = copies(cur, r.changed);
+    setTasks((added.length ? [...added, ...r.tasks] : r.tasks) as any);
+    setUndoInfo({ text: `${label}: ${r.changed.length}`, prev: r.previous, ids: r.changed, added: added.map((x: any) => x.id) });
+  };
+  // `previous` is the WHOLE list before the action: restore only the changed ids, and re-add removed ones.
+  const undoBulk = () => {
+    if (!undoInfo) return;
+    const prevById = new Map<string, any>(undoInfo.prev.map((x: any) => [x.id, x]));
+    const changed = new Set(undoInfo.ids);
+    setTasks((cur: any[]) => {
+      const drop = new Set(undoInfo.added || []);
+      const out = (cur || []).filter((x) => !drop.has(x.id)).map((x) => (changed.has(x.id) && prevById.has(x.id) ? prevById.get(x.id) : x));
+      const have = new Set(out.map((x) => x.id));
+      for (const id of undoInfo.ids) if (!have.has(id) && prevById.has(id)) out.push(prevById.get(id));
+      return out;
+    });
+    setUndoInfo(null);
+  };
+  const barFolders = folders.map((f) => ({ id: f.id, name: f.name }));
 
   const toggleDone = useCallback(
     (t: StrideTask) => {
@@ -635,10 +721,12 @@ export default function TasksScreen() { useTheme();
           style={[styles.taskNodeContainer, drag && drag.id === t.id && { transform: [{ translateY: drag.dy }], zIndex: 10, opacity: 0.95, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.primary }]}
         >
           <Pressable
-            onPress={() => openModal(t)}
+            onPress={() => (depth === 0 && sel.active ? setSel((s) => toggleSelected(s, t.id)) : openModal(t))}
             onLongPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              if (depth === 0 && sel.active) { setSel((s) => toggleSelected(s, t.id)); return; }
               Alert.alert(t.title, tr("qaQuick"), [
+                ...(depth === 0 ? [{ text: langCode === "ar" ? "تحديد متعدد" : "Select multiple", onPress: () => setSel(enterSelection(t.id)) }] : []),
                 { text: t.done ? tr("qaMarkOpen") : tr("qaMarkDone"), onPress: () => toggleDone(t) },
                 {
                   text: tr("ntDelete"),
@@ -656,7 +744,8 @@ export default function TasksScreen() { useTheme();
               langCode === "ar"
                 ? { flexDirection: "row-reverse" as const, paddingRight: space.lg + depth * 16, paddingLeft: space.lg }
                 : { paddingLeft: space.lg + depth * 16 },
-              t.pinned && styles.pinnedRow
+              t.pinned && styles.pinnedRow,
+              depth === 0 && sel.active && sel.ids.includes(t.id) && { borderWidth: 1, borderColor: accentC, backgroundColor: colors.card },
             ]}
           >
             {hasChildren ? (
@@ -716,7 +805,7 @@ export default function TasksScreen() { useTheme();
             >
               {t.done && <LucideIcon name="check" size={12} color="#fff" strokeWidth={4} />}
             </Pressable>
-            {depth === 0 && items.length > 1 ? (
+            {depth === 0 && items.length > 1 && !sel.active ? (
               <DragHandle
                 label={langCode === "ar" ? "اسحب لإعادة الترتيب" : "Drag to reorder"}
                 onStart={() => { stopAutoScroll(); autoRef.current.scrolled = 0; setDrag({ id: t.id, dy: 0 }); }}
@@ -1039,6 +1128,8 @@ export default function TasksScreen() { useTheme();
           {([
             { id: "list", label: langCode === "ar" ? "قائمة" : "List" },
             { id: "calendar", label: langCode === "ar" ? "تقويم" : "Calendar" },
+            { id: "kanban", label: langCode === "ar" ? "لوحة" : "Kanban" },
+            { id: "timeline", label: langCode === "ar" ? "جدول زمني" : "Timeline" },
           ] as const).map((v) => (
             <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={v.label} onPress={() => setView(v.id)} style={[styles.pill, view === v.id && styles.pillOn]}>
               <Text style={[styles.pillTxt, view === v.id && styles.pillTxtOn]}>{v.label}</Text>
@@ -1050,9 +1141,10 @@ export default function TasksScreen() { useTheme();
 
   return (
     <View style={styles.screen}>
-      {view !== "calendar" ? headerBlock : null}
+      {view === "list" ? headerBlock : null}
 
       {view === "list" && (!activeFolder || (currentFolderPage?.pageType === "tasks" && !isCustomPage)) ? (
+        <>
         <View style={styles.compose}>
           <TextInput
             value={title}
@@ -1068,6 +1160,14 @@ export default function TasksScreen() { useTheme();
             </LinearGradient>
           </Pressable>
         </View>
+        {addParse.smart && addParse.matches.length ? (
+          <Text style={[{ paddingHorizontal: space.lg, paddingBottom: 4, color: colors.muted, fontSize: 12 }, langCode === "ar" && { textAlign: "right" }]} numberOfLines={2}>
+            {highlightSegments(title, addParse.matches).map((seg, k) => (
+              <Text key={k} style={seg.kind ? { color: accentC, fontFamily: fontFamily.bold } : undefined}>{seg.text}</Text>
+            ))}
+          </Text>
+        ) : null}
+        </>
       ) : null}
 
       {view === "list" ? (
@@ -1081,12 +1181,38 @@ export default function TasksScreen() { useTheme();
       ) : null}
 
       {view === "calendar" ? (
-        <TaskCalendar
+        <SpanCalendar
           tasks={calTasks}
           ar={langCode === "ar"}
+          accent={accentC}
+          today={today}
+          weekStart={weekStartDow}
+          weekend={weekendDays}
           onOpen={openModal}
           onToggle={toggleDone}
           onAddOnDay={addOnDay}
+          header={headerBlock}
+        />
+      ) : view === "kanban" ? (
+        <TaskKanban
+          tasks={calTasks}
+          ar={langCode === "ar"}
+          accent={accentC}
+          onOpen={openModal}
+          onMove={(t, col) => {
+            const p = kanbanMovePatch(col, { today, nowMs: Date.now() });
+            if (p) updateTask(t.id, p as any);
+          }}
+          header={headerBlock}
+        />
+      ) : view === "timeline" ? (
+        <TaskTimeline
+          tasks={calTasks}
+          ar={langCode === "ar"}
+          accent={accentC}
+          today={today}
+          nowMs={Date.now()}
+          onOpen={openModal}
           header={headerBlock}
         />
       ) : (
@@ -1357,6 +1483,53 @@ export default function TasksScreen() { useTheme();
         <View style={{ height: 28 }} />
       </ScrollView>
       )}
+
+      {sel.active && view === "list" ? (
+        <SelectionBar
+          ar={langCode === "ar"}
+          accent={accentC}
+          count={sel.ids.length}
+          allSelected={allSelected(sel, visibleIds)}
+          folders={barFolders}
+          onSelectAll={() => setSel((s) => (allSelected(s, visibleIds) ? { ...s, ids: [], active: false, anchor: null } : mobileSelectAll(visibleIds)))}
+          onInvert={() => setSel((s) => invertSelection(s, visibleIds))}
+          onExit={() => setSel(MOBILE_EMPTY_SELECTION)}
+          onComplete={() =>
+            runBulk(
+              langCode === "ar" ? "إكمال" : "Completed",
+              (l, ids) => bulkComplete(l, ids, { today, nowMs: Date.now() }),
+              // Same rule as toggleDone: completing a repeating open task also adds a new open copy with the next due date. Reopening adds nothing.
+              (cur, changedIds) => {
+                const out: any[] = [];
+                for (const id of changedIds) {
+                  const o = cur.find((x) => x.id === id);
+                  if (o && !o.done && o.repeat && o.repeat !== "none") {
+                    out.push({ ...o, id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, dueDate: nextDateFromRepeat(o.dueDate, o.repeat), done: false, status: "open", completedOn: null, completedAt: null, createdAt: Date.now() });
+                  }
+                }
+                return out;
+              }
+            )
+          }
+          onTrash={() => runBulk(langCode === "ar" ? "إلى السلة" : "Trashed", (l, ids) => bulkTrash(l, ids))}
+          onDelete={() =>
+            Alert.alert(langCode === "ar" ? "حذف المحدد؟" : "Delete selected?", langCode === "ar" ? "يمكنك التراجع بعد الحذف." : "You can undo right after.", [
+              { text: tr("hbCancel"), style: "cancel" },
+              { text: tr("ntDelete"), style: "destructive", onPress: () => runBulk(langCode === "ar" ? "حذف" : "Deleted", (l, ids) => bulkDelete(l, ids)) },
+            ])
+          }
+          onPriority={(pr) => runBulk(langCode === "ar" ? "الأولوية" : "Priority", (l, ids) => bulkSetPriority(l, ids, pr))}
+          onTag={(tag) => runBulk(langCode === "ar" ? "وسم" : "Tag", (l, ids) => bulkToggleTag(l, ids, tag))}
+          onMove={(folderId) => runBulk(langCode === "ar" ? "نقل" : "Moved", (l, ids) => bulkMove(l, ids, { folderId, pageId: null }))}
+          undoText={undoInfo?.text ?? null}
+          onUndo={undoBulk}
+        />
+      ) : undoInfo ? (
+        <Pressable onPress={undoBulk} accessibilityRole="button" style={{ flexDirection: langCode === "ar" ? "row-reverse" : "row", justifyContent: "space-between", padding: space.md, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border }}>
+          <Text style={{ color: colors.muted, fontFamily: fontFamily.regular }}>{undoInfo.text}</Text>
+          <Text style={{ color: accentC, fontFamily: fontFamily.bold }}>{langCode === "ar" ? "تراجع" : "Undo"}</Text>
+        </Pressable>
+      ) : null}
 
       {/* Task detail modal (kept) */}
       <Modal visible={modalTask !== null} animationType="slide" transparent>
