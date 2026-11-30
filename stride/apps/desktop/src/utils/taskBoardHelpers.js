@@ -14,7 +14,7 @@ export const nextDateFromRepeat = (dateStr, repeatRule) => {
   if (repeatRule === "daily") d.setDate(d.getDate() + 1);
   if (repeatRule === "weekdays") {
     d.setDate(d.getDate() + 1);
-    while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1);
+    while (d.getDay() === 5) d.setDate(d.getDate() + 1); // weekend is Friday only; work week Sat-Thu
   }
   if (repeatRule === "weekly") d.setDate(d.getDate() + 7);
   if (repeatRule === "monthly") d.setMonth(d.getMonth() + 1);
