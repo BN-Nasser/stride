@@ -1,0 +1,132 @@
+name: Stride build checks (android apk, linux deb/AppImage, web, windows nsis)
+
+# Internal packaging checks only. Free-tier runners, no secrets, no signing keys,
+# no release or publishing steps. Artifacts expire after 3 days.
+# Runs when THIS file changes on stride-ci-builds, or when started by hand.
+on:
+  push:
+    branches: [stride-ci-builds]
+    paths:
+      - ".github/workflows/stride-build-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: stride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: stride/pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK pieces (platform 34, build-tools, NDK 26.1.10909125)
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+      - run: pnpm install
+      # The repo pins org.gradle.java.home to the runner image JDK 17 path; leave as-is on GitHub runners.
+      # Debug keystore is generated in-runner (debug signing only, never leaves the artifacts unsigned release).
+      - name: Debug APK
+        working-directory: stride/apps/mobile/android
+        run: |
+          keytool -genkeypair -v -keystore app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --console=plain
+      - name: Release APK (unsigned check)
+        working-directory: stride/apps/mobile/android
+        run: ./gradlew :app:assembleRelease --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: stride/apps/mobile/android/app/build/outputs/apk/**/*.apk
+          retention-days: 3
+
+  linux-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: stride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: stride/pnpm-lock.yaml
+      - run: pnpm install
+      - run: pnpm exec turbo run build --filter=desktop
+      - name: electron-builder (deb + AppImage)
+        working-directory: stride/apps/desktop
+        run: npx electron-builder --linux deb AppImage --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-desktop
+          path: |
+            stride/apps/desktop/dist_electron/*.deb
+            stride/apps/desktop/dist_electron/*.AppImage
+          retention-days: 3
+
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: stride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: stride/pnpm-lock.yaml
+      - run: pnpm install
+      - run: pnpm exec turbo run build --filter=desktop
+      - name: electron-builder (nsis)
+        working-directory: stride/apps/desktop
+        run: npx electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-nsis
+          path: stride/apps/desktop/dist_electron/*.exe
+          retention-days: 3
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: stride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: stride/pnpm-lock.yaml
+      - run: pnpm install
+      - run: pnpm exec turbo run build --filter=web
