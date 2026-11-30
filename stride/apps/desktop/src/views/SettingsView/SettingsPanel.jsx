@@ -65,6 +65,7 @@ export function SettingsPanel({
   onExportBackup,
   onParseBackup,
   onApplyBackup,
+  onBuildBackupText,
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
   setSettings,
@@ -1064,7 +1065,7 @@ export function SettingsPanel({
           {/* Stage 2: scheduled backup card (keepLast 2, 03:00, json). Startup overdue
               badge via isBackupOverdue; restore is planned via planRestore only until
               Stage 7 storage lands. Renders signed-in and signed-out (ownerId local-device). */}
-          <BackupScheduleCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} />
+          <BackupScheduleCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
 
           {!user ? (
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
