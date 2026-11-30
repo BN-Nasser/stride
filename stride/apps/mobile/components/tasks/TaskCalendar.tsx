@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, Pressable, TextInput, ScrollView } from "react-native";
-import { toDateKey, type StrideTask } from "@stride/shared";
+import { toDateKey, DEFAULT_WEEK_START, orderedWeekdays, weekColumn, type StrideTask } from "@stride/shared";
 import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
 
 const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const EN_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const AR_DAYS = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+/** Weekend is Friday only by default (a setting). Weekday numbers: 0 = Sunday ... 6 = Saturday. */
+const DEFAULT_WEEKEND = [5];
 
 function prioColor(p: string | undefined): string {
   if (p === "urgent") return colors.danger;
@@ -23,10 +25,14 @@ type Props = {
   onAddOnDay: (title: string, day: string) => void;
   /** Optional page header rendered inside the calendar scroll so short viewports keep usable calendar height. */
   header?: React.ReactNode;
+  /** First weekday of the grid (0 = Sunday ... 6 = Saturday). Default: Saturday. */
+  weekStart?: number;
+  /** Weekend weekday numbers, drawn dimmer. Default: Friday only. */
+  weekend?: number[];
 };
 
-/** Month calendar of tasks by due date. Same grouping as the desktop calendar (due date, Sunday-first month grid). */
-export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay, header }: Props) {
+/** Month calendar of tasks by due date. Same grouping as the desktop calendar (due date); the grid starts on `weekStart` (default Saturday). */
+export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay, header, weekStart = DEFAULT_WEEK_START, weekend = DEFAULT_WEEKEND }: Props) {
   useTheme();
   const L = (en: string, a: string) => (ar ? a : en);
   const todayKey = toDateKey();
@@ -51,14 +57,15 @@ export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay, header }
     const y = month.getFullYear();
     const m = month.getMonth();
     const out: (string | null)[] = [];
-    for (let i = 0; i < new Date(y, m, 1).getDay(); i++) out.push(null);
+    for (let i = 0; i < weekColumn(new Date(y, m, 1).getDay(), weekStart); i++) out.push(null);
     const last = new Date(y, m + 1, 0).getDate();
     for (let d = 1; d <= last; d++) out.push(toDateKey(new Date(y, m, d)));
     while (out.length % 7 !== 0) out.push(null);
     const rows: (string | null)[][] = [];
     for (let i = 0; i < out.length; i += 7) rows.push(out.slice(i, i + 7));
     return rows;
-  }, [month]);
+  }, [month, weekStart]);
+  const order = useMemo(() => orderedWeekdays(weekStart), [weekStart]);
 
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
   const goToday = () => {
@@ -92,8 +99,8 @@ export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay, header }
         </Pressable>
       </View>
       <View style={[styles.row, { flexDirection: dir }]}>
-        {(ar ? AR_DAYS : EN_DAYS).map((d) => (
-          <Text key={d} style={styles.dow}>{d}</Text>
+        {order.map((wd) => (
+          <Text key={wd} style={[styles.dow, weekend.includes(wd) && { opacity: 0.55 }]}>{(ar ? AR_DAYS : EN_DAYS)[wd]}</Text>
         ))}
       </View>
       {cells.map((r, ri) => (
@@ -111,7 +118,7 @@ export function TaskCalendar({ tasks, ar, onOpen, onToggle, onAddOnDay, header }
                 onPress={() => setSelected(k)}
                 style={[styles.cell, styles.cellDay, k === todayKey && styles.cellToday, on && styles.cellOn]}
               >
-                <Text style={[styles.dayNum, k === todayKey && { color: colors.primary }, overdue && { color: colors.danger }]}>{Number(k.slice(8))}</Text>
+                <Text style={[styles.dayNum, weekend.includes(order[ci]) && { opacity: 0.7 }, k === todayKey && { color: colors.primary }, overdue && { color: colors.danger }]}>{Number(k.slice(8))}</Text>
                 <View style={styles.dots}>
                   {list.slice(0, 3).map((t) => (
                     <View key={t.id} style={[styles.dot, { backgroundColor: t.done ? colors.mutedDark : prioColor(t.priority) }]} />
