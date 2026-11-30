@@ -59,3 +59,4 @@ export * from "./utils/backgroundArt";
 export * from "./utils/selectiveSync";
 export * from "./utils/selectiveSyncMerge";
 export * from "./utils/selectiveSyncExt";
+export * from "./utils/selectiveSyncGate";
