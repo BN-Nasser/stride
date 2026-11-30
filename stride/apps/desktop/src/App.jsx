@@ -17,9 +17,11 @@ import { useAppContext } from "./hooks/useAppContext";
 import { AppFolderTree, AppTaskCtxMenu, AppSelectionPanel, AppCourseCard, AppMovePickerOrchestrator } from "./components/AppUIParts";
 import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
+import { useCaptureBridge } from "./hooks/useCaptureBridge";
 
 export default function App() {
   const ctx = useAppContext();
+  useCaptureBridge({ loaded: ctx.loaded, notes: ctx.notes, setNotes: ctx.setNotes, courseDefs: ctx.courseDefs, setCourseDefs: ctx.setCourseDefs });
   const {
     authLoading, loaded, cs, accent, isRTL, fontStyle, settings, tab, bgParallaxOffset,
     notificationCenterOpen, setNotificationCenterOpen, overdueOpenCount, isMobile, notificationLog, setTab, setSidebarSelection,
