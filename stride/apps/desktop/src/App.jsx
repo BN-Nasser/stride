@@ -17,6 +17,7 @@ import { useAppContext } from "./hooks/useAppContext";
 import { AppFolderTree, AppTaskCtxMenu, AppSelectionPanel, AppCourseCard, AppMovePickerOrchestrator } from "./components/AppUIParts";
 import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
+import { DoodleBackdrop } from "./components/DoodleBackdrop";
 import { useCaptureBridge } from "./hooks/useCaptureBridge";
 
 export default function App() {
@@ -309,6 +310,7 @@ export default function App() {
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
+        <DoodleBackdrop bg={cs} />
 
       <RailNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setSettingsPreferredTab={ctx.setSettingsPreferredTab}
