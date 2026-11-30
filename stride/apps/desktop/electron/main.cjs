@@ -614,6 +614,10 @@ if (!gotTheLock) {
     return snapshotStore.writeSnapshot(ownerId, { text: built.text, kind: o.kind, keepLast: o.keepLast, markers: Array.isArray(o.markers) ? o.markers.slice(0, 8) : [] });
   });
   ipcMain.handle("backup:deleteSnapshots", async (e, ownerId, ids) => (fromMainWin(e) ? snapshotStore.deleteSnapshots(ownerId, ids) : { ok: false, reason: "sender" }));
+  // Read-only Google Calendar ICS fetch for the main window (see icsFetch.cjs): https + calendar.google.com only, GET, no cookies, size and time capped.
+  // The URL is a secret: it is not logged here or in icsFetch, and results carry fixed reason codes only.
+  const icsFetch = require("./icsFetch.cjs");
+  ipcMain.handle("calendar:fetchIcs", async (e, url) => (fromMainWin(e) ? icsFetch.fetchIcs(url) : { ok: false, reason: "sender" }));
   ipcMain.handle("backup:chooseFile", async () => {
     const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
     return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };
