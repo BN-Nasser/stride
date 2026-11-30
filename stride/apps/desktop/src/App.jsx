@@ -175,6 +175,7 @@ export default function App() {
     setEditingTagId: ctx.setEditingTagId, editingTagName: ctx.editingTagName,
     setEditingTagName: ctx.setEditingTagName, topTaskTags: ctx.topTaskTags,
     tasks: ctx.tasks, statusOf: ctx.statusOf,
+    pushUndo: ctx.pushUndo, setGentleTaskNotice: ctx.setGentleTaskNotice,
     renderCourseCard: course => <AppCourseCard ctx={ctx} course={course} />,
     renderFolderTree: (p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />,
     renderQuickOrSelectionPanel: () => <AppSelectionPanel ctx={ctx} />,
