@@ -1,0 +1,7 @@
+<resources>
+  <string name="capture_saved">Saved to Stride</string>
+  <string name="capture_failed">Could not save to Stride</string>
+  <string name="shortcut_capture_short">Quick capture</string>
+  <string name="shortcut_capture_long">Quick capture a note</string>
+  <string name="share_activity_label">Stride note</string>
+</resources>
