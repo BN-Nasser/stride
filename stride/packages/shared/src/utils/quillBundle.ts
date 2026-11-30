@@ -1,14 +1,19 @@
 /** N1 support (pure): assemble the self-contained HTML shell the mobile WebView loads for the local
- *  Quill bundle, and describe the assets that must be vendored. The actual quill.min.js / quill.snow.css
- *  bytes are supplied by the bundler (metro asset or copied file); this module never fetches anything.
- *  The shell is also valid with empty asset strings, which is how it is tested without the real bundle. */
+ *  Quill bundle, and describe the assets that must be vendored. The actual quill.js / quill.snow.css /
+ *  LICENSE bytes are supplied by the bundler (metro asset or copied file); this module never fetches anything.
+ *  The shell is also valid with empty asset strings, which is how it is tested without the real bundle.
+ *  Target: Quill 2.0.3 (same major version as desktop). Quill is BSD-3-Clause; the LICENSE file ships
+ *  inside the npm package and must be vendored alongside the bundle. */
 import { FONT_FAMILIES, FONT_SIZES } from './editorToolbar';
 
 export interface QuillBundleAsset { file: string; from: string }
-/** Files the mobile bundle must vendor locally (zero network at runtime). `from` is the npm path. */
+/** Files the mobile bundle must vendor locally (zero network at runtime). `from` is the npm path.
+ *  Quill 2.0.3 ships dist/quill.js (UMD, sets window.Quill); there is no dist/quill.min.js in 2.x.
+ *  Quill is BSD-3-Clause; the LICENSE file ships in the package and is vendored as LICENSE.quill.txt. */
 export const REQUIRED_QUILL_ASSETS: readonly QuillBundleAsset[] = [
-  { file: 'quill.min.js', from: 'quill/dist/quill.min.js' },
+  { file: 'quill.js', from: 'quill/dist/quill.js' },
   { file: 'quill.snow.css', from: 'quill/dist/quill.snow.css' },
+  { file: 'LICENSE.quill.txt', from: 'quill/LICENSE' },
 ];
 
 export interface EditorShellOptions {
