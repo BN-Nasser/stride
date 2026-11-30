@@ -34,7 +34,8 @@ export const MainContent = React.memo((P) => {
     editingFilterId, setEditingFilterId, editingFilterName, setEditingFilterName,
     setTaskBoardPreset, customTags, setCustomTags, addingTag, setAddingTag, newTagName, setNewTagName,
     editingTagId, setEditingTagId, editingTagName, setEditingTagName, topTaskTags, tasks, statusOf,
-    renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, setGentleTaskNotice, t, isRTL,
+    pushUndo, setGentleTaskNotice,
+    renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, t, isRTL,
     visibleTodayHabits, focusDayHabits, todayH, todayPendingTasks, todayCompletedTasks, setTasks,
     folders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
     todayFocusDate, setTodayFocusDate, todayDateKey, dayCenterTick, setDayCenterTick, dayStripRef,
@@ -321,6 +322,7 @@ export const MainContent = React.memo((P) => {
               taskCtxCalMode={taskCtxCalMode} setTaskCtxCalMode={setTaskCtxCalMode}
               taskCtxConfirm={taskCtxConfirm} setTaskCtxConfirm={setTaskCtxConfirm}
               taskCtxSubMenu={taskCtxSubMenu} setTaskCtxSubMenu={setTaskCtxSubMenu}
+              pushUndo={pushUndo} setGentleTaskNotice={setGentleTaskNotice}
               allTagEntries={allTagEntries || []} pomodoroCore={pomodoroCore}
             />
           )}
