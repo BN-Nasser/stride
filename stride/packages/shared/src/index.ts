@@ -66,3 +66,4 @@ export * from "./utils/quickCapture";
 export * from "./utils/courseActions";
 export * from "./utils/backgroundScenes";
 export * from "./utils/backgroundSeries";
+export * from "./utils/backgroundScenes2";
