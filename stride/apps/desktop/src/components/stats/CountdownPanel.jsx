@@ -95,7 +95,7 @@ export default function CountdownPanel({ lang, bg, accent, isMobile }) {
           marginBottom: 20,
         }}
       >
-        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 12, opacity: 0.7 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 12, opacity: 0.7, color: bg.text }}>
           {isAr ? "إضافة تاريخ مهم" : "Add an important date"}
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -128,7 +128,7 @@ export default function CountdownPanel({ lang, bg, accent, isMobile }) {
               <option key={x} value={x}>{isAr ? SHOW_LABELS[x][1] : SHOW_LABELS[x][0]}</option>
             ))}
           </select>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: bg.muted }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: bg.muted, cursor: "pointer" }}>
             <input type="checkbox" checked={countUp} onChange={(e) => setCountUp(e.target.checked)} data-testid="countdown-countup" />
             {isAr ? "عد تصاعدي" : "Count up"}
           </label>
@@ -152,7 +152,7 @@ export default function CountdownPanel({ lang, bg, accent, isMobile }) {
       </div>
 
       {sorted.length === 0 && (
-        <div style={{ padding: 40, textAlign: "center", opacity: 0.4, fontSize: 13 }}>
+        <div style={{ padding: 40, textAlign: "center", opacity: 0.4, fontSize: 13, color: bg.muted }}>
           {isAr ? "لا تواريخ مهمة بعد" : "No important dates yet"}
         </div>
       )}
@@ -173,7 +173,7 @@ export default function CountdownPanel({ lang, bg, accent, isMobile }) {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", gap: 5 }}>
+                  <div style={{ fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", gap: 5, color: bg.text }}>
                     {c.pinned && (
                       <svg width="11" height="11" viewBox="0 0 24 24" fill={accent} stroke="none" aria-hidden="true">
                         <path d="M16 3l5 5-2.5 1.5-3.5 7-1.5-1.5-2 5.5L9 18l-4.5 2L7 15l-2.5-2.5 5.5-2L8.5 9 16 3z" />
