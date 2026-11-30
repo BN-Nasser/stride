@@ -1,4 +1,5 @@
 import { clearSyncBaselines } from "@stride/shared";
+import SyncScopeCard from "./SyncScopeCard";
 import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
@@ -65,6 +66,7 @@ export function SettingsPanel({
   iconLibrary,
   setIconLibrary,
   courses,
+  notes,
   habits,
   folders,
   onAddFolder,
@@ -1344,6 +1346,8 @@ export function SettingsPanel({
                   </div>
                 </div>
               </div>
+
+              <SyncScopeCard lang={settings.lang} bg={bg} accent={accent} folders={folders} notes={notes} courses={courses} />
 
               {/* Sign Out Button */}
               <button
