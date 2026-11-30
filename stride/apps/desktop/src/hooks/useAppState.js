@@ -1379,7 +1379,10 @@ export function useAppState({
     manualSyncRef.current = manualSync;
   }, [manualSync]);
 
-  const autoSyncEnabled = settings.autoSyncEnabled !== false;
+  // Stage 2: legacy interval auto sync stays OFF until the real-host sync gate
+  // closes. The legacy checkbox maps to the AUTO_SYNC_KEY config (enabled=false);
+  // the effect below is kept but hard-gated off.
+  const autoSyncEnabled = false;
   const autoSyncIntervalMs = [30000, 60000, 300000, 600000].includes(Number(settings.autoSyncIntervalMs))
     ? Number(settings.autoSyncIntervalMs)
     : 60000;
