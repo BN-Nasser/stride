@@ -1,5 +1,6 @@
 name: Stride build checks (android apk, linux deb/AppImage, web, windows nsis)
 
+# Follow-up rerun (calendar:fetchIcs bridge + gcalLink switch). Comment-only change, triggers one run.
 # Follow-up rerun (Stage 3 UI: 12/24h time display, Hijri, holidays, read-only Google Calendar link). Comment-only change, triggers one run.
 # Follow-up rerun (Night Sketch: 80-design gallery, picker tab, per-surface scope + backdrop mounting). Comment-only change, triggers one run.
 # Follow-up rerun (renderer follow-ups: IPC meta reads, restore gate, scheduled runner). Comment-only change, triggers one run.
