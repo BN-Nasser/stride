@@ -26,6 +26,20 @@ export function deriveQuickAdd(input, parse) {
   };
 }
 
+// The stored date/priority rule used by quickAddTask, kept pure for tests:
+// an explicit picker choice wins over the parsed phrase; untouched, the
+// parsed phrase wins over task defaults, then the fallback (today/"medium").
+export function resolveQuickSave({ parsed, manual, touched, defaults, fallback }) {
+  if (touched) return manual || fallback;
+  return parsed || defaults || fallback;
+}
+
+// What the quick-add picker shows: the same rule minus the defaults step, so
+// the displayed date/priority always matches the value that would be saved.
+export function resolveQuickDisplay(parsed, manual, touched) {
+  return touched ? manual : (parsed || manual);
+}
+
 // Builds the stored repeat fields for a new task from an optional rule:
 // the legacy `repeat` string plus `repeatRule` when the rule needs it
 // (shared toTaskRepeatFields; "none" when there is no rule).
