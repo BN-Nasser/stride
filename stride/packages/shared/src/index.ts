@@ -63,3 +63,4 @@ export * from "./utils/selectiveSyncGate";
 export { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras, FOLDER_KEYED_EXTRAS } from "./utils/selectiveSyncExtras";
 export * from "./utils/editorToolbar";
 export * from "./utils/quickCapture";
+export * from "./utils/courseActions";
