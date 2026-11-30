@@ -56,7 +56,7 @@ function nextDateFromRepeat(dateStr: string | undefined, rule: string | undefine
   if (rule === "daily") d.setDate(d.getDate() + 1);
   if (rule === "weekdays") {
     d.setDate(d.getDate() + 1);
-    while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1);
+    while (d.getDay() === 5) d.setDate(d.getDate() + 1); // weekend is Friday only; work week Sat-Thu
   }
   if (rule === "weekly") d.setDate(d.getDate() + 7);
   if (rule === "monthly") d.setMonth(d.getMonth() + 1);
