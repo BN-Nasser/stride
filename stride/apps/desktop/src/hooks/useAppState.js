@@ -8,6 +8,7 @@ import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
+import { startBackupScheduler } from "../views/SettingsView/backupState";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -30,6 +31,14 @@ export function useAppState({
   const { user, loading: authLoading, error: authError, configured, signIn, emailAuth, resetPassword, logout } = useGoogleAuth();
   const isDemoMode = !configured;
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
+
+  // Stage 7 storage: renderer-side scheduled backup runner. Desktop only;
+  // window.deviceBackup is absent on web, where this is a no-op until the
+  // web store adapter lands.
+  useEffect(() => {
+    const oid = effectiveUser?.uid || "local-device";
+    return startBackupScheduler(oid);
+  }, [effectiveUser?.uid]);
   const [settings, setSettings, sL, sF, sP] = useStorage("mlpv4_settings", {
     lang: "en",
     theme: "deep_navy",
