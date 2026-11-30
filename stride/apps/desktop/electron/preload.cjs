@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld("strideDesktop", {
   getFontBase64: (fileName) => ipcRenderer.invoke("app:getFontBase64", fileName),
   savePdf: (html, suggestedName, options = {}) => ipcRenderer.invoke("app:savePdf", { html, suggestedName, ...options }),
   notify: (payload) => ipcRenderer.invoke("notify", payload),
+  /** Read-only Google Calendar ICS text via main (calendar.google.com over https only). Resolves {ok, text|reason}. */
+  fetchIcs: (url) => ipcRenderer.invoke("calendar:fetchIcs", url),
   onNotificationsStop: (cb) => {
     const listener = () => cb?.();
     ipcRenderer.on("notifications:stop", listener);
