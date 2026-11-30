@@ -147,7 +147,9 @@ export function listVisibleSnapshots(ownerId) {
 }
 
 export function planSnapshotRestore(ownerId, snapshotId) {
-  return planRestore(readSnapshotsMeta(ownerId), snapshotId, ownerId, readOwnerMarker(ownerId));
+  // Prefer the refreshed (IPC) meta like listVisibleSnapshots does; on desktop
+  // the localStorage fallback is stale/empty and would wrongly report not-found.
+  return planRestore(metaCache.get(ownerId) || readSnapshotsMeta(ownerId), snapshotId, ownerId, readOwnerMarker(ownerId));
 }
 
 // Restore gate (Rafiq's rule): refuse to restore a file that CONTAINS a
@@ -182,6 +184,46 @@ export async function readSnapshotForRestore(ownerId, snapshotId) {
   } catch {
     return { ok: false, reason: "read-failed" };
   }
+}
+
+// Safety snapshot before a restore (Stage 7 restore execution). kind "safety"
+// is protected from pruning by the store. The store refuses any payload that
+// contains an account marker, so markers are handed in for that check.
+export async function writeSafetySnapshot(ownerId, text, keepLast = 2) {
+  const api = deviceBackupApi();
+  if (!api || typeof api.writeSnapshot !== "function") return { ok: false, reason: "no-store" };
+  if (typeof text !== "string" || text.length < 50) return { ok: false, reason: "bad-payload" };
+  try {
+    const r = await api.writeSnapshot(ownerId, { text, kind: "safety", keepLast, markers: accountMarkers(ownerId) });
+    if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || "write-failed" };
+    return { ok: true, id: r.id || null };
+  } catch {
+    return { ok: false, reason: "write-failed" };
+  }
+}
+
+// Restore execution (Stage 7): gate -> SAFETY COPY -> parse via the existing
+// import path -> apply -> verify. Refuses to touch data when the safety copy
+// cannot be written. parseText/apply are the existing import path injected by
+// the caller (parseBackupFile accepts any { text() }, applyBackup applies).
+export async function executeSnapshotRestore(ownerId, snapshotId, { buildText, parseText, apply, keepLast = 2 } = {}) {
+  const prep = await readSnapshotForRestore(ownerId, snapshotId);
+  if (!prep.ok) return prep;
+  if (typeof buildText !== "function" || typeof parseText !== "function" || typeof apply !== "function") return { ok: false, reason: "no-import-path" };
+  let before;
+  try { before = await buildText(); } catch { before = null; }
+  const safety = await writeSafetySnapshot(ownerId, before, keepLast);
+  if (!safety.ok) return { ok: false, reason: "safety-failed", detail: safety.reason || "" };
+  let parsed;
+  try { parsed = await parseText(prep.text); } catch { parsed = null; }
+  if (!parsed || !parsed.ok) return { ok: false, reason: "bad-payload", detail: (parsed && parsed.error) || "" };
+  let applied;
+  try { applied = await apply(parsed); } catch { applied = null; }
+  if (!applied || !applied.ok) return { ok: false, reason: "apply-failed", detail: (applied && applied.error) || "" };
+  // Verify: the safety copy must be visible in the store after the apply.
+  await refreshSnapshotsMeta(ownerId);
+  const verified = listVisibleSnapshots(ownerId).some((m) => m.kind === "safety");
+  return { ok: true, restored: applied.restored || [], safetyId: safety.id, verified };
 }
 
 // Scheduled runner (renderer side; electron main only exposes the IPC). When
