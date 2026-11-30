@@ -45,7 +45,7 @@
       "maintainer": "BN_NASSER",
       "category": "Utility",
       "executableName": "stride",
-      "icon": "electron/assets/icon.svg",
+      "icon": "electron/assets/icon_512.png",
       "desktop": {
         "entry": {
           "Name": "Stride",
@@ -59,7 +59,7 @@
     },
     "win": {
       "target": "nsis",
-      "icon": "electron/assets/icon.ico"
+      "icon": "electron/assets/icon_v2.ico"
     }
   },
   "dependencies": {
