@@ -5,6 +5,7 @@ import { SYNC_RULES_KEY, parseSyncRules, SyncRules } from "../utils/selectiveSyn
 import { filteredView, mergeForPush, mergeForPull, lostExcluded, wouldWipeRemote, resolveConflict as resolveConflictMerged } from "../utils/selectiveSyncMerge";
 import { guardedOr, mergeTasksForPush, mergeTasksForPull, mergeCourseDefsForPush, mergeCourseDefsForPull } from "../utils/selectiveSyncGate";
 import { FolderLike, withSubtrees, noteIncludedExt, mergeNotesForPush, mergeNotesForPull, mergeRecordForPush, mergeRecordForPull } from "../utils/selectiveSyncExt";
+import { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras } from "../utils/selectiveSyncExtras";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 
@@ -460,6 +461,7 @@ function selFolders(p: any): FolderLike[] {
   const nf = n && typeof n === "object" && !Array.isArray(n) && Array.isArray(n.folders) ? n.folders : [];
   return [...(Array.isArray(p?.folders) ? p.folders : []), ...nf];
 }
+function uniqById(a: any[]): any[] { const seen = new Set<string>(); const out: any[] = []; for (const x of a) { const id = x && x.id; if (typeof id !== "string" || seen.has(id)) continue; seen.add(id); out.push(x); } return out; }
 function selNotes(p: any): { arr: any[]; wrap: (a: any[]) => any } {
   const n = p && p.notes;
   if (Array.isArray(n)) return { arr: n, wrap: (a) => a };
@@ -927,12 +929,31 @@ export function useStrideCloudSync({
         const remote = await fetchRemote();
         if (!isMounted) return;
 
-        // Selective sync gate: while any exclusion rule is active extras/v1 neither pushes, replaces nor applies (local kept, remote untouched). Removed once extras merging exists.
-        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined && activeSyncRules() === null;
+        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
         const localE: Record<string, unknown> = {};
         if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
+        // Selective sync for extras/v1: only folderPageItems and folderPageNotebooks are folder-scoped. Entries of excluded (or unresolvable) folders are
+        // never pushed over and never overwritten locally; every other extras key syncs as before. Identity when syncing everything.
+        const xr = extrasOn ? activeSyncRules() : null;
+        const xFolders: FolderLike[] = xr ? uniqById([...selFolders(localPayload), ...selFolders((remote as any).rec)]) : [];
+        const xPages: any[] = xr ? uniqById([...(Array.isArray((localPayload as any)?.folderPages) ? (localPayload as any).folderPages : []), ...(Array.isArray((remote as any).rec?.folderPages) ? (remote as any).rec.folderPages : [])]) : [];
+        const xPull = (ri: Record<string, unknown> | null): Record<string, unknown> | null => {
+          if (!ri || !xr) return ri;
+          const m = (mergeExtrasForPull({ items: localE }, { items: ri }, xr, xFolders, xPages) as any)?.items;
+          const out: Record<string, unknown> = {};
+          if (m && typeof m === "object") for (const k of Object.keys(m)) if (k in ri) out[k] = m[k];
+          return out;
+        };
+        const xPush = (ri: Record<string, unknown> | null): Record<string, unknown> | null => {
+          if (!xr) return localE;
+          const r = { items: ri || {} };
+          const m = (mergeExtrasForPush({ items: localE }, r, xr, xFolders, xPages) as any)?.items;
+          if (!m || typeof m !== "object") return null;
+          if (lostExtras(r, { items: m }, xr, xFolders, xPages).length > 0) return null; // never write a payload that would drop a held remote entry
+          return m;
+        };
         const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
         if (!isMounted) return;
         const eBase = foreignDevice ? null : readExtrasBaseline(uid);
@@ -1016,7 +1037,7 @@ export function useStrideCloudSync({
             // copy (empty where the cloud has nothing), or old values would be uploaded next as if they were chosen.
             const absentCore = CORE_DOMAIN_KEYS.filter((k) => !Object.prototype.hasOwnProperty.call(c.rec, k));
             // Same for the extras layer: a key the cloud copy lacks must not stay on the device next to it (it would be uploaded later).
-            const absentExtras = extrasOn ? EXTRAS_KEYS.filter((k) => localE[k] !== undefined && (!c.extras || c.extras[k] === undefined || c.extras[k] === null)) : [];
+            const absentExtras = extrasOn && !xr ? EXTRAS_KEYS.filter((k) => localE[k] !== undefined && (!c.extras || c.extras[k] === undefined || c.extras[k] === null)) : [];
             const resetFn = resetLocalRef.current;
             // Atomic hosts stage the reset inside the same all-or-nothing write as the cloud data (see atomicApplyAck's scope argument).
             const atomicScope = { core: absentCore.length > 0, extras: absentExtras as string[] };
@@ -1025,9 +1046,9 @@ export function useStrideCloudSync({
               else if (conflictReasonRef.current === "other-account") throw new Error("This device cannot switch to this account's cloud copy safely yet. Nothing was changed, and a copy of this device's data is saved on this device.");
             }
           if (useAtomic()) {
-            const exA = extrasOn && c.extras && applyExtrasRef.current ? c.extras : null;
+            const exA = extrasOn && c.extras && applyExtrasRef.current ? xPull(c.extras) : null;
             await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-            if (exA) finishExtrasBaseline(stableStringify(exA), stableStringify(exA));
+            if (exA) finishExtrasBaseline(xr ? stableStringify({ ...localE, ...exA }) : stableStringify(exA), stableStringify(c.extras));
             else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) {
               // Host reset stored defaults: the baseline is the device's extras as they are after the reset (the scoped keys now hold the reset values).
               if (atomicResetValues) { const after: Record<string, unknown> = { ...localE }; for (const k of atomicScope.extras) if (Object.prototype.hasOwnProperty.call(atomicResetValues, k)) after[k] = atomicResetValues[k]; resetExtrasBaselineForAbsentCloud(uid, stableStringify(after), true); }
@@ -1036,7 +1057,7 @@ export function useStrideCloudSync({
             }
           } else {
           applyRemoteDataCb(mergePayloadForPull(localPayload, c.rec));
-            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
+            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
             // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
@@ -1067,6 +1088,7 @@ export function useStrideCloudSync({
           } catch {
             backupVerified = false;
           }
+          const xDevItems = extrasOn && localEHas && !extrasPending ? xPush(c.extras) : null;
           const writes = buildLocalWrites(mergePayloadForPush(localPayload, c.rec), true);
           // A transaction cannot be chunked; refuse rather than replace non-atomically.
           const MAX_REPLACE_TX_WRITES = 450;
@@ -1107,7 +1129,7 @@ export function useStrideCloudSync({
                 if (cycleEpoch !== baselineEpoch) throw new Error("stride-reset-abort");
                 for (const w of writes) tx.set(doc(dataColTx, w.id), { ...w.content, updatedAt: serverTimestamp() }, { merge: true });
                 tx.set(docRef, { migratedToShards: true, updatedAt: serverTimestamp() }, { merge: true });
-                if (extrasOn && localEHas && !extrasPending) tx.set(extrasRef0, { items: localE, updatedAt: serverTimestamp() });
+                if (xDevItems) tx.set(extrasRef0, { items: xDevItems, updatedAt: serverTimestamp() });
               });
             } catch (e: any) {
               replaceError = e && e.message === "stride-reset-abort" ? "reset" : e && e.message === "stride-cloud-moved" ? "moved" : "failed";
@@ -1140,8 +1162,8 @@ export function useStrideCloudSync({
             }
             return;
           }
-          if (extrasOn && localEHas && !extrasPending) { await finishExtrasAck(localEStr, localEStr); }
-          else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); }
+          if (extrasOn && localEHas && !extrasPending) { if (xDevItems) await finishExtrasAck(localEStr, xr ? stableStringify(xDevItems) : localEStr); }
+          else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); }
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
@@ -1177,6 +1199,8 @@ export function useStrideCloudSync({
         }
 
         let extrasAct: "none" | "push" | "apply" | "conflict" = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        // Rules active: sides that differ only in held (excluded/unresolvable) entries are equal. Baselines stay full-payload hashes (an excluded-only remote edit applies without touching held entries, or conflicts when this device also changed).
+        if (xr && remoteX.items && extrasAct !== "none") { try { if (stableStringify(extrasView({ items: localE }, xr, xFolders, xPages)) === stableStringify(extrasView({ items: remoteX.items }, xr, xFolders, xPages))) extrasAct = "none"; } catch { /* keep decision */ } }
         // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
         if (extrasPending) {
           if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
@@ -1212,8 +1236,10 @@ export function useStrideCloudSync({
           localExportRef.current = (() => { const o = readOwner(); return o.startsWith("pending:") && o !== "pending:" + uid ? null : (extrasOn ? { ...(localPayload as any), extras: localE } : localPayload); })();
           const cloudCopyOk = saveLocalBackup(uid, extrasOn ? { ...remoteD.rec, extras: remoteXD.items || {} } : remoteD.rec, "cloudcopy");
           const extraCats: ConflictCategory[] = [];
+          const xvR: any = xr ? extrasView({ items: remoteXD.items || {} }, xr, xFolders, xPages) : null;
+          const xvL: any = xr ? extrasView({ items: localE }, xr, xFolders, xPages) : null;
           if (extrasOn) for (const k of EXTRAS_KEYS) {
-            const cv = remoteXD.items ? remoteXD.items[k] : undefined; const dv = localE[k];
+            const cv = xr ? (remoteXD.items ? xvR?.items?.[k] : undefined) : (remoteXD.items ? remoteXD.items[k] : undefined); const dv = xr ? xvL?.items?.[k] : localE[k];
             let same = false; try { same = stableStringify(cv ?? null) === stableStringify(dv ?? null); } catch { same = false; }
             if (!same) extraCats.push({ key: k, cloud: sizeOf(cv), device: sizeOf(dv) });
           }
@@ -1229,7 +1255,7 @@ export function useStrideCloudSync({
         if (action === "apply") {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           if (useAtomic()) {
-            const bundleX = extrasOn && extrasAct === "apply" && remoteX.items && applyExtrasRef.current ? remoteX.items : null;
+            const bundleX = extrasOn && extrasAct === "apply" && remoteX.items && applyExtrasRef.current ? xPull(remoteX.items) : null;
             await atomicApplyAck(mergePayloadForPull(localPayload, remote.rec), bundleX);
             if (bundleX) extrasAtomicDone = true;
           } else applyRemoteDataCb(mergePayloadForPull(localPayload, remote.rec));
@@ -1249,9 +1275,9 @@ export function useStrideCloudSync({
         if (!isMounted) return;
         if (extrasOn) {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-          if (extrasAct === "push") { await pushExtras(localE); await finishExtrasAck(localEStr, localEStr); }
-          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { if (extrasAtomicDone) { /* applied together with core above */ } else if (useAtomic()) await atomicApplyAck(null, remoteX.items); else await applyExtrasAck(remoteX.items); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(remoteX.str, remoteX.str); }
-          else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(remoteX.str, remoteX.str);
+          if (extrasAct === "push") { if (xr) { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { await pushExtras(m); await finishExtrasAck(localEStr, stableStringify(m)); } } else { await pushExtras(localE); await finishExtrasAck(localEStr, localEStr); } }
+          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { if (extrasAtomicDone) { /* applied together with core above */ } else if (useAtomic()) await atomicApplyAck(null, xPull(remoteX.items)); else await applyExtrasAck(xPull(remoteX.items) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(remoteX.items) || {}) }) : remoteX.str, remoteX.str); }
+          else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(xr ? localEStr : remoteX.str, remoteX.str);
           if (!isMounted) return;
         }
         { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
