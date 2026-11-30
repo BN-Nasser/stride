@@ -24,6 +24,7 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
   let rendererReady = false;
   let quitting = false;
   let attachedMain = null;
+  let captureContext = null; // latest folders/courses/notes/rules snapshot published by the main window (read-only data for the picker)
   let started = false;
   const wayland = platform === "linux" && (env.XDG_SESSION_TYPE === "wayland" || !!env.WAYLAND_DISPLAY);
   let status = { registered: false, accelerator: null, tried: [], reason: "not-started", wayland };
@@ -109,6 +110,16 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
       rendererReady = true; flush();
       return { ok: true, pending: queue.pending().length };
     });
+    ipcMain.handle("capture:setContext", async (e, ctx) => {
+      if (!fromMain(e)) return false;
+      if (!ctx || typeof ctx !== "object") return false;
+      let size = 0; try { size = JSON.stringify(ctx).length; } catch { return false; }
+      if (size > 4000000) return false;
+      captureContext = ctx;
+      if (captureWin && !captureWin.isDestroyed()) { try { captureWin.webContents.send("capture:context", captureContext); } catch { /* window not ready: it pulls via getContext */ } }
+      return true;
+    });
+    ipcMain.handle("capture:getContext", async (e) => (fromKnown(e) ? captureContext : null));
     ipcMain.handle("capture:ack", async (e, id) => (fromMain(e) ? queue.ack(String(id)) : false));
     ipcMain.handle("capture:open", async (e) => (fromKnown(e) ? show() : false));
     ipcMain.handle("capture:hide", async (e) => (fromKnown(e) ? hide() : false));
