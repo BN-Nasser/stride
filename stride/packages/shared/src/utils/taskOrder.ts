@@ -3,6 +3,7 @@
  * Group by assignee is NOT here: there is no assignee field until collaboration (Z31) exists.
  * Modified time is not stored today; the caller passes a map (the stored field comes after the sync gate).
  */
+import { weekStartOrSaturday } from "./dayKeys";
 export interface OrderTask {
   id: string;
   title: string;
@@ -38,10 +39,11 @@ export function sortTasks<T extends OrderTask>(tasks: T[], key: TaskSortKey, dir
 export type CreatedBucket = "today" | "yesterday" | "thisWeek" | "earlier" | "unknown";
 
 /** Group by the day a task was created. `weekStart` 0..6 (Stride default 6, Saturday). */
-export function groupByCreated<T extends OrderTask>(tasks: T[], today: string, dayOfMs: (ms: number) => string, weekStart = 6): { bucket: CreatedBucket; items: T[] }[] {
+export function groupByCreated<T extends OrderTask>(tasks: T[], today: string, dayOfMs: (ms: number) => string, weekStart: number = 6): { bucket: CreatedBucket; items: T[] }[] {
   const day = (k: string) => new Date(k + "T00:00:00Z");
   const t0 = day(today).getTime();
   const dow = day(today).getUTCDay();
+  weekStart = weekStartOrSaturday(weekStart);
   const weekFirst = t0 - ((dow - weekStart + 7) % 7) * 86400000;
   const buckets: Record<CreatedBucket, T[]> = { today: [], yesterday: [], thisWeek: [], earlier: [], unknown: [] };
   for (const t of tasks) {
