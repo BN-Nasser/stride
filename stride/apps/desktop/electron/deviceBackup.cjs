@@ -24,9 +24,10 @@ const CORE = { settings: "mlpv4_settings", icons: "mlpv5_icons", iconLibrary: "m
   folders: "mlpv4_folders", folderPages: "mlpv4_folder_pages", tasks: "mlpv4_tasks", graphSettings: "mlpv4_graph_settings", progress: "mlpv4_prog",
   subProg: "mlpv4_sub", habits: "mlpv4_hab", habHist: "mlpv4_hist", notes: "mlpv4_notes", recStart: "mlpv4_rec" };
 const EXTRAS = { customFilters: "mlpv4_custom_filters", customTags: "mlpv4_custom_tags", coreFolderPages: "mlpv4_core_folder_pages", folderPageItems: "mlpv4_folder_page_items",
-  folderPageNotebooks: "mlpv4_folder_page_notebooks", focusRecords: "mlpv4_pomo_records", focusDailyLog: "mlpv4_pomo_daily", quotesLibrary: "mlpv4_quotes_library", quotesPrefs: "mlpv4_quotes_prefs" };
+  folderPageNotebooks: "mlpv4_folder_page_notebooks", focusRecords: "mlpv4_pomo_records", focusDailyLog: "mlpv4_pomo_daily", quotesLibrary: "mlpv4_quotes_library", quotesPrefs: "mlpv4_quotes_prefs",
+  journalEntries: "mlpv4_journal_entries", countdowns: "mlpv4_countdowns" };
 // Names that hold the user's own content. Settings, icons and the like are present on a fresh device, so they do not count as "has data".
-const CONTENT_NAMES = new Set(["courseDefs","habitDefs","folders","folderPages","tasks","progress","subProg","habits","habHist","notes","customFilters","customTags","coreFolderPages","folderPageItems","folderPageNotebooks","focusRecords","focusDailyLog"]);
+const CONTENT_NAMES = new Set(["courseDefs","habitDefs","folders","folderPages","tasks","progress","subProg","habits","habHist","notes","customFilters","customTags","coreFolderPages","folderPageItems","folderPageNotebooks","focusRecords","focusDailyLog","journalEntries","countdowns"]);
 
 function sha256(text) { return crypto.createHash("sha256").update(text, "utf8").digest("hex"); }
 function nonEmpty(v) { return Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? Object.keys(v).length > 0 : typeof v === "string" ? v.length > 0 : v !== undefined && v !== null; }
