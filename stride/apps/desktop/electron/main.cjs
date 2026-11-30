@@ -42,11 +42,18 @@ if (!gotTheLock) {
   const STATIC_PNG_PATH = path.join(__dirname, 'assets', 'icon.png');
   // High-fidelity Stairs icon fallback (PNG 22x22)
   const STAIRS_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAYAAADEtGw7AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAJTSURBVHgB7VRLaxNRFP7mzkwnmTeNaNpYm6baatW0pS606kJxIbhREf8At+78A7p0I7pSXLpUBN0I6saFC90IunGhaAt9pW36SJvYxDzunY8zez7ujaZpY8NoC09yyZ055/vO+Zp7L0H/q2/VbT6T6fI6/Xm7u+vq40Gg1lfn6ejo+P6ezsjIQQ9Ho9Ojg4oMfHR7q9vaXV1VVaWVmhi4sLUqlU0vX19eL09PTh4OCgC980O9XW19d3u93uUqlUEm9vb/T8/Ezdblf0+/00OztLk5OTNDY2Rvl8XkwkEoyPZf7e3h69vLzQy8sLNRqN2NnZmdfv9zf6G8/3YOfn5y9ardZ9vV4XX7xer9NoNMTKygrDMERmsYyxGGPIMYZiNpsVp6en6eDggG9uburJZPIvC77+C/Z4PM/Ozs5is9mUnp6exIuLC2q1WtRoNCgej9PY2Bjl83mRscXpdFosFApULBam9fV1fnt7m5fL5Y8k+PL9/f3Xer0uNZtNamhokPr9PsXjcSoWi6JarYpCoSDyhXwhX+j9fp/u7+9FEAiK49v2I78TInV7vd7tarX67+vrK72vruj0uZbJby+bxYKBSEfCFfyBf6T6fTokAIiqCH8D8A8O3z+fzvfD4fXFtb86+trTEmBkmXl5diPr9XZ2dnaXV1lbE8iHq9LrAnuL+/F79+I0R7PB7fH5P7Y3Z/vB9zeuG0149p0P7m5sC0Y/owbX/849NPr6LntX5jXqN5jR79/NNDL4v0F5f56/9S/QeG6Tf2R9j/0AAAAABJRU5ErkJggg==";
+  const TRAY_ICON_PATH = path.join(__dirname, 'assets', 'tray-icon.png');
+  // Prefer the agreed tray art; fall back to the previous icon, then the inline PNG.
+  const trayIconImage = () => {
+    try {
+      if (fs.existsSync(TRAY_ICON_PATH)) return nativeImage.createFromPath(TRAY_ICON_PATH);
+      if (fs.existsSync(STATIC_PNG_PATH)) return nativeImage.createFromPath(STATIC_PNG_PATH);
+    } catch {}
+    return nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+  };
   let NOTIFICATION_ICON;
   try {
-    NOTIFICATION_ICON = fs.existsSync(STATIC_PNG_PATH)
-      ? nativeImage.createFromPath(STATIC_PNG_PATH)
-      : nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+    NOTIFICATION_ICON = trayIconImage();
   } catch {
     NOTIFICATION_ICON = undefined;
   }
@@ -394,7 +401,7 @@ if (!gotTheLock) {
       autoHideMenuBar: true,
       frame: false,
       show: false,
-      icon: path.join(__dirname, 'assets', 'icon.svg'),
+      icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon_v2.ico' : 'icon-256.png'),
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -662,11 +669,7 @@ if (!gotTheLock) {
       try {
         const recIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iI2Y1NTc2YyIvPjwvc3ZnPg==');
         let trayImage;
-        if (fs.existsSync(STATIC_PNG_PATH)) {
-          trayImage = nativeImage.createFromPath(STATIC_PNG_PATH);
-        } else {
-          trayImage = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
-        }
+        trayImage = trayIconImage();
         tray.setImage(isRecording ? recIcon : trayImage);
       } catch (e) {
         console.error("Tray Update Error:", e);
@@ -677,11 +680,7 @@ if (!gotTheLock) {
   app.whenReady().then(() => {
     try {
       let trayImage;
-      if (fs.existsSync(STATIC_PNG_PATH)) {
-        trayImage = nativeImage.createFromPath(STATIC_PNG_PATH);
-      } else {
-        trayImage = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
-      }
+      trayImage = trayIconImage();
       
       tray = new Tray(trayImage);
       
