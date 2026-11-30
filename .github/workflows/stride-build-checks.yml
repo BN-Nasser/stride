@@ -36,8 +36,10 @@ jobs:
           java-version: "17"
       - name: Android SDK pieces (platform 34, build-tools, NDK 26.1.10909125)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          SDKM="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          ls -la "$SDKM" || find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -maxdepth 4 -name sdkmanager
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
       - run: pnpm install
       # The repo pins org.gradle.java.home to the runner image JDK 17 path; leave as-is on GitHub runners.
       # Debug keystore is generated in-runner (debug signing only, never leaves the artifacts unsigned release).
