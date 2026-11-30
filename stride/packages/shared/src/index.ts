@@ -106,3 +106,4 @@ export { groupKeyOf, groupTasks, sortTasks as sortTasksByGroup } from "./utils/t
 export type { GroupKey, SortKey, GroupSortTask } from "./utils/taskGroupSort";
 export * from "./utils/accountDeletion";
 export * from "./utils/noteSummary";
+export * from "./utils/backgroundSketch";
