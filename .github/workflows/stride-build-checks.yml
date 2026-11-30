@@ -1,7 +1,7 @@
 name: Stride build checks (android apk, linux deb/AppImage, web, windows nsis)
 
-# Combined-batch rerun (Stage 2 settings wiring + Stage 7 snapshot storage landings). Comment-only change, triggers one run.
-# Rerun after Stage 2 cards and lane C snapshotStore landed. Internal packaging checks only. Free-tier runners, no secrets, no signing keys,
+# Follow-up rerun (renderer follow-ups: IPC meta reads, restore gate, scheduled runner). Comment-only change, triggers one run.
+# Rerun after backupState/BackupScheduleCard/useAppState/stage2wiring-test follow-ups landed. Internal packaging checks only. Free-tier runners, no secrets, no signing keys,
 # no release or publishing steps. Artifacts expire after 3 days.
 # Runs when THIS file changes on rafiq/stride-main-line, or when started by hand.
 on:
