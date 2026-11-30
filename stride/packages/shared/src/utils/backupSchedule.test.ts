@@ -1,3 +1,4 @@
+// @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeBackupConfig, backupConfigKey, nextRunAt, isBackupOverdue, pruneSnapshots, visibleSnapshots, planRestore, fileContainsAccountMarker, backupStatus, type BackupSnapshotMeta } from './backupSchedule';

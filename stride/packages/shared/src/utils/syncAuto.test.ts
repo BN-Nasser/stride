@@ -1,3 +1,4 @@
+// @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeCloudSync, parseCloudSync, cloudOffActions, normalizeAutoSync, DEFAULT_AUTO_SYNC, initialAutoSyncState, stepAutoSync, retryDelay, autoSyncStatus, type AutoSyncState } from './syncAuto';
