@@ -1,10 +1,14 @@
-const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification } = require("electron");
+const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
+const { createCaptureQueue } = require("./captureQueue.cjs");
+const { createQuickCapture, prepareLinuxShortcuts } = require("./quickCapture.cjs");
 
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
+// Quick Capture on Linux Wayland: global shortcuts go through the XDG portal; must be set before app ready.
+prepareLinuxShortcuts(app);
 
 if (!app.isPackaged) {
   app.on('web-contents-created', (e, webContents) => {
@@ -49,6 +53,16 @@ if (!gotTheLock) {
 
   let tray = null;
   let mainWindow = null;
+  // Quick Capture: global shortcut + hidden always-on-top window. It never writes the store; captures go through a queue file to the main window.
+  const quickCapture = createQuickCapture({
+    electron: { BrowserWindow, globalShortcut, ipcMain, screen },
+    fs, path,
+    queue: createCaptureQueue({ file: path.join(app.getPath("userData"), "stride-capture-queue.json"), fs }),
+    configFile: path.join(app.getPath("userData"), "stride-capture-config.json"),
+    preload: path.join(__dirname, "preload.cjs"),
+    getMainWindow: () => mainWindow,
+    log: (...a) => { try { console.log("[quick-capture]", ...a); } catch { /* no console */ } },
+  });
   let localServer = null;
 
   const STORAGE_FILE = path.join(app.getPath("userData"), "stride-storage.json");
@@ -392,6 +406,7 @@ if (!gotTheLock) {
     });
 
     mainWindow = win;
+    quickCapture.attachMainWindow(win);
 
     win.on('maximize', () => win.webContents.send('window-maximized-change', true));
     win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
@@ -424,12 +439,14 @@ if (!gotTheLock) {
     }
 
     if (target.kind === "url") {
+      quickCapture.setAppUrl(target.value);
       win.loadURL(target.value).catch(err => {
         console.error("Load Error:", err);
         app.quit();
       });
     } else {
       startLocalServer().then((localUrl) => {
+        quickCapture.setAppUrl(localUrl);
         win.loadURL(localUrl).catch(err => {
           console.error("Load Error:", err);
           app.quit();
@@ -672,6 +689,7 @@ if (!gotTheLock) {
         { label: `Stride Notes (v${app.getVersion()})`, enabled: false },
         { type: "separator" },
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
+        { label: "Quick Capture", click: () => quickCapture.show() },
         { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
       ]);
       tray.setContextMenu(contextMenu);
@@ -695,10 +713,12 @@ if (!gotTheLock) {
 
     if (!resolveStorageAtStartup()) return;
     createMainWindow();
+    quickCapture.start();
   });
 
   app.on("window-all-closed", () => { /* Stay in tray */ });
   app.on("before-quit", () => {
+    quickCapture.dispose();
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("notifications:stop");
