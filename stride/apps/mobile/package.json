@@ -21,6 +21,7 @@
     "@react-navigation/native": "^6.0.2",
     "@stride/shared": "workspace:*",
     "expo": "~51.0.28",
+    "expo-asset": "~10.0.10",
     "expo-auth-session": "~5.5.2",
     "expo-av": "~14.0.7",
     "expo-blur": "^13.0.3",
