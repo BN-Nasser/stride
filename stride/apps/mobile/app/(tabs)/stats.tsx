@@ -2,7 +2,7 @@ import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useStatsStore, useStrideStore, normalizeHabitMap, doneSessionIndices } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -119,7 +119,7 @@ export default function StatsScreen() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   content: { paddingBottom: 120 },
   hero: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
   heroTitle: { fontFamily: fontFamily.extrabold, fontSize: 28, color: colors.text },
