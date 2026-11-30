@@ -2,11 +2,12 @@ import React, { useMemo } from "react";
 import { TODAY } from "../../config/appData";
 import { toDateKey } from "../../utils/helpers";
 import { parseTimeToMinutes } from "../../utils/taskBoardHelpers";
+import { fmtClock, fmtStoredTime } from "../../utils/timeDisplay";
 import { Glyph } from "../common/Glyph";
 import { weekColumn, DEFAULT_WEEK_START } from "@stride/shared";
 
 export default function TaskCalendarView({
-  bg, accent, isRTL, t, isMobile, iconBtnBase, priorityColor,
+  bg, accent, isRTL, t, isMobile, settings, iconBtnBase, priorityColor,
   tasks, folders, filtered,
   calendarHeaderTitle, calendarMode, setCalendarMode,
   calendarSpanDays, setCalendarSpanDays,
@@ -292,7 +293,7 @@ export default function TaskCalendarView({
                           {minuteSlots.map((minute, idx) => {
                             const topPct = (minute / (24 * 60)) * 100;
                             const isHour = minute % 60 === 0;
-                            const label = isHour ? minutesToTime(minute) : "";
+                            const label = isHour ? fmtClock(minute, settings) : "";
                             return (
                               <div key={`slot_${day.iso}_${idx}`} style={{ position: "absolute", left: 0, right: 0, top: `${topPct}%`, height: 1, borderTop: `1px ${isHour ? "solid" : "dashed"} ${isHour ? bg.border : bg.border + "88"}` }}>
                                 {label && <span style={{ position: "absolute", left: 4, top: -7, fontSize: 8, color: bg.muted, background: bg.card, padding: "0 2px" }}>{label}</span>}
@@ -332,7 +333,7 @@ export default function TaskCalendarView({
                                   onClick={() => onSelectTask?.(task.id)}
                                   style={{ position: "absolute", top: `${topPct}%`, left: `calc(${leftPct}% + ${gapPx / 2}px)`, width: `calc(${widthPct}% - ${gapPx}px)`, minHeight: 18, height: `${heightPct}%`, border: `1px solid ${pColor}66`, background: pColor + "2a", borderRadius: 7, padding: "3px 5px 10px", cursor: "grab", boxShadow: `0 3px 10px ${pColor}33`, overflow: "hidden", zIndex: 2 + idx }}
                                 >
-                                  <div style={{ fontSize: 9, fontWeight: 800, color: pColor }}>{task.dueTime || minutesToTime(startMin)}</div>
+                                  <div style={{ fontSize: 9, fontWeight: 800, color: pColor }}>{task.dueTime ? fmtStoredTime(task.dueTime, settings) : fmtClock(startMin, settings)}</div>
                                   <div style={{ fontSize: 10, fontWeight: 700, textDecoration: done ? "line-through" : "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{task.title}</div>
                                   <div
                                     data-resize-handle="1"
@@ -364,7 +365,7 @@ export default function TaskCalendarView({
                               style={{ border: `1px solid ${pColor}55`, background: pColor + "1f", borderRadius: 8, padding: "6px 7px", cursor: "grab" }}
                             >
                               <div style={{ fontSize: 11, fontWeight: 700, textDecoration: done ? "line-through" : "none" }}>{task.title}</div>
-                              <div style={{ fontSize: 9, color: bg.muted }}>{task.dueTime || "All day"} · {(task.estimateMin || 30)}m</div>
+                              <div style={{ fontSize: 9, color: bg.muted }}>{task.dueTime ? fmtStoredTime(task.dueTime, settings) : "All day"} · {(task.estimateMin || 30)}m</div>
                               <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
                                 <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, -1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>◀ Day</button>
                                 <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>Day <Glyph name="chevR" size={10} /></button>
