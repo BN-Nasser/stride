@@ -1,6 +1,10 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
 import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs, runTransaction, query } from "firebase/firestore";
+import { SYNC_RULES_KEY, parseSyncRules, SyncRules } from "../utils/selectiveSync";
+import { filteredView, mergeForPush, mergeForPull, lostExcluded, wouldWipeRemote, resolveConflict as resolveConflictMerged } from "../utils/selectiveSyncMerge";
+import { guardedOr, mergeTasksForPush, mergeTasksForPull, mergeCourseDefsForPush, mergeCourseDefsForPull } from "../utils/selectiveSyncGate";
+import { FolderLike, withSubtrees, noteIncludedExt, mergeNotesForPush, mergeNotesForPull, mergeRecordForPush, mergeRecordForPull } from "../utils/selectiveSyncExt";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 
@@ -445,6 +449,82 @@ function saveLocalBackupVerified(uid: string, payload: unknown, kind: string): b
 
 const CORE_DOMAIN_KEYS = ["settings", "icons", "iconLibrary", "courseDefs", "habitDefs", "folders", "folderPages", "tasks", "graphSettings", "progress", "subProg", "habits", "habHist", "notes", "recStart"] as const;
 
+// ---- Selective sync (per device, key stride_sync_rules_v1, never synced). Default all=true => every helper below is the identity. ----
+function activeSyncRules(): SyncRules | null {
+  let r: SyncRules;
+  try { r = parseSyncRules(kvStore()?.getItem(SYNC_RULES_KEY)); } catch { return null; }
+  return r.all ? null : r;
+}
+function selFolders(p: any): FolderLike[] {
+  const n = p && p.notes;
+  const nf = n && typeof n === "object" && !Array.isArray(n) && Array.isArray(n.folders) ? n.folders : [];
+  return [...(Array.isArray(p?.folders) ? p.folders : []), ...nf];
+}
+function selNotes(p: any): { arr: any[]; wrap: (a: any[]) => any } {
+  const n = p && p.notes;
+  if (Array.isArray(n)) return { arr: n, wrap: (a) => a };
+  if (n && typeof n === "object" && Array.isArray(n.notes)) return { arr: n.notes, wrap: (a) => ({ ...n, notes: a }) };
+  return { arr: [], wrap: (a) => a };
+}
+const SEL_ARRAYS: Array<[string, "task" | "course"]> = [["tasks", "task"], ["folderPages", "task"], ["courseDefs", "course"]];
+/** The comparable view of a payload (hash, diff, baselines): excluded items removed. Identity when syncing everything. */
+function viewPayload(p: any): any {
+  const rules = activeSyncRules();
+  if (!rules || !p) return p;
+  const rx = withSubtrees(selFolders(p), rules);
+  const out: any = { ...p };
+  for (const [k, kind] of SEL_ARRAYS) if (Array.isArray(p[k])) out[k] = filteredView(kind, p[k], rx);
+  if (p.notes !== undefined) { const n = selNotes(p); out.notes = n.wrap(n.arr.filter((x: any) => noteIncludedExt(x, rules, selFolders(p))).sort((a: any, b: any) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))); }
+  for (const k of ["progress", "subProg"]) if (p[k] && typeof p[k] === "object") out[k] = mergeRecordForPush(p[k], {}, rules);
+  return out;
+}
+/** Payload to write to the cloud: local included items plus the REMOTE copy of every excluded item. Throws (fail closed) if any excluded remote item would be lost. */
+function mergePayloadForPush(local: any, remote: any): any {
+  const rules = activeSyncRules();
+  if (!rules) return local;
+  const folders = [...selFolders(local), ...selFolders(remote || {})];
+  const rx = withSubtrees(folders, rules);
+  const out: any = { ...local };
+  const r = remote || {};
+  for (const [k, kind] of SEL_ARRAYS) {
+    if (!Array.isArray(local[k]) && !Array.isArray(r[k])) continue;
+    // Never throws: on any failure or if an excluded remote item would be lost, this category is written back as the untouched remote copy.
+    out[k] = guardedOr(() => {
+      const merged: any[] = k === "tasks" ? mergeTasksForPush(local[k] || [], r[k] || [], rules, folders) : k === "courseDefs" ? mergeCourseDefsForPush(local[k] || [], r[k] || [], rules) : mergeForPush(kind, local[k] || [], r[k] || [], rx);
+      if (lostExcluded(kind, r[k] || [], merged, rx).length) throw new Error("selective guard");
+      return merged;
+    }, r[k] || []);
+  }
+  const ln = selNotes(local), rn = selNotes(r);
+  const mn = guardedOr(() => {
+    const m = mergeNotesForPush(ln.arr, rn.arr, rules, folders) as any[];
+    const have = new Set(m.map((x) => x.id));
+    if (rn.arr.some((x: any) => !noteIncludedExt(x, rules, folders) && !have.has(x.id)) || wouldWipeRemote(rn.arr, m)) throw new Error("selective guard");
+    return m;
+  }, rn.arr as any[]);
+  out.notes = ln.wrap(mn);
+  for (const k of ["progress", "subProg"]) out[k] = mergeRecordForPush(local[k] || {}, r[k] || {}, rules);
+  return out;
+}
+/** Payload to apply locally: remote included items plus ALL local excluded items. */
+function mergePayloadForPull(local: any, remote: any): any {
+  const rules = activeSyncRules();
+  if (!rules) return remote;
+  const folders = [...selFolders(local), ...selFolders(remote)];
+  const rx = withSubtrees(folders, rules);
+  const out: any = { ...remote };
+  const l = local || {};
+  for (const [k, kind] of SEL_ARRAYS) {
+    if (!Array.isArray(l[k]) && !Array.isArray(remote[k])) continue;
+    out[k] = guardedOr(() => (k === "tasks" ? mergeTasksForPull(l[k] || [], remote[k] || [], rules, folders) : k === "courseDefs" ? mergeCourseDefsForPull(l[k] || [], remote[k] || [], rules) : mergeForPull(kind, l[k] || [], remote[k] || [], rx)) as any[], l[k] || []);
+  }
+  const ln = selNotes(l), rn = selNotes(remote);
+  out.notes = rn.wrap(guardedOr(() => mergeNotesForPull(ln.arr, rn.arr, rules, folders) as any[], ln.arr));
+  for (const k of ["progress", "subProg"]) out[k] = mergeRecordForPull(l[k] || {}, remote[k] || {}, rules);
+  return out;
+}
+void resolveConflictMerged;
+
 function applyRemoteData(remote: Record<string, any>, setters: CloudSyncSetters): void {
   if (!remote || typeof remote !== "object") return;
   const r = remote;
@@ -719,7 +799,7 @@ export function useStrideCloudSync({
           // Legacy whole-doc mode: the root token above is the entire cloud state.
         }
       }
-      return { rec, hash: stringifySafe(rec), empty: Object.keys(rec).length === 0, docs };
+      return { rec, hash: stringifySafe(rec), viewHash: stringifySafe(viewPayload(rec)), empty: Object.keys(rec).length === 0, docs };
     };
 
     // The complete shard/notes write set for a local payload. Shared by the batched push and the
@@ -765,7 +845,8 @@ export function useStrideCloudSync({
       const cancelled = () => !isMounted || pushEpoch !== baselineEpoch;
       if (cancelled()) throw new Error("Sync cancelled");
       const dataCol = collection(docRef, "data");
-      const writes = buildLocalWrites(localPayload);
+      const remoteForMerge = activeSyncRules() ? (await fetchRemote()).rec : null;
+      const writes = buildLocalWrites(remoteForMerge ? mergePayloadForPush(localPayload, remoteForMerge) : localPayload);
       let batch = writeBatch(db);
       let opCount = 0;
       let bytes = 0;
@@ -816,6 +897,7 @@ export function useStrideCloudSync({
         const localPayload = payloadRef.current;
         const cycleHash = payloadHashRef.current;
         const localStable = stringifySafe(localPayload);
+        const localViewStable = stringifySafe(viewPayload(localPayload));
         // A local reset (clearSyncBaselines) while this cycle is in flight must not be undone by the cycle
         // finishing later and re-persisting an old baseline, which the next cycle would read as "cloud
         // unchanged, local changed" and push the emptied device over the cloud.
@@ -845,7 +927,8 @@ export function useStrideCloudSync({
         const remote = await fetchRemote();
         if (!isMounted) return;
 
-        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
+        // Selective sync gate: while any exclusion rule is active extras/v1 neither pushes, replaces nor applies (local kept, remote untouched). Removed once extras merging exists.
+        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined && activeSyncRules() === null;
         const localE: Record<string, unknown> = {};
         if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
         const localEStr = stableStringify(localE);
@@ -952,7 +1035,7 @@ export function useStrideCloudSync({
               clearExtrasPending(uid);
             }
           } else {
-          applyRemoteDataCb(c.rec);
+          applyRemoteDataCb(mergePayloadForPull(localPayload, c.rec));
             if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(c.extras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
@@ -984,7 +1067,7 @@ export function useStrideCloudSync({
           } catch {
             backupVerified = false;
           }
-          const writes = buildLocalWrites(localPayload, true);
+          const writes = buildLocalWrites(mergePayloadForPush(localPayload, c.rec), true);
           // A transaction cannot be chunked; refuse rather than replace non-atomically.
           const MAX_REPLACE_TX_WRITES = 450;
           const totalWrites = writes.length + 1 + (extrasOn && localEHas ? 1 : 0);
@@ -1077,7 +1160,7 @@ export function useStrideCloudSync({
         let action: "push" | "apply" | "noop" | "conflict" = "push";
         if (remote.empty) {
           action = "push";
-        } else if (remote.hash === localStable) {
+        } else if (remote.hash === localStable || (activeSyncRules() !== null && (remote as any).viewHash === localViewStable)) {
           action = "noop";
         } else if (base) {
           if (remote.hash === base.remote) action = "push";
@@ -1147,9 +1230,9 @@ export function useStrideCloudSync({
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           if (useAtomic()) {
             const bundleX = extrasOn && extrasAct === "apply" && remoteX.items && applyExtrasRef.current ? remoteX.items : null;
-            await atomicApplyAck(remote.rec, bundleX);
+            await atomicApplyAck(mergePayloadForPull(localPayload, remote.rec), bundleX);
             if (bundleX) extrasAtomicDone = true;
-          } else applyRemoteDataCb(remote.rec);
+          } else applyRemoteDataCb(mergePayloadForPull(localPayload, remote.rec));
           await confirmCoreAck();
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           { const bl = { uid, local: remote.hash, remote: remote.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
