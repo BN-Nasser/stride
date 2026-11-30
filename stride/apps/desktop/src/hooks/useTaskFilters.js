@@ -1,10 +1,17 @@
 import { useMemo } from "react";
-import { groupByColumn, defaultBoardConfig } from "@stride/shared";
+import { groupByColumn, defaultBoardConfig, evaluateFilter } from "@stride/shared";
 import { toDateKey } from "../utils/helpers";
 import { getTaskStatus, isTaskDone, isTaskOpen, isToday, isUpcoming, isOverdue, isDueSoon, isWithinNext7 } from "../utils/taskBoardHelpers";
 
+// Stage 7 Batch A (O06): map an app task to the shared FilterTask shape so a
+// saved FilterGroup can be evaluated against it. listId reads the folder id.
+const toFilterTask = (task) => ({
+  listId: task.folderId ?? null, tags: task.tags || [], priority: task.priority ?? null,
+  dueDate: task.dueDate ?? null, status: getTaskStatus(task), reminders: task.reminderList || [], subtasks: task.subtasks || [],
+});
+
 export function useTaskFilters({
-  tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t
+  tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup
 }) {
   const dayKey = toDateKey();
   const filtered = useMemo(() => {
@@ -38,6 +45,9 @@ export function useTaskFilters({
       if (dueFilter === "today" && !isToday(task.dueDate)) return false;
       if (dueFilter === "upcoming" && !isUpcoming(task.dueDate)) return false;
       if (dueFilter === "overdue" && !isOverdue(task.dueDate)) return false;
+      // Stage 7 Batch A: a selected saved filter's group applies on top of the
+      // existing smart filters (AND).
+      if (savedFilterGroup && !evaluateFilter(savedFilterGroup, toFilterTask(task), dayKey)) return false;
       return true;
     }).sort((a, b) => {
       if ((a.pinned ? 1 : 0) !== (b.pinned ? 1 : 0)) return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
@@ -54,7 +64,7 @@ export function useTaskFilters({
       }
       return (b.createdAt || 0) - (a.createdAt || 0);
     });
-  }, [tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, dayKey]);
+  }, [tasks, search, smartFilter, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, dayKey, savedFilterGroup]);
 
   // Each task lands in exactly one column. Before, an in_progress task also showed in To Do.
   const kanbanColumns = useMemo(() => {
