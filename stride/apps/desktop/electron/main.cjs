@@ -598,6 +598,22 @@ if (!gotTheLock) {
   ipcMain.handle("backup:getConfig", async () => ({ config: deviceBackup.getConfig(), status: deviceBackup.getStatus() }));
   ipcMain.handle("backup:setConfig", async (_event, cfg) => deviceBackup.setConfig(cfg));
   ipcMain.handle("backup:runNow", async () => deviceBackup.runNow());
+  // Multi-snapshot local backups (see snapshotStore.cjs). Device-local, main window only, owner-scoped, json only. This process builds the payload
+  // from the same allowlist deviceBackup uses (no sessionKeys, tokens, uid or email); the renderer never hands in bytes.
+  const snapshotStore = require("./snapshotStore.cjs").createSnapshotStore({ rootDir: path.join(app.getPath("userData"), "stride-backups") });
+  const fromMainWin = (e) => !!mainWindow && !mainWindow.isDestroyed() && !!e && e.sender === mainWindow.webContents;
+  ipcMain.handle("backup:listSnapshots", async (e, ownerId) => (fromMainWin(e) ? snapshotStore.listSnapshots(ownerId) : { ok: false, reason: "sender" }));
+  ipcMain.handle("backup:readSnapshot", async (e, ownerId, id) => (fromMainWin(e) ? snapshotStore.readSnapshot(ownerId, id) : { ok: false, reason: "sender" }));
+  ipcMain.handle("backup:writeSnapshot", async (e, ownerId, opts) => {
+    if (!fromMainWin(e)) return { ok: false, reason: "sender" };
+    const o = opts && typeof opts === "object" ? opts : {};
+    const snap = { blocked: storageBlocked, map: readStorageMap() };
+    if (snap.blocked) return { ok: false, reason: "store-blocked" };
+    const built = require("./deviceBackup.cjs").buildBackupText(snap.map, { createdAt: Date.now(), appVersion: app.getVersion() });
+    if (built.error) return { ok: false, reason: built.error };
+    return snapshotStore.writeSnapshot(ownerId, { text: built.text, kind: o.kind, keepLast: o.keepLast, markers: Array.isArray(o.markers) ? o.markers.slice(0, 8) : [] });
+  });
+  ipcMain.handle("backup:deleteSnapshots", async (e, ownerId, ids) => (fromMainWin(e) ? snapshotStore.deleteSnapshots(ownerId, ids) : { ok: false, reason: "sender" }));
   ipcMain.handle("backup:chooseFile", async () => {
     const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
     return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };
