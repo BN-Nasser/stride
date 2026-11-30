@@ -136,6 +136,19 @@ function subscribe(l: () => void) {
 export function useTheme(): number {
   return useSyncExternalStore(subscribe, () => version, () => version);
 }
+/** Screen root background. Equals colors.bg (exactly as before) unless an app background is active, then transparent so the
+ *  MobileBackdrop art shows through. Read it inside lazySheet factories; setBackgroundActive() rebuilds them. */
+let backgroundActive = false;
+export function setBackgroundActive(on: boolean): void {
+  if (on === backgroundActive) return;
+  backgroundActive = on;
+  version += 1;
+  listeners.forEach((l) => l());
+}
+export const isBackgroundActive = (): boolean => backgroundActive;
+export function screenBg(): string {
+  return backgroundActive ? "transparent" : colors.bg;
+}
 /** StyleSheet whose values are rebuilt from the current tokens after a theme switch. Use like a normal sheet. */
 export function lazySheet<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(factory: () => T): T {
   let built: T | null = null;
