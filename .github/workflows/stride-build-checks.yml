@@ -1,5 +1,6 @@
 name: Stride build checks (android apk, linux deb/AppImage, web, windows nsis)
 
+# Follow-up rerun (Night Sketch: 80-design gallery, picker tab, per-surface scope + backdrop mounting). Comment-only change, triggers one run.
 # Follow-up rerun (renderer follow-ups: IPC meta reads, restore gate, scheduled runner). Comment-only change, triggers one run.
 # Rerun after backupState/BackupScheduleCard/useAppState/stage2wiring-test follow-ups landed. Internal packaging checks only. Free-tier runners, no secrets, no signing keys,
 # no release or publishing steps. Artifacts expire after 3 days.
@@ -140,3 +141,4 @@ jobs:
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=web
+
