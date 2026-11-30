@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import * as S from './backgroundSeries';
 import * as B from './backgroundScenes';
 test('gallery structure: Color, City (Cairo first), Doodle; unique ids; no lock/tier wording', () => {
-  const g = S.gallery(); assert.deepEqual(g.map((x) => x.series.id), ['color', 'city', 'doodle']);
-  assert.equal(g[0].items.length, 12); assert.equal(g[1].items.length, 10); assert.equal(g[1].items[0].id, 'city:cairo'); assert.equal(g[2].items.length, 14);
+  const g = S.gallery(); assert.deepEqual(g.map((x) => x.series.id), ['color', 'city', 'season', 'photo', 'doodle']);
+  assert.equal(g[0].items.length, 12); assert.equal(g[1].items.length, 10); assert.equal(g[1].items[0].id, 'city:cairo'); assert.equal(g[2].items.length, 4); assert.equal(g[3].items.length, 6); assert.equal(g[4].items.length, 14);
   const ids = S.SERIES_ITEMS.map((i) => i.id); assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(g[1].items.map((i) => i.en).slice(0, 4), ['Cairo', 'London', 'Los Angeles', 'Moscow']);
   assert.ok(!/premium|lock|pro\b/i.test(JSON.stringify(S.SERIES_ITEMS)));
@@ -34,4 +34,13 @@ test('mode, plate, text, normalization and legacy ids', () => {
 test('size budget: city and color svg stay small', () => {
   for (const c of B.CITIES) for (const d of [false, true]) assert.ok(B.citySvg(c.id, d).length < 60000, c.id);
   for (const c of B.COLOR_PLATES) assert.ok(B.colorSvg(c.id, true).length < 3000, c.id);
+});
+test('season and photo series: ids, modes, size, no external references', () => {
+  assert.deepEqual(S.seriesItems('season').map((i) => i.id), ['season:spring', 'season:summer', 'season:autumn', 'season:winter']);
+  assert.equal(S.seriesOf('photo:aurora'), 'photo'); assert.equal(S.seriesLabel('photo:alpine', 'en'), 'Alpine dusk');
+  assert.equal(S.normalizeSeriesChoice({ id: 'season:winter' }).id, 'season:winter');
+  for (const i of [...S.seriesItems('season'), ...S.seriesItems('photo')]) for (const dark of [false, true]) {
+    const v = S.seriesSvg({ id: i.id, tint: 'charcoal', mode: 'auto', dim: 0 }, dark); assert.ok(v.length < 60000, i.id);
+    assert.ok(!/href|<image|http(?!:\/\/www\.w3\.org)/.test(v), i.id); assert.ok(S.seriesPlate({ id: i.id, tint: 'charcoal', mode: 'auto', dim: 0 }, dark));
+  }
 });
