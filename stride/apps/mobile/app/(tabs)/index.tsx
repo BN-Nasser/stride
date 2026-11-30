@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useStrideStore, useHabitStore, toDateKey, habitDoneAt, coursesProgressPercent } from "@stride/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { colors, fontFamily, radius, space, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, radius, space, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { ProgressOrbit } from "@/components/common/ProgressOrbit";
 import { useT, useAccent } from "@/lib/prefs";
@@ -163,7 +163,7 @@ export default function HomeDashboard() { useTheme();
 }
 
 const styles = lazySheet(() => ({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: screenBg() },
   scrollContent: { paddingBottom: 100 },
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 24, paddingTop: 60, marginBottom: 20 },
   welcome: { fontFamily: fontFamily.medium, fontSize: 13, color: colors.muted, textTransform: "uppercase", letterSpacing: 1 },
