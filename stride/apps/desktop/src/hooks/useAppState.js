@@ -1254,6 +1254,7 @@ export function useAppState({
     for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKeyStrict(key); if (v !== undefined) extras[name] = v; }
     return { format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data: syncPayload, extras };
   };
+  const buildBackupText = async () => JSON.stringify(await buildBackupObject());
   const handleExportBackup = async () => {
     // A backup built while some saved data could not be read would silently omit it and look complete.
     if (anyReadFailed) { try { window.alert(settings?.lang === "ar" ? "تعذّرت قراءة بعض بياناتك المحفوظة، لذلك لم يتم إنشاء نسخة احتياطية كاملة." : "Some of your saved data could not be read, so a complete backup cannot be made right now."); } catch {} return; }
@@ -1538,7 +1539,7 @@ export function useAppState({
     dailyFocusCount, overdueOpenCount, unreadNotices, todayStart, yesterdayDateKey,
     tomorrowDateKey, dayStrip, todayFocusTasks, todayPendingTasks, todaySubtaskTasks,
     todayCompletedTasks, tasksWithSubtasks, allActiveCourses, todayCourses, totS, donS, ovPct,
-    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, parseBackupFile, applyBackup,
+    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, parseBackupFile, applyBackup, buildBackupText,
     folderChildren, selectedFolder, selectedFolderChildren, selectedFolderTaskIds,
     selectedFolderTasks, selectedFolderHabits, selectedFolderCourses, folderCustomPages,
     folderViewPages, currentFolderPage, folderPageKey, folderPageList,
