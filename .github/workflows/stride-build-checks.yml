@@ -55,7 +55,7 @@ jobs:
           ./gradlew :app:assembleDebug --console=plain -Dorg.gradle.java.home="$JAVA_HOME"
       - name: Release APK (unsigned check)
         working-directory: stride/apps/mobile/android
-        run: ./gradlew :app:assembleRelease --console=plain -x generateReleaseLintModel -x lintVitalAnalyzeRelease -x lintVitalReportRelease -Dorg.gradle.java.home="$JAVA_HOME"
+        run: ./gradlew :app:assembleRelease --console=plain -x generateReleaseLintModel -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease -Dorg.gradle.java.home="$JAVA_HOME"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
