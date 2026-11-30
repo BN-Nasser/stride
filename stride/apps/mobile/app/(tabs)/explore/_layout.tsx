@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { colors, lazySheet, useTheme } from "@/constants/theme";
+import { colors, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import { useT } from "@/lib/prefs";
 
 export default function ExploreStackLayout() { useTheme();
@@ -10,7 +10,7 @@ export default function ExploreStackLayout() { useTheme();
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
         headerTitleStyle: { fontFamily: "Inter_700Bold", fontSize: 18 },
-        contentStyle: { backgroundColor: colors.bg },
+        contentStyle: { backgroundColor: screenBg() },
       }}
     >
       <Stack.Screen name="index" options={{ title: tr("exNavExplore") }} />
