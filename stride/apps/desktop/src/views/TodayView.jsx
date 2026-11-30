@@ -768,7 +768,7 @@ export function TodayView({
       <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
         <button 
           onClick={() => setTodayOpen(p => ({ ...p, timeline: !p.timeline }))} 
-          className="premium-strip"
+          className="classic-strip"
           style={getHeaderStyle("#4F8EF7", "79, 142, 247")}
         >
           <div className="strip-title" style={{ color: "#4F8EF7", display: "flex", alignItems: "center", gap: 10 }}>
@@ -1047,7 +1047,7 @@ export function TodayView({
       <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
         <button 
           onClick={() => setTodayOpen(p => ({ ...p, habits: !p.habits }))} 
-          className="premium-strip"
+          className="classic-strip"
           style={getHeaderStyle("#7C6FF7", "124, 111, 247")}
         >
           <div className="strip-title" style={{ color: "#7C6FF7" }}>
@@ -1114,7 +1114,7 @@ export function TodayView({
               <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
                 <button 
                   onClick={() => setTodayOpen(p => ({ ...p, courses: !p.courses }))} 
-                  className="premium-strip"
+                  className="classic-strip"
                   style={getHeaderStyle("#2DD4BF", "45, 212, 191")}
                 >
                   <div className="strip-title" style={{ color: "#2DD4BF" }}>
@@ -1133,7 +1133,7 @@ export function TodayView({
               <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden", opacity: 0.8 }}>
                 <button 
                   onClick={() => setTodayOpen(p => ({ ...p, completedCourses: !p.completedCourses }))} 
-                  className="premium-strip"
+                  className="classic-strip"
                   style={getHeaderStyle("var(--accent-green)", "16, 185, 129")}
                 >
                   <div className="strip-title" style={{ color: "var(--accent-green)" }}>
@@ -1156,7 +1156,7 @@ export function TodayView({
         <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden", opacity: 0.8 }}>
           <button 
             onClick={() => setTodayOpen(p => ({ ...p, completed: !p.completed }))} 
-            className="premium-strip"
+            className="classic-strip"
             style={getHeaderStyle("var(--text-muted)", "100, 116, 139")}
           >
             <div className="strip-title" style={{ color: "var(--text-muted)" }}>

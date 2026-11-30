@@ -66,7 +66,7 @@ export default function TaskAddBar({
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <span style={{ ...metaChipBase, background: bg.surface + "cc", color: bg.muted, border: `1px solid ${bg.border}66` }}>
               <LucideIcon name="sparkles" size={14} color={accent} />
-              <span>{isRTL ? "Premium" : "Premium"}</span>
+              <span>{isRTL ? "بلس" : "Plus"}</span>
             </span>
             <button onClick={() => setAdvancedOpen(v => !v)} title={advancedOpen ? t.hideOptions : t.moreOptions} style={{ ...metaChipBase, background: advancedOpen ? accent + "18" : bg.surface, border: `1px solid ${advancedOpen ? accent + "55" : bg.border}66`, color: advancedOpen ? accent : bg.text }}>
               <LucideIcon name="settings-2" size={14} color={advancedOpen ? accent : bg.muted} />

@@ -34,7 +34,7 @@ export function useAppState({
     lang: "en",
     theme: "deep_navy",
     accent: "blue",
-    bgStyle: "premium",
+    bgStyle: "classic",
     font: "system",
     iconMode: "specific",
     sideNavPosition: "left",

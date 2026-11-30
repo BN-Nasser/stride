@@ -3,6 +3,7 @@ import { SCENIC_BACKGROUNDS } from "../config/backgrounds";
 import { seriesSvg, seriesPlate, seriesDimAlpha, NONE_ID } from "@stride/shared";
 import { useBackgroundChoice, isDarkColor } from "../hooks/useBackgroundChoice";
 
+import { normalizeBgStyle } from "../utils/bgStyle.js";
 export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) {
   // Per-device background (stride_background_v1, not synced). Any pick other than "none" replaces the legacy settings.bgStyle layer.
   const choice = useBackgroundChoice();
@@ -76,7 +77,7 @@ export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) 
     photo_meadow: "linear-gradient(135deg, #166534 0%, #1f2937 100%)",
     photo_silence: "linear-gradient(135deg, #334155 0%, #020617 100%)",
   };
-  if (style === "premium") return (
+  if (normalizeBgStyle(style) === "classic") return (
     <div style={{ ...s, opacity: 1 }}>
       <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>

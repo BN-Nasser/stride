@@ -249,7 +249,7 @@ const BG_STYLES = [
   {id:"photo_frozen", label:"Frozen", labelAr:"متجمد"},
   {id:"photo_meadow", label:"Meadow", labelAr:"مرج"},
   {id:"photo_silence", label:"Silence", labelAr:"هدوء"},
-  {id:"premium", label:"Premium", labelAr:"بريميوم"},
+  {id:"classic", label:"Classic", labelAr:"كلاسيك"},
 ];
 
 // ═══════════════════════════════════════════════════════════════

@@ -677,7 +677,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
             </div>
           </div>
 
-          {/* Stats Grid - Premium Cards */}
+          {/* Stats Grid */}
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
             {[
               { l:isAr?"بومو اليوم":"Today's Pomo", v:String(todayPomo), icon: "flame", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.05)" },
@@ -699,7 +699,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
           </div>
         </div>
 
-        {/* Focus Record - Premium List */}
+        {/* Focus Record */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, gap: 16, overflow: "hidden" }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
             <div style={{ fontSize:15, fontWeight:900, letterSpacing: "-0.2px" }}>{isAr?"سجل الجلسات":"Session Records"}</div>
@@ -800,7 +800,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
       </div>
 
-      {/* ── Focus Settings Modal (Premium Redesign) ── */}
+      {/* ── Focus Settings Modal (Redesign) ── */}
       {showSettings && (
         <div style={modalOverlay}>
           <div style={{ ...modalBox, width: 440, padding: 0 }}>
@@ -837,7 +837,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
-              <SettingsSection title={isAr ? "تصاميم تايمر البومودورو" : "Pomodoro Premium Skins"} />
+              <SettingsSection title={isAr ? "تصاميم تايمر البومودورو" : "Pomodoro Skins"} />
               <div style={{ margin: "0 12px", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
                 {pomodoroSkins.map((skin) => {
                   const active = activePomodoroSkin.id === skin.id;
@@ -885,7 +885,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
-              <SettingsSection title={isAr ? "ستايل الستوب واتش" : "Stopwatch Premium Skins"} />
+              <SettingsSection title={isAr ? "ستايل الستوب واتش" : "Stopwatch Skins"} />
               <div style={{ background: bg.surface + "55", borderRadius: 18, margin: "0 12px", border: `1px solid ${bg.border}15`, padding: "8px 0" }}>
                 <SettingsRow label={isAr ? "تغيير عشوائي للشكل" : "Random Skin"}>
                   <button
