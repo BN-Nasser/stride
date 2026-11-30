@@ -1,13 +1,15 @@
 /** Z16: week/day/3-day layouts: visible day keys, all-day bar split, multi-day drag range, timeline overlap columns. Pure. */
-import { addDaysKey, diffDayKeys, fromDayKey } from "./dayKeys";
+import { addDaysKey, diffDayKeys, fromDayKey, weekStartOrSaturday } from "./dayKeys";
 export type CalView = "day" | "threeDay" | "week" | "month";
 
 /** First day of the week containing `key`. weekStart 0..6 (Sun=0). Stride default 6 (Saturday). */
-export function weekStartKey(key: string, weekStart = 6): string {
+export function weekStartKey(key: string, weekStart: number = 6): string {
+  weekStart = weekStartOrSaturday(weekStart);
   const dow = fromDayKey(key).getDay();
   return addDaysKey(key, -((dow - weekStart + 7) % 7));
 }
-export function visibleDays(view: CalView, anchor: string, weekStart = 6): string[] {
+export function visibleDays(view: CalView, anchor: string, weekStart: number = 6): string[] {
+  weekStart = weekStartOrSaturday(weekStart);
   if (view === "day") return [anchor];
   if (view === "threeDay") return [0, 1, 2].map((i) => addDaysKey(anchor, i));
   if (view === "week") { const s = weekStartKey(anchor, weekStart); return [0, 1, 2, 3, 4, 5, 6].map((i) => addDaysKey(s, i)); }
