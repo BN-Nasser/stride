@@ -1,12 +1,12 @@
 name: Stride test build (windows installer, private artifact)
 
-# Runs only when THIS file changes on stride-v2-redesign, or when started by hand.
+# Runs only when THIS file changes on rafiq/stride-main-line, or when started by hand.
 # No tag trigger, no release step, no secrets, no reusable workflows.
 # No Firebase values are passed, so the build has no cloud sign-in. It is an internal
 # packaging check, not a sync-capable test build.
 on:
   push:
-    branches: [stride-v2-redesign]
+    branches: [rafiq/stride-main-line]
     paths:
       - ".github/workflows/stride-test-build.yml"
   workflow_dispatch:
