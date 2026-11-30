@@ -21,14 +21,16 @@ stores, no deploys. Nothing lands on `main` without Mohamed's explicit OK.
       scheme). Record the final version in the release notes.
 - [ ] LICENSE and THIRD_PARTY_NOTICES present (Quill 2 is BSD-3-Clause; see
       `packages/shared/assets/quill/LICENSE.quill.txt`).
-- [ ] CI workflow green on the line: Android debug APK (ubuntu), Linux
-      deb + AppImage (ubuntu), Windows nsis (windows-latest), web build.
+- [ ] CI workflow green on the line: Linux deb + AppImage (ubuntu),
+      Windows nsis (windows-latest), web build. (Android APK job: DEFERRED -
+      the mobile app is parked until the final stage per Mohamed, 30 Nov.)
 - [ ] `node scripts/verify-phase.mjs` passes on the release commit:
       shared tests, tsc (shared/web/mobile), artifact sha list.
 
 ## Build (CI produces the distributables)
-- [ ] Download the CI artifacts: Android APK (debug/unsigned), Windows nsis
-      installer (unsigned - SmartScreen will warn), Linux deb + AppImage.
+- [ ] Download the CI artifacts: Windows nsis installer (unsigned -
+      SmartScreen will warn), Linux deb + AppImage. (Android APK: deferred
+      with the mobile stage.)
 - [ ] Re-hash downloaded artifacts and compare against the CI/verify list.
 - [ ] Record sha256 (first 16 hex chars) of every published file in the
       release notes.
@@ -39,7 +41,8 @@ stores, no deploys. Nothing lands on `main` without Mohamed's explicit OK.
 - [ ] Upload the artifacts. No source code, no workflows, no secrets.
 - [ ] State honestly: REAL (ran) vs NOT RUN. Known NOT RUN for every phase so
       far: real devices, real Firestore/Google sign-in, notification delivery,
-      WebView, Windows and Wayland end-to-end, stores.
+      WebView, Windows and Wayland end-to-end, stores, mobile app (deferred
+      to the final stage).
 
 ## Explicitly out of scope (zero-cost rule)
 - Paid signing certificates, Play Store / MS Store / Snap publishing, macOS
