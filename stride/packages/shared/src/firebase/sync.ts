@@ -223,7 +223,7 @@ function clearExtrasPending(uid: string): void {
 }
 // Optional "extras" layer (user content that is not part of the core payload) is stored in its OWN document
 // users/{uid}/apps/my-life-pro/extras/v1 so older clients, which only read the data/ shards, never see it.
-const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs"];
+const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns"];
 
 function readExtrasBaseline(uid: string): { local: string; remote: string } | null {
   try {
