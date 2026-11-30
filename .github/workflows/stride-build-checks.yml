@@ -22,6 +22,7 @@ jobs:
         working-directory: stride
     steps:
       - name: Free disk space (unused preinstalled toolchains)
+        working-directory: ${{ github.workspace }}
         run: |
           df -h /
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
