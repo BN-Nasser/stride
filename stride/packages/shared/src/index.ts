@@ -82,3 +82,4 @@ export * from "./utils/backgroundPicker";
 export * from "./utils/quillBundle";
 export * from './utils/editorFonts';
 export * from './utils/captureQueue';
+export * from './icons/icons';
