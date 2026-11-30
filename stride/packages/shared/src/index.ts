@@ -80,3 +80,4 @@ export * from "./utils/notificationPlan";
 export * from "./utils/toolbarLayout";
 export * from "./utils/backgroundPicker";
 export * from "./utils/quillBundle";
+export * from './utils/editorFonts';
