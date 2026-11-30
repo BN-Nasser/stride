@@ -34,6 +34,10 @@ contextBridge.exposeInMainWorld("deviceBackup", {
   setConfig: (cfg) => ipcRenderer.invoke("backup:setConfig", cfg),
   runNow: () => ipcRenderer.invoke("backup:runNow"),
   chooseFile: () => ipcRenderer.invoke("backup:chooseFile"),
+  listSnapshots: (ownerId) => ipcRenderer.invoke("backup:listSnapshots", ownerId),
+  readSnapshot: (ownerId, id) => ipcRenderer.invoke("backup:readSnapshot", ownerId, id),
+  writeSnapshot: (ownerId, opts) => ipcRenderer.invoke("backup:writeSnapshot", ownerId, opts),
+  deleteSnapshots: (ownerId, ids) => ipcRenderer.invoke("backup:deleteSnapshots", ownerId, ids),
 });
 
 contextBridge.exposeInMainWorld("storage", {
