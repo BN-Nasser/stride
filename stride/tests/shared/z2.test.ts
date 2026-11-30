@@ -1,3 +1,4 @@
+// @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { monthTable, yearHeat, habitStreaks, recentRate, weeklyTotals, dayRecord } from "../../packages/shared/src/utils/habitReview.ts";
