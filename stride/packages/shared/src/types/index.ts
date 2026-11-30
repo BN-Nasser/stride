@@ -45,6 +45,10 @@ export interface StrideTask {
   order?: number;
   iconKey?: string;
   color?: string;
+  /** Z01: how many times the due date was changed (postponed). Optional; absent = 0. Never reset by sync. */
+  dueChangeCount?: number;
+  /** Z25: last edit time (ms). Optional; absent = createdAt. Set by the store on edit, not by sync. */
+  modifiedAt?: number;
 }
 
 export interface StrideFolder {
@@ -55,6 +59,9 @@ export interface StrideFolder {
   color?: string;
   parentId: string | null;
   iconKey?: string;
+  /** Z38: emoji icon and background key. Optional. Per-device view settings are NOT here (local storage only). */
+  emoji?: string;
+  background?: string;
 }
 
 export interface FolderPage {
