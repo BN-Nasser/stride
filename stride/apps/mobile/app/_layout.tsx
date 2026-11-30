@@ -18,6 +18,7 @@ import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import { StrideProvider } from "@/providers/StrideProvider";
+import { NotificationSync } from "@/components/NotificationSync";
 import { useT } from "@/lib/prefs";
 import { followSharedTheme } from "@/lib/theme-follow";
 
@@ -53,6 +54,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <BottomSheetModalProvider>
         <StrideProvider>
+          <NotificationSync />
           <RootLayoutNav />
         </StrideProvider>
       </BottomSheetModalProvider>
