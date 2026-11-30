@@ -1,8 +1,11 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
 import { toDateKey } from "../utils/helpers";
 import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
 
+import { hijriDate, hijriNote, holidaysOn, holidayLabel } from "@stride/shared";
+import { useHijriSettings } from "../hooks/hijriSettings";
+import { useGcalLink, refreshGcal } from "../hooks/gcalLink";
 export function CalendarView({
   cs, accent, isMobile, settings, t, tasks, habits, setTab, setSidebarSelection, icons,
   COURSES, habitDefs, progress, pomodoroCore
@@ -10,6 +13,10 @@ export function CalendarView({
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(toDateKey(new Date()));
   const isAr = settings.lang === "ar";
+  const hijri = useHijriSettings();
+  const gcal = useGcalLink();
+  // Auto-refresh the read-only Google Calendar link once per mount (desktop-only GET; the URL never leaves the device).
+  useEffect(() => { refreshGcal(); }, []);
   const todayKey = toDateKey(new Date());
 
   const year = currentMonth.getFullYear();
@@ -98,6 +105,10 @@ export function CalendarView({
     ...selectedEvents.habits.map(h => ({ type: "habit", color: "#10b981", title: h.name, done: true, id: h.id })),
   ];
 
+  // Read-only Google Calendar events for the selected day (no writes, no sync).
+  const gcalDayEvents = (gcal.events || []).filter(e => { try { return new Date(e.start).toDateString() === new Date(selectedDate + "T00:00:00").toDateString(); } catch { return false; } });
+  const allGcalItems = gcalDayEvents.map(e => ({ type: "gcal", color: "#4285f4", title: e.summary || (isAr ? "حدث" : "Event"), done: false, id: "gcal_" + e.uid }));
+
   // ═══ Type colors & labels ═══
   const typeInfo = {
     task: { color: accent, label: isAr ? "مهمة" : "Task", icon: "check-square" },
@@ -106,6 +117,7 @@ export function CalendarView({
     session: { color: "#f59e0b", label: isAr ? "سكشن" : "Session", icon: "layers" },
     subtask: { color: accent, label: isAr ? "مهمة فرعية" : "Subtask", icon: "list" },
     habit: { color: "#10b981", label: isAr ? "عادة" : "Habit", icon: "target" },
+    gcal: { color: "#4285f4", label: isAr ? "جوجل" : "Google", icon: "calendar" },
   };
 
   // ═══ Monthly stats ═══
@@ -193,6 +205,8 @@ export function CalendarView({
           </div>
         )}
 
+        {dateKey && (() => { const hs = holidaysOn(new Date(dateKey + "T00:00:00"), hijri.adjust); return hs.length ? <div data-testid={"holiday-" + dateKey} style={{ fontSize: 9, color: "#e8a33d", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: 3 }}><LucideIcon name="star" size={8} color="#e8a33d" />{holidayLabel(hs[0], isAr ? "ar" : "en")}</div> : null; })()}
+
         {/* Preview items */}
         <div style={{ flex: 1, marginTop: 2 }}>
           {previewItems.map((item, i) => (
@@ -274,7 +288,11 @@ export function CalendarView({
         {/* Selected Day Details */}
         <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 24, padding: 20, flex: 1, display: "flex", flexDirection: "column", gap: 12, minHeight: 200 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: cs.text }}>{selectedDateLabel}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: cs.text }}>{selectedDateLabel}</div>
+              {hijri.enabled && (() => { const h = hijriDate(new Date(selectedDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <span data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</span> : null; })()}
+              {holidaysOn(new Date(selectedDate + "T00:00:00"), hijri.adjust).map((h, i) => <span key={i} data-testid={"holiday-selected-" + i} style={{ fontSize: 11, color: "#e8a33d", fontWeight: 700 }}>{holidayLabel(h, isAr ? "ar" : "en")}</span>)}
+            </div>
             <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {isAr ? "عناصر" : "items"}</div>
           </div>
           
@@ -288,23 +306,24 @@ export function CalendarView({
           ) : null}
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1 }}>
-            {allSelectedItems.length === 0 && (
+            {allSelectedItems.length + allGcalItems.length === 0 && (
               <div style={{ textAlign: "center", padding: "30px 10px", color: cs.muted, fontSize: 13 }}>
                 <LucideIcon name="calendar-x" size={28} color={cs.muted} />
                 <div style={{ marginTop: 8 }}>{isAr ? "لا عناصر لهذا اليوم" : "No items for this day"}</div>
               </div>
             )}
-            {allSelectedItems.map((item, i) => (
+            {[...allSelectedItems, ...allGcalItems].map((item, i) => (
               <div
                 key={i}
                 onClick={() => {
+                  if (item.type === "gcal") return;
                   if (item.type === "task" || item.type === "completed") setSidebarSelection({ type: "task", id: item.id });
                   else if (item.type === "course") setSidebarSelection({ type: "course", courseId: item.id });
                 }}
                 style={{
                   display: "flex", alignItems: "center", gap: 10,
                   background: cs.surface, padding: "10px 12px", borderRadius: 12,
-                  border: `1px solid ${cs.border}33`, cursor: "pointer",
+                  border: `1px solid ${cs.border}33`, cursor: item.type === "gcal" ? "default" : "pointer",
                   transition: "background 0.15s"
                 }}
                 onMouseEnter={e => e.currentTarget.style.background = cs.card}
