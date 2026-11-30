@@ -21,7 +21,7 @@ globalThis.localStorage = store;
 globalThis.window = { localStorage: store };
 
 const { LIST_PREFS_KEY, normalizeListPrefs, toggleListPinned, moveListInOrder, applyListPrefs } = await import("../../apps/desktop/src/utils/stores/listPrefsStore.js");
-const { deriveQuickAdd, repeatFieldsFor } = await import("../../apps/desktop/src/utils/quickAddDerive.js");
+const { deriveQuickAdd, repeatFieldsFor, resolveQuickSave, resolveQuickDisplay } = await import("../../apps/desktop/src/utils/quickAddDerive.js");
 const { nextRepeatingTask } = await import("../../apps/desktop/src/utils/taskBoardHelpers.js");
 const { BACKUP_KEYS, CORE_STORAGE_KEYS, BACKUP_EXTRAS } = await import("../../apps/desktop/src/utils/backupKeys.js");
 const { parseAddBar, parseQuickAdd, disableKind, previewDates, describeRule, toTaskRepeatFields } = await import("@stride/shared");
@@ -82,6 +82,23 @@ test("quick add derive: cancelled kind keeps the phrase out of the fields", () =
   const d2 = deriveQuickAdd("call mom tomorrow", p2);
   assert.equal(d2.dueDate, undefined);
   assert.equal(d2.title, "call mom tomorrow"); // phrase stays literal
+});
+
+test("quick add saved due date: parsed tomorrow is what gets saved; manual picker wins when touched", () => {
+  const parse = parseAddBar("report tomorrow 5pm #work", parseQuickAdd, "2026-12-01", { enabled: true });
+  const d = deriveQuickAdd("report tomorrow 5pm #work", parse);
+  assert.equal(d.dueDate, "2026-12-02");
+  assert.equal(d.dueTime, "17:00");
+  // Selector untouched (shows the default today): the SAVED due date is the parsed tomorrow.
+  assert.equal(resolveQuickSave({ parsed: d.dueDate, manual: "2026-12-01", touched: false, defaults: undefined, fallback: "2026-12-01" }), "2026-12-02");
+  // The selector displays the same value that would be saved.
+  assert.equal(resolveQuickDisplay(d.dueDate, "2026-12-01", false), "2026-12-02");
+  // An explicit picker choice beats the parsed phrase, saved and displayed.
+  assert.equal(resolveQuickSave({ parsed: d.dueDate, manual: "2026-12-05", touched: true, defaults: undefined, fallback: "2026-12-01" }), "2026-12-05");
+  assert.equal(resolveQuickDisplay(d.dueDate, "2026-12-05", true), "2026-12-05");
+  // No parsed phrase and untouched: task defaults, then today.
+  assert.equal(resolveQuickSave({ parsed: undefined, manual: "2026-12-01", touched: false, defaults: "2026-12-03", fallback: "2026-12-01" }), "2026-12-03");
+  assert.equal(resolveQuickSave({ parsed: undefined, manual: "2026-12-01", touched: false, defaults: undefined, fallback: "2026-12-01" }), "2026-12-01");
 });
 
 test("quick add derive: parsed repeat becomes stored repeat fields", () => {
