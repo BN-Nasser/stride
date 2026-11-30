@@ -7,6 +7,7 @@ import TagManager from "../../components/tags/TagManager";
 import ImportCard from "./ImportCard";
 import FocusPresetsCard from "./FocusPresetsCard";
 import CalendarColorsCard from "./CalendarColorsCard";
+import AccountDeletionCard from "./AccountDeletionCard";
 import CaptureShortcutRow from "./CaptureShortcutRow";
 import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
@@ -1084,6 +1085,10 @@ export function SettingsPanel({
           <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
           <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
           <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
+
+          {/* Stage 7 Batch C: account deletion plan preview. No delete call is
+              wired anywhere; the card is clearly labeled as not executing. */}
+          <AccountDeletionCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} configured={configured} />
 
           {!user ? (
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
