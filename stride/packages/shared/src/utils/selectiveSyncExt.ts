@@ -2,6 +2,7 @@
 import { SyncRules, normalizeSyncRules } from './selectiveSync';
 import { Keyed, NoteLike, mergeForPush, mergeForPull } from './selectiveSyncMerge';
 
+export const ROOT_NOTES_FOLDER_ID = 'notes_root';
 export interface FolderLike { id: string; parentId?: string | null }
 
 /** Excluded set = explicit exclusions plus all descendants via parentId. Cycle-safe. Re-including a parent
@@ -74,14 +75,15 @@ export function noteAttachmentBytes(note: any): number {
     for (const im of Array.isArray(note?.images) ? note.images : []) total += num(im?.size) || srcLen(im?.src) || srcLen(im?.data);
     return total;
   } catch {
-    try { return JSON.stringify(note).length; } catch { return Number.MAX_SAFE_INTEGER; }
+    try { const { body, ...rest } = note || {}; return JSON.stringify(rest).length; /* body duplicates html, count once */ } catch { return Number.MAX_SAFE_INTEGER; }
   }
 }
 /** Note-level inclusion with subtree-expanded rules and summed attachment size. */
 export function noteIncludedExt(note: any, rules: SyncRules, folders: FolderLike[]): boolean {
   const r = withSubtrees(folders, rules);
   if (r.all) return true;
-  if (note?.folderId && r.excludedFolderIds.includes(note.folderId)) return false;
+  const fid = note?.folderId || ROOT_NOTES_FOLDER_ID; // mobile notes often omit folderId = root
+  if (r.excludedFolderIds.includes(fid)) return false;
   if (r.maxFileBytes != null && noteAttachmentBytes(note) > r.maxFileBytes) return false;
   return true;
 }
