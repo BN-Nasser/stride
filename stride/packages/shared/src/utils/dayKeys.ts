@@ -23,3 +23,9 @@ export function diffDayKeys(a: string, b: string): number {
 export function daysInMonthKey(y: number, m1: number): number {
   return new Date(Date.UTC(y, m1, 0)).getUTCDate();
 }
+
+/** Week start used by every Z-row helper: Saturday (6) unless the caller passes a valid 0..6 value. Anything else (undefined, NaN, 7, "1") becomes Saturday, never Sunday or Monday. */
+export const SATURDAY = 6;
+export function weekStartOrSaturday(n: unknown): number {
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 6 ? n : SATURDAY;
+}
