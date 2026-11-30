@@ -3,7 +3,7 @@ import { Pressable, Text } from "react-native";
 import { Tabs } from "expo-router";
 import { CustomTabBar } from "@/components/navigation/CustomTabBar";
 import { HeaderQuickDrawer } from "@/components/navigation/HeaderQuickDrawer";
-import { colors, fontFamily, lazySheet, useTheme } from "@/constants/theme";
+import { colors, fontFamily, lazySheet, useTheme, screenBg } from "@/constants/theme";
 import LucideIcon from "@/components/common/LucideIcon";
 import { useT } from "@/lib/prefs";
 
@@ -15,6 +15,7 @@ export default function TabLayout() { useTheme();
     <>
       <Tabs
         tabBar={(props) => <CustomTabBar {...props} />}
+        sceneContainerStyle={{ backgroundColor: screenBg() }}
         screenOptions={{
           headerShown: true,
           headerStyle: { backgroundColor: colors.surface },
