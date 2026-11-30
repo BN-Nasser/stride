@@ -2,6 +2,8 @@ import { clearSyncBaselines } from "@stride/shared";
 import SyncScopeCard from "./SyncScopeCard";
 import CloudSyncCard from "./CloudSyncCard";
 import BackupScheduleCard from "./BackupScheduleCard";
+import TaskDefaultsCard from "./TaskDefaultsCard";
+import TagManager from "../../components/tags/TagManager";
 import CaptureShortcutRow from "./CaptureShortcutRow";
 import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
@@ -66,6 +68,8 @@ export function SettingsPanel({
   onParseBackup,
   onApplyBackup,
   onBuildBackupText,
+  tasks,
+  setTasks,
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
   setSettings,
@@ -1066,6 +1070,11 @@ export function SettingsPanel({
               badge via isBackupOverdue; restore is planned via planRestore only until
               Stage 7 storage lands. Renders signed-in and signed-out (ownerId local-device). */}
           <BackupScheduleCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
+
+          {/* Stage 7 Batch A: task defaults + tag manager cards. Both store
+              device-local only via their single adapter modules. */}
+          <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
+          <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
 
           {!user ? (
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
