@@ -59,6 +59,7 @@ export function MobileSettingsSection() {
   return (
     <View style={styles.wrap}>
       <Text style={[styles.h, ar && styles.rtl]}>{L("Notifications", "الإشعارات")}</Text>
+      <Text style={[styles.hint, ar && styles.rtl]}>{L("Preferences only for now: reminders are not scheduled yet.", "تفضيلات فقط حاليًا: لم يتم جدولة التذكيرات بعد.")}</Text>
       <View style={[styles.line, { flexDirection: row }]}>
         <Text style={styles.label}>{L("Allow notifications", "السماح بالإشعارات")}</Text>
         <Switch value={n.enabled} onValueChange={(v) => update((x) => setNotification(x, "enabled", v))} trackColor={{ true: accent, false: colors.border }} />
