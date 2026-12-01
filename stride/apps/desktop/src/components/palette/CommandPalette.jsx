@@ -70,7 +70,7 @@ export default function CommandPalette({ open, onClose, onRun, actions, createLa
           placeholder={placeholder}
           style={{ width: "100%", boxSizing: "border-box", background: "transparent", border: "none", outline: "none", color: bg.text, fontSize: 15, padding: "14px 16px", borderBottom: `1px solid ${bg.border}` }}
         />
-        {parsed && <div style={{ padding: "6px 16px", fontSize: 12, color: accent, borderBottom: `1px solid ${bg.border}` }}>{parsed}</div>}
+        {parsed && <div style={{ padding: "6px 16px", fontSize: 12, color: bg.text, borderBottom: `1px solid ${bg.border}`, borderInlineStart: `3px solid ${accent}` }}>{parsed}</div>}
         <div style={{ maxHeight: "46vh", overflowY: "auto", padding: 6 }}>
           {rows.length === 0 && <div style={{ padding: "14px 16px", color: bg.muted, fontSize: 13 }}>{hint}</div>}
           {rows.map((row, i) => {
@@ -87,7 +87,7 @@ export default function CommandPalette({ open, onClose, onRun, actions, createLa
                   style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 12px", borderRadius: 8, cursor: "pointer", fontSize: 14, color: bg.text, background: active ? bg.hover : "transparent" }}
                 >
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.action.label}</span>
-                  {row.action.hint && <span style={{ fontSize: 11, color: bg.muted, flexShrink: 0 }}>{row.action.hint}</span>}
+                  {row.action.hint && <span style={{ fontSize: 11, color: active ? bg.text : bg.muted, flexShrink: 0 }}>{row.action.hint}</span>}
                 </div>
               </React.Fragment>
             );
