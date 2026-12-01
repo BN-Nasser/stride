@@ -32,6 +32,14 @@ export interface StrideTask {
   /** Kanban: card order inside its column. Optional. */
   boardOrder?: number;
   reminder?: TaskReminder;
+  /** Desktop writes this: extra reminder codes beyond `reminder` (see utils/reminders.ts). Optional; absent on older tasks. */
+  reminderList?: string[];
+  /** Desktop: repeat the reminder every 10 minutes while the task is open (quiet hours apply). */
+  constantReminder?: boolean;
+  /** Desktop: alert channel: notification | voice | silent. */
+  reminderChannel?: string;
+  /** Desktop: alert sound id (tick | soft | focus | urgent | silent or a custom sound id). */
+  reminderSound?: string;
   estimateMin?: number;
   tags: string[];
   subtasks: SubtaskNode[];
@@ -233,3 +241,4 @@ export interface ThemeColors {
   navBg?: string;
   preview?: string[];
 }
+

@@ -223,3 +223,5 @@ jobs:
 # ci touch 45 (D2: AUMID com.monasser.stride, isQuitting rename, linux tray ASAR fallback)
 # ci touch 46 (D3: delete 7 unreferenced desktop files, README CI/CD list cleanup)
 # ci touch 47 (D3b: delete desktop clutter scripts/data + stale packaging/stride_1.0.0_amd64 tree)
+
+# ci touch 48 (Item 1 phase A: reminder engine logic, snooze/quiet stores, type-only task fields)

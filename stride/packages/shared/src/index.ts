@@ -85,6 +85,7 @@ export * from "./utils/notificationPlan";
 export * from "./utils/toolbarLayout";
 export * from "./utils/backgroundPicker";
 export * from "./utils/quillBundle";
+export * from "./utils/reminders";
 export * from './utils/editorFonts';
 export * from './utils/captureQueue';
 export * from './icons/icons';
@@ -112,3 +113,4 @@ export * from "./utils/accountDeletion";
 export * from "./utils/noteSummary";
 export * from "./utils/backgroundSketch";
 export * from "./utils/notesMarkdown";
+
