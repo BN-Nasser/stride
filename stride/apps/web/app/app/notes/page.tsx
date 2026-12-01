@@ -23,7 +23,7 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_1fr]">
+    <div className="me-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_1fr] pe-3">
       <div className="space-y-2">
         <Button variant="accent" className="w-full" type="button" onClick={add}>
           {t("newNote")}

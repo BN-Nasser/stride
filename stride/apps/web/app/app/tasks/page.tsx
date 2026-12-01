@@ -112,10 +112,10 @@ export default function TasksPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="me-auto max-w-3xl space-y-6 pe-3">
       <div>
-        <h1 className="text-2xl font-bold text-white">{t("tasks")}</h1>
-        <p className="text-slate-400">{t("tasksSub")}</p>
+        <h1 className="ps-2 text-2xl font-bold text-white">{t("tasks")}</h1>
+        <p className="ps-2 text-slate-400">{t("tasksSub")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {(["all", "open", "done"] as const).map((f) => (

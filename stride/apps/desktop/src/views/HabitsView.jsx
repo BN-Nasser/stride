@@ -29,7 +29,7 @@ export function HabitsView({
   };
   const weekDays = getWeekDays();
   return (
-    <div onTouchStart={onHabitsTouchStart} onTouchEnd={onHabitsTouchEnd} style={{ marginBottom: 8 }}>
+    <div onTouchStart={onHabitsTouchStart} onTouchEnd={onHabitsTouchEnd} style={{ marginBottom: 8, padding: 0, ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: isMobile ? "var(--mob-p)" : "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
         <input
           value={newHabitInlineName}

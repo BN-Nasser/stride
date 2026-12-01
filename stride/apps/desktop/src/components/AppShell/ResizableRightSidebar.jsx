@@ -139,11 +139,8 @@ export function ResizableRightSidebar({
         ref={handleRef}
         className="resizable-handle"
         style={{
-          width: 14,
+          width: 0,
           cursor: "col-resize",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
           background: "transparent",
           zIndex: 101,
           position: "relative",
@@ -151,10 +148,14 @@ export function ResizableRightSidebar({
           touchAction: "none",
         }}
       >
-        <div 
+        <div style={{ position: "absolute", top: 0, bottom: 0, insetInlineStart: -10, width: 10, cursor: "col-resize", touchAction: "none" }} />
+        <div
            className="handle-dots"
-           style={{ 
-             opacity: isResizing ? 1 : 0, 
+           style={{
+             position: "absolute", insetInlineStart: -7, width: 14,
+             display: "flex", alignItems: "center", justifyContent: "center",
+             pointerEvents: "none",
+             opacity: isResizing ? 1 : 0,
              color: accent || cs.muted,
              transition: "opacity 0.2s"
            }}

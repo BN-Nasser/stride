@@ -27,10 +27,10 @@ export default function HabitsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="me-auto max-w-3xl space-y-6 pe-3">
       <div>
-        <h1 className="text-2xl font-bold text-white">{t("habits")}</h1>
-        <p className="text-slate-400">{t("habitsSub")}</p>
+        <h1 className="ps-2 text-2xl font-bold text-white">{t("habits")}</h1>
+        <p className="ps-2 text-slate-400">{t("habitsSub")}</p>
       </div>
       <div className="flex gap-2">
         <input

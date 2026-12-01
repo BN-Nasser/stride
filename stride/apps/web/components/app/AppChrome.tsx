@@ -142,7 +142,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           </Button>
           <span className="text-sm font-semibold">Stride</span>
         </header>
-        <main className="flex-1 overflow-auto p-4 pb-24 lg:pb-6">{children}</main>
+        <main className="flex-1 overflow-auto p-4 pb-24 lg:pb-6 lg:ps-0">{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0a0a12]/95 px-2 py-2 backdrop-blur lg:hidden">
           {NAV.slice(0, 5).map((n) => {
             const Icon = n.icon;

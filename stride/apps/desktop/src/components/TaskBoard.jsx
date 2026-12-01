@@ -327,7 +327,7 @@ export function TaskBoard({
   const filteredCourses = (courses || []).filter(c => c.folderId === null || c.folderId === "global");
 
   return (
-    <div style={{ paddingBottom: isMobile ? 80 : 100 }}>
+    <div style={{ padding: isMobile ? "0 0 80px" : "0 0 100px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <TaskAddBar
         bg={bg} bgBorder22={`${bg.border}22`} accent={accent} t={t} isRTL={isRTL} isMobile={isMobile}
         title={title} setTitle={setTitle} addTask={addTask} folderId={folderId} setFolderId={setFolderId} folders={folders}
@@ -348,8 +348,10 @@ export function TaskBoard({
         quickMetaMenuOpen={quickMetaMenuOpen} setQuickMetaMenuOpen={setQuickMetaMenuOpen} LIVE_TODAY={LIVE_TODAY} quickTomorrow={quickTomorrow} uiMode={uiMode}
         smartQuickAdd={smartQuickAddOn} quickSegments={quickDerived.segments} quickDisabledKinds={quickDisabledKinds} cancelQuickKind={cancelQuickKind} restoreQuickKind={restoreQuickKind}
       />
+      <div style={isMobile ? undefined : { paddingInlineStart: 8 }}>
       <SavedFiltersBar bg={bg} accent={accent} lang={settings.lang} search={search} activeId={activeSavedFilterId}
         onApply={(g, id) => { setSavedFilterGroup(g); setActiveSavedFilterId(id); }} />
+      </div>
       <BatchEditBar bg={bg} accent={accent} lang={settings.lang} folders={folders} filtered={filtered} tasks={tasks} setTasks={setTasks} onApply={(n) => pushBoardUndo(isRTL ? `تم تعديل ${n} مهمة دفعة واحدة` : `Batch edited ${n} task(s)`)} />
       <TaskToolbar
         search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}

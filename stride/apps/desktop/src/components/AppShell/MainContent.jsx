@@ -194,12 +194,13 @@ export const MainContent = React.memo((P) => {
         )}
 
         {hasLeftSidebar && (
-          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 10, flexShrink: 0, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "relative", height: "100%", zIndex: 5 }}>
-            <div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} />
+          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 0, flexShrink: 0, cursor: "col-resize", userSelect: "none", position: "relative", height: "100%", zIndex: 5 }}>
+            <div style={{ position: "absolute", top: 0, bottom: 0, insetInlineStart: -8, width: 8, cursor: "col-resize" }} />
+            <div className="resize-bar" style={{ position: "absolute", top: "50%", marginTop: -25, insetInlineStart: -1.5, width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s", pointerEvents: "none" }} />
           </div>
         )}
 
-        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: hasLeftSidebar ? 0 : "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
           {tab === "today" && (
             <React.Suspense
               fallback={

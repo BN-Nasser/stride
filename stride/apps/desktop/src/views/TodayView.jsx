@@ -566,7 +566,7 @@ export function TodayView({
   }, [todayPendingTasks, folders, collectFolderScopeIds, tasks]);
 
   return (
-    <div style={{ paddingBottom: isMobile ? 80 : 20 }}>
+    <div style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <style>{`
         @keyframes quoteFlowLine {
           0% { transform: translateX(-40%); }
@@ -782,9 +782,9 @@ export function TodayView({
             <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.timeline ? "open" : ""}`} color="#4F8EF7" />
           </div>
         </button>
-        {todayOpen.timeline && <div style={{ padding: "12px" }}>
+        {todayOpen.timeline && <div style={{ padding: "12px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10, ...(isMobile ? {} : { paddingInlineStart: 8 }) }}>
               <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
               {hijri.enabled && todayFocusDate && (() => { const h = hijriDate(new Date(todayFocusDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <div data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</div> : null; })()}
             </div>
@@ -1065,7 +1065,7 @@ export function TodayView({
             <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.habits ? "open" : ""}`} color="#7C6FF7" />
           </div>
         </button>
-        {todayOpen.habits && <div style={{ padding: "14px" }}>
+        {todayOpen.habits && <div style={{ padding: "14px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>
           <div style={{ height: 6, background: "var(--bg-primary)", borderRadius: 99, overflow: "hidden", marginBottom: 14, border: `1px solid var(--border)` }}>
             <div style={{ height: "100%", width: `${Math.round(habDone / Math.max(visibleTodayHabits.length, 1) * 100)}%`, background: "var(--accent-green)", borderRadius: 99, transition: "width 0.6s ease" }} />
           </div>
@@ -1132,7 +1132,7 @@ export function TodayView({
                     <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.courses !== false ? "open" : ""}`} color="#2DD4BF" />
                   </div>
                 </button>
-                {todayOpen.courses !== false && <div style={{ padding: "10px" }}>{activeCourses.map(renderCourseCard)}</div>}
+                {todayOpen.courses !== false && <div style={{ padding: "10px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>{activeCourses.map(renderCourseCard)}</div>}
               </div>
             )}
 
@@ -1151,7 +1151,7 @@ export function TodayView({
                     <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.completedCourses ? "open" : ""}`} color="var(--accent-green)" />
                   </div>
                 </button>
-                {todayOpen.completedCourses && <div style={{ padding: "10px" }}>{completedCourses.map(renderCourseCard)}</div>}
+                {todayOpen.completedCourses && <div style={{ padding: "10px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>{completedCourses.map(renderCourseCard)}</div>}
               </div>
             )}
           </>
@@ -1176,7 +1176,7 @@ export function TodayView({
           </button>
           
           {todayOpen.completed && (
-            <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ padding: "12px", ...(isMobile ? {} : { paddingInlineStart: 0 }), display: "flex", flexDirection: "column", gap: 8 }}>
               {completedShown.map(task => {
                 const folder = (folders || []).find(f => f.id === task.folderId);
                 return (

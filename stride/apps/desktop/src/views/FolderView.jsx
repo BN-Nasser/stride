@@ -277,7 +277,7 @@ export function FolderView({
 
 
   return (
-    <>
+    <div style={{ padding: 0, ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1 }}>
@@ -959,7 +959,7 @@ export function FolderView({
           })()}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

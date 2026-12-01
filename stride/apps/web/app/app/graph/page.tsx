@@ -56,8 +56,8 @@ export default function GraphPage() {
   }, [tasks, habitDefs, courseDefs]);
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col">
-      <h1 className="mb-4 text-2xl font-bold text-white">{t("graph")}</h1>
+    <div className="flex h-[calc(100vh-8rem)] flex-col pe-3">
+      <h1 className="mb-4 ps-2 text-2xl font-bold text-white">{t("graph")}</h1>
       <div ref={boxRef} className="relative min-h-[480px] min-w-0 flex-1 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a12]">
         <div className="absolute inset-0">
         <ForceGraph2D

@@ -10,10 +10,10 @@ export default function DashboardPage() {
   const t = useT();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="me-auto max-w-4xl space-y-8 pe-3">
       <div>
-        <h1 className="text-2xl font-bold text-white">{t("dashboard")}</h1>
-        <p className="text-slate-400">{t("dashSub")}</p>
+        <h1 className="ps-2 text-2xl font-bold text-white">{t("dashboard")}</h1>
+        <p className="ps-2 text-slate-400">{t("dashSub")}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
