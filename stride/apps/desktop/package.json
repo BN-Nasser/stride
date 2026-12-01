@@ -40,7 +40,8 @@
     ],
     "linux": {
       "target": [
-        "deb"
+        "deb",
+        "AppImage"
       ],
       "maintainer": "BN_NASSER",
       "category": "Utility",

@@ -159,6 +159,26 @@ jobs:
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=web
 
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: stride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: stride/pnpm-lock.yaml
+      - run: pnpm install
+      - name: Node test suites
+        run: bash scripts/ci-tests.sh
+
 # CI rerun: restore execution batch
 # CI rerun: Stage 7A batch
 # CI rerun: Stage 7B batch
@@ -199,3 +219,4 @@ jobs:
 # ci touch 41 (web sync checkbox accent)
 # ci touch 42 (web B1: notes editor, notes page, border softening)
 # ci touch 43 (PR51: em dash fixes on the line)
+# ci touch 44 (D1: CI tests job, AppImage target, drop rpm, README version 1.2.0)
