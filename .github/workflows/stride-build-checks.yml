@@ -228,3 +228,4 @@ jobs:
 # ci touch 50 (Item 1 phase B repair: restore taskboard/settings/workflow + add popup and quiet row)
 # ci touch 51
 # ci touch 52 (reminder tick extraction + node tests)
+# ci touch 53 (reminder popup model + SSR/handler tests)

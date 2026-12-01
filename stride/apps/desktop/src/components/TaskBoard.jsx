@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind, reminderSnoozeUntilFor } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind } from "@stride/shared";
 import { deriveQuickAdd, repeatFieldsFor, resolveQuickSave, resolveQuickDisplay } from "../utils/quickAddDerive";
 import { readAddBarPrefs, writeAddBarPrefs } from "../utils/stores/addBarPrefsStore";
 import { readReminderPrefs, writeReminderPrefs, snoozeAlertInPrefs } from "../utils/stores/reminderPrefsStore";
 import ReminderPopup from "./TaskBoard/ReminderPopup";
+import { popupDoneAction, popupFocusAction, popupSnoozeAction } from "./TaskBoard/reminderPopupModel";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -231,10 +232,9 @@ export function TaskBoard({
   };
   const snoozeReminderAlert = (opt) => {
     if (!reminderAlert) return;
-    const now = Date.now();
-    const until = reminderSnoozeUntilFor(opt, now);
-    setReminderPrefs(writeReminderPrefs(snoozeAlertInPrefs(reminderPrefs, reminderAlert.key, until, now)));
-    remindedRef.current?.delete?.(reminderAlert.key);
+    const action = popupSnoozeAction(reminderAlert, opt, Date.now());
+    setReminderPrefs(writeReminderPrefs(snoozeAlertInPrefs(reminderPrefs, action.key, action.untilMs, Date.now())));
+    remindedRef.current?.delete?.(action.rearmKey);
     setReminderAlert(null);
   };
   const setTaskStatus = (id, status) => setTasks(p => (p || []).map(x => (x.id !== id ? x : { ...x, status, done: status === "done", completedOn: status === "done" ? LIVE_TODAY : null, completedAt: status === "done" ? Date.now() : null })));
@@ -425,8 +425,8 @@ export function TaskBoard({
       {reminderAlert && (
         <ReminderPopup
           alert={reminderAlert} bg={bg} accent={accent} isRTL={isRTL} settings={settings}
-          onDone={() => { toggleTask(reminderAlert.taskId); setReminderAlert(null); }}
-          onStartFocus={() => { startFocusOnTask(reminderAlert.taskId); setReminderAlert(null); }}
+          onDone={() => { const a = popupDoneAction(reminderAlert); toggleTask(a.taskId); setReminderAlert(null); }}
+          onStartFocus={() => { const a = popupFocusAction(reminderAlert); startFocusOnTask(a.taskId); setReminderAlert(null); }}
           onSnooze={snoozeReminderAlert}
           onDismiss={() => setReminderAlert(null)}
         />
