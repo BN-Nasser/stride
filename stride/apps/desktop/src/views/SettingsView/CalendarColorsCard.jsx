@@ -32,7 +32,7 @@ export default function CalendarColorsCard({ lang, bg, accent, isMobile, folders
     <div style={card} dir={ar ? "rtl" : "ltr"} data-testid="calendar-colors-card">
       <div>
         <div style={{ fontSize: 14, fontWeight: 800, color: bg.text }}>{ar ? "ألوان التقويم" : "Calendar colors"}</div>
-        <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{ar ? "القاعدة الأولى المطابقة تكسب: قائمة ثم وسم ثم أولوية. تُحفظ على هذا الجهاز فقط." : "First matching rule wins: list, then tag, then priority. Stored on this device only."}</div>
+        <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{ar ? "القاعدة الأولى المطابقة تكسب: قائمة ثم وسم ثم أولوية. تتزامن القواعد بين أجهزة هذا الحساب عندما يكون خيار \"قواعد ألوان التقويم\" مفعلاً في إعدادات المزامنة." : "First matching rule wins: list, then tag, then priority. Rules sync across this account's devices when \"Calendar color rules\" is on in Sync settings."}</div>
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         <select value={kind} onChange={(e) => { setKind(e.target.value); setKey(""); }} style={select}>
@@ -70,7 +70,7 @@ export default function CalendarColorsCard({ lang, bg, accent, isMobile, folders
         {!(store.rules || []).length && <div style={{ fontSize: 12, color: bg.muted }}>{ar ? "لا قواعد؛ اللون الافتراضي حسب الأولوية." : "No rules; default priority colors apply."}</div>}
       </div>
       <div>
-        <div style={{ fontSize: 12, fontWeight: 800, color: accent, marginBottom: 6 }}>{ar ? "القوائم الظاهرة" : "Visible lists"}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: accent, marginBottom: 6 }}>{ar ? "القوائم الظاهرة" : "Visible lists"}<span data-testid="visible-lists-device-only" style={{ fontSize: 11, fontWeight: 400, color: bg.muted, marginInlineStart: 8 }}>{ar ? "على هذا الجهاز فقط" : "This device only"}</span></div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {(folders || []).map((f) => {
             const on = store.visible === null || store.visible.includes(f.id);
