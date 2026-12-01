@@ -72,7 +72,7 @@ export default function SyncScopeCard({ lang, bg, accent, folders = [], notes = 
         {ar ? "مزامنة الكل" : "Sync all"}
       </label>
       <button type="button" data-testid="sync-choose-toggle" onClick={() => setOpen((v) => !v)}
-        style={{ background: "transparent", border: `1px solid ${bg.border}`, borderRadius: 9, color: accent, padding: "7px 10px", fontSize: 12, cursor: "pointer", marginTop: 6 }}>
+        style={{ background: "transparent", border: `1px solid ${bg.border}`, borderRadius: 9, color: accent, padding: "8px 16px", fontSize: 12, lineHeight: 1.4, whiteSpace: "nowrap", cursor: "pointer", marginTop: 6 }}>
         {ar ? "اختر ما تريد مزامنته" : "Choose what to sync"}
       </button>
       {hasExclusion && (
