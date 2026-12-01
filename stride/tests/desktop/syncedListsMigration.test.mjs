@@ -19,15 +19,19 @@ const LEGACY = {
   calendarColorRules: { rules: [{ kind: "list", key: "L1", color: "#aabbcc" }, { kind: "tag", key: "work", color: "#112233" }], visible: ["L1"] },
 };
 
-test("new keys: distinct from legacy, not in backups/extras/core keys", () => {
-  const keys = [...Object.values(L.LIST_KINDS).map((k) => k.key), L.CALENDAR_VISIBLE_KEY];
-  for (const k of keys) {
-    assert.ok(!Object.values(CORE_STORAGE_KEYS).includes(k), k);
-    assert.ok(![...BACKUP_KEYS, ...Object.keys(BACKUP_EXTRAS)].includes(k), k);
-    assert.ok(!Object.values(BACKUP_EXTRAS).some(([key]) => key === k), k);
+test("new keys: distinct from legacy; the four envelopes are backup extras, the visible key is not", () => {
+  const sets = Object.entries(L.LIST_KINDS);
+  for (const [name, { key, legacyKey }] of sets) {
+    assert.notEqual(key, legacyKey);
+    assert.ok(key.startsWith("mlpv4_") && key.endsWith("_v1"), key);
+    assert.deepEqual(BACKUP_EXTRAS[name], [key, "object"], name + " is a backup extra under its envelope key");
+    assert.ok(!Object.values(CORE_STORAGE_KEYS).includes(key), key);
+    assert.ok(!BACKUP_KEYS.includes(legacyKey) && !Object.values(BACKUP_EXTRAS).some(([k]) => k === legacyKey), "legacy key stays out: " + legacyKey);
+    assert.equal(checkShape(name, { v: 1, owner: null, entries: {}, tombs: {} }), "");
+    assert.equal(checkShape(name, { v: 2, owner: "u", entries: {}, tombs: {}, extra: 1 }), "", "newer format passes the outer check");
+    for (const bad of [[], null, "x", { v: 1 }, { v: 1, entries: [], tombs: {} }]) assert.notEqual(checkShape(name, bad), "", name);
   }
-  for (const { key, legacyKey } of Object.values(L.LIST_KINDS)) assert.notEqual(key, legacyKey);
-  assert.ok(Object.values(L.LIST_KINDS).every((k) => k.key.startsWith("mlpv4_") && k.key.endsWith("_v1")));
+  assert.ok(![...BACKUP_KEYS, ...Object.values(BACKUP_EXTRAS).map(([k]) => k)].includes(L.CALENDAR_VISIBLE_KEY), "visible stays device-local");
 });
 
 test("migration: each set migrates, is idempotent, and leaves the legacy bytes untouched", () => {

@@ -1162,7 +1162,7 @@ export function useAppState({
       for (const [name, v] of Object.entries(emptyCore)) { const key = CORE_STORAGE_KEYS[name]; if (key) stageDirect(key, v); }
     }
     if (resetScope && Array.isArray(resetScope.extras)) {
-      const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, journalEntries: [], countdowns: [], quotesLibrary: DEFAULT_QUOTES_LIBRARY,
+      const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, journalEntries: [], countdowns: [], savedFilters: { v: 1, owner: null, entries: {}, tombs: {} }, tagDefs: { v: 1, owner: null, entries: {}, tombs: {} }, taskDefaults: { v: 1, owner: null, entries: {}, tombs: {} }, calendarColorRules: { v: 1, owner: null, entries: {}, tombs: {} }, quotesLibrary: DEFAULT_QUOTES_LIBRARY,
         // Same values as the default the Today view stores for this key.
         quotesPrefs: { enabled: true, mode: "mixed", categories: { motivational: true, islamic: true, quran: true }, animationsEnabled: true, maxShowsPerQuote: 5, cooldownDays: 7, autoFetch: true, autoFetchEveryDays: 3, rotateEveryMinutes: 180, fontFamily: "ui", fontSize: 14, animationStyle: "aurora", animationSpeed: 1, animationOpacity: 1 } };
       for (const name of resetScope.extras) { const def = BACKUP_EXTRAS[name]; if (def && Object.prototype.hasOwnProperty.call(emptyExtras, name)) { stageDirect(def[0], emptyExtras[name]); resetValues[name] = emptyExtras[name]; } }
