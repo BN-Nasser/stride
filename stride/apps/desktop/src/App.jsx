@@ -1,4 +1,7 @@
-import { getDeviceSyncOwner } from "@stride/shared";
+import { getDeviceSyncOwner, parseQuickAdd, toDateKey } from "@stride/shared";
+import CommandPalette from "./components/palette/CommandPalette";
+import { useDeepLinks } from "./hooks/useDeepLinks";
+import { repeatFieldsFor } from "./utils/quickAddDerive";
 import SyncConflictDialog from "./components/SyncConflictDialog";
 import React from "react";
 import "./App.css";
@@ -35,6 +38,67 @@ export default function App() {
     sidebarTaskTitle, setSidebarTaskTitle, addSidebarTask, activeFolderPageId, currentFolderPage,
     newCourseInlineName, setNewCourseInlineName, addInlineCourse
   } = ctx;
+
+  // P01 command palette (Ctrl/Cmd+K) + I05 deep-link intake
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [paletteSeed, setPaletteSeed] = React.useState("");
+  const openPaletteWith = React.useCallback((q) => { setPaletteSeed(q || ""); setPaletteOpen(true); }, []);
+  useDeepLinks({ setTab, openPaletteWith });
+  // P01 global quick-add hotkey: main sends "quickadd:open" from any app focus
+  React.useEffect(() => {
+    const b = typeof window !== "undefined" ? window.strideQuickAdd : null;
+    if (!b?.onOpen) return undefined;
+    return b.onOpen(() => setPaletteOpen(true));
+  }, []);
+  React.useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const paletteActions = React.useMemo(() => {
+    const goTo = t.paletteGoTo || "Go to";
+    const nav = [
+      { id: "nav:today", label: t.today, keywords: ["اليوم", "home"], group: goTo },
+      { id: "nav:tasks", label: t.tasks, keywords: ["المهام", "todo"], group: goTo },
+      { id: "nav:habits", label: t.habits, keywords: ["العادات"], group: goTo },
+      { id: "nav:notes", label: t.notes, keywords: ["الملاحظات", "ملاحظات"], group: goTo },
+      { id: "nav:stats", label: t.stats, keywords: ["الاحصائيات"], group: goTo },
+      { id: "nav:settings", label: t.settings, keywords: ["الاعدادات", "preferences"], group: goTo },
+    ];
+    const cmds = [];
+    if (typeof window !== "undefined" && window.strideCapture) {
+      cmds.push({ id: "cmd:capture", label: t.paletteOpenCapture || "Open quick capture", keywords: ["capture", "hotkey", "التقاط"], group: t.paletteCommands || "Commands" });
+    }
+    return [...nav, ...cmds];
+  }, [t]);
+  const createTaskFromPalette = (text) => {
+    const cl = (text || "").trim();
+    if (!cl) return;
+    let r = null;
+    try { r = parseQuickAdd(cl, { now: new Date() }); } catch { r = null; }
+    const todayKey = toDateKey(new Date());
+    const due = r?.dueDate || todayKey;
+    const task = {
+      id: `task_${Date.now()}`, title: r?.title?.trim() || cl, folderId: ROOT_MY_LIFE_ID,
+      priority: r?.priority || "medium", taskType: "personal",
+      startDate: due, dueDate: due, dueTime: r?.dueTime || "",
+      ...(r?.repeatRule ? repeatFieldsFor(r.repeatRule) : { repeat: "none" }),
+      reminder: "none", reminderList: [], estimateMin: 25,
+      tags: (r?.tags || []).slice(0, 8), subtasks: [], note: "", location: "",
+      pinned: false, status: "open", done: false, createdAt: Date.now(),
+    };
+    ctx.setTasks((p) => [task, ...(p || [])]);
+  };
+  const runPaletteAction = (id, query) => {
+    if (id === "__create") { createTaskFromPalette(query); return; }
+    if (id.startsWith("nav:")) { setTab(id.slice(4)); return; }
+    if (id === "cmd:capture") { try { window.strideCapture?.open?.(); } catch { /* bridge gone */ } }
+  };
 
   // Click-Outside Reset for Right Panel
   React.useEffect(() => {
@@ -431,6 +495,20 @@ export default function App() {
         }
       `}</style>
 
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onRun={runPaletteAction}
+        actions={paletteActions}
+        createLabel={t.paletteCreateTask || "Create task"}
+        hint={t.paletteNoResults || "No matching actions"}
+        placeholder={t.paletteHint || "Type a command or a new task…"}
+        parseSummaryPrefix={{ date: t.taskDueDate || "Due", time: t.dueTime || "Time", priority: t.taskPriority || "Priority" }}
+        bg={cs}
+        accent={accent}
+        isRTL={isRTL}
+        seedQuery={paletteSeed}
+      />
       {iconTarget && (
         <IconPicker
           current={iconTarget.type === "task" ? (tasks.find(t => t.id === iconTarget.id)?.iconKey || "clipboard-list") : (iconTarget.type === "folder_editing" ? editingFolderIcon : "")}
