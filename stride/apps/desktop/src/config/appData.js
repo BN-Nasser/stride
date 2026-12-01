@@ -1,6 +1,9 @@
 const T = {
   en: {
     appName:"STRIDE", today:"Today", courses:"Courses", habits:"Habits",
+    paletteGoTo:"Go to", paletteCommands:"Commands", paletteCreateTask:"Create task",
+    paletteHint:"Type a command or a new task…", paletteNoResults:"No matching actions",
+    paletteOpenCapture:"Open quick capture",
     graph:"Graph", notes:"Notes", stats:"Stats", settings:"Settings", tasks:"Tasks",
     recoveryDays:"Recovery Days", progress:"Progress", todayHabits:"Today's Habits",
     studySessions:"Study Sessions", sessionComplete:"Session Complete →",
@@ -48,6 +51,9 @@ const T = {
   },
   ar: {
     appName:"STRIDE", today:"اليوم", courses:"الكورسات", habits:"العادات",
+    paletteGoTo:"انتقل إلى", paletteCommands:"أوامر", paletteCreateTask:"إنشاء مهمة",
+    paletteHint:"اكتب أمرًا أو مهمة جديدة…", paletteNoResults:"لا توجد أوامر مطابقة",
+    paletteOpenCapture:"فتح الالتقاط السريع",
     graph:"الجراف", notes:"الملاحظات", stats:"الإحصائيات", settings:"الإعدادات", tasks:"المهام",
     recoveryDays:"أيام التعافي", progress:"التقدم", todayHabits:"عادات اليوم",
     studySessions:"جلسات الدراسة", sessionComplete:"أكمل الجلسة →",
