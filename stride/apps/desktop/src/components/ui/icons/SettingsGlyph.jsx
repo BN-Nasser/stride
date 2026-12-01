@@ -5,8 +5,6 @@ export function SettingsGlyph({ icon, size = 14, color = "currentColor" }) {
   switch (icon) {
     case "account":
       return <svg width={size} height={size} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="8" r="3.2" {...common} /><path d="M5 19C5 15.8 7.8 14 12 14C16.2 14 19 15.8 19 19" {...common} /></svg>;
-    case "premium":
-      return <svg width={size} height={size} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M4 8L8.5 12L12 6L15.5 12L20 8L18.5 18H5.5L4 8Z" {...common} /></svg>;
     case "features":
       return <svg width={size} height={size} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M9 4H4V9H9V4Z" {...common} /><path d="M20 4H15V9H20V4Z" {...common} /><path d="M9 15H4V20H9V15Z" {...common} /><path d="M20 15H15V20H20V15Z" {...common} /></svg>;
     case "smartlist":
