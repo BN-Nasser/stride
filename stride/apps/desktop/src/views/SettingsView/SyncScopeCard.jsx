@@ -10,12 +10,28 @@ import {
   setSyncAll,
   setMaxFileBytes,
   ROOT_NOTES_FOLDER_ID,
+  EXCLUDABLE_EXTRA_KEYS,
+  setExtraKeyExcluded,
 } from "@stride/shared";
 
 // Settings > Sync: "Sync all" switch and "Choose what to sync". Rules live in this device's local storage only.
 // Excluding never deletes anything: local copies are always kept.
 function readRules() {
   try { return parseSyncRules(localStorage.getItem(SYNC_RULES_KEY)); } catch { return parseSyncRules(null); }
+}
+
+// The four synced lists (A1-A4). Checked = syncs. Unchecking one turns "Sync all" off, re-checking while "Sync all" is on changes nothing else
+// (same rule as folders and courses). Excluding never deletes: the local copy stays and the cloud copy is left as is.
+export const EXTRA_SET_LABELS = {
+  savedFilters: { en: "Saved filters", ar: "الفلاتر المحفوظة" },
+  tagDefs: { en: "Tag definitions", ar: "تعريفات الوسوم" },
+  taskDefaults: { en: "Task defaults", ar: "الإعدادات الافتراضية للمهام" },
+  calendarColorRules: { en: "Calendar color rules", ar: "قواعد ألوان التقويم" },
+};
+export function toggleExtraSet(rules, name) {
+  const wasExcluded = rules.excludedExtraKeys.includes(name);
+  const next = setExtraKeyExcluded(rules, name, !wasExcluded);
+  return rules.all && wasExcluded ? { ...next, all: true } : next;
 }
 
 const HIDDEN_FOLDER_IDS = new Set([ROOT_NOTES_FOLDER_ID, "my_life"]);
@@ -42,8 +58,8 @@ export default function SyncScopeCard({ lang, bg, accent, folders = [], notes = 
   const shownFolders = listSyncFolders(folders, notes);
   // Unchecking a folder/course or choosing a limit turns "Sync all" off. Re-checking while "Sync all" is on changes nothing else.
   const keepAll = (next, wasAll, stillOn) => (wasAll && stillOn ? { ...next, all: true } : next);
-  const hasExclusion = !rules.all && (rules.excludedFolderIds.length > 0 || rules.excludedCourseIds.length > 0 || rules.maxFileBytes != null);
-  const hasSaved = rules.excludedFolderIds.length > 0 || rules.excludedCourseIds.length > 0 || rules.maxFileBytes != null;
+  const hasExclusion = !rules.all && (rules.excludedFolderIds.length > 0 || rules.excludedCourseIds.length > 0 || rules.excludedExtraKeys.length > 0 || rules.maxFileBytes != null);
+  const hasSaved = rules.excludedFolderIds.length > 0 || rules.excludedCourseIds.length > 0 || rules.excludedExtraKeys.length > 0 || rules.maxFileBytes != null;
   const shownCourses = (Array.isArray(courses) ? courses : []).filter((c) => c && c.id);
   const card = { background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12, padding: "12px 14px" };
   const row = { display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: bg.text, padding: "4px 0" };
@@ -87,6 +103,16 @@ export default function SyncScopeCard({ lang, bg, accent, folders = [], notes = 
               {(ar && c.nameAr) || c.name || c.id}
             </label>
           ))}
+          <div style={head}>{ar ? "القوائم المتزامنة" : "Synced lists"}</div>
+          {EXCLUDABLE_EXTRA_KEYS.map((name) => (
+            <label key={name} style={row}>
+              <input type="checkbox" data-testid={"sync-extra-" + name} checked={!rules.excludedExtraKeys.includes(name)} onChange={() => save(toggleExtraSet(rules, name))} />
+              {(EXTRA_SET_LABELS[name] || { en: name, ar: name })[ar ? "ar" : "en"]}
+            </label>
+          ))}
+          <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>
+            {ar ? "اختيار القوائم المرئية في التقويم يبقى على هذا الجهاز فقط" : "Which calendar lists are shown stays on this device only"}
+          </div>
           <div style={head}>{ar ? "حد حجم الملفات" : "Files limit"}</div>
           <select data-testid="sync-file-limit" value={limitMb} onChange={(e) => save(keepAll(setMaxFileBytes(rules, e.target.value === "none" ? null : Number(e.target.value)), rules.all, e.target.value === "none"))}
             style={{ background: bg.card, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
