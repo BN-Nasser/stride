@@ -14,6 +14,7 @@ import {
   viewTaskDefaults,
   viewColorRules,
   type ColorRulePayload,
+  type Envelope,
   type SyncedKind,
 } from "@stride/shared";
 
@@ -54,7 +55,7 @@ export function readList(storage: StorageLike, kind: SyncedKind, now: number): R
 
 // Writes one list after the size caps pass, then reads it back. Returns false and leaves storage as it was if the caps
 // fail or the write does not read back identically.
-export function writeList(storage: StorageLike, kind: SyncedKind, env: ListEnvelope): boolean {
+export function writeList(storage: StorageLike, kind: SyncedKind, env: Envelope<unknown>): boolean {
   if (!validateCaps(kind, env).ok) return false;
   const text = JSON.stringify(env);
   try {
