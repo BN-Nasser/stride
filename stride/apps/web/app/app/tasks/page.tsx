@@ -20,10 +20,12 @@ import {
   toTaskRepeatFields,
   formatTimeOfDay,
   parseTimeOfDay,
+  evaluateFilter,
 } from "@stride/shared";
-import type { StrideTask, QuickKind, QuickMatchLike, RepeatRule, WeekdayNum } from "@stride/shared";
+import type { StrideTask, QuickKind, QuickMatchLike, RepeatRule, WeekdayNum, FilterGroup } from "@stride/shared";
 import { useMemo, useState } from "react";
 import { SortableTaskRow } from "@/components/app/tasks/SortableTaskRow";
+import SavedFilters from "@/components/app/SavedFilters";
 import { Button } from "@/components/ui/button";
 import { useT, useLang } from "@/lib/i18n";
 
@@ -46,12 +48,22 @@ export default function TasksPage() {
   // kind and re-parses, so the phrase stays literal in the title.
   const [disabledKinds, setDisabledKinds] = useState<QuickKind[]>([]);
 
+  // A saved filter (this device only for now) replaces the all/open/done switch while it is active.
+  const [saved, setSaved] = useState<{ id: string; group: FilterGroup } | null>(null);
+
   const list = useMemo(() => {
     let arr = tasks;
+    if (saved) {
+      const today = toDateKey();
+      arr = arr.filter((x) =>
+        evaluateFilter(saved.group, { listId: x.folderId ?? null, tags: x.tags, priority: x.priority, dueDate: x.dueDate ?? null, status: x.done ? "done" : "open", subtasks: x.subtasks }, today)
+      );
+      return [...arr].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    }
     if (filter === "open") arr = arr.filter((x) => !x.done);
     if (filter === "done") arr = arr.filter((x) => x.done);
     return [...arr].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
-  }, [tasks, filter]);
+  }, [tasks, filter, saved]);
 
   const parsed = useMemo(
     () => parseAddBar(title, (input, opts) => parseQuickAdd(input, { ...opts, workWeek: opts.workWeek as WeekdayNum[] | undefined }), toDateKey(), { enabled: true, disabled: disabledKinds }),
@@ -119,11 +131,12 @@ export default function TasksPage() {
       </div>
       <div className="flex flex-wrap gap-2">
         {(["all", "open", "done"] as const).map((f) => (
-          <Button key={f} variant={filter === f ? "accent" : "outline"} size="sm" type="button" onClick={() => setFilter(f)}>
+          <Button key={f} variant={!saved && filter === f ? "accent" : "outline"} size="sm" type="button" onClick={() => { setSaved(null); setFilter(f); }}>
             {t(f === "all" ? "fAll" : f === "open" ? "fOpen" : "fDone")}
           </Button>
         ))}
       </div>
+      <SavedFilters status={filter} activeId={saved?.id ?? null} onSelect={(id, group) => setSaved(id && group ? { id, group } : null)} />
       <div className="space-y-2">
         <div className="flex gap-2">
           <input
