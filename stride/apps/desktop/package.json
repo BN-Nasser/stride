@@ -52,7 +52,10 @@
           "GenericName": "Productivity",
           "StartupWMClass": "stride"
         }
-      }
+      },
+      "mimeTypes": [
+        "x-scheme-handler/stride"
+      ]
     },
     "deb": {
       "packageName": "stride"
@@ -60,7 +63,15 @@
     "win": {
       "target": "nsis",
       "icon": "electron/assets/icon_v2.ico"
-    }
+    },
+    "protocols": [
+      {
+        "name": "Stride",
+        "schemes": [
+          "stride"
+        ]
+      }
+    ]
   },
   "dependencies": {
     "@stride/shared": "workspace:*",
