@@ -2,10 +2,11 @@
 
 // Settings section: how many entries each synced list holds in this browser. Read only.
 // THIS DEVICE ONLY: the shared sync payload does not carry these lists yet, so nothing here is sent to the account.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SYNCED_KINDS, type SyncedKind } from "@stride/shared";
 import { useT, type Key } from "@/lib/i18n";
 import { readList } from "@/lib/syncedListsWeb";
+import { onSyncedListsChanged } from "@/lib/syncedListsSync";
 import SyncScopeToggles from "@/components/app/SyncScopeToggles";
 
 const LABEL: Record<SyncedKind, Key> = {
@@ -20,7 +21,7 @@ type Row = { kind: SyncedKind; count: number; unreadable: boolean };
 export default function SyncedListsStatus() {
   const t = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
-  useEffect(() => {
+  const reload = useCallback(() => {
     const now = Date.now();
     setRows(
       SYNCED_KINDS.map((kind) => {
@@ -29,6 +30,9 @@ export default function SyncedListsStatus() {
       })
     );
   }, []);
+  useEffect(reload, [reload]);
+  // Sync-applied envelopes land in storage through the setters and fire this event; refresh without a reload.
+  useEffect(() => onSyncedListsChanged(reload), [reload]);
   return (
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6" data-testid="synced-lists-status">
       <div className="flex flex-wrap items-center gap-3">

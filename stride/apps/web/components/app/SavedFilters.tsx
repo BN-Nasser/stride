@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FilterGroup } from "@stride/shared";
 import { useT } from "@/lib/i18n";
 import { deleteLocal, readList, upsertLocal, viewOfList } from "@/lib/syncedListsWeb";
+import { onSyncedListsChanged } from "@/lib/syncedListsSync";
 
 type Saved = { id: string; name: string; group: FilterGroup };
 
@@ -32,6 +33,8 @@ export default function SavedFilters({
     setItems(viewOfList("savedFilters", r.env) as Saved[]);
   }, []);
   useEffect(reload, [reload]);
+  // Sync-applied envelopes land in storage through the setters and fire this event; refresh without a reload.
+  useEffect(() => onSyncedListsChanged(reload), [reload]);
 
   const save = () => {
     const n = name.trim().slice(0, 60);
