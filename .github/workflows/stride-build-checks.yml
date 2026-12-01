@@ -157,3 +157,4 @@ jobs:
 # ci touch 15 (7b-3 batch)
 # ci touch 16 (7b-3 toolbar/contrast fix round)
 # ci touch 17 (7b-3 icon parity + date input colorScheme round)
+# ci touch 18 (7b-3 toolbar blanket-rule token fix)
