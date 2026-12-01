@@ -1,0 +1,273 @@
+/* Web notes: RTL blocks + align (parity with desktop "align right" = rtl) */
+.stride-note-quill .ql-editor .ql-direction-rtl {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.stride-note-quill .ql-editor .ql-direction-ltr {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: embed !important;
+}
+
+/* ====== FULL ALIGNMENT SYSTEM (Gemini-Style) ====== */
+
+/* 1. RIGHT ALIGNMENT — Full RTL: English starts from the right like Arabic */
+.stride-note-quill .ql-editor .ql-align-right,
+.stride-note-quill .ql-editor p.ql-align-right,
+.stride-note-quill .ql-editor h1.ql-align-right,
+.stride-note-quill .ql-editor h2.ql-align-right,
+.stride-note-quill .ql-editor h3.ql-align-right,
+.stride-note-quill .ql-editor h4.ql-align-right,
+.stride-note-quill .ql-editor blockquote.ql-align-right,
+.stride-note-quill .ql-editor li.ql-align-right,
+.stride-note-quill .ql-editor li.ql-align-right[data-list] {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+/* 2. CENTER ALIGNMENT */
+.stride-note-quill .ql-editor .ql-align-center,
+.stride-note-quill .ql-editor p.ql-align-center,
+.stride-note-quill .ql-editor h1.ql-align-center,
+.stride-note-quill .ql-editor h2.ql-align-center,
+.stride-note-quill .ql-editor h3.ql-align-center,
+.stride-note-quill .ql-editor h4.ql-align-center,
+.stride-note-quill .ql-editor blockquote.ql-align-center,
+.stride-note-quill .ql-editor li.ql-align-center {
+  text-align: center !important;
+  text-align-last: center !important;
+}
+
+/* 3. JUSTIFY ALIGNMENT */
+.stride-note-quill .ql-editor .ql-align-justify,
+.stride-note-quill .ql-editor p.ql-align-justify,
+.stride-note-quill .ql-editor h1.ql-align-justify,
+.stride-note-quill .ql-editor h2.ql-align-justify,
+.stride-note-quill .ql-editor h3.ql-align-justify,
+.stride-note-quill .ql-editor h4.ql-align-justify,
+.stride-note-quill .ql-editor blockquote.ql-align-justify,
+.stride-note-quill .ql-editor li.ql-align-justify {
+  text-align: justify !important;
+  text-justify: inter-word !important;
+}
+
+/* 4. LEFT ALIGNMENT */
+.stride-note-quill .ql-editor .ql-align-left,
+.stride-note-quill .ql-editor p.ql-align-left,
+.stride-note-quill .ql-editor h1.ql-align-left,
+.stride-note-quill .ql-editor h2.ql-align-left,
+.stride-note-quill .ql-editor h3.ql-align-left,
+.stride-note-quill .ql-editor h4.ql-align-left,
+.stride-note-quill .ql-editor blockquote.ql-align-left,
+.stride-note-quill .ql-editor li.ql-align-left {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: embed !important;
+}
+
+/* Quill 2 lists: keep markers on the logical start (right) in RTL */
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="ordered"],
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="bullet"],
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="checked"],
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list="unchecked"] {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list] > .ql-ui {
+  inset-inline-start: 0.28em !important;
+  inset-inline-end: auto !important;
+}
+
+.stride-note-quill .ql-editor li.ql-direction-rtl[data-list] {
+  padding-inline-start: 1.5em !important;
+}
+
+/* Force <li> to RTL when inner <p> has ql-align-right */
+.stride-note-quill .ql-editor li[data-list]:has(.ql-align-right),
+.stride-note-quill .ql-editor li[data-list]:has(.ql-direction-rtl) {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+}
+
+.stride-note-quill .ql-editor ol:has(li:has(.ql-align-right)),
+.stride-note-quill .ql-editor ul:has(li:has(.ql-align-right)),
+.stride-note-quill .ql-editor ol:has(> li.ql-direction-rtl),
+.stride-note-quill .ql-editor ul:has(> li.ql-direction-rtl) {
+  direction: rtl !important;
+}
+
+/* ===== B1-b: custom snow toolbar layout + slash menu (theme vars, light overrides) ===== */
+.stride-note-quill {
+  --snq-card: #12121c;
+  --snq-surface: #0c0c14;
+  --snq-border: rgba(255, 255, 255, 0.12);
+  --snq-text: #e2e8f0;
+  --snq-muted: #94a3b8;
+  --snq-accent: var(--stride-accent, #6366f1);
+}
+html.light .stride-note-quill {
+  --snq-card: #ffffff;
+  --snq-surface: #f8fafc;
+  --snq-border: rgba(15, 23, 42, 0.14);
+  --snq-text: #1e293b;
+  --snq-muted: #64748b;
+}
+
+/* Custom toolbar container: flex wrap with logical gaps so RTL mirrors cleanly. */
+.stride-note-quill .stride-note-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 2px;
+  row-gap: 2px;
+  padding: 6px 10px;
+}
+.stride-note-quill .stride-note-toolbar .ql-formats {
+  display: inline-flex;
+  align-items: center;
+  column-gap: 1px;
+  margin: 0;
+  margin-inline-end: 10px;
+}
+.stride-note-quill .stride-note-toolbar .ql-formats:last-child {
+  margin-inline-end: 0;
+}
+
+/* Slash menu ("Insert block" picker) */
+.stride-note-quill .stride-slash-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 224px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--snq-card);
+  border: 1px solid var(--snq-border);
+  border-radius: 12px;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+  padding: 6px;
+  color: var(--snq-text);
+}
+html.light .stride-note-quill .stride-slash-menu {
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.18);
+}
+.stride-note-quill .stride-slash-title {
+  font-size: 11px;
+  color: var(--snq-muted);
+  padding: 4px 8px;
+}
+.stride-note-quill .stride-slash-item {
+  display: flex;
+  width: 100%;
+  text-align: start;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  background: transparent;
+  color: var(--snq-text);
+}
+.stride-note-quill .stride-slash-item.is-sel {
+  background: color-mix(in srgb, var(--snq-accent) 22%, transparent);
+  color: var(--snq-accent);
+}
+.stride-note-quill .stride-slash-empty {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--snq-muted);
+}
+
+/* Inserted images stay inside the editor. */
+.stride-note-quill .ql-editor img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+/* ===== B1-b RTL review fixes: plain items inside a dir=rtl page ===== */
+
+/* 1. List markers (bullet/number/checkbox) sit at the inline start in RTL,
+   so they never cover the first characters of Arabic text. Items with an
+   explicit LTR direction keep the LTR placement. */
+[dir="rtl"] .stride-note-quill .ql-editor li[data-list]:not(.ql-direction-ltr) {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: embed !important;
+  padding-inline-start: 1.5em !important;
+}
+[dir="rtl"] .stride-note-quill .ql-editor li[data-list]:not(.ql-direction-ltr) > .ql-ui {
+  inset-inline-start: 0.28em !important;
+  inset-inline-end: auto !important;
+}
+[dir="rtl"] .stride-note-quill .ql-editor li[data-list]:not(.ql-direction-ltr) > .ql-ui::before {
+  margin-left: 0.3em !important;
+  margin-right: -1.5em !important;
+  text-align: left !important;
+}
+
+/* 2. Blockquote bar follows the inline start: left in LTR, right in RTL. */
+.stride-note-quill .ql-editor blockquote {
+  border-left: none;
+  border-inline-start: 4px solid #ccc;
+  padding-left: 0;
+  padding-inline-start: 16px;
+}
+
+/* 3. Toolbar pickers in RTL: arrow moves to the left edge, label text keeps
+   clear of it, and header/size labels read Arabic. */
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker:not(.ql-color-picker):not(.ql-icon-picker) svg {
+  right: auto;
+  left: 0;
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker:not(.ql-color-picker):not(.ql-icon-picker) .ql-picker-label {
+  padding-left: 18px;
+  padding-right: 8px;
+  text-align: right;
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-color-picker .ql-picker-label svg,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-icon-picker .ql-picker-label svg {
+  right: auto;
+  left: 4px;
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker-options {
+  text-align: right;
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-label::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-item::before {
+  content: 'عادي';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-label[data-value="1"]::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-item[data-value="1"]::before {
+  content: 'عنوان 1';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-label[data-value="2"]::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-item[data-value="2"]::before {
+  content: 'عنوان 2';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-label[data-value="3"]::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-header .ql-picker-item[data-value="3"]::before {
+  content: 'عنوان 3';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-label::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-item::before {
+  content: 'عادي';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-label[data-value="small"]::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-item[data-value="small"]::before {
+  content: 'صغير';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-label[data-value="large"]::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-item[data-value="large"]::before {
+  content: 'كبير';
+}
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-label[data-value="huge"]::before,
+[dir="rtl"] .stride-note-quill .ql-toolbar .ql-picker.ql-size .ql-picker-item[data-value="huge"]::before {
+  content: 'ضخم';
+}
