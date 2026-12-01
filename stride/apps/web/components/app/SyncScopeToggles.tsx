@@ -39,7 +39,7 @@ export default function SyncScopeToggles() {
       <div className="mt-2 space-y-1">
         {EXCLUDABLE_EXTRA_KEYS.map((name) => (
           <label key={name} className="flex items-center gap-2 text-sm text-slate-300">
-            <input type="checkbox" data-testid={`sync-extra-${name}`} checked={!rules.excludedExtraKeys.includes(name)} onChange={() => save(toggleExtraSet(rules, name))} />
+            <input type="checkbox" className="accent-indigo-500" data-testid={`sync-extra-${name}`} checked={!rules.excludedExtraKeys.includes(name)} onChange={() => save(toggleExtraSet(rules, name))} />
             {t(LABEL[name] ?? "syncedLists")}
           </label>
         ))}
