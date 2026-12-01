@@ -26,6 +26,9 @@ const DICT = {
     editorPlaceholder: "Write with headings, lists, code blocks…", saving: "Saving…", savedState: "Saved",
     statistics: "Statistics", productivityScore: "Productivity score", daysShort: "D", tasksPerDay: "Tasks completed / day", habitTouches: "Habit touches (all-time counts)", byPriority: "Tasks by priority",
     pLow: "low", pMed: "med", pHigh: "high", pUrgent: "urgent",
+    subtasks: "Subtasks", addSubtask: "Add a subtask", addChildSubtask: "Add a nested subtask", removeSubtask: "Remove subtask",
+    restoreKind: "restore", kindDate: "date", kindTime: "time", kindRepeat: "repeat", kindPriority: "priority", kindTag: "tag",
+    quickAddExample: "e.g. report tomorrow 5pm !high #work",
     confirm1: "Delete ALL local Stride data in this browser?", confirm2: "This cannot be undone. Continue?",
   },
   ar: {
@@ -47,6 +50,9 @@ const DICT = {
     editorPlaceholder: "اكتب بعناوين وقوائم وكتل برمجية…", saving: "جارٍ الحفظ…", savedState: "تم الحفظ",
     statistics: "الإحصائيات", productivityScore: "درجة الإنتاجية", daysShort: " يوم", tasksPerDay: "المهام المنجزة يوميًا", habitTouches: "مرات تنفيذ العادات (إجمالي)", byPriority: "المهام حسب الأولوية",
     pLow: "منخفضة", pMed: "متوسطة", pHigh: "عالية", pUrgent: "عاجلة",
+    subtasks: "مهام فرعية", addSubtask: "أضف مهمة فرعية", addChildSubtask: "أضف مهمة فرعية داخلية", removeSubtask: "إزالة المهمة الفرعية",
+    restoreKind: "إرجاع", kindDate: "تاريخ", kindTime: "وقت", kindRepeat: "تكرار", kindPriority: "أولوية", kindTag: "وسم",
+    quickAddExample: "مثال: تقرير غدا 5م !high #عمل",
     confirm1: "هل تريد حذف كل بيانات Stride المحلية في هذا المتصفح؟", confirm2: "لا يمكن التراجع عن هذا. هل تريد المتابعة؟",
   },
 } as const;
