@@ -12,9 +12,11 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import {
   useTaskStore,
+  useStrideStore,
   toDateKey,
   parseAddBar,
   parseQuickAdd,
+  isSmartQuickAddEnabled,
   disableKind,
   enableKind,
   toTaskRepeatFields,
@@ -39,6 +41,7 @@ const KIND_KEYS: Record<QuickKind, "kindDate" | "kindTime" | "kindRepeat" | "kin
 
 export default function TasksPage() {
   const { tasks, setTasks, createTask, updateTask, deleteTask } = useTaskStore();
+  const smartQuickAddOn = useStrideStore((s) => isSmartQuickAddEnabled(s.settings));
   const t = useT();
   const lang = useLang();
   const [filter, setFilter] = useState<"all" | "open" | "done">("all");
@@ -66,8 +69,8 @@ export default function TasksPage() {
   }, [tasks, filter, saved]);
 
   const parsed = useMemo(
-    () => parseAddBar(title, (input, opts) => parseQuickAdd(input, { ...opts, workWeek: opts.workWeek as WeekdayNum[] | undefined }), toDateKey(), { enabled: true, disabled: disabledKinds }),
-    [title, disabledKinds]
+    () => parseAddBar(title, (input, opts) => parseQuickAdd(input, { ...opts, workWeek: opts.workWeek as WeekdayNum[] | undefined }), toDateKey(), { enabled: smartQuickAddOn, disabled: disabledKinds }),
+    [title, disabledKinds, smartQuickAddOn]
   );
 
   // Chip labels show the EFFECTIVE value that will be saved (not the raw

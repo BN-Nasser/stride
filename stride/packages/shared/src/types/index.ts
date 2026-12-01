@@ -166,6 +166,8 @@ export interface StrideSettings {
   pomodoroSound?: string;
   // Auto-sync of this device's own changes (push when dirty); never a background pull of remote changes.
   autoSyncEnabled?: boolean;
+  // Item 2: web smart quick-add gate (desktop has its own local copy of this flag).
+  smartQuickAdd?: boolean;
   autoSyncIntervalMs?: number;
 }
 

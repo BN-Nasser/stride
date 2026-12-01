@@ -74,3 +74,13 @@ test("bulk priority, move, tags", () => {
   assert.equal(S.bulkToggleTag(list(), ["a", "c"], "x").info, "tag-removed"); assert.equal(S.bulkToggleTag(list(), ["a", "b"], "x").info, "tag-added");
   assert.deepEqual(S.tagsInSelection(list(), ["a", "c"]), [{ tag: "x", count: 2 }, { tag: "y", count: 1 }]);
 });
+
+test("smart quick-add gate: only explicit true enables", () => {
+  assert.equal(A.isSmartQuickAddEnabled(undefined), false);
+  assert.equal(A.isSmartQuickAddEnabled(null), false);
+  assert.equal(A.isSmartQuickAddEnabled({}), false);
+  assert.equal(A.isSmartQuickAddEnabled({ smartQuickAdd: false }), false);
+  assert.equal(A.isSmartQuickAddEnabled({ smartQuickAdd: "true" }), false);
+  assert.equal(A.isSmartQuickAddEnabled({ smartQuickAdd: 1 }), false);
+  assert.equal(A.isSmartQuickAddEnabled({ smartQuickAdd: true }), true);
+});

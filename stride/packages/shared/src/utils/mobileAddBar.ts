@@ -50,3 +50,7 @@ export function buildTaskFromAdd(p: AddBarParse, env: NewTaskEnv, d: AddBarDefau
   if (d.folderId) t.folderId = d.folderId; if (d.taskType) t.taskType = d.taskType;
   return t;
 }
+
+/** Item 2: one shared gate for smart quick-add. Only an explicit true turns it on. */
+export const isSmartQuickAddEnabled = (settings: unknown): boolean =>
+  !!settings && typeof settings === "object" && (settings as Record<string, unknown>).smartQuickAdd === true;

@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { TrashIcon, LucideIcon } from "../icons/Icons";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { TrashIcon, EditIcon, LucideIcon } from "../icons/Icons";
 import RepeatEditor from "./RepeatEditor";
 import { ADD_BAR_FIELD_IDS, ADD_BAR_INPUT_STYLES } from "../../utils/stores/addBarPrefsStore";
 import { isDarkHex } from "../../utils/helpers";
+import { readTaskTemplates, writeTaskTemplates, upsertTaskTemplate, removeTaskTemplate, renameTaskTemplate } from "../../utils/stores/taskTemplatesStore";
+import { listTemplates, templateNameTaken } from "@stride/shared";
 
 export default function TaskAddBar({
   bg, bgBorder22, accent, t, isRTL, isMobile,
@@ -27,6 +30,62 @@ export default function TaskAddBar({
   // Y09: add-bar customization (device-local prefs from the parent store).
   const [custOpen, setCustOpen] = useState(false);
   const [tplName, setTplName] = useState("");
+  // Item 2: task content templates (device-local). Separate from the add-bar
+  // layout templates above: these store task fields, not field visibility.
+  const [taskTpls, setTaskTpls] = useState(() => readTaskTemplates());
+  const [taskTplOpen, setTaskTplOpen] = useState(false);
+  const [taskTplName, setTaskTplName] = useState("");
+  const [tplRenameId, setTplRenameId] = useState("");
+  const [tplRenameVal, setTplRenameVal] = useState("");
+  const [tplConfirmDelId, setTplConfirmDelId] = useState("");
+  const [tplReplaceName, setTplReplaceName] = useState("");
+  const [tplAnchor, setTplAnchor] = useState(null); // viewport rect for the portaled popover (the shell has overflow: hidden)
+  const tplBtnRef = useRef(null);
+  const closeTaskTpls = () => { setTaskTplOpen(false); if (tplBtnRef.current) tplBtnRef.current.focus(); };
+  useEffect(() => {
+    if (!taskTplOpen) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") closeTaskTpls(); };
+    const onDown = (e) => { if (!(e.target instanceof Element)) return; if (!e.target.closest('[data-testid="tasktpl-pop"]') && !e.target.closest('[data-testid="tasktpl-btn"]')) { e.preventDefault(); closeTaskTpls(); } };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    const pop = document.querySelector('[data-testid="tasktpl-pop"]');
+    const first = pop && (pop.querySelector('[data-testid="tasktpl-apply"]') || pop.querySelector("input"));
+    if (first) first.focus();
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+  }, [taskTplOpen]);
+  const collectTemplateDraft = () => ({
+    title, priority, taskType,
+    tags: String(tagsInput || "").split(/\s+/).filter(Boolean),
+    estimateMin: Number(estimateMin) > 0 ? Number(estimateMin) : undefined,
+    subtasks: String(subtaskInput || "").split("\n").map(s => s.replace(/^[•\-\s]+/, "").trim()).filter(Boolean).map(st => ({ title: st })),
+    note, location, repeat,
+    reminderList: [reminder, reminder2].filter(r => r && r !== "none"),
+  });
+  const applyTaskTemplate = (tpl) => {
+    const d = tpl.draft || {};
+    if (d.title) setTitle(d.title);
+    if (d.priority) setPriority(d.priority);
+    if (d.taskType) setTaskType(d.taskType);
+    if (d.tags) setTagsInput(d.tags.join(" "));
+    if (d.estimateMin) setEstimateMin(d.estimateMin);
+    if (d.subtasks) setSubtaskInput(d.subtasks.map(s => `• ${s.title}`).join("\n"));
+    if (d.note) setNote(d.note);
+    if (d.location) setLocation(d.location);
+    if (d.repeat) setRepeat(d.repeat);
+    const rl = d.reminderList || [];
+    if (rl.length) { setReminder(rl[0] || "none"); setReminder2(rl[1] || "none"); }
+    closeTaskTpls();
+  };
+  const commitTemplateSave = (n) => {
+    const next = upsertTaskTemplate(taskTpls, n, collectTemplateDraft(), Date.now());
+    setTaskTpls(writeTaskTemplates(next));
+    setTaskTplName(""); setTplReplaceName("");
+  };
+  const saveCurrentAsTemplate = () => {
+    const n = taskTplName.trim(); if (!n) return;
+    if (templateNameTaken(taskTpls, n)) { setTplReplaceName(n); return; } // visible Replace confirm below
+    commitTemplateSave(n);
+  };
   const addBarOrder = addBarPrefs?.order || ADD_BAR_FIELD_IDS;
   const inputBoxStyle = (addBarPrefs?.inputStyle || "filled") === "outline"
     ? { background: "transparent", border: `2px solid ${accent}66`, boxShadow: "none" }
@@ -100,7 +159,7 @@ export default function TaskAddBar({
   return (
     <>
       {/* Add Task Bar */}
-      <div style={{
+      <div data-testid="addbar-shell" style={{
         position: "relative",
         background: shellBg,
         border: shellBorder,
@@ -132,8 +191,55 @@ export default function TaskAddBar({
               <LucideIcon name="settings-2" size={14} color={advancedOpen ? accent : bg.muted} />
               <span>{advancedOpen ? (isRTL ? "إخفاء" : "Hide") : (isRTL ? "تفاصيل" : "Details")}</span>
             </button>
+            <button data-testid="tasktpl-btn" ref={tplBtnRef} onClick={(e) => { const shell = e.currentTarget.closest('[data-testid="addbar-shell"]'); const r = (shell || e.currentTarget).getBoundingClientRect(); const w = 300; const left = Math.max(8, Math.min(isRTL ? r.left : r.right - w, (window.innerWidth || 1200) - w - 8)); setTplAnchor({ top: r.bottom + 8, left }); setTaskTplOpen(o => !o); setTplConfirmDelId(""); setTplRenameId(""); setTplReplaceName(""); setCustOpen(false); }} title={isRTL ? "قوالب المهام" : "Task templates"} aria-label={isRTL ? "قوالب المهام" : "Task templates"} aria-expanded={taskTplOpen} style={{ ...metaChipBase, background: taskTplOpen ? accent + "18" : bg.surface, border: `1px solid ${taskTplOpen ? accent + "55" : bg.border}66`, color: taskTplOpen ? accent : bg.text }}>
+              <LucideIcon name="bookmark" size={14} color={taskTplOpen ? accent : bg.muted} />
+            </button>
+            {taskTplOpen && tplAnchor && createPortal(
+              <div data-testid="tasktpl-pop" dir={isRTL ? "rtl" : "ltr"} style={{ position: "fixed", top: tplAnchor.top, left: tplAnchor.left, zIndex: 60, width: 300, maxWidth: "92vw", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, boxShadow: "0 18px 40px #0008", padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: bg.text }}>{isRTL ? "قوالب المهام" : "Task templates"}</div>
+              {listTemplates(taskTpls).length === 0 && (
+                <div style={{ fontSize: 11.5, color: bg.muted }}>{isRTL ? "لا توجد قوالب بعد. املأ الحقول ثم احفظها كقالب." : "No templates yet. Fill the fields, then save them as a template."}</div>
+              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 220, overflowY: "auto" }}>
+                {listTemplates(taskTpls).map(tpl => (
+                  <div key={tpl.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {tplRenameId === tpl.id ? (
+                      <>
+                        <input autoFocus value={tplRenameVal} onChange={e => setTplRenameVal(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { setTaskTpls(writeTaskTemplates(renameTaskTemplate(taskTpls, tpl.id, tplRenameVal))); setTplRenameId(""); } if (e.key === "Escape") setTplRenameId(""); }} style={{ flex: 1, minWidth: 0, background: bg.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "5px 8px", color: bg.text, fontSize: 12, outline: "none" }} />
+                        <button onClick={() => { setTaskTpls(writeTaskTemplates(renameTaskTemplate(taskTpls, tpl.id, tplRenameVal))); setTplRenameId(""); }} style={{ border: "none", background: "transparent", color: accent, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{isRTL ? "حفظ" : "Save"}</button>
+                        <button onClick={() => setTplRenameId("")} style={{ border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 11 }}>{isRTL ? "إلغاء" : "Cancel"}</button>
+                      </>
+                    ) : tplConfirmDelId === tpl.id ? (
+                      <>
+                        <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: bg.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isRTL ? <>حذف القالب <bdi>{"\u201C" + tpl.name + "\u201D"}</bdi>؟</> : <>Delete <bdi>{"\u201C" + tpl.name + "\u201D"}</bdi>?</>}</span>
+                        <button onClick={() => { setTaskTpls(writeTaskTemplates(removeTaskTemplate(taskTpls, tpl.id))); setTplConfirmDelId(""); }} style={{ border: "none", background: "transparent", color: "#ff6b6b", cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{isRTL ? "حذف" : "Delete"}</button>
+                        <button onClick={() => setTplConfirmDelId("")} style={{ border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 11 }}>{isRTL ? "إلغاء" : "Cancel"}</button>
+                      </>
+                    ) : (
+                      <>
+                        <button data-testid="tasktpl-apply" onClick={() => applyTaskTemplate(tpl)} aria-label={`${isRTL ? "تعبئة الحقول من القالب" : "Apply template"} ${tpl.name}`} title={isRTL ? "تعبئة الحقول من هذا القالب" : "Fill the fields from this template"} style={{ flex: 1, minWidth: 0, textAlign: "start", border: "none", background: "transparent", color: bg.text, cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "6px 4px", borderRadius: 8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tpl.name}</button>
+                        <button onClick={() => { setTplRenameId(tpl.id); setTplRenameVal(tpl.name); setTplConfirmDelId(""); }} title={isRTL ? "إعادة تسمية" : "Rename"} aria-label={isRTL ? "إعادة تسمية" : "Rename"} style={{ border: "none", background: "transparent", cursor: "pointer", padding: 4, display: "flex" }}><EditIcon size={14} color={bg.text} /></button>
+                        <button onClick={() => { setTplConfirmDelId(tpl.id); setTplRenameId(""); }} title={isRTL ? "حذف" : "Delete"} aria-label={isRTL ? "حذف" : "Delete"} style={{ border: "none", background: "transparent", cursor: "pointer", padding: 4, display: "flex" }}><TrashIcon size={14} color={bg.text} /></button>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {tplReplaceName ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, borderTop: `1px solid ${bg.border}55`, paddingTop: 8 }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: bg.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isRTL ? <>استبدال القالب <bdi>{"\u201C" + tplReplaceName + "\u201D"}</bdi>؟</> : <>Replace template <bdi>{"\u201C" + tplReplaceName + "\u201D"}</bdi>?</>}</span>
+                  <button onClick={() => commitTemplateSave(tplReplaceName)} style={{ padding: "5px 10px", borderRadius: 8, border: "none", background: accent, color: "#101426", cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{isRTL ? "استبدال" : "Replace"}</button>
+                  <button onClick={() => setTplReplaceName("")} style={{ border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 11 }}>{isRTL ? "إلغاء" : "Cancel"}</button>
+                </div>
+              ) : (
+                <div style={{ display: "flex", gap: 6, borderTop: `1px solid ${bg.border}55`, paddingTop: 8 }}>
+                  <input value={taskTplName} onChange={e => setTaskTplName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") saveCurrentAsTemplate(); }} placeholder={isRTL ? "اسم القالب" : "Template name"} style={{ flex: 1, minWidth: 0, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", color: bg.text, fontSize: 12, outline: "none" }} />
+                  <button data-testid="tasktpl-save" onClick={saveCurrentAsTemplate} style={{ padding: "6px 10px", borderRadius: 8, border: "none", background: accent, color: "#101426", cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{isRTL ? "حفظ الحالي" : "Save current"}</button>
+                </div>
+              )}
+            </div>, document.body)}
             {updateAddBarPrefs && (
-              <button data-testid="addbar-customize-btn" onClick={() => setCustOpen(v => !v)} title={isRTL ? "تخصيص شريط الإضافة" : "Customize add bar"} style={{ ...metaChipBase, background: custOpen ? accent + "18" : bg.surface, border: `1px solid ${custOpen ? accent + "55" : bg.border}66`, color: custOpen ? accent : bg.text }}>
+              <button data-testid="addbar-customize-btn" onClick={() => { setCustOpen(v => !v); setTaskTplOpen(false); }} title={isRTL ? "تخصيص شريط الإضافة" : "Customize add bar"} style={{ ...metaChipBase, background: custOpen ? accent + "18" : bg.surface, border: `1px solid ${custOpen ? accent + "55" : bg.border}66`, color: custOpen ? accent : bg.text }}>
                 <LucideIcon name="sliders-horizontal" size={14} color={custOpen ? accent : bg.muted} />
               </button>
             )}
@@ -227,6 +333,7 @@ export default function TaskAddBar({
             <LucideIcon name="sparkles" size={14} color="#fff" />
             <span>{isRTL ? "إضافة" : "Add"}</span>
           </button>
+
         </div>
         {advancedOpen && (
           <div data-testid="addbar-advanced-grid" style={{ marginTop: 10, paddingTop: 12, borderTop: `1px solid ${bg.border}22`, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
