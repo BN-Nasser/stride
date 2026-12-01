@@ -11,6 +11,7 @@ import { ResizableImage } from "../ResizableImage.jsx";
 import DrawingCanvas from "./DrawingCanvas.jsx";
 import { formatTime } from "./utils.js";
 import ListDropdown from './ListDropdown';
+import { matchMarkdownShortcut, filterSlashItems, SLASH_FORMATS } from "../../utils/notesMarkdown.js";
 import {
   NOTES_FONT_OPTIONS,
   NOTES_SIZE_PRESETS,
@@ -159,6 +160,92 @@ export default function EditorArea({
     reader.readAsDataURL(blob);
   };
 
+  const patchSlash = useCallback((patch) => {
+    Object.assign(slashRef.current, patch);
+    const s2 = slashRef.current;
+    setSlashMenu(s2.open ? { left: s2.left, top: s2.top, filter: s2.filter, sel: s2.sel } : null);
+  }, []);
+
+  const closeSlashMenu = useCallback(() => {
+    patchSlash({ open: false, start: null, filter: "", sel: 0 });
+  }, [patchSlash]);
+
+  const openSlashMenu = useCallback((quill, start) => {
+    const bounds = quill.getBounds(start, 1);
+    const rect = quill.root.getBoundingClientRect();
+    patchSlash({ open: true, start, left: rect.left + bounds.left, top: rect.top + bounds.bottom + 6, filter: "", sel: 0 });
+  }, [patchSlash]);
+
+  const applySlashItem = useCallback((itemId) => {
+    const quill = editorRef.current?.getEditor?.();
+    const start = slashRef.current.start;
+    if (!quill || start == null) { closeSlashMenu(); return; }
+    const formats = SLASH_FORMATS[itemId];
+    if (!formats) { closeSlashMenu(); return; }
+    const range = quill.getSelection() || { index: start + 1, length: 0 };
+    const len = Math.max(1, range.index - start);
+    quill.deleteText(start, len, 'user');
+    quill.formatLine(start, 1, formats, 'user');
+    quill.setSelection(start, 0, 'silent');
+    closeSlashMenu();
+  }, [editorRef, closeSlashMenu]);
+
+  const moveSlashSel = useCallback((dir) => {
+    const items = filterSlashItems(slashRef.current.filter);
+    if (!items.length) return;
+    const sel = (slashRef.current.sel + dir + items.length) % items.length;
+    patchSlash({ sel });
+  }, [patchSlash]);
+
+  const enterSlashSel = useCallback(() => {
+    const items = filterSlashItems(slashRef.current.filter);
+    const it = items[slashRef.current.sel] || items[0];
+    if (it) applySlashItem(it.id); else closeSlashMenu();
+  }, [applySlashItem, closeSlashMenu]);
+
+  // N02: markdown shortcuts ("- " -> bullet, "## " -> heading 2, ...) and the
+  // slash menu ("/" on an empty line opens the block picker).
+  useEffect(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const onTc = (delta, _old, source) => {
+      if (source !== 'user') return;
+      const ops = delta?.ops || [];
+      const ins = ops.find((o) => typeof o.insert === 'string');
+      const range = quill.getSelection();
+      if (slashRef.current.open && slashRef.current.start != null) {
+        const start = slashRef.current.start;
+        if (!range || range.index <= start) { closeSlashMenu(); return; }
+        const text = quill.getText(start, range.index - start);
+        if (!text.startsWith('/') || text.includes('\n') || text.includes(' ')) { closeSlashMenu(); return; }
+        patchSlash({ filter: text.slice(1), sel: 0 });
+        if (!ins) return;
+      }
+      if (!ins || !range) return;
+      const ch = ins.insert;
+      if (ch === '/') {
+        const [line, offset] = quill.getLine(range.index);
+        const before = (line?.domNode?.textContent || '').slice(0, Math.max(0, offset - 1));
+        if (before.trim() === '') openSlashMenu(quill, Math.max(0, range.index - 1));
+        return;
+      }
+      if (ch === ' ') {
+        const [line, offset] = quill.getLine(range.index);
+        if (!line) return;
+        const lf = line.formats ? line.formats() : {};
+        if (lf.header || lf.list || lf.blockquote || lf['code-block']) return;
+        const before = (line.domNode?.textContent || '').slice(0, Math.max(0, offset - 1));
+        const m = matchMarkdownShortcut(before);
+        if (!m) return;
+        const from = range.index - m.prefix.length - 1;
+        quill.deleteText(from, m.prefix.length + 1, 'user');
+        quill.formatLine(from, 1, m.formats, 'user');
+      }
+    };
+    quill.on('text-change', onTc);
+    return () => quill.off('text-change', onTc);
+  }, [activeNote?.id, editorRef, closeSlashMenu, openSlashMenu, patchSlash]);
+
   const editorModules = useMemo(() => ({
     toolbar: "#notes-toolbar",
     clipboard: {
@@ -199,6 +286,41 @@ export default function EditorArea({
           handler: function (range, context) {
             this.quill.insertText(range.index, '\n', 'user');
             this.quill.setSelection(range.index + 1, 'silent');
+            return false;
+          }
+        },
+        'slash-escape': {
+          key: 'Escape',
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            closeSlashMenu();
+            return false;
+          }
+        },
+        'slash-enter': {
+          key: 'Enter',
+          collapsed: true,
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            enterSlashSel();
+            return false;
+          }
+        },
+        'slash-arrow-up': {
+          key: 'ArrowUp',
+          collapsed: true,
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            moveSlashSel(-1);
+            return false;
+          }
+        },
+        'slash-arrow-down': {
+          key: 'ArrowDown',
+          collapsed: true,
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            moveSlashSel(1);
             return false;
           }
         },
@@ -297,7 +419,7 @@ export default function EditorArea({
       }
     },
     history: { delay: 500, maxStack: 500, userOnly: true }
-  }), [activeNote?.id]);
+  }), [activeNote?.id, closeSlashMenu, enterSlashSel, moveSlashSel]);
 
   const editorFormats = [
     'header', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'blockquote',
@@ -365,6 +487,11 @@ export default function EditorArea({
   const [toolbarFontValue, setToolbarFontValue] = useState(defaultToolbarFont);
   const [toolbarSizeLabel, setToolbarSizeLabel] = useState("16px");
   const [sizeCustomDraft, setSizeCustomDraft] = useState("16");
+
+  // N02: markdown shortcuts + slash menu state. slashRef is the mutable truth
+  // the Quill bindings read; slashMenu is its render mirror.
+  const slashRef = useRef({ open: false, start: null, left: 0, top: 0, filter: "", sel: 0 });
+  const [slashMenu, setSlashMenu] = useState(null);
   const listPreviewBaselineRef = useRef(null);
   const attachInputRef = useRef(null);
 
@@ -1939,6 +2066,20 @@ export default function EditorArea({
               cursor: "text"
             }}
           />
+
+          {slashMenu && (
+            <div data-testid="notes-slash-menu" style={{ position: "fixed", left: slashMenu.left, top: slashMenu.top, zIndex: 300, minWidth: 220, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12, boxShadow: "0 16px 32px #0006", padding: 6 }}>
+              <div style={{ fontSize: 11, color: bg.muted, padding: "4px 8px" }}>{isAr ? "إدراج كتلة" : "Insert block"}</div>
+              {filterSlashItems(slashMenu.filter).map((it, i) => (
+                <button key={it.id} onMouseDown={(e) => { e.preventDefault(); applySlashItem(it.id); }} onMouseEnter={() => patchSlash({ sel: i })} style={{ display: "flex", width: "100%", textAlign: "start", alignItems: "center", gap: 8, padding: "7px 10px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 13, background: i === slashMenu.sel ? accent + "22" : "transparent", color: i === slashMenu.sel ? accent : bg.text }}>
+                  <span>{isAr ? it.labelAr : it.labelEn}</span>
+                </button>
+              ))}
+              {filterSlashItems(slashMenu.filter).length === 0 && (
+                <div style={{ padding: "8px 10px", fontSize: 12, color: bg.muted }}>{isAr ? "لا نتائج" : "No matches"}</div>
+              )}
+            </div>
+          )}
 
           {activeNote?.images?.map(img => (
             <ResizableImage
