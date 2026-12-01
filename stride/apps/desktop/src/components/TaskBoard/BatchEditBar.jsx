@@ -2,7 +2,7 @@
 // One apply = one undo entry (the parent pushes a snapshot before mutating).
 import React, { useState } from "react";
 import { applyBatchEdit, normalizeTagName } from "@stride/shared";
-import { toDateKey } from "../../utils/helpers";
+import { toDateKey, isDarkHex } from "../../utils/helpers";
 
 export default function BatchEditBar({ bg, accent, lang, folders, filtered, tasks, setTasks, onApply, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -16,7 +16,7 @@ export default function BatchEditBar({ bg, accent, lang, folders, filtered, task
   const n = (filtered || []).length;
 
   const select = { background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", color: bg.text, fontSize: 12, outline: "none" };
-  const input = { ...select, width: 120 };
+  const input = { ...select, width: 120, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" };
   const row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
 
   const apply = () => {
