@@ -142,14 +142,9 @@ export default function TasksPage() {
             {parsed.matches.map((m, i) => (
               <span
                 key={i}
-                className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
-                style={{
-                  borderColor: "color-mix(in srgb, var(--stride-accent, #6366f1) 40%, transparent)",
-                  background: "color-mix(in srgb, var(--stride-accent, #6366f1) 12%, transparent)",
-                  color: "var(--stride-accent, #818cf8)",
-                }}
+                className="stride-chip inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold"
               >
-                <span className="opacity-70">{t(KIND_KEYS[m.kind])}:</span>
+                <span>{t(KIND_KEYS[m.kind])}:</span>
                 <span>{chipValue(m)}</span>
                 <button
                   type="button"
@@ -166,7 +161,7 @@ export default function TasksPage() {
                 key={k}
                 type="button"
                 onClick={() => setDisabledKinds((d) => enableKind(d, k))}
-                className="rounded-full border border-dashed border-white/20 px-2 py-0.5 text-[11px] text-slate-500"
+                className="stride-chip stride-chip-restore rounded-full px-2 py-0.5 text-[11px] font-semibold"
               >
                 {t("restoreKind")} {t(KIND_KEYS[k])}
               </button>
