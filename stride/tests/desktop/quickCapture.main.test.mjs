@@ -57,7 +57,7 @@ function fakeElectron({ taken = [], displays } = {}) {
   }
   return { windows, registered, handlers, electron: {
     BrowserWindow: Win,
-    globalShortcut: { register: (a, cb) => { if (taken.includes(a)) return false; registered.set(a, cb); return true; }, unregisterAll: () => registered.clear() },
+    globalShortcut: { register: (a, cb) => { if (taken.includes(a)) return false; registered.set(a, cb); return true; }, unregister: (a) => { registered.delete(a); } },
     ipcMain: { handle: (ch, fn) => handlers.set(ch, fn) },
     screen: { getCursorScreenPoint: () => ({ x: 10, y: 10 }), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
   } };
@@ -136,6 +136,17 @@ test("setShortcut: persists, re-registers, null restores defaults; dispose unreg
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, "cfg.json"), "utf8")).accelerator, "Control+Alt+K");
   const back = await s.call("capture:setShortcut", s.main.webContents, null); assert.equal(back.accelerator, "Control+Alt+N");
   s.qc.dispose(); assert.equal(s.f.registered.size, 0);
+});
+test("setEnabled: off unregisters and persists, on re-registers, shortcut choice kept, bad input and unknown sender refused", async () => {
+  const s = setup();
+  await s.call("capture:setShortcut", s.main.webContents, "Control+Alt+K");
+  const off = await s.call("capture:setEnabled", s.main.webContents, false);
+  assert.equal(off.registered, false); assert.equal(off.reason, "disabled"); assert.equal(s.f.registered.size, 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, "cfg.json"), "utf8")).enabled, false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, "cfg.json"), "utf8")).accelerator, "Control+Alt+K");
+  const bad = await s.call("capture:setEnabled", s.main.webContents, "yes"); assert.equal(bad.error, "bad-enabled");
+  const on = await s.call("capture:setEnabled", s.main.webContents, true);
+  assert.equal(on.registered, true); assert.equal(on.accelerator, "Control+Alt+K");
 });
 test("linux prep: portal switch + desktop name only on linux", () => {
   const calls = []; const app = { commandLine: { appendSwitch: (k, v) => calls.push([k, v]) }, setDesktopName: (n) => calls.push(["name", n]) };

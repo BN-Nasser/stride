@@ -16,10 +16,22 @@ export default function CaptureShortcutRow({ lang, bg, accent }) {
     if (!r) setMsg(ar ? "تعذر الحفظ" : "Could not save"); else if (r.error) setMsg(r.error); else if (!r.registered) setMsg(r.wayland ? (ar ? "Wayland لا يسمح بهذا الاختصار هنا" : "Wayland did not allow a global shortcut. Use the tray menu instead.") : (ar ? "الاختصار مستخدم" : "That shortcut is taken")); else setMsg(ar ? `تم: ${r.accelerator}` : `Registered ${r.accelerator}`);
     refresh();
   };
+  const enabled = st?.config?.enabled !== false;
+  const toggle = async (on) => {
+    setMsg("");
+    const r = await api.setEnabled?.(on);
+    if (!r) setMsg(ar ? "تعذر الحفظ" : "Could not save");
+    else if (r.error) setMsg(r.error);
+    refresh();
+  };
   const box = { marginTop: 14, padding: 10, border: `1px solid ${bg.border}`, borderRadius: 8, fontSize: 12 };
   return (
     <div data-testid="capture-shortcut-row" style={box}>
       <div style={{ fontWeight: 600, marginBottom: 4 }}>{ar ? "الالتقاط السريع" : "Quick Capture"}</div>
+      <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, cursor: "pointer" }}>
+        <input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} />
+        {ar ? "تفعيل الاختصار العام" : "Enable global shortcut"}
+      </label>
       <div style={{ color: bg.muted, marginBottom: 6 }}>
         {st?.registered ? (ar ? `الاختصار الحالي: ${st.accelerator}` : `Shortcut: ${st.accelerator}`) : (ar ? "لا يوجد اختصار عام مسجل" : `No global shortcut registered${st?.reason ? ` (${st.reason})` : ""}`)}
       </div>

@@ -2,6 +2,9 @@ import React, { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { LucideIcon } from "./icons/Icons";
 import { toDateKey } from "../utils/helpers";
+import { habitPresetsByCategory, habitPresetLabel } from "@stride/shared";
+
+const PRESET_CATEGORIES = ["health", "mind", "work", "home"];
 
 const ICON_GROUPS = {
   "Popular": ["star", "heart", "flame", "zap", "target", "trophy", "medal", "award", "check-circle", "sparkles", "crown", "thumbs-up", "smile", "rocket"],
@@ -26,6 +29,8 @@ export function HabitEditorModal({
   const [activeIconGroup, setActiveIconGroup] = useState(
     Object.keys(ICON_GROUPS)[0]
   );
+  // Stage 7 Batch B (H03): preset gallery category.
+  const [presetCat, setPresetCat] = useState("health");
   const draft = habitEditorDraft;
   const set = (patch) => setHabitEditorDraft(p => ({...p, ...patch}));
   const streak = streakFn?.(activeHabitEditor.id) || 0;
@@ -128,6 +133,31 @@ export function HabitEditorModal({
                 }}>{stat.value}</div>
               </div>
             ))}
+          </div>
+
+          {/* Stage 7 Batch B (H03): preset gallery (bundled, offline) */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 6
+            }}>{isAr ? "اقتراحات" : "Presets"}</label>
+            <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
+              {PRESET_CATEGORIES.map((c) => (
+                <button key={c} type="button" onClick={() => setPresetCat(c)}
+                  style={{ borderRadius: 999, padding: "4px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer", border: `1px solid ${presetCat === c ? accent : cs.border}`, background: presetCat === c ? accent + "22" : "transparent", color: presetCat === c ? accent : cs.text }}>
+                  {isAr ? { health: "صحة", mind: "ذهن", work: "عمل", home: "منزل" }[c] : c[0].toUpperCase() + c.slice(1)}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {habitPresetsByCategory(presetCat).map((p) => (
+                <button key={p.id} type="button" onClick={() => set({ name: habitPresetLabel(p, isAr ? "ar" : "en") })}
+                  style={{ borderRadius: 999, padding: "5px 12px", fontSize: 12, cursor: "pointer", border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text }}>
+                  {habitPresetLabel(p, isAr ? "ar" : "en")}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Name */}

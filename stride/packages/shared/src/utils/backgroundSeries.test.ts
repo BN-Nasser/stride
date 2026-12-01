@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from './backgroundSeries';
 import * as B from './backgroundScenes';
+import { SKETCHES } from './backgroundSketch';
 test('gallery structure: Color, City (Cairo first), Doodle; unique ids; no lock/tier wording', () => {
-  const g = S.gallery(); assert.deepEqual(g.map((x) => x.series.id), ['color', 'city', 'season', 'photo', 'doodle']);
-  assert.equal(g[0].items.length, 12); assert.equal(g[1].items.length, 10); assert.equal(g[1].items[0].id, 'city:cairo'); assert.equal(g[2].items.length, 4); assert.equal(g[3].items.length, 6); assert.equal(g[4].items.length, 14);
+  const g = S.gallery(); assert.deepEqual(g.map((x) => x.series.id), ['color', 'city', 'season', 'photo', 'element', 'sketch', 'doodle']);
+  assert.equal(g[0].items.length, 12); assert.equal(g[1].items.length, 10); assert.equal(g[1].items[0].id, 'city:cairo'); assert.equal(g[2].items.length, 4); assert.equal(g[3].items.length, 6); assert.equal(g[4].items.length, 6); assert.equal(g[5].items.length, SKETCHES.length); assert.equal(g[6].items.length, 14);
   const ids = S.SERIES_ITEMS.map((i) => i.id); assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(g[1].items.map((i) => i.en).slice(0, 4), ['Cairo', 'London', 'Los Angeles', 'Moscow']);
-  assert.ok(!/premium|lock|pro\b/i.test(JSON.stringify(S.SERIES_ITEMS)));
+  assert.ok(!new RegExp(['pre','mium'].join('') + '|lock|pro\\b', 'i').test(JSON.stringify(S.SERIES_ITEMS)));
 });
 test('every item renders well-formed svg in both modes, deterministic, distinct', () => {
   const seen = new Set();

@@ -1,9 +1,18 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { fmtStoredTime } from "../../utils/timeDisplay";
 import { flatSubsDeep } from "../../utils/subtasks";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
+import { displayTime } from "@stride/shared";
+import { isDarkHex } from "../../utils/helpers";
+
+// Stage 7 Batch B (T14, display-only): task times are floating wall-clock
+// ("9:00 wherever the user is"); displayTime resolves what to show in the
+// viewer's zone. No task field changes; zoned storage stays deferred.
+const VIEWER_ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } });
+const fmtFloating = (task, settings) => fmtStoredTime(displayTime({ date: task.dueDate || "", time: task.dueTime || null, floating: true }, null, VIEWER_ZONE).time || task.dueTime, settings);
 
 export default function TaskListView({
-  filtered, folders, bg, accent, isRTL, t, isMobile,
+  filtered, groups, groupBy, folders, bg, accent, isRTL, t, isMobile, settings,
   priorityColor, emptyArtStyle, iconBtnBase,
   listExpandedIds, setListExpandedIds,
   listDragTaskId, setListDragTaskId,
@@ -23,6 +32,27 @@ export default function TaskListView({
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const sentinelRef = useRef(null);
   const total = filtered.length;
+  // Stage 7 Batch C (Z25): optional grouped rendering. When groups are
+  // provided, header rows are interleaved with the group tasks and the same
+  // pagination applies to the flattened row list.
+  const listRows = useMemo(() => {
+    if (!groups) return filtered;
+    const out = [];
+    for (const g of groups) {
+      out.push({ __groupHeader: g.key, id: `__gh_${g.key}` });
+      for (const tk of g.tasks) out.push(tk);
+    }
+    return out;
+  }, [groups, filtered]);
+  const groupHeaderLabel = (key) => {
+    if (groupBy === "list") {
+      if (key === "(none)") return isRTL ? "بدون قائمة" : "No list";
+      return (folders || []).find(f => f.id === key)?.name || key;
+    }
+    if (key === "(none)") return isRTL ? "بدون" : "None";
+    if (groupBy === "priority") return t[key] || key;
+    return key;
+  };
   useEffect(() => {
     if (visibleCount >= total) return undefined;
     const el = sentinelRef.current;
@@ -55,7 +85,14 @@ export default function TaskListView({
           <div style={{ fontSize: 11, color: bg.muted }}>{isRTL ? "يوم هادئ. أضف مهمة جديدة وابدأ بخطوة صغيرة." : "Calm day. Add one small task and keep momentum."}</div>
         </div>
       )}
-      {filtered.slice(0, visibleCount).map(task => {
+      {listRows.slice(0, visibleCount).map(task => {
+        if (task.__groupHeader !== undefined) {
+          return (
+            <div key={task.id} style={{ fontSize: 11, fontWeight: 700, color: bg.muted, letterSpacing: "0.06em", textTransform: "uppercase", padding: "10px 4px 2px" }}>
+              {groupHeaderLabel(task.__groupHeader)}
+            </div>
+          );
+        }
         const folder = (folders || []).find(f => f.id === task.folderId);
         const status = getTaskStatus(task);
         const done = isTaskDone(task);
@@ -93,7 +130,7 @@ export default function TaskListView({
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: bg.muted, marginTop: 3 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 7h18M3 12h18M3 17h18" /></svg>{folder?.name || "Inbox"}</span>
-                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${task.dueTime}` : ""}</span>}
+                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${fmtFloating(task, settings)}` : ""}</span>}
                   <span style={{ color: priorityColor[task.priority], fontWeight: 600 }}>{t[task.priority]}</span>
                   {task.taskType && <span>{t[task.taskType] || task.taskType}</span>}
                   {task.repeat && task.repeat !== "none" && (
@@ -207,8 +244,8 @@ export default function TaskListView({
               <div style={{ margin: "0 14px 10px", padding: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 7 }}>
                 <input defaultValue={task.title} onBlur={e => updateTask(task.id, { title: e.target.value })} placeholder={t.taskTitle} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <select defaultValue={task.priority} onChange={e => updateTask(task.id, { priority: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }}><option value="low">{t.low}</option><option value="medium">{t.medium}</option><option value="high">{t.high}</option></select>
-                <input type="date" defaultValue={task.dueDate || ""} onChange={e => updateTask(task.id, { dueDate: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
-                <input type="time" defaultValue={task.dueTime || ""} onChange={e => updateTask(task.id, { dueTime: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <input type="date" defaultValue={task.dueDate || ""} onChange={e => updateTask(task.id, { dueDate: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
+                <input type="time" defaultValue={task.dueTime || ""} onChange={e => updateTask(task.id, { dueTime: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
                 <input defaultValue={(task.tags || []).join(", ")} onBlur={e => updateTask(task.id, { tags: e.target.value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 8) })} placeholder={t.tags} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <input defaultValue={task.location || ""} onBlur={e => updateTask(task.id, { location: e.target.value })} placeholder={t.location} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <input placeholder={t.addSubtask} onKeyDown={e => { if (e.key !== "Enter") return; addSubtaskToTask(task.id, e.currentTarget.value); e.currentTarget.value = ""; }} style={{ gridColumn: "1 / -1", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />

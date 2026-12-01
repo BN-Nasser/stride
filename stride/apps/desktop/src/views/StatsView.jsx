@@ -1,5 +1,9 @@
 import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../components/icons/Icons";
+import { fmtClock, fmtDateTime } from "../utils/timeDisplay";
+import { calculateProductivityScore, longestStreakFromDates } from "@stride/shared";
+import CountdownPanel from "../components/stats/CountdownPanel";
+import { habitDoneDaysAll, focusYearGrid } from "../utils/statsInsights";
 
 export function StatsView({
   cs, accent, isMobile, settings, t, icons,
@@ -183,7 +187,7 @@ export function StatsView({
 
   const maxHour = Math.max(...focusByHour, 1);
   const bestHour = focusByHour.indexOf(maxHour);
-  const bestHourLabel = `${String(bestHour).padStart(2, "0")}:00`;
+  const bestHourLabel = fmtClock(bestHour * 60, settings);
 
   const achievementScore = Math.min(
     999,
@@ -225,6 +229,16 @@ export function StatsView({
     </div>
   );
 
+  // Stage 7b Batch 1 (Y01): shared productivity score + best habit streak.
+  const productivityScore = useMemo(
+    () => calculateProductivityScore({ tasks, habitHistory: habHist, habitIds: (habitDefs || []).map((h) => h.id) }),
+    [tasks, habHist, habitDefs]
+  );
+  const bestHabitStreak = useMemo(() => longestStreakFromDates(habitDoneDaysAll(habHist)), [habHist]);
+  // Stage 7b Batch 1 (Y02): Saturday-first year grid for the focus tab.
+  const focusYear = useMemo(() => focusYearGrid(focusByDaySec, todayKey), [focusByDaySec, todayKey]);
+  const focusYearMax = useMemo(() => Math.max(1, ...focusYear.flat().map((c) => c.secs)), [focusYear]);
+
   return (
     <div className="stats-scroll-smooth stats-animate-entrance" style={{
       padding: isMobile ? "16px" : "100px 24px 24px", boxSizing: "border-box", height: "100%", overflowY: "auto"
@@ -233,7 +247,7 @@ export function StatsView({
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
         <div style={{ fontSize: 32, fontWeight: 900, letterSpacing: "-0.03em" }}>{isAr ? "الإحصائيات" : "Statistics"}</div>
         <div style={{ display: "flex", background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: 4 }}>
-          {["overview", "task", "focus"].map((x) => (
+          {["overview", "task", "focus", "dates"].map((x) => (
             <button
               key={x}
               onClick={() => setTab(x)}
@@ -244,7 +258,7 @@ export function StatsView({
                 cursor: "pointer"
               }}
             >
-              {isAr ? (x === "overview" ? "نظرة عامة" : x === "task" ? "المهام" : "التركيز") : (x.charAt(0).toUpperCase() + x.slice(1))}
+              {isAr ? (x === "overview" ? "نظرة عامة" : x === "task" ? "المهام" : x === "focus" ? "التركيز" : "التواريخ") : (x === "dates" ? "Dates" : x.charAt(0).toUpperCase() + x.slice(1))}
             </button>
           ))}
         </div>
@@ -297,6 +311,8 @@ export function StatsView({
                   <StatMetric val={totalCompleted} label={isAr ? "إجمالي الإكمال" : "Total Completed"} />
                   <StatMetric val={totalPomo} label={isAr ? "إجمالي بومو" : "Total Pomos"} />
                   <StatMetric val={fmtF(totalFocusSecs)} label={isAr ? "إجمالي التركيز" : "Total Focus Duration"} />
+                  <StatMetric val={productivityScore} label={isAr ? "درجة الإنتاجية" : "Productivity Score"} sub={isAr ? "من مهامك وعاداتك" : "From tasks and habits"} color={accent} />
+                  <StatMetric val={bestHabitStreak} label={isAr ? "أطول سلسلة عادات" : "Best Habit Streak"} sub={isAr ? "يوم متواصل" : "days in a row"} color="#f59e0b" />
                 </div>
               </div>
 
@@ -349,7 +365,7 @@ export function StatsView({
                   title: x.title,
                   sub: x.listLabel || (isAr ? "مهمة" : "Task"),
                   date: dayKey(d),
-                  time: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  time: fmtDateTime(d, settings),
                   type: "task",
                 };
               });
@@ -363,7 +379,7 @@ export function StatsView({
                   title: title || r.label,
                   sub: sub || (isAr ? "جلسة تركيز" : "Focus Session"),
                   date: r.date,
-                  time: r.startedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  time: fmtDateTime(r.startedAt, settings),
                   duration: fmtF(r.durationSec),
                   type: "focus"
                 };
@@ -478,7 +494,7 @@ export function StatsView({
                   <div key={r.id} style={{ display: "flex", gap: 12, paddingBottom: 16, borderBottom: `1px solid ${bg.border}08` }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
-                        <div style={{ fontSize: 10, color: bg.muted, fontWeight: 700 }}>{r.startedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+                        <div style={{ fontSize: 10, color: bg.muted, fontWeight: 700 }}>{fmtDateTime(r.startedAt, settings)}</div>
                         <div style={{ fontSize: 10, color: bg.muted }}>{fmtF(r.durationSec)}</div>
                       </div>
                       <div style={{ fontSize: 13, fontWeight: 800 }}>{r.label}</div>
@@ -491,7 +507,40 @@ export function StatsView({
                 )}
               </div>
             </div>
+
+            {/* Stage 7b Batch 1 (Y02): 26-week focus grid, weeks start Saturday. */}
+            <div style={{ ...metricCard, padding: 24 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 16, opacity: 0.5, color: bg.text }}>{isAr ? "تركيز العام" : "Focus Year"}</div>
+              <div style={{ display: "flex", gap: 3, overflowX: "auto", paddingBottom: 4 }}>
+                {focusYear.map((week, wi) => (
+                  <div key={`wy_${wi}`} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                    {week.map((cell) => (
+                      <div
+                        key={cell.day}
+                        title={`${cell.day} · ${fmtF(cell.secs)}`}
+                        style={{
+                          width: 12, height: 12, borderRadius: 3, flexShrink: 0,
+                          background: cell.secs > 0 ? accent : `${bg.border}2e`,
+                          opacity: cell.secs > 0 ? Math.max(0.25, Math.min(1, cell.secs / focusYearMax)) : 1,
+                          outline: cell.day === todayKey ? `1px solid ${accent}` : "none",
+                        }}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: bg.muted, marginTop: 8 }}>
+                <span>{focusYear[0]?.[0]?.day}</span>
+                <span>{isAr ? "الأسبوع يبدأ السبت" : "Weeks start Saturday"}</span>
+                <span>{todayKey}</span>
+              </div>
+            </div>
           </div>
+        )}
+
+        {/* Stage 7b Batch 1 (V07): countdowns and important dates. */}
+        {tab === "dates" && (
+          <CountdownPanel lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
         )}
       </div>
 

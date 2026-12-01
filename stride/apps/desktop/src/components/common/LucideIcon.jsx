@@ -32,11 +32,13 @@ const EMOJI_TO_LUCIDE = {
   "🎁": "gift", "🎈": "party-popper", "🎊": "party-popper",
 
   // Miscellaneous
-  "🌟": "star", "🧡": "heart", "❤️": "heart", "💙": "heart", "💚": "heart",
-  "💜": "heart", "🖤": "heart", "🤍": "heart", "💔": "heart-off",
+  "🌟": "star", "💔": "heart-off",
   "💬": "message-circle", "💭": "message-square", "📢": "megaphone",
   "📣": "megaphone", "🔕": "bell-off"
 };
+
+// Heart emoji (orange, red, blue, green, purple, black, white) are intentionally NOT mapped: they used to collapse into one
+// identical Lucide heart. Unmapped emoji fall through to Twemoji below, so each keeps its own colour.
 
 /**
  * A component to render Lucide icons by name with a fallback for emojis.

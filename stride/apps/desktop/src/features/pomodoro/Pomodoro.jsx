@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { LucideIcon } from "../../components/common/LucideIcon";
 import { FocusStatistics } from "./FocusStatistics";
+import { fmtDateTime } from "../../utils/timeDisplay";
 import { DEFAULT_SOUNDS } from "../../config/backgrounds";
 
 export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon, pomodoroCore }) {
@@ -614,7 +615,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 {(() => {
                   const now = new Date();
                   const end = new Date(now.getTime() + (remainingSecs * 1000));
-                  const f = (d) => d.toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", hour12: false });
+                  const f = (d) => fmtDateTime(d, settings);
                   return `${f(now)}-${f(end)}`;
                 })()}
               </div>
@@ -677,7 +678,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
             </div>
           </div>
 
-          {/* Stats Grid - Premium Cards */}
+          {/* Stats Grid */}
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
             {[
               { l:isAr?"بومو اليوم":"Today's Pomo", v:String(todayPomo), icon: "flame", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.05)" },
@@ -699,7 +700,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
           </div>
         </div>
 
-        {/* Focus Record - Premium List */}
+        {/* Focus Record */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, gap: 16, overflow: "hidden" }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
             <div style={{ fontSize:15, fontWeight:900, letterSpacing: "-0.2px" }}>{isAr?"سجل الجلسات":"Session Records"}</div>
@@ -746,7 +747,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontSize:14, fontWeight:800, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", color: bg.text }}>{rec.label}</div>
                   <div style={{ fontSize:11, color:bg.muted, fontWeight:600, marginTop: 2 }}>
-                    {new Date(rec.startedAt).toLocaleDateString([], { year:"numeric", month:"short", day:"numeric" })} • {new Date(rec.startedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+                    {new Date(rec.startedAt).toLocaleDateString([], { year:"numeric", month:"short", day:"numeric" })} • {fmtDateTime(rec.startedAt, settings)}
                   </div>
                   <div style={{ marginTop: 8, display:"flex", gap:6, alignItems:"center" }}>
                     <input
@@ -800,7 +801,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
       </div>
 
-      {/* ── Focus Settings Modal (Premium Redesign) ── */}
+      {/* ── Focus Settings Modal (Redesign) ── */}
       {showSettings && (
         <div style={modalOverlay}>
           <div style={{ ...modalBox, width: 440, padding: 0 }}>
@@ -837,7 +838,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
-              <SettingsSection title={isAr ? "تصاميم تايمر البومودورو" : "Pomodoro Premium Skins"} />
+              <SettingsSection title={isAr ? "تصاميم تايمر البومودورو" : "Pomodoro Skins"} />
               <div style={{ margin: "0 12px", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
                 {pomodoroSkins.map((skin) => {
                   const active = activePomodoroSkin.id === skin.id;
@@ -885,7 +886,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                 </SettingsRow>
               </div>
 
-              <SettingsSection title={isAr ? "ستايل الستوب واتش" : "Stopwatch Premium Skins"} />
+              <SettingsSection title={isAr ? "ستايل الستوب واتش" : "Stopwatch Skins"} />
               <div style={{ background: bg.surface + "55", borderRadius: 18, margin: "0 12px", border: `1px solid ${bg.border}15`, padding: "8px 0" }}>
                 <SettingsRow label={isAr ? "تغيير عشوائي للشكل" : "Random Skin"}>
                   <button
@@ -979,6 +980,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       {/* ═══════════ STATISTICS OVERLAY ═══════════ */}
       {showStats && (
         <FocusStatistics
+          settings={settings}
           onClose={()=>setShowStats(false)}
           accent={accent}
           bg={bg}

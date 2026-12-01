@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import { fmtDateTime } from "../../utils/timeDisplay";
+import { buildTaskSummary, toDateKey } from "@stride/shared";
 import ReactQuill, { Quill } from "react-quill-new";
 import Delta from "quill-delta";
 import "react-quill-new/dist/quill.snow.css";
@@ -9,6 +11,8 @@ import { ResizableImage } from "../ResizableImage.jsx";
 import DrawingCanvas from "./DrawingCanvas.jsx";
 import { formatTime } from "./utils.js";
 import ListDropdown from './ListDropdown';
+import { matchMarkdownShortcut, filterSlashItems, SLASH_FORMATS } from "../../utils/notesMarkdown.js";
+import { isDarkHex } from "../../utils/helpers";
 import {
   NOTES_FONT_OPTIONS,
   NOTES_SIZE_PRESETS,
@@ -104,9 +108,9 @@ function normalizePastedHtmlForRtlGemini(root) {
 export default function EditorArea({
   activeNote, localContent, isRecording, recordingTime, showRecordingMenu,
   setShowRecordingMenu, folders, active, editorRef,
-  isAr, bg, accent, ROOT_NOTES_FOLDER_ID,
+  isAr, bg, accent, settings, ROOT_NOTES_FOLDER_ID,
   patchNote, stopRecording, startRecording, exportToPDF, exportToPDFDirect, exportToPDFPreview, exportToWord,
-  deleteAttachment, handleEditorChange, updateStore, editorSession
+  deleteAttachment, handleEditorChange, updateStore, editorSession, tasks = [], summaryMenuDefaultOpen = false
 }) {
 
   const PROFESSIONAL_COLORS = [
@@ -157,6 +161,92 @@ export default function EditorArea({
     reader.readAsDataURL(blob);
   };
 
+  const patchSlash = useCallback((patch) => {
+    Object.assign(slashRef.current, patch);
+    const s2 = slashRef.current;
+    setSlashMenu(s2.open ? { left: s2.left, top: s2.top, filter: s2.filter, sel: s2.sel } : null);
+  }, []);
+
+  const closeSlashMenu = useCallback(() => {
+    patchSlash({ open: false, start: null, filter: "", sel: 0 });
+  }, [patchSlash]);
+
+  const openSlashMenu = useCallback((quill, start) => {
+    const bounds = quill.getBounds(start, 1);
+    const rect = quill.root.getBoundingClientRect();
+    patchSlash({ open: true, start, left: rect.left + bounds.left, top: rect.top + bounds.bottom + 6, filter: "", sel: 0 });
+  }, [patchSlash]);
+
+  const applySlashItem = useCallback((itemId) => {
+    const quill = editorRef.current?.getEditor?.();
+    const start = slashRef.current.start;
+    if (!quill || start == null) { closeSlashMenu(); return; }
+    const formats = SLASH_FORMATS[itemId];
+    if (!formats) { closeSlashMenu(); return; }
+    const range = quill.getSelection() || { index: start + 1, length: 0 };
+    const len = Math.max(1, range.index - start);
+    quill.deleteText(start, len, 'user');
+    quill.formatLine(start, 1, formats, 'user');
+    quill.setSelection(start, 0, 'silent');
+    closeSlashMenu();
+  }, [editorRef, closeSlashMenu]);
+
+  const moveSlashSel = useCallback((dir) => {
+    const items = filterSlashItems(slashRef.current.filter);
+    if (!items.length) return;
+    const sel = (slashRef.current.sel + dir + items.length) % items.length;
+    patchSlash({ sel });
+  }, [patchSlash]);
+
+  const enterSlashSel = useCallback(() => {
+    const items = filterSlashItems(slashRef.current.filter);
+    const it = items[slashRef.current.sel] || items[0];
+    if (it) applySlashItem(it.id); else closeSlashMenu();
+  }, [applySlashItem, closeSlashMenu]);
+
+  // N02: markdown shortcuts ("- " -> bullet, "## " -> heading 2, ...) and the
+  // slash menu ("/" on an empty line opens the block picker).
+  useEffect(() => {
+    if (!editorRef.current) return;
+    const quill = editorRef.current.getEditor();
+    const onTc = (delta, _old, source) => {
+      if (source !== 'user') return;
+      const ops = delta?.ops || [];
+      const ins = ops.find((o) => typeof o.insert === 'string');
+      const range = quill.getSelection();
+      if (slashRef.current.open && slashRef.current.start != null) {
+        const start = slashRef.current.start;
+        if (!range || range.index <= start) { closeSlashMenu(); return; }
+        const text = quill.getText(start, range.index - start);
+        if (!text.startsWith('/') || text.includes('\n') || text.includes(' ')) { closeSlashMenu(); return; }
+        patchSlash({ filter: text.slice(1), sel: 0 });
+        if (!ins) return;
+      }
+      if (!ins || !range) return;
+      const ch = ins.insert;
+      if (ch === '/') {
+        const [line, offset] = quill.getLine(range.index);
+        const before = (line?.domNode?.textContent || '').slice(0, Math.max(0, offset - 1));
+        if (before.trim() === '') openSlashMenu(quill, Math.max(0, range.index - 1));
+        return;
+      }
+      if (ch === ' ') {
+        const [line, offset] = quill.getLine(range.index);
+        if (!line) return;
+        const lf = line.formats ? line.formats() : {};
+        if (lf.header || lf.list || lf.blockquote || lf['code-block']) return;
+        const before = (line.domNode?.textContent || '').slice(0, Math.max(0, offset - 1));
+        const m = matchMarkdownShortcut(before);
+        if (!m) return;
+        const from = range.index - m.prefix.length - 1;
+        quill.deleteText(from, m.prefix.length + 1, 'user');
+        quill.formatLine(from, 1, m.formats, 'user');
+      }
+    };
+    quill.on('text-change', onTc);
+    return () => quill.off('text-change', onTc);
+  }, [activeNote?.id, editorRef, closeSlashMenu, openSlashMenu, patchSlash]);
+
   const editorModules = useMemo(() => ({
     toolbar: "#notes-toolbar",
     clipboard: {
@@ -197,6 +287,41 @@ export default function EditorArea({
           handler: function (range, context) {
             this.quill.insertText(range.index, '\n', 'user');
             this.quill.setSelection(range.index + 1, 'silent');
+            return false;
+          }
+        },
+        'slash-escape': {
+          key: 'Escape',
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            closeSlashMenu();
+            return false;
+          }
+        },
+        'slash-enter': {
+          key: 'Enter',
+          collapsed: true,
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            enterSlashSel();
+            return false;
+          }
+        },
+        'slash-arrow-up': {
+          key: 'ArrowUp',
+          collapsed: true,
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            moveSlashSel(-1);
+            return false;
+          }
+        },
+        'slash-arrow-down': {
+          key: 'ArrowDown',
+          collapsed: true,
+          handler: function () {
+            if (!slashRef.current.open) return true;
+            moveSlashSel(1);
             return false;
           }
         },
@@ -295,7 +420,7 @@ export default function EditorArea({
       }
     },
     history: { delay: 500, maxStack: 500, userOnly: true }
-  }), [activeNote?.id]);
+  }), [activeNote?.id, closeSlashMenu, enterSlashSel, moveSlashSel]);
 
   const editorFormats = [
     'header', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'blockquote',
@@ -307,6 +432,30 @@ export default function EditorArea({
   const [drawingActive, setDrawingActive] = useState(false);
   const [showGridPicker, setShowGridPicker] = useState(false);
   const [showPdfMenu, setShowPdfMenu] = useState(false);
+  // Stage 7 Batch C (Z32): insert a task summary into the note.
+  const [showSummaryMenu, setShowSummaryMenu] = useState(summaryMenuDefaultOpen);
+  const [summaryRange, setSummaryRange] = useState("next7");
+  const [summarySort, setSummarySort] = useState("dueDate");
+  const [summaryMax, setSummaryMax] = useState(25);
+
+  const insertTaskSummary = () => {
+    const quill = editorRef.current?.getEditor?.();
+    if (!quill) return;
+    const dayKey = toDateKey();
+    const opts = { sort: summarySort, maxItems: summaryMax, lang: isAr ? "ar" : "en" };
+    if (summaryRange === "today") { opts.from = dayKey; opts.to = dayKey; }
+    if (summaryRange === "next7") { opts.from = dayKey; opts.to = toDateKey(new Date(Date.now() + 6 * 86400000)); }
+    const summaryTasks = (tasks || []).map((tk) => ({
+      id: tk.id, title: tk.title, listId: tk.folderId ?? null, tags: tk.tags || [],
+      priority: tk.priority ?? null, dueDate: tk.dueDate ?? null,
+      status: (tk.done || tk.status === "done") ? "done" : "open",
+      createdAt: tk.createdAt ?? null, order: tk.order ?? null,
+    }));
+    const lines = buildTaskSummary(summaryTasks, opts, dayKey);
+    const range = quill.getSelection(true) || { index: quill.getLength() - 1 };
+    quill.insertText(range.index, lines.join("\n") + "\n", "user");
+    setShowSummaryMenu(false);
+  };
   const [hoverGrid, setHoverGrid] = useState({ r: 0, c: 0 });
 
   // Word-style Professional Palette
@@ -339,6 +488,11 @@ export default function EditorArea({
   const [toolbarFontValue, setToolbarFontValue] = useState(defaultToolbarFont);
   const [toolbarSizeLabel, setToolbarSizeLabel] = useState("16px");
   const [sizeCustomDraft, setSizeCustomDraft] = useState("16");
+
+  // N02: markdown shortcuts + slash menu state. slashRef is the mutable truth
+  // the Quill bindings read; slashMenu is its render mirror.
+  const slashRef = useRef({ open: false, start: null, left: 0, top: 0, filter: "", sel: 0 });
+  const [slashMenu, setSlashMenu] = useState(null);
   const listPreviewBaselineRef = useRef(null);
   const attachInputRef = useRef(null);
 
@@ -1255,6 +1409,53 @@ export default function EditorArea({
             )}
           </div>
 
+          {/* Stage 7 Batch C (Z32): insert task summary */}
+          <div style={{ position: "relative" }}>
+            <button
+              onClick={() => setShowSummaryMenu((v) => !v)}
+              style={{
+                background: "linear-gradient(135deg, #6366f1, #4f46e5)", border: "none", borderRadius: 10,
+                padding: "7px 14px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: 7,
+                boxShadow: "0 2px 10px rgba(99,102,241,0.3)", transition: "all 0.2s"
+              }}
+            >
+              <LucideIcon name="list-checks" size={14} color="#fff" /> {isAr ? "ملخص المهام" : "Task summary"} ▾
+            </button>
+            {showSummaryMenu && (
+              <div style={{
+                position: "absolute", top: "110%", left: 0, minWidth: 230,
+                background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12,
+                boxShadow: "0 12px 36px rgba(0,0,0,0.45)", padding: 12, zIndex: 1500
+              }}>
+                <div style={{ fontSize: 11, color: bg.muted, fontWeight: 700, marginBottom: 8 }}>{isAr ? "إدراج ملخص المهام" : "Insert task summary"}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <select value={summaryRange} onChange={(e) => setSummaryRange(e.target.value)} style={{ background: bg.surface, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
+                    <option value="next7">{isAr ? "الأيام السبعة القادمة" : "Next 7 days"}</option>
+                    <option value="today">{isAr ? "اليوم فقط" : "Today only"}</option>
+                    <option value="all">{isAr ? "كل المهام" : "All tasks"}</option>
+                  </select>
+                  <select value={summarySort} onChange={(e) => setSummarySort(e.target.value)} style={{ background: bg.surface, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
+                    <option value="dueDate">{isAr ? "ترتيب: التاريخ" : "Sort: due date"}</option>
+                    <option value="priority">{isAr ? "ترتيب: الأولوية" : "Sort: priority"}</option>
+                    <option value="title">{isAr ? "ترتيب: العنوان" : "Sort: title"}</option>
+                  </select>
+                  <select value={summaryMax} onChange={(e) => setSummaryMax(Number(e.target.value))} style={{ background: bg.surface, color: bg.text, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", fontSize: 12 }}>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                  <button
+                    onClick={insertTaskSummary}
+                    style={{ background: accent, border: "none", borderRadius: 8, padding: "8px 12px", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                  >
+                    {isAr ? "إدراج" : "Insert"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
 
           <div style={{ position: "relative" }}>
@@ -1490,7 +1691,19 @@ export default function EditorArea({
           )}
 
           {/* Quill toolbar — grouped, glass style (see App.css #notes-toolbar.notes-rich-toolbar) */}
-          <div id="notes-toolbar" className="ql-toolbar ql-snow notes-rich-toolbar" style={{ ["--note-accent"]: accent }}>
+          <div id="notes-toolbar" className="ql-toolbar ql-snow notes-rich-toolbar" style={{
+            ["--note-accent"]: accent,
+            ["--ntb-bg"]: `linear-gradient(135deg, ${bg.card}e0, ${bg.bg}e6)`,
+            ["--ntb-border"]: `${bg.border}59`,
+            ["--ntb-sep"]: `${bg.border}66`,
+            ["--ntb-text"]: bg.text,
+            ["--ntb-icon"]: bg.text,
+            ["--ntb-select-bg"]: bg.card,
+            ["--ntb-scheme"]: isDarkHex(bg.bg) ? "dark" : "light",
+            ["--ntb-shadow"]: isDarkHex(bg.bg)
+              ? "0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06)"
+              : "0 3px 12px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6)",
+          }}>
             <div className="notes-tb-group" style={{ gap: 6 }}>
               <div style={{ position: "relative", display: "inline-block" }}>
                 <button
@@ -1645,7 +1858,7 @@ export default function EditorArea({
                   }}
                   className={`custom-list-toggle ${numberMenuOpen ? "active" : ""}`}
                   title={isAr ? "قائمة مرقمة" : "Numbered list"}
-                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
                 >
                   <LucideIcon name="list-ordered" size={16} />
                   <span style={{ fontSize: 7, opacity: 0.65 }}>▼</span>
@@ -1675,7 +1888,7 @@ export default function EditorArea({
                   }}
                   className={`custom-list-toggle ${bulletMenuOpen ? "active" : ""}`}
                   title={isAr ? "قائمة نقطية" : "Bullet list"}
-                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
                 >
                   <LucideIcon name="list" size={16} />
                   <span style={{ fontSize: 7, opacity: 0.65 }}>▼</span>
@@ -1702,7 +1915,7 @@ export default function EditorArea({
                   setSizeMenuOpen(false);
                 }}
                 title={isAr ? "قائمة مهام" : "Todo list"}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
               >
                 <LucideIcon name="check-square" size={17} />
               </button>
@@ -1721,7 +1934,7 @@ export default function EditorArea({
                   setSizeMenuOpen(false);
                   setAlignMenuOpen(v => !v);
                 }}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8 }}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8 }}
               >
                 <LucideIcon name="align-left" size={16} />
                 <span style={{ fontSize: 7, opacity: 0.65, marginLeft: 2 }}>▼</span>
@@ -1778,7 +1991,7 @@ export default function EditorArea({
                 type="button"
                 onClick={() => attachInputRef.current?.click()}
                 title={isAr ? "إرفاق ملف" : "Attach file"}
-                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "#94a3b8", transition: "background 0.2s ease, color 0.2s ease" }}
+                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", transition: "background 0.2s ease, color 0.2s ease" }}
               >
                 <LucideIcon name="paperclip" size={16} />
               </button>
@@ -1786,7 +1999,7 @@ export default function EditorArea({
                 type="button"
                 onClick={() => { setShowGridPicker(true); setAlignMenuOpen(false); }}
                 title={isAr ? "جدول" : "Table"}
-                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "#94a3b8", transition: "background 0.2s ease, color 0.2s ease" }}
+                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", transition: "background 0.2s ease, color 0.2s ease" }}
               >
                 <LucideIcon name="table" size={16} />
               </button>
@@ -1867,6 +2080,20 @@ export default function EditorArea({
             }}
           />
 
+          {slashMenu && (
+            <div data-testid="notes-slash-menu" style={{ position: "fixed", left: slashMenu.left, top: slashMenu.top, zIndex: 300, minWidth: 220, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12, boxShadow: "0 16px 32px #0006", padding: 6 }}>
+              <div style={{ fontSize: 11, color: bg.muted, padding: "4px 8px" }}>{isAr ? "إدراج كتلة" : "Insert block"}</div>
+              {filterSlashItems(slashMenu.filter).map((it, i) => (
+                <button key={it.id} onMouseDown={(e) => { e.preventDefault(); applySlashItem(it.id); }} onMouseEnter={() => patchSlash({ sel: i })} style={{ display: "flex", width: "100%", textAlign: "start", alignItems: "center", gap: 8, padding: "7px 10px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 13, background: i === slashMenu.sel ? accent + "22" : "transparent", color: i === slashMenu.sel ? accent : bg.text }}>
+                  <span>{isAr ? it.labelAr : it.labelEn}</span>
+                </button>
+              ))}
+              {filterSlashItems(slashMenu.filter).length === 0 && (
+                <div style={{ padding: "8px 10px", fontSize: 12, color: bg.muted }}>{isAr ? "لا نتائج" : "No matches"}</div>
+              )}
+            </div>
+          )}
+
           {activeNote?.images?.map(img => (
             <ResizableImage
               key={img.id}
@@ -1937,7 +2164,7 @@ export default function EditorArea({
                   <div style={{ fontSize: 13, fontWeight: 600, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{att.name}</div>
                   <div style={{ fontSize: 11, color: bg.muted, display: "flex", gap: 8 }}>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><LucideIcon name="clock" size={11} /> {att.duration || "—"}</span>
-                    <span>{att.createdAt ? new Date(att.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}</span>
+                    <span>{att.createdAt ? fmtDateTime(att.createdAt, settings) : ""}</span>
                   </div>
                 </div>
                 {att.data && (

@@ -1,7 +1,7 @@
 {
   "name": "mobile",
   "main": "expo-router/entry",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
@@ -21,6 +21,7 @@
     "@react-navigation/native": "^6.0.2",
     "@stride/shared": "workspace:*",
     "expo": "~51.0.28",
+    "expo-asset": "~10.0.10",
     "expo-auth-session": "~5.5.2",
     "expo-av": "~14.0.7",
     "expo-blur": "^13.0.3",
@@ -58,6 +59,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
+    "babel-preset-expo": "~11.0.15",
     "@types/node": "^20.14.0",
     "@types/react": "~18.2.45",
     "typescript": "~5.3.3"

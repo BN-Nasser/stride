@@ -8,6 +8,9 @@ import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
+import { startBackupScheduler } from "../views/SettingsView/backupState";
+// Stage 7b Batch 2 (Y07): device-local list pin/reorder preferences.
+import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from "../utils/stores/listPrefsStore";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -30,11 +33,19 @@ export function useAppState({
   const { user, loading: authLoading, error: authError, configured, signIn, emailAuth, resetPassword, logout } = useGoogleAuth();
   const isDemoMode = !configured;
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
+
+  // Stage 7 storage: renderer-side scheduled backup runner. Desktop only;
+  // window.deviceBackup is absent on web, where this is a no-op until the
+  // web store adapter lands.
+  useEffect(() => {
+    const oid = effectiveUser?.uid || "local-device";
+    return startBackupScheduler(oid);
+  }, [effectiveUser?.uid]);
   const [settings, setSettings, sL, sF, sP] = useStorage("mlpv4_settings", {
     lang: "en",
     theme: "deep_navy",
     accent: "blue",
-    bgStyle: "premium",
+    bgStyle: "classic",
     font: "system",
     iconMode: "specific",
     sideNavPosition: "left",
@@ -475,6 +486,7 @@ export function useAppState({
   const t = T[settings.lang || "en"] || T.en;
   const isRTL = settings.lang === "ar";
 
+  const [listPrefs, setListPrefs] = useListPrefs();
   const folderChildrenMap = useMemo(() => {
     const map = new Map();
     (folders || []).forEach((folder) => {
@@ -482,8 +494,13 @@ export function useAppState({
       if (!map.has(pid)) map.set(pid, []);
       map.get(pid).push(folder);
     });
+    // Stage 7b Batch 2 (Y07): pinned first, then the device-local custom
+    // order; untouched folders keep their incoming relative order.
+    for (const [pid, list] of map) map.set(pid, applyListPrefs(list, listPrefs));
     return map;
-  }, [folders]);
+  }, [folders, listPrefs]);
+  const toggleListPin = useCallback((id) => setListPrefs((p) => toggleListPinned(p, id)), [setListPrefs]);
+  const moveListOrder = useCallback((siblingIds, id, delta) => setListPrefs((p) => moveListInOrder(p, siblingIds, id, delta)), [setListPrefs]);
 
   const collectFolderScopeIds = (rootId) => {
     if (!rootId || rootId === "all") return null;
@@ -526,7 +543,10 @@ export function useAppState({
     return activeFolderScope.has(c.folderId || ROOT_MY_LIFE_ID);
   }), [COURSES, taskBoardPreset, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
 
+  // Stage 7b Batch 2 (H06): archived habits leave the active list; they are
+  // listed in the Archived section of the habits view and can be unarchived.
   const visibleHabitsForFolder = useMemo(() => HABITS.filter(h => {
+    if (h.archived) return false;
     if (!activeFolderScope) return true;
     if (activeFolderId === "today") return true;
     if (activeFolderId === ROOT_MY_LIFE_ID) {
@@ -534,6 +554,18 @@ export function useAppState({
     }
     return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
   }), [HABITS, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
+  const archivedHabitsForFolder = useMemo(() => HABITS.filter(h => {
+    if (!h.archived) return false;
+    if (!activeFolderScope) return true;
+    if (activeFolderId === "today") return true;
+    if (activeFolderId === ROOT_MY_LIFE_ID) {
+      return h.folderId === ROOT_MY_LIFE_ID || h.folderId === ROOT_CONTENT_FOLDER_ID;
+    }
+    return activeFolderScope.has(h.folderId || ROOT_MY_LIFE_ID);
+  }), [HABITS, activeFolderScope, activeFolderId, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
+  const setHabitArchived = useCallback((id, archived) => {
+    setHabitDefs(prev => (prev || []).map(h => h.id === id ? { ...h, archived: !!archived } : h));
+  }, [setHabitDefs]);
   const iconMode = settings.iconMode || "specific";
   const resolveIcon = (key, genericFallback) => {
     if (iconMode === "generic") return icons[genericFallback] || (genericFallback === "course_generic" ? "book" : "check-circle-2");
@@ -1130,7 +1162,7 @@ export function useAppState({
       for (const [name, v] of Object.entries(emptyCore)) { const key = CORE_STORAGE_KEYS[name]; if (key) stageDirect(key, v); }
     }
     if (resetScope && Array.isArray(resetScope.extras)) {
-      const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, journalEntries: [], countdowns: [], quotesLibrary: DEFAULT_QUOTES_LIBRARY,
+      const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, journalEntries: [], countdowns: [], savedFilters: { v: 1, owner: null, entries: {}, tombs: {} }, tagDefs: { v: 1, owner: null, entries: {}, tombs: {} }, taskDefaults: { v: 1, owner: null, entries: {}, tombs: {} }, calendarColorRules: { v: 1, owner: null, entries: {}, tombs: {} }, quotesLibrary: DEFAULT_QUOTES_LIBRARY,
         // Same values as the default the Today view stores for this key.
         quotesPrefs: { enabled: true, mode: "mixed", categories: { motivational: true, islamic: true, quran: true }, animationsEnabled: true, maxShowsPerQuote: 5, cooldownDays: 7, autoFetch: true, autoFetchEveryDays: 3, rotateEveryMinutes: 180, fontFamily: "ui", fontSize: 14, animationStyle: "aurora", animationSpeed: 1, animationOpacity: 1 } };
       for (const name of resetScope.extras) { const def = BACKUP_EXTRAS[name]; if (def && Object.prototype.hasOwnProperty.call(emptyExtras, name)) { stageDirect(def[0], emptyExtras[name]); resetValues[name] = emptyExtras[name]; } }
@@ -1245,6 +1277,7 @@ export function useAppState({
     for (const [name, [key]] of Object.entries(BACKUP_EXTRAS)) { const v = await readStoreKeyStrict(key); if (v !== undefined) extras[name] = v; }
     return { format: "stride-backup", version: 2, exportedAt: new Date().toISOString(), data: syncPayload, extras };
   };
+  const buildBackupText = async () => JSON.stringify(await buildBackupObject());
   const handleExportBackup = async () => {
     // A backup built while some saved data could not be read would silently omit it and look complete.
     if (anyReadFailed) { try { window.alert(settings?.lang === "ar" ? "تعذّرت قراءة بعض بياناتك المحفوظة، لذلك لم يتم إنشاء نسخة احتياطية كاملة." : "Some of your saved data could not be read, so a complete backup cannot be made right now."); } catch {} return; }
@@ -1379,7 +1412,10 @@ export function useAppState({
     manualSyncRef.current = manualSync;
   }, [manualSync]);
 
-  const autoSyncEnabled = settings.autoSyncEnabled !== false;
+  // Stage 2: legacy interval auto sync stays OFF until the real-host sync gate
+  // closes. The legacy checkbox maps to the AUTO_SYNC_KEY config (enabled=false);
+  // the effect below is kept but hard-gated off.
+  const autoSyncEnabled = false;
   const autoSyncIntervalMs = [30000, 60000, 300000, 600000].includes(Number(settings.autoSyncIntervalMs))
     ? Number(settings.autoSyncIntervalMs)
     : 60000;
@@ -1518,7 +1554,8 @@ export function useAppState({
     NAV_CATALOG_IDS, bottomNavOrder, sideNavOrder, bottomNavVisible, sideNavVisible,
     sideNavPosition, RAIL_CATALOG, railOrder, railVisible, desktopRailTabs,
     APP_ORDERED_BOTTOM, PRIMARY_TABS, bottomNavNeedsScroll, desktopSideTabs, MORE_TABS,
-    todayH, focusDayHabits, visibleHabitsForFolder, activeHabitEditor, visibleTodayHabits,
+    todayH, focusDayHabits, visibleHabitsForFolder, archivedHabitsForFolder, setHabitArchived, activeHabitEditor, visibleTodayHabits,
+    listPrefs, setListPrefs, toggleListPin, moveListOrder,
     selectedTaskForSidebar, selectedHabitForSidebar, selectedGenericItemForSidebar,
     selectedCourseForSidebar, habDone, statusOf, tasksToday, todayDateKey,
     quickPanelDate, quickPanelDateLabel, profileName, userPhoto, next7DateKey,
@@ -1526,7 +1563,7 @@ export function useAppState({
     dailyFocusCount, overdueOpenCount, unreadNotices, todayStart, yesterdayDateKey,
     tomorrowDateKey, dayStrip, todayFocusTasks, todayPendingTasks, todaySubtaskTasks,
     todayCompletedTasks, tasksWithSubtasks, allActiveCourses, todayCourses, totS, donS, ovPct,
-    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, parseBackupFile, applyBackup,
+    recDays, last7, quickUpcomingTasks, quickRecentTasks, syncPayload, cloudSetters, cloudSync, syncIcon, cs, appIconBtnBase, graphPrefs, handleExportBackup, parseBackupFile, applyBackup, buildBackupText,
     folderChildren, selectedFolder, selectedFolderChildren, selectedFolderTaskIds,
     selectedFolderTasks, selectedFolderHabits, selectedFolderCourses, folderCustomPages,
     folderViewPages, currentFolderPage, folderPageKey, folderPageList,

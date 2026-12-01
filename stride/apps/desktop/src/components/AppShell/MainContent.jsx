@@ -34,7 +34,8 @@ export const MainContent = React.memo((P) => {
     editingFilterId, setEditingFilterId, editingFilterName, setEditingFilterName,
     setTaskBoardPreset, customTags, setCustomTags, addingTag, setAddingTag, newTagName, setNewTagName,
     editingTagId, setEditingTagId, editingTagName, setEditingTagName, topTaskTags, tasks, statusOf,
-    renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, setGentleTaskNotice, t, isRTL,
+    pushUndo, setGentleTaskNotice,
+    renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, t, isRTL,
     visibleTodayHabits, focusDayHabits, todayH, todayPendingTasks, todayCompletedTasks, setTasks,
     folders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
     todayFocusDate, setTodayFocusDate, todayDateKey, dayCenterTick, setDayCenterTick, dayStripRef,
@@ -55,9 +56,9 @@ export const MainContent = React.memo((P) => {
     addFolderPageItem, folderPageList, openSubtaskId, setOpenSubtaskId, deleteFolderPageItem,
     setIconTarget, sidebarTaskTitle, setSidebarTaskTitle, addSidebarTask, TODAY, progress, subProg,
     iconMode, graphSettings, setGraphSettings, GRAPH_SETTINGS_DEFAULT, graphPrefs,
-    visibleHabitsForFolder, selectedFolderTasks, coreFolderPages, notes, setNotes, habits,
+    visibleHabitsForFolder, archivedHabitsForFolder, setHabitArchived, selectedFolderTasks, coreFolderPages, notes, setNotes, habits,
     COURSES, HABITS, getCourseIcon, last7, donS, totS, recDays, noteCount, cloudSync, isDemoMode,
-    handleExportBackup, handleImportBackup, parseBackupFile, applyBackup, setSettings, iconLibrary, setIconLibrary,
+    handleExportBackup, handleImportBackup, parseBackupFile, applyBackup, buildBackupText, setSettings, iconLibrary, setIconLibrary,
     renameFolder, user, configured, authError, signIn, emailAuth, resetPassword, logout, NAV_CATALOG,
     bottomNavOrder, bottomNavVisible, sideNavOrder, sideNavVisible, RAIL_CATALOG, railOrder, railVisible,
     notificationLog, setNotificationLog, markNotificationsRead, settingsPreferredTab,
@@ -193,12 +194,13 @@ export const MainContent = React.memo((P) => {
         )}
 
         {hasLeftSidebar && (
-          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 10, flexShrink: 0, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", userSelect: "none", position: "relative", height: "100%", zIndex: 5 }}>
-            <div className="resize-bar" style={{ width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s" }} />
+          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 0, flexShrink: 0, cursor: "col-resize", userSelect: "none", position: "relative", height: "100%", zIndex: 5 }}>
+            <div style={{ position: "absolute", top: 0, bottom: 0, insetInlineStart: -8, width: 8, cursor: "col-resize" }} />
+            <div className="resize-bar" style={{ position: "absolute", top: "50%", marginTop: -25, insetInlineStart: -1.5, width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s", pointerEvents: "none" }} />
           </div>
         )}
 
-        <div style={{ padding: "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: hasLeftSidebar ? 0 : "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
           {tab === "today" && (
             <React.Suspense
               fallback={
@@ -321,6 +323,7 @@ export const MainContent = React.memo((P) => {
               taskCtxCalMode={taskCtxCalMode} setTaskCtxCalMode={setTaskCtxCalMode}
               taskCtxConfirm={taskCtxConfirm} setTaskCtxConfirm={setTaskCtxConfirm}
               taskCtxSubMenu={taskCtxSubMenu} setTaskCtxSubMenu={setTaskCtxSubMenu}
+              pushUndo={pushUndo} setGentleTaskNotice={setGentleTaskNotice}
               allTagEntries={allTagEntries || []} pomodoroCore={pomodoroCore}
             />
           )}
@@ -372,6 +375,8 @@ export const MainContent = React.memo((P) => {
               setNewHabitInlineName={setNewHabitInlineName}
               addInlineHabit={addInlineHabit}
               visibleHabitsForFolder={visibleHabitsForFolder}
+              archivedHabitsForFolder={archivedHabitsForFolder}
+              setHabitArchived={setHabitArchived}
               todayH={todayH}
               getHabitIcon={getHabitIcon}
               streakFn={streakFn}
@@ -443,7 +448,7 @@ export const MainContent = React.memo((P) => {
             </>
           )}
 
-          {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} />}
+          {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} tasks={tasks} />}
 
           {tab === "pomodoro" && <Pomodoro ctx={pomodoroCore} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
 
@@ -469,7 +474,7 @@ export const MainContent = React.memo((P) => {
 
           {tab === "settings" && (
             <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: isMobile ? "0" : "12px 0 8px" }}>
-              <SettingsPanel notes={notes} onExportBackup={handleExportBackup} onParseBackup={parseBackupFile} onApplyBackup={applyBackup} isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onEmailAuth={emailAuth} onResetPassword={resetPassword} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
+              <SettingsPanel notes={notes} tasks={tasks} setTasks={setTasks} onExportBackup={handleExportBackup} onParseBackup={parseBackupFile} onApplyBackup={applyBackup} onBuildBackupText={buildBackupText} isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onEmailAuth={emailAuth} onResetPassword={resetPassword} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
             </div>
           )}
 
@@ -601,7 +606,7 @@ export const MainContent = React.memo((P) => {
             }
             setIconTarget(null);
           }}
-          onClose={() => setIconTarget(null)} t={t} iconLibrary={iconLibrary}
+          onClose={() => setIconTarget(null)} t={t} iconLibrary={iconLibrary} bg={cs}
         />
       )}
     </div>

@@ -1,6 +1,11 @@
 const T = {
   en: {
     appName:"STRIDE", today:"Today", courses:"Courses", habits:"Habits",
+    paletteGoTo:"Go to", paletteCommands:"Commands", paletteCreateTask:"Create task",
+    paletteHint:"Type a command or a new task…", paletteNoResults:"No matching actions",
+    paletteOpenCapture:"Open quick capture",
+    paletteGroupCreate:"Create",
+    priorityUrgent:"urgent", priorityHigh:"high", priorityMedium:"medium", priorityLow:"low",
     graph:"Graph", notes:"Notes", stats:"Stats", settings:"Settings", tasks:"Tasks",
     recoveryDays:"Recovery Days", progress:"Progress", todayHabits:"Today's Habits",
     studySessions:"Study Sessions", sessionComplete:"Session Complete →",
@@ -48,6 +53,11 @@ const T = {
   },
   ar: {
     appName:"STRIDE", today:"اليوم", courses:"الكورسات", habits:"العادات",
+    paletteGoTo:"انتقل إلى", paletteCommands:"أوامر", paletteCreateTask:"إنشاء مهمة",
+    paletteHint:"اكتب أمرًا أو مهمة جديدة…", paletteNoResults:"لا توجد أوامر مطابقة",
+    paletteOpenCapture:"فتح الالتقاط السريع",
+    paletteGroupCreate:"إنشاء",
+    priorityUrgent:"عاجلة", priorityHigh:"عالية", priorityMedium:"متوسطة", priorityLow:"منخفضة",
     graph:"الجراف", notes:"الملاحظات", stats:"الإحصائيات", settings:"الإعدادات", tasks:"المهام",
     recoveryDays:"أيام التعافي", progress:"التقدم", todayHabits:"عادات اليوم",
     studySessions:"جلسات الدراسة", sessionComplete:"أكمل الجلسة →",
@@ -146,7 +156,7 @@ const THEMES = {
   },
   light: {
     name: "Light", nameAr: "فاتح",
-    bg: "#F8FAFC", surface: "#FFFFFF", card: "#FFFFFF", hover: "#F1F5F9", border: "#E2E8F0",
+    bg: "#F8FAFC", surface: "#FFFFFF", card: "#FFFFFF", hover: "#F1F5F9", border: "#CBD5E1",
     text: "#0F172A", muted: "#64748B", accent: "#6366F1", isLight: true
   },
   turquoise: {
@@ -249,7 +259,7 @@ const BG_STYLES = [
   {id:"photo_frozen", label:"Frozen", labelAr:"متجمد"},
   {id:"photo_meadow", label:"Meadow", labelAr:"مرج"},
   {id:"photo_silence", label:"Silence", labelAr:"هدوء"},
-  {id:"premium", label:"Premium", labelAr:"بريميوم"},
+  {id:"classic", label:"Classic", labelAr:"كلاسيك"},
 ];
 
 // ═══════════════════════════════════════════════════════════════

@@ -24,6 +24,7 @@ export const AppFolderTree = ({ ctx, parentId = null, depth = 0 }) => {
       ACCENTS={ctx.ACCENTS} setIconTarget={ctx.setIconTarget} editingFolderColor={ctx.editingFolderColor}
       setEditingFolderColor={ctx.setEditingFolderColor} editingFolderIcon={ctx.editingFolderIcon}
       setEditingFolderIcon={ctx.setEditingFolderIcon}
+      listPrefs={ctx.listPrefs} toggleListPin={ctx.toggleListPin} moveListOrder={ctx.moveListOrder}
       renderFolderTree={(p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />}
     />
   );

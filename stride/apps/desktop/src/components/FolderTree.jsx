@@ -11,8 +11,12 @@ export function FolderTree({
   addingChildForId, newChildFolderName, setNewChildFolderName,
   commitAddChildFolder, cancelAddChildFolder, settings, renderFolderTree,
   ACCENTS, setIconTarget, editingFolderColor, setEditingFolderColor,
-  editingFolderIcon, setEditingFolderIcon
+  editingFolderIcon, setEditingFolderIcon,
+  listPrefs, toggleListPin, moveListOrder
 }) {
+  // Stage 7b Batch 2 (Y07): pin + reorder are device-local list preferences
+  // (listPrefsStore); the synced folder object is never touched.
+  const pinnedSet = new Set((listPrefs && listPrefs.pinned) || []);
   return folderChildren(parentId).map(f => {
     const children = folderChildren(f.id);
     const open = !folderCollapsed[f.id];
@@ -44,7 +48,20 @@ export function FolderTree({
               <button aria-label="Cancel rename" title="Cancel rename" onClick={cancelFolderRename} style={{ width: 24, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11 }}><Glyph name="close" size={12} /></button>
             </>
           ) : (
+            <>
             <button aria-label="Rename folder" title="Rename folder" onClick={() => beginFolderRename(f)} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}><Glyph name="edit" size={12} /></button>
+            {typeof toggleListPin === "function" && f.id !== ROOT_MY_LIFE_ID && (
+              <button aria-label="Pin list" title="Pin list" onClick={(e) => { e.stopPropagation(); toggleListPin(f.id); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${pinnedSet.has(f.id) ? accent : cs.border}`, background: pinnedSet.has(f.id) ? accent + "22" : cs.card, color: pinnedSet.has(f.id) ? accent : cs.muted, cursor: "pointer" }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill={pinnedSet.has(f.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V5a1 1 0 0 1 1-1h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1a1 1 0 0 1 1 1z"/></svg>
+              </button>
+            )}
+            {typeof moveListOrder === "function" && (
+              <>
+                <button aria-label="Move list up" title="Move list up" onClick={(e) => { e.stopPropagation(); moveListOrder(folderChildren(parentId).map(x => x.id), f.id, -1); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11, lineHeight: 1 }}>↑</button>
+                <button aria-label="Move list down" title="Move list down" onClick={(e) => { e.stopPropagation(); moveListOrder(folderChildren(parentId).map(x => x.id), f.id, +1); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11, lineHeight: 1 }}>↓</button>
+              </>
+            )}
+            </>
           )}
           {f.id !== ROOT_MY_LIFE_ID && <button onClick={() => deleteFolder(f.id)} style={{ width: 22, height: 22, borderRadius: 6, border: "1px solid #7f1d1d", background: "#7f1d1d22", color: "#ef4444", cursor: "pointer" }}>×</button>}
         </div>

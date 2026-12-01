@@ -242,7 +242,7 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   text-align: right !important;
 }
 
-/* --- 4. LIST DROPDOWN UI (Premium Theme) --- */
+/* --- 4. LIST DROPDOWN UI (Classic Theme) --- */
 
 .list-dropdown-menu {
   position: absolute;
@@ -373,12 +373,12 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   justify-content: center !important;
   border-radius: 6px !important;
   transition: all 0.2s !important;
-  color: #94a3b8 !important;
+  color: var(--ntb-icon, #94a3b8) !important;
 }
 
 .custom-list-toggle:hover, .custom-list-toggle.active {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #fff !important;
+  background: color-mix(in srgb, var(--ntb-icon, #94a3b8) 14%, transparent) !important;
+  color: var(--note-accent, #6366f1) !important;
 }
 
 /* Let explicitly direction-tagged blocks behave naturally */
@@ -391,21 +391,21 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   align-items: center !important;
   flex-wrap: wrap !important;
   gap: 0 !important;
-  row-gap: 8px !important;
-  padding: 10px 14px !important;
-  background: linear-gradient(135deg, rgba(22, 27, 42, 0.72), rgba(15, 18, 28, 0.78)) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  row-gap: 6px !important;
+  padding: 8px 12px !important;
+  background: var(--ntb-bg, linear-gradient(135deg, rgba(22, 27, 42, 0.72), rgba(15, 18, 28, 0.78))) !important;
+  border: 1px solid var(--ntb-border, rgba(255, 255, 255, 0.09)) !important;
   border-radius: 14px !important;
   backdrop-filter: blur(20px) saturate(1.35) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.35) !important;
   margin-bottom: 14px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: var(--ntb-shadow, 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06)) !important;
 }
 
 #notes-toolbar.notes-rich-toolbar .notes-tb-group {
   display: inline-flex !important;
   align-items: center !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   gap: 4px !important;
   padding: 0 6px !important;
 }
@@ -413,7 +413,7 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar .notes-tb-sep {
   width: 1px !important;
   height: 22px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: var(--ntb-sep, rgba(255, 255, 255, 0.08)) !important;
   margin: 0 4px !important;
   flex-shrink: 0 !important;
   align-self: center !important;
@@ -424,13 +424,13 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar .ql-font,
 #notes-toolbar.notes-rich-toolbar .ql-size {
   border-radius: 10px !important;
-  border: 1px solid rgba(148, 163, 184, 0.28) !important;
-  background-color: rgba(15, 23, 42, 0.96) !important;
+  border: 1px solid var(--ntb-border, rgba(148, 163, 184, 0.28)) !important;
+  background-color: var(--ntb-select-bg, rgba(15, 23, 42, 0.96)) !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: right 9px center !important;
-  color: #f1f5f9 !important;
-  color-scheme: dark !important;
+  color: var(--ntb-text, #f1f5f9) !important;
+  color-scheme: var(--ntb-scheme, dark) !important;
   height: 32px !important;
   min-width: 5.5rem !important;
   padding: 0 32px 0 11px !important;
@@ -461,8 +461,8 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar select.notes-toolbar-native-select option,
 #notes-toolbar.notes-rich-toolbar .ql-font option,
 #notes-toolbar.notes-rich-toolbar .ql-size option {
-  background-color: #0f172a !important;
-  color: #f8fafc !important;
+  background-color: var(--ntb-select-bg, #0f172a) !important;
+  color: var(--ntb-text, #f8fafc) !important;
   padding: 10px 12px !important;
   font-size: 14px !important;
 }
@@ -521,9 +521,9 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 /* قوائم خط / حجم مخصصة (بديل <select> لتفادي القائمة البيضاء للنظام) */
 #notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger {
   border-radius: 10px !important;
-  border: 1px solid rgba(148, 163, 184, 0.28) !important;
-  background-color: rgba(15, 23, 42, 0.96) !important;
-  color: #f1f5f9 !important;
+  border: 1px solid var(--ntb-border, rgba(148, 163, 184, 0.28)) !important;
+  background-color: var(--ntb-select-bg, rgba(15, 23, 42, 0.96)) !important;
+  color: var(--ntb-text, #f1f5f9) !important;
   height: 32px !important;
   min-width: 5.5rem !important;
   padding: 0 28px 0 11px !important;
@@ -557,6 +557,58 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   flex: 1 1 auto !important;
   min-width: 0 !important;
   text-align: start !important;
+}
+
+/* 7b-3 fix round: font family / size get fixed widths + spacing so labels never collide. */
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger[data-notes-popover-trigger="font"] {
+  width: 10rem !important;
+  max-width: 10rem !important;
+}
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger[data-notes-popover-trigger="size"] {
+  width: 6.5rem !important;
+  max-width: 6.5rem !important;
+  min-width: 6.5rem !important;
+  margin-inline-start: 4px !important;
+}
+
+/* 7b-3 fix round: Quill snow icons default to #444 (near-invisible on dark glass), token-driven icon color. */
+#notes-toolbar.notes-rich-toolbar .ql-stroke {
+  stroke: var(--ntb-icon, #cbd5e1) !important;
+}
+#notes-toolbar.notes-rich-toolbar .ql-fill {
+  fill: var(--ntb-icon, #cbd5e1) !important;
+}
+/* 7b-3 icon-parity fix: snow ships list icons with ql-thin strokes (width 1) which read
+   as faint next to width-2 icons; even out the weight inside the notes toolbar. */
+#notes-toolbar.notes-rich-toolbar .ql-thin {
+  stroke-width: 2 !important;
+}
+#notes-toolbar.notes-rich-toolbar .ql-picker {
+  color: var(--ntb-text, #f1f5f9) !important;
+}
+#notes-toolbar.notes-rich-toolbar button:hover .ql-stroke,
+#notes-toolbar.notes-rich-toolbar button.ql-active .ql-stroke {
+  stroke: var(--note-accent, #6366f1) !important;
+}
+#notes-toolbar.notes-rich-toolbar button:hover .ql-fill,
+#notes-toolbar.notes-rich-toolbar button.ql-active .ql-fill {
+  fill: var(--note-accent, #6366f1) !important;
+}
+
+/* 7b-3 Y09: themed scrollbar for the add-bar customize popover. */
+.addbar-customize-pop {
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--ab-scroll-thumb, rgba(148, 163, 184, 0.55)) transparent !important;
+}
+.addbar-customize-pop::-webkit-scrollbar {
+  width: 8px !important;
+}
+.addbar-customize-pop::-webkit-scrollbar-thumb {
+  background: var(--ab-scroll-thumb, rgba(148, 163, 184, 0.55)) !important;
+  border-radius: 8px !important;
+}
+.addbar-customize-pop::-webkit-scrollbar-track {
+  background: transparent !important;
 }
 
 #notes-toolbar.notes-rich-toolbar .notes-toolbar-flyout {
@@ -710,13 +762,13 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   background: transparent !important;
   border-radius: 8px !important;
   transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease !important;
-  color: #94a3b8 !important;
+  color: var(--ntb-icon, #94a3b8) !important;
 }
 
 .ql-snow.ql-toolbar button:hover,
 .ql-snow .ql-toolbar button:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #f1f5f9 !important;
+  background: color-mix(in srgb, var(--ntb-icon, #94a3b8) 14%, transparent) !important;
+  color: var(--note-accent, #6366f1) !important;
 }
 
 .ql-snow.ql-toolbar button:active,
@@ -963,8 +1015,8 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   z-index: 10;
 }
 
-/* Premium Section Strips */
-.premium-strip {
+/* Classic Section Strips */
+.classic-strip {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
@@ -979,12 +1031,12 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   border-top: 1px solid var(--glass-border, rgba(255, 255, 255, 0.05)) !important;
 }
 
-.premium-strip:hover {
+.classic-strip:hover {
   background: var(--strip-hover, rgba(255, 255, 255, 0.05)) !important;
   transform: translateX(4px);
 }
 
-.premium-strip::before {
+.classic-strip::before {
   content: "" !important;
   position: absolute !important;
   left: 0 !important;
@@ -997,21 +1049,21 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   box-shadow: 0 0 10px rgba(var(--strip-accent-rgb, 79, 142, 247), 0.3) !important;
 }
 
-.premium-strip .chevron-icon {
+.classic-strip .chevron-icon {
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
-.premium-strip .chevron-icon.open {
+.classic-strip .chevron-icon.open {
   transform: rotate(180deg) !important;
 }
 
-.premium-strip .strip-title {
+.classic-strip .strip-title {
   font-weight: 600 !important;
   font-size: 14px !important;
   letter-spacing: 0.01em !important;
 }
 
-.premium-strip .strip-count {
+.classic-strip .strip-count {
   font-size: 11px !important;
   font-weight: 700 !important;
   color: var(--text-muted) !important;
@@ -1046,4 +1098,5 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 .orbit-text-animate {
   animation: fi 0.5s ease-out forwards;
 }
+
 

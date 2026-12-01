@@ -11,6 +11,9 @@ export const BACKUP_EXTRAS = {
   folderPageNotebooks: ["mlpv4_folder_page_notebooks", "object"], focusRecords: ["mlpv4_pomo_records", "array"],
   focusDailyLog: ["mlpv4_pomo_daily", "object"], quotesLibrary: ["mlpv4_quotes_library", "any"], quotesPrefs: ["mlpv4_quotes_prefs", "any"],
   journalEntries: ["mlpv4_journal_entries", "array"], countdowns: ["mlpv4_countdowns", "array"],
+  // A1-A4: per-set envelopes {v, owner, entries, tombs}; they sync by per-entry merge, not as plain extras.
+  savedFilters: ["mlpv4_saved_filters_v1", "object"], tagDefs: ["mlpv4_tag_defs_v1", "object"],
+  taskDefaults: ["mlpv4_task_defaults_v1", "object"], calendarColorRules: ["mlpv4_calendar_color_rules_v1", "object"],
 };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string";
@@ -39,6 +42,8 @@ export function checkShape(key, v) {
     case "journalEntries": return Array.isArray(v) && v.every((e) => isObj(e) && isStr(e.date) && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && (e.text === undefined || isStr(e.text))) ? "" : key;
     case "countdowns": return arrOfObjs(v, ["title", "date"]) && v.every((e) => e.id !== undefined) ? "" : key;
     case "folderPageItems": case "folderPageNotebooks": case "focusDailyLog": return isObj(v) ? "" : key;
+    // A newer build may write v > 1: accept the outer shape, the sync layer carries such envelopes untouched.
+    case "savedFilters": case "tagDefs": case "taskDefaults": case "calendarColorRules": return isObj(v) && typeof v.v === "number" && isObj(v.entries) && isObj(v.tombs) ? "" : key;
     default: return "";
   }
 }

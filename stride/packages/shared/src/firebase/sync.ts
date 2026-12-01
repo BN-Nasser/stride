@@ -1,13 +1,15 @@
 import { useMemo, useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { User } from "firebase/auth";
 import { doc, serverTimestamp, getDoc, setDoc, Firestore, writeBatch, collection, getDocs, runTransaction, query } from "firebase/firestore";
-import { SYNC_RULES_KEY, parseSyncRules, SyncRules } from "../utils/selectiveSync";
+import { SYNC_RULES_KEY, parseSyncRules, normalizeSyncRules, SyncRules } from "../utils/selectiveSync";
 import { filteredView, mergeForPush, mergeForPull, lostExcluded, wouldWipeRemote, resolveConflict as resolveConflictMerged } from "../utils/selectiveSyncMerge";
 import { guardedOr, mergeTasksForPush, mergeTasksForPull, mergeCourseDefsForPush, mergeCourseDefsForPull } from "../utils/selectiveSyncGate";
 import { FolderLike, withSubtrees, noteIncludedExt, mergeNotesForPush, mergeNotesForPull, mergeRecordForPush, mergeRecordForPull } from "../utils/selectiveSyncExt";
 import { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras } from "../utils/selectiveSyncExtras";
 import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
+import { SYNCED_KINDS, decideSyncedExtra, validateCaps, SYNCED_SETS_TOTAL_BYTES_MAX } from "../utils/syncedLists";
+import type { SyncedKind, SyncedExtraDecision } from "../utils/syncedLists";
 
 const NOTES_META_DOC_ID = "notes_meta";
 const NOTES_PART_DOC_PREFIX = "notes_part_";
@@ -212,7 +214,24 @@ function readExtrasPendingVal(uid: string): string | null {
 function setExtrasPending(uid: string, val: string = "1"): boolean {
   try { const kv = kvStore(); if (!kv) return false; kv.setItem(EXTRAS_PENDING_PREFIX + uid, val); return kv.getItem(EXTRAS_PENDING_PREFIX + uid) === val; } catch { return false; }
 }
-const EXTRAS_SNAPSHOT_MAX = 200000;
+// The pending-apply marker lives in the device key-value store (not Firestore), so it can be much larger than the old
+// 200 KB: 4 MB stays inside the ~5 MB localStorage budget while covering a full 900 KB extras map (pre-apply + cloud
+// values plus per-key state). The real size gate is EXTRAS_APPLY_MAX on the map itself, checked before any write.
+const EXTRAS_SNAPSHOT_MAX = 4000000;
+// A1-A4: an extras map (all keys together) up to 900 KB must apply cleanly; 900 KB stays below the 1 MiB Firestore
+// document limit with room for the document envelope. Above this bound the apply fails closed with a visible error
+// and no retry loop.
+export const EXTRAS_APPLY_MAX = 900 * 1024;
+export function checkExtrasApplySize(items: Record<string, unknown>): { ok: boolean; bytes: number } {
+  const bytes = stableStringify(items).length;
+  return { ok: bytes <= EXTRAS_APPLY_MAX, bytes };
+}
+// A1-A4: the payload-setter apply path for the four synced sets shares the 900 KB apply bound and fails closed the
+// same way: everything bound for the setters is measured BEFORE any apply runs; over the bound nothing is applied,
+// a visible error ends the cycle, and only the user's Sync retries.
+export function checkSyncedSetterApplySize(items: Record<string, unknown>): { ok: boolean; bytes: number } {
+  return checkExtrasApplySize(items);
+}
 const ABSENT = "~absent~";
 // Marker "k:" + JSON {allowed, st, prov}. allowed: per key, the values this device may legitimately hold mid-apply (pre-apply + every
 // cloud value tried): the value-only fallback for a host that reports no provenance. st: with a provenance host, the exact per-key
@@ -228,7 +247,67 @@ function clearExtrasPending(uid: string): void {
 }
 // Optional "extras" layer (user content that is not part of the core payload) is stored in its OWN document
 // users/{uid}/apps/my-life-pro/extras/v1 so older clients, which only read the data/ shards, never see it.
-const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns"];
+const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns", "savedFilters", "tagDefs", "taskDefaults", "calendarColorRules"];
+// A1-A4: the last four keys are the synced sets (SYNCED_KINDS). decideExtras and the extras baselines cover only the
+// OTHER keys (the "core" extras): the synced sets converge by per-entry merge (decideSyncedExtra) and never produce
+// "conflict". Core-only views keep the old baseline format byte-identical (these keys are new, old baselines never
+// contained them).
+const SYNCED_KEY_SET: ReadonlySet<string> = new Set(SYNCED_KINDS as readonly string[]);
+
+/** A1-A4 payload exposure: the setter name that makes a host sync one of the four approved envelopes straight from
+    StrideSyncPayload (useStrideCloudSync payload), instead of the opaque extras map. A host participates in a set by
+    providing its setter; the envelope itself may still be absent on first sync (a cloud copy then applies). */
+export const SYNCED_PAYLOAD_SETTERS: Record<SyncedKind, string> = {
+  savedFilters: "setSavedFilters",
+  tagDefs: "setTagDefs",
+  taskDefaults: "setTaskDefaults",
+  calendarColorRules: "setCalendarColorRules",
+};
+/** Synced-set kinds the host syncs from its payload: the kind's payload setter exists. */
+export function payloadSyncedKinds(setters: any): SyncedKind[] {
+  return SYNCED_KINDS.filter((k) => setters && typeof setters[SYNCED_PAYLOAD_SETTERS[k]] === "function");
+}
+/** Local view of the four synced sets. A kind with a payload setter reads from the payload (authoritative for that kind);
+    any other kind reads from the opaque extras map. Same-account isolation: a payload-carried envelope whose owner is a
+    different account is dropped here, so it is never merged, applied or uploaded; uid null/undefined skips that check. */
+export function collectSyncedLocals(setters: any, payload: any, extras: Record<string, unknown> | undefined, uid?: string | null): Partial<Record<SyncedKind, unknown>> {
+  const out: Partial<Record<SyncedKind, unknown>> = {};
+  const pk = payloadSyncedKinds(setters);
+  for (const k of SYNCED_KINDS) {
+    const v = pk.includes(k) ? (payload ? (payload as any)[k] : undefined) : extras ? extras[k] : undefined;
+    if (v === undefined) continue;
+    const owner = uid != null && v && typeof v === "object" ? (v as any).owner : null;
+    if (uid != null && typeof owner === "string" && owner !== "" && owner !== uid) continue;
+    out[k] = v;
+  }
+  return out;
+}
+/** Where an applied merged envelope goes: the payload setter when the host participates via payload, else the extras apply path. */
+export function routeSyncedApply(setters: any, items: Record<string, unknown>): { viaSetters: Array<{ key: SyncedKind; setter: string; env: unknown }>; viaExtras: Record<string, unknown> } {
+  const viaSetters: Array<{ key: SyncedKind; setter: string; env: unknown }> = [];
+  const viaExtras: Record<string, unknown> = {};
+  for (const k of Object.keys(items)) {
+    const sn = (SYNCED_PAYLOAD_SETTERS as Record<string, string>)[k];
+    if (sn && setters && typeof setters[sn] === "function") viaSetters.push({ key: k as SyncedKind, setter: sn, env: items[k] });
+    else viaExtras[k] = items[k];
+  }
+  return { viaSetters, viaExtras };
+}
+function coreOnly(m: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const o: Record<string, unknown> = {};
+  if (m) for (const k of Object.keys(m)) if (!SYNCED_KEY_SET.has(k)) o[k] = m[k];
+  return o;
+}
+// A synced-set key inside a CORE extras push payload is always the untouched remote value (omitted when the cloud
+// lacks it): the synced merge owns those keys and pushes them separately.
+function carrySynced(m: Record<string, unknown>, remote: Record<string, unknown> | null): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...m };
+  for (const k of SYNCED_KINDS) {
+    if (remote && remote[k] !== undefined) out[k] = remote[k];
+    else delete out[k];
+  }
+  return out;
+}
 
 function readExtrasBaseline(uid: string): { local: string; remote: string } | null {
   try {
@@ -288,7 +367,7 @@ function resetExtrasBaselineForAbsentCloud(uid: string, localAfterReset: string,
   return false;
 }
 
-function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
+export function decideExtras(localStr: string, localHasAny: boolean, remoteObj: Record<string, unknown> | null, remoteStr: string, base: { local: string; remote: string } | null): "none" | "push" | "apply" | "conflict" {
   if (!remoteObj) {
     // The cloud has no extras document. A neutral baseline (remote "") whose local text equals what this device holds now was written right
     // after a cloud choice: the device holds only the host's reset values, which are not user data, so nothing is pushed until the user edits extras.
@@ -929,11 +1008,18 @@ export function useStrideCloudSync({
         const remote = await fetchRemote();
         if (!isMounted) return;
 
-        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
+        const extrasArmed = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
+        // A1-A4: payload-carried envelopes (the host provides the kind's setter) run the same extras pipeline.
+        const extrasOn = extrasArmed || payloadSyncedKinds(setters).length > 0;
         const localE: Record<string, unknown> = {};
-        if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
+        if (extrasArmed && extrasRef.current) for (const k of EXTRAS_KEYS) if (extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
+        Object.assign(localE, collectSyncedLocals(setters, payloadRef.current, extrasArmed ? extrasRef.current : undefined, uid));
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
+        // A1-A4: core extras = everything except the four synced sets.
+        const localCore = coreOnly(localE);
+        const localCoreStr = stableStringify(localCore);
+        const localCoreHas = Object.keys(localCore).length > 0;
         // Selective sync for extras/v1: only folderPageItems and folderPageNotebooks are folder-scoped. Entries of excluded (or unresolvable) folders are
         // never pushed over and never overwritten locally; every other extras key syncs as before. Identity when syncing everything.
         const xr = extrasOn ? activeSyncRules() : null;
@@ -961,6 +1047,8 @@ export function useStrideCloudSync({
           return m;
         };
         const remoteX = extrasOn ? await fetchExtras() : { items: null as Record<string, unknown> | null, str: "", exists: false, token: "" };
+        const remoteCoreItems = remoteX.items ? coreOnly(remoteX.items) : null;
+        const remoteCoreStr = remoteCoreItems ? stableStringify(remoteCoreItems) : "";
         if (!isMounted) return;
         const eBase = foreignDevice ? null : readExtrasBaseline(uid);
         const finishExtrasBaseline = (l: string, r: string) => { if (cycleEpoch === baselineEpoch) { writeExtrasBaseline(uid, l, r); clearExtrasPending(uid); } };
@@ -994,6 +1082,9 @@ export function useStrideCloudSync({
             // Ownership boundary (no timing): before ANY extras key is written, durably record, per key, the only values this device may
             // legitimately hold while the apply is unfinished: the pre-apply value and every cloud value we try to write. Any other value
             // later is a genuine user edit. Written before every attempt; a failed write aborts before anything is changed (fail closed).
+            // A1-A4: refuse an oversized extras map BEFORE the marker or any key is written (fail closed, visible error,
+            // no retry loop: the cycle ends in error and only the user's Sync retries).
+            if (!checkExtrasApplySize(items).ok) throw new Error("The downloaded custom lists and tags are too large to save on this device. Nothing was changed.");
             const mk: ExMarker = parseExMarker(extrasPendingVal) || { allowed: {}, st: {}, prov: false };
             const add = (k: string, v: unknown) => { const a = mk.allowed[k] || (mk.allowed[k] = []); const sv = v === undefined ? ABSENT : stableStringify(v); if (!a.includes(sv)) a.push(sv); };
             if (!extrasPending) for (const k of EXTRAS_KEYS) add(k, localE[k]);
@@ -1054,16 +1145,16 @@ export function useStrideCloudSync({
           if (useAtomic()) {
             const exA = extrasOn && c.extras && applyExtrasRef.current ? xPull(c.extras) : null;
             await atomicApplyAck(c.rec, exA, atomicScope.core || atomicScope.extras.length > 0 ? atomicScope : undefined); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-            if (exA) finishExtrasBaseline(xr ? stableStringify({ ...localE, ...exA }) : stableStringify(exA), stableStringify(c.extras));
+            if (exA) finishExtrasBaseline(xr ? stableStringify({ ...localCore, ...coreOnly(exA) }) : stableStringify(coreOnly(exA)), stableStringify(coreOnly(c.extras)));
             else if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) {
               // Host reset stored defaults: the baseline is the device's extras as they are after the reset (the scoped keys now hold the reset values).
-              if (atomicResetValues) { const after: Record<string, unknown> = { ...localE }; for (const k of atomicScope.extras) if (Object.prototype.hasOwnProperty.call(atomicResetValues, k)) after[k] = atomicResetValues[k]; resetExtrasBaselineForAbsentCloud(uid, stableStringify(after), true); }
+              if (atomicResetValues) { const after: Record<string, unknown> = { ...localE }; for (const k of atomicScope.extras) if (Object.prototype.hasOwnProperty.call(atomicResetValues, k)) after[k] = atomicResetValues[k]; resetExtrasBaselineForAbsentCloud(uid, stableStringify(coreOnly(after)), true); }
               else resetExtrasBaselineForAbsentCloud(uid, "{}");
               clearExtrasPending(uid);
             }
           } else {
           applyRemoteDataCb(mergePayloadForPull(localPayload, c.rec));
-            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
+            if (extrasOn && c.extras && applyExtrasRef.current) { await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localCore, ...coreOnly(xPull(c.extras) || {}) }) : stableStringify(coreOnly(c.extras)), stableStringify(coreOnly(c.extras))); } else { await confirmCoreAck(); if (extrasOn && !c.extras && cycleEpoch === baselineEpoch) { resetExtrasBaselineForAbsentCloud(uid, "{}"); clearExtrasPending(uid); } }
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
             // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
@@ -1168,8 +1259,8 @@ export function useStrideCloudSync({
             }
             return;
           }
-          if (extrasOn && localEHas && !extrasPending) { if (xDevItems) await finishExtrasAck(localEStr, stableStringify(xDevItems)); }
-          else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(c.extras) || {}) }) : stableStringify(c.extras), stableStringify(c.extras)); }
+          if (extrasOn && localEHas && !extrasPending) { if (xDevItems) await finishExtrasAck(localCoreStr, stableStringify(coreOnly(xDevItems))); }
+          else if (extrasPending && c.extras && applyExtrasRef.current) { extrasSkippedOnReplace = true; await applyExtrasAck(xPull(c.extras) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localCore, ...coreOnly(xPull(c.extras) || {}) }) : stableStringify(coreOnly(c.extras)), stableStringify(coreOnly(c.extras))); }
           const after = await fetchRemote();
           if (!isMounted) return;
           { const bl = { uid, local: localStable, remote: after.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
@@ -1204,9 +1295,9 @@ export function useStrideCloudSync({
           reason = "other-account";
         }
 
-        let extrasAct: "none" | "push" | "apply" | "conflict" = extrasOn ? decideExtras(localEStr, localEHas, remoteX.items, remoteX.str, eBase) : "none";
+        let extrasAct: "none" | "push" | "apply" | "conflict" = extrasOn ? decideExtras(localCoreStr, localCoreHas, remoteCoreItems, remoteCoreStr, eBase) : "none";
         // Rules active: sides that differ only in held (excluded/unresolvable) entries are equal. Baselines stay full-payload hashes (an excluded-only remote edit applies without touching held entries, or conflicts when this device also changed).
-        if (xr && remoteX.items && extrasAct !== "none") { try { if (stableStringify(extrasView({ items: localE }, xr, xFolders, xPages)) === stableStringify(extrasView({ items: remoteX.items }, xr, xFolders, xPages))) extrasAct = "none"; } catch { /* keep decision */ } }
+        if (xr && remoteX.items && extrasAct !== "none") { try { if (stableStringify(extrasView({ items: localCore }, xr, xFolders, xPages)) === stableStringify(extrasView({ items: remoteCoreItems }, xr, xFolders, xPages))) extrasAct = "none"; } catch { /* keep decision */ } }
         // Unresolved extras apply: local extras are partly old, so they are not a trustworthy side. Never push or prompt on them.
         if (extrasPending) {
           if (!remoteX.items || remoteX.str === localEStr) extrasAct = "none";
@@ -1220,6 +1311,43 @@ export function useStrideCloudSync({
             extrasAct = clean ? "apply" : "conflict";
           }
         }
+        // A1-A4 synced sets (saved filters, tag defs, task defaults, calendar color rules): per-entry merge per key.
+        // These keys never produce "conflict". Skipped while an extras apply is pending (the pending flow re-applies
+        // first) and on a foreign device (the existing different-account flow decides, always with a backup first).
+        let syncedExec: Array<SyncedExtraDecision & { key: SyncedKind }> = [];
+        let syncedOwnerMismatch = false;
+        if (extrasOn && !extrasPending && !foreignDevice && user?.uid) {
+          const excludedExtraKeys = xr ? new Set(normalizeSyncRules(xr).excludedExtraKeys) : new Set<string>();
+          const nowMs = Date.now();
+          for (const kind of SYNCED_KINDS) {
+            const hasL = localE[kind] !== undefined;
+            const hasR = remoteX.items != null && remoteX.items[kind] !== undefined;
+            if (!hasL && !hasR) continue;
+            const d = decideSyncedExtra(kind, hasL ? localE[kind] : undefined, hasR && remoteX.items ? remoteX.items[kind] : undefined, uid, nowMs, { excluded: excludedExtraKeys.has(kind) });
+            if (d.action === "owner-mismatch") { syncedOwnerMismatch = true; continue; }
+            if (d.action !== "none" && d.action !== "carry") syncedExec.push({ ...d, key: kind });
+          }
+          // Combined size of the four sets: refuse pushes, largest first, until under the cap. Applies still happen;
+          // over-cap data is kept on both sides, never truncated.
+          let syncedTotal = 0;
+          for (const kind of SYNCED_KINDS) {
+            const d = syncedExec.find((x) => x.key === kind);
+            if (d && d.env) syncedTotal += validateCaps(kind, d.env).bytes;
+            else if (remoteX.items && remoteX.items[kind] !== undefined) syncedTotal += stableStringify(remoteX.items[kind]).length;
+            else if (localE[kind] !== undefined) syncedTotal += stableStringify(localE[kind]).length;
+          }
+          if (syncedTotal > SYNCED_SETS_TOTAL_BYTES_MAX) {
+            const pushable = syncedExec.filter((d) => (d.action === "push" || d.action === "both") && d.env).sort((a, b) => validateCaps(b.key, b.env!).bytes - validateCaps(a.key, a.env!).bytes);
+            for (const d of pushable) {
+              if (syncedTotal <= SYNCED_SETS_TOTAL_BYTES_MAX) break;
+              d.overCap = true;
+              (d.errors = d.errors || []).push("the four synced sets together are over the combined 150 KB cap");
+              syncedTotal -= validateCaps(d.key, d.env!).bytes;
+            }
+          }
+        }
+        // Owner mismatch on a synced set: touch neither side and fall through to the existing different-account flow.
+        if (syncedOwnerMismatch && action !== "conflict") { action = "conflict"; reason = "other-account"; }
         if (extrasAct === "conflict" && action !== "conflict") { action = "conflict"; reason = "different-data"; }
 
         if (action === "apply" || action === "conflict") {
@@ -1261,7 +1389,7 @@ export function useStrideCloudSync({
         if (action === "apply") {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
           if (useAtomic()) {
-            const bundleX = extrasOn && extrasAct === "apply" && remoteX.items && applyExtrasRef.current ? xPull(remoteX.items) : null;
+            const bundleX = extrasOn && extrasAct === "apply" && remoteX.items && applyExtrasRef.current ? coreOnly(xPull(remoteX.items) as Record<string, unknown>) : null;
             await atomicApplyAck(mergePayloadForPull(localPayload, remote.rec), bundleX);
             if (bundleX) extrasAtomicDone = true;
           } else applyRemoteDataCb(mergePayloadForPull(localPayload, remote.rec));
@@ -1281,10 +1409,45 @@ export function useStrideCloudSync({
         if (!isMounted) return;
         if (extrasOn) {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-          if (extrasAct === "push") { if (xr) { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { await pushExtras(m); await finishExtrasAck(localEStr, stableStringify(m)); } } else { const rx = await fetchExtras(); const m = xPush(rx.items); if (m) { const ms = stableStringify(m); if (ms !== rx.str) await pushExtras(m); await finishExtrasAck(localEStr, ms); } } }
-          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { if (extrasAtomicDone) { /* applied together with core above */ } else if (useAtomic()) await atomicApplyAck(null, xPull(remoteX.items)); else await applyExtrasAck(xPull(remoteX.items) as Record<string, unknown>); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localE, ...(xPull(remoteX.items) || {}) }) : remoteX.str, remoteX.str); }
-          else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(xr ? localEStr : remoteX.str, remoteX.str);
+          if (extrasAct === "push") { if (xr) { const rx = await fetchExtras(); const m0 = xPush(rx.items); if (m0) { const m = carrySynced(m0, rx.items); await pushExtras(m); await finishExtrasAck(localCoreStr, stableStringify(coreOnly(m))); } } else { const rx = await fetchExtras(); const m0 = xPush(rx.items); if (m0) { const m = carrySynced(m0, rx.items); const ms = stableStringify(m); if (ms !== rx.str) await pushExtras(m); await finishExtrasAck(localCoreStr, stableStringify(coreOnly(m))); } } }
+          else if (extrasAct === "apply" && remoteX.items && applyExtrasRef.current) { const pulledCore = coreOnly((xPull(remoteX.items) || {}) as Record<string, unknown>); if (extrasAtomicDone) { /* applied together with core above */ } else if (useAtomic()) await atomicApplyAck(null, pulledCore); else await applyExtrasAck(pulledCore); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } finishExtrasBaseline(xr ? stableStringify({ ...localCore, ...pulledCore }) : stableStringify(coreOnly(remoteX.items)), stableStringify(coreOnly(remoteX.items))); }
+          else if (extrasAct === "none" && remoteX.items) await finishExtrasAck(xr ? localCoreStr : remoteCoreStr, remoteCoreStr);
           if (!isMounted) return;
+        }
+        // A1-A4 synced sets: run the per-key merge decisions (never a conflict for these keys). Applies go through the
+        // durable apply path (backup + pending marker). Pushes re-read the doc and only overwrite the merged keys:
+        // excluded keys, unknown-version keys and every other extras key carry over untouched. Over-cap sets are kept
+        // on both sides but not pushed; that surfaces as a visible error with no retry loop.
+        if (extrasOn && syncedExec.length > 0) {
+          if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+          const syncedApplyAll: Record<string, unknown> = {};
+          for (const d of syncedExec) if ((d.action === "apply" || d.action === "both") && d.env) syncedApplyAll[d.key] = d.env;
+          // Payload-participating sets apply through their payload setters (same durability class as the core payload apply);
+          // every other set keeps the durable extras apply path (backup + pending marker).
+          const routed = routeSyncedApply(setters, syncedApplyAll);
+          // The setter path fails closed on size like the extras path: measure everything bound for payload setters
+          // BEFORE any apply runs (extras or setter), so an oversized incoming set changes nothing on this device.
+          if (routed.viaSetters.length > 0) {
+            const setterApply: Record<string, unknown> = {};
+            for (const r of routed.viaSetters) setterApply[r.key] = r.env;
+            if (!checkSyncedSetterApplySize(setterApply).ok) throw new Error("The downloaded saved filters, tags and defaults are too large to save on this device. Nothing was changed.");
+          }
+          if (Object.keys(routed.viaExtras).length > 0 && applyExtrasRef.current) { await applyExtrasAck(routed.viaExtras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } }
+          if (routed.viaSetters.length > 0 && cycleEpoch === baselineEpoch) { for (const r of routed.viaSetters) setters[r.setter](r.env); }
+          const syncedPush = syncedExec.filter((d) => (d.action === "push" || d.action === "both") && !d.overCap && d.env);
+          if (syncedPush.length > 0) {
+            const rx2 = await fetchExtras();
+            if (!isMounted) return;
+            const payload2: Record<string, unknown> = { ...(rx2.items || {}) };
+            for (const d of syncedPush) payload2[d.key] = d.env;
+            if (stableStringify(payload2) !== rx2.str) await pushExtras(payload2);
+          }
+          const overCapKeys = syncedExec.filter((d) => d.overCap).map((d) => d.key);
+          if (overCapKeys.length > 0) {
+            setStatus("error");
+            setError("These synced sets are over the size limit and were not uploaded: " + overCapKeys.join(", ") + ". Nothing was deleted; everything else synced.");
+            return;
+          }
         }
         { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
         setLastSync(new Date().toISOString());

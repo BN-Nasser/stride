@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const http = require("node:http");
 const { createCaptureQueue } = require("./captureQueue.cjs");
 const { createQuickCapture, prepareLinuxShortcuts } = require("./quickCapture.cjs");
+const { createDeepLinks, registerProtocol } = require("./deepLinks.cjs");
+const { createQuickAdd } = require("./quickAdd.cjs");
+const { createStickyNotes } = require("./stickyNotes.cjs");
 
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
@@ -25,7 +28,9 @@ if (!gotTheLock) {
 } else {
   // --- SINGLE INSTANCE SUCCESS --- (Only runs for the master instance)
   app.setAppUserModelId('Stride');
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    // A stride:// link (Windows/Linux pass it in argv) is validated and handed to the main window; main performs no action from it.
+    try { for (const u of deepLinks.extractFromArgv(argv)) deepLinks.handle(u); } catch { /* never block the focus handoff */ }
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       if (!mainWindow.isVisible()) mainWindow.show();
@@ -42,11 +47,18 @@ if (!gotTheLock) {
   const STATIC_PNG_PATH = path.join(__dirname, 'assets', 'icon.png');
   // High-fidelity Stairs icon fallback (PNG 22x22)
   const STAIRS_PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAYAAADEtGw7AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAJTSURBVHgB7VRLaxNRFP7mzkwnmTeNaNpYm6baatW0pS606kJxIbhREf8At+78A7p0I7pSXLpUBN0I6saFC90IunGhaAt9pW36SJvYxDzunY8zez7ujaZpY8NoC09yyZ055/vO+Zp7L0H/q2/VbT6T6fI6/Xm7u+vq40Gg1lfn6ejo+P6ezsjIQQ9Ho9Ojg4oMfHR7q9vaXV1VVaWVmhi4sLUqlU0vX19eL09PTh4OCgC980O9XW19d3u93uUqlUEm9vb/T8/Ezdblf0+/00OztLk5OTNDY2Rvl8XkwkEoyPZf7e3h69vLzQy8sLNRqN2NnZmdfv9zf6G8/3YOfn5y9ardZ9vV4XX7xer9NoNMTKygrDMERmsYyxGGPIMYZiNpsVp6en6eDggG9uburJZPIvC77+C/Z4PM/Ozs5is9mUnp6exIuLC2q1WtRoNCgej9PY2Bjl83mRscXpdFosFApULBam9fV1fnt7m5fL5Y8k+PL9/f3Xer0uNZtNamhokPr9PsXjcSoWi6JarYpCoSDyhXwhX+j9fp/u7+9FEAiK49v2I78TInV7vd7tarX67+vrK72vruj0uZbJby+bxYKBSEfCFfyBf6T6fTokAIiqCH8D8A8O3z+fzvfD4fXFtb86+trTEmBkmXl5diPr9XZ2dnaXV1lbE8iHq9LrAnuL+/F79+I0R7PB7fH5P7Y3Z/vB9zeuG0149p0P7m5sC0Y/owbX/849NPr6LntX5jXqN5jR79/NNDL4v0F5f56/9S/QeG6Tf2R9j/0AAAAABJRU5ErkJggg==";
+  const TRAY_ICON_PATH = path.join(__dirname, 'assets', 'tray-icon.png');
+  // Prefer the agreed tray art; fall back to the previous icon, then the inline PNG.
+  const trayIconImage = () => {
+    try {
+      if (fs.existsSync(TRAY_ICON_PATH)) return nativeImage.createFromPath(TRAY_ICON_PATH);
+      if (fs.existsSync(STATIC_PNG_PATH)) return nativeImage.createFromPath(STATIC_PNG_PATH);
+    } catch {}
+    return nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+  };
   let NOTIFICATION_ICON;
   try {
-    NOTIFICATION_ICON = fs.existsSync(STATIC_PNG_PATH)
-      ? nativeImage.createFromPath(STATIC_PNG_PATH)
-      : nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
+    NOTIFICATION_ICON = trayIconImage();
   } catch {
     NOTIFICATION_ICON = undefined;
   }
@@ -62,6 +74,29 @@ if (!gotTheLock) {
     preload: path.join(__dirname, "preload.cjs"),
     getMainWindow: () => mainWindow,
     log: (...a) => { try { console.log("[quick-capture]", ...a); } catch { /* no console */ } },
+  });
+  const showMainWindow = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  };
+  // stride:// deep links (validated allowlist, no action in main), global quick-add hotkey (opens the renderer palette), sticky-note windows.
+  const deepLinks = createDeepLinks({ ipcMain, getMainWindow: () => mainWindow, showMainWindow });
+  app.on("open-url", (event, url) => { event.preventDefault(); deepLinks.handle(url); }); // macOS
+  const quickAdd = createQuickAdd({
+    electron: { globalShortcut, ipcMain }, fs,
+    configFile: path.join(app.getPath("userData"), "stride-quickadd-config.json"),
+    getMainWindow: () => mainWindow, showMainWindow,
+    getReserved: () => [quickCapture.getStatus().accelerator],
+    log: (...a) => { try { console.log("[quick-add]", ...a); } catch { /* no console */ } },
+  });
+  const stickyNotes = createStickyNotes({
+    electron: { BrowserWindow, ipcMain, screen }, fs, path,
+    file: path.join(app.getPath("userData"), "stride-sticky.json"),
+    preload: path.join(__dirname, "preload.cjs"),
+    getMainWindow: () => mainWindow,
+    log: (...a) => { try { console.log("[sticky]", ...a); } catch { /* no console */ } },
   });
   let localServer = null;
 
@@ -394,7 +429,7 @@ if (!gotTheLock) {
       autoHideMenuBar: true,
       frame: false,
       show: false,
-      icon: path.join(__dirname, 'assets', 'icon.svg'),
+      icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon_v2.ico' : 'icon-256.png'),
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -407,6 +442,7 @@ if (!gotTheLock) {
 
     mainWindow = win;
     quickCapture.attachMainWindow(win);
+    deepLinks.attachMainWindow(win);
 
     win.on('maximize', () => win.webContents.send('window-maximized-change', true));
     win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
@@ -440,6 +476,7 @@ if (!gotTheLock) {
 
     if (target.kind === "url") {
       quickCapture.setAppUrl(target.value);
+      stickyNotes.setAppUrl(target.value);
       win.loadURL(target.value).catch(err => {
         console.error("Load Error:", err);
         app.quit();
@@ -447,6 +484,7 @@ if (!gotTheLock) {
     } else {
       startLocalServer().then((localUrl) => {
         quickCapture.setAppUrl(localUrl);
+        stickyNotes.setAppUrl(localUrl);
         win.loadURL(localUrl).catch(err => {
           console.error("Load Error:", err);
           app.quit();
@@ -591,6 +629,26 @@ if (!gotTheLock) {
   ipcMain.handle("backup:getConfig", async () => ({ config: deviceBackup.getConfig(), status: deviceBackup.getStatus() }));
   ipcMain.handle("backup:setConfig", async (_event, cfg) => deviceBackup.setConfig(cfg));
   ipcMain.handle("backup:runNow", async () => deviceBackup.runNow());
+  // Multi-snapshot local backups (see snapshotStore.cjs). Device-local, main window only, owner-scoped, json only. This process builds the payload
+  // from the same allowlist deviceBackup uses (no sessionKeys, tokens, uid or email); the renderer never hands in bytes.
+  const snapshotStore = require("./snapshotStore.cjs").createSnapshotStore({ rootDir: path.join(app.getPath("userData"), "stride-backups") });
+  const fromMainWin = (e) => !!mainWindow && !mainWindow.isDestroyed() && !!e && e.sender === mainWindow.webContents;
+  ipcMain.handle("backup:listSnapshots", async (e, ownerId) => (fromMainWin(e) ? snapshotStore.listSnapshots(ownerId) : { ok: false, reason: "sender" }));
+  ipcMain.handle("backup:readSnapshot", async (e, ownerId, id) => (fromMainWin(e) ? snapshotStore.readSnapshot(ownerId, id) : { ok: false, reason: "sender" }));
+  ipcMain.handle("backup:writeSnapshot", async (e, ownerId, opts) => {
+    if (!fromMainWin(e)) return { ok: false, reason: "sender" };
+    const o = opts && typeof opts === "object" ? opts : {};
+    const snap = { blocked: storageBlocked, map: readStorageMap() };
+    if (snap.blocked) return { ok: false, reason: "store-blocked" };
+    const built = require("./deviceBackup.cjs").buildBackupText(snap.map, { createdAt: Date.now(), appVersion: app.getVersion() });
+    if (built.error) return { ok: false, reason: built.error };
+    return snapshotStore.writeSnapshot(ownerId, { text: built.text, kind: o.kind, keepLast: o.keepLast, markers: Array.isArray(o.markers) ? o.markers.slice(0, 8) : [] });
+  });
+  ipcMain.handle("backup:deleteSnapshots", async (e, ownerId, ids) => (fromMainWin(e) ? snapshotStore.deleteSnapshots(ownerId, ids) : { ok: false, reason: "sender" }));
+  // Read-only Google Calendar ICS fetch for the main window (see icsFetch.cjs): https + calendar.google.com only, GET, no cookies, size and time capped.
+  // The URL is a secret: it is not logged here or in icsFetch, and results carry fixed reason codes only.
+  const icsFetch = require("./icsFetch.cjs");
+  ipcMain.handle("calendar:fetchIcs", async (e, url) => (fromMainWin(e) ? icsFetch.fetchIcs(url) : { ok: false, reason: "sender" }));
   ipcMain.handle("backup:chooseFile", async () => {
     const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
     return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };
@@ -662,11 +720,7 @@ if (!gotTheLock) {
       try {
         const recIcon = nativeImage.createFromDataURL('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iNiIgZmlsbD0iI2Y1NTc2YyIvPjwvc3ZnPg==');
         let trayImage;
-        if (fs.existsSync(STATIC_PNG_PATH)) {
-          trayImage = nativeImage.createFromPath(STATIC_PNG_PATH);
-        } else {
-          trayImage = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
-        }
+        trayImage = trayIconImage();
         tray.setImage(isRecording ? recIcon : trayImage);
       } catch (e) {
         console.error("Tray Update Error:", e);
@@ -677,11 +731,7 @@ if (!gotTheLock) {
   app.whenReady().then(() => {
     try {
       let trayImage;
-      if (fs.existsSync(STATIC_PNG_PATH)) {
-        trayImage = nativeImage.createFromPath(STATIC_PNG_PATH);
-      } else {
-        trayImage = nativeImage.createFromBuffer(Buffer.from(STAIRS_PNG_B64, 'base64'));
-      }
+      trayImage = trayIconImage();
       
       tray = new Tray(trayImage);
       
@@ -690,6 +740,7 @@ if (!gotTheLock) {
         { type: "separator" },
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
         { label: "Quick Capture", click: () => quickCapture.show() },
+        { label: "New Sticky Note", click: () => stickyNotes.create({}) },
         { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
       ]);
       tray.setContextMenu(contextMenu);
@@ -714,11 +765,18 @@ if (!gotTheLock) {
     if (!resolveStorageAtStartup()) return;
     createMainWindow();
     quickCapture.start();
+    deepLinks.registerIpc();
+    quickAdd.start();
+    stickyNotes.start();
+    if (app.isPackaged) registerProtocol(app, { execPath: process.execPath, argv: process.argv, defaultApp: !!process.defaultApp, resolve: path.resolve });
+    for (const u of deepLinks.extractFromArgv(process.argv)) deepLinks.handle(u); // started by a stride:// link
   });
 
   app.on("window-all-closed", () => { /* Stay in tray */ });
   app.on("before-quit", () => {
     quickCapture.dispose();
+    quickAdd.dispose();
+    stickyNotes.dispose();
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("notifications:stop");

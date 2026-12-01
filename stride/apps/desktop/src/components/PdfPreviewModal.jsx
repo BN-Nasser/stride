@@ -208,7 +208,7 @@ export default function PdfPreviewModal({
         aria-modal="true"
       >
         <div className="pdf-preview-top-bar">
-          <div className="pdf-preview-logo">Premium PDF Studio</div>
+          <div className="pdf-preview-logo">Stride PDF Studio</div>
           <div className="pdf-preview-title">{activeNote?.title || 'Untitled'}</div>
           <button className="pdf-preview-close-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>

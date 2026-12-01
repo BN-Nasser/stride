@@ -53,11 +53,11 @@ export default function StatsPage() {
   const COLORS = ["#94a3b8", "#6366f1", "#f97316", "#ef4444"];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="me-auto max-w-5xl space-y-8 pe-3">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t("statistics")}</h1>
-          <p className="text-slate-400">{t("productivityScore")}: {summary.productivityScore}</p>
+          <h1 className="ps-2 text-2xl font-bold text-white">{t("statistics")}</h1>
+          <p className="ps-2 text-slate-400">{t("productivityScore")}: {summary.productivityScore}</p>
         </div>
         <div className="flex gap-2">
           {([7, 30, 90] as const).map((r) => (

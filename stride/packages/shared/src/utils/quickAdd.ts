@@ -75,8 +75,12 @@ function normalize(s: string): string {
 
 // Same length guarantee relies on every mapped char being a single UTF-16 unit, which holds for the characters above.
 
-const B = "(?<![\\p{L}\\p{N}_])"; // word start
-const E = "(?![\\p{L}\\p{N}_])"; // word end
+// Combining marks (\p{Mn}, e.g. Arabic tanween) count as word characters at
+// the boundary: without this "غدًا" matched "غد" and left a dangling "ًا" in
+// the title. The vocabulary below also spells the common tanween forms out so
+// they parse as a whole.
+const B = "(?<![\\p{L}\\p{N}_\\p{Mn}])"; // word start
+const E = "(?![\\p{L}\\p{N}_\\p{Mn}])"; // word end
 
 // ---------- vocabulary ----------
 
@@ -262,9 +266,9 @@ export function parseQuickAdd(input: string, opts: QuickAddOptions): QuickAddRes
       cands.push({ kind: "date", start: m.index, end: m.index + m[0].length, weight, apply: (r) => { r.dueDate = key; } });
     };
     each(`${B}(?:the\\s+)?day\\s+after\\s+tomorrow${E}`, (m) => addDate(m, addDays(today, 2), 8));
-    each(`${B}بعد\\s+(?:بكره|بكرا|غد|غدا)${E}`, (m) => addDate(m, addDays(today, 2), 8));
+    each(`${B}بعد\\s+(?:بكره|بكرا|غدًا|غداً|غد|غدا)${E}`, (m) => addDate(m, addDays(today, 2), 8));
     each(`${B}(?:tomorrow|tmrw|tmr)${E}`, (m) => addDate(m, addDays(today, 1)));
-    each(`${B}(?:بكره|بكرا|غدا|غد)${E}`, (m) => addDate(m, addDays(today, 1)));
+    each(`${B}(?:بكره|بكرا|غدًا|غداً|غدا|غد)${E}`, (m) => addDate(m, addDays(today, 1)));
     each(`${B}(?:today|tonight)${E}`, (m) => addDate(m, today));
     each(`${B}(?:اليوم|النهارده|النهاردا|الليله)${E}`, (m) => addDate(m, today));
     each(`${B}yesterday${E}`, (m) => addDate(m, addDays(today, -1)));
@@ -365,8 +369,8 @@ export function parseQuickAdd(input: string, opts: QuickAddOptions): QuickAddRes
 
   // ----- priority -----
   if (!off.has("priority")) {
-    const P: Record<string, QuickAddResult["priority"]> = { urgent: "urgent", high: "high", medium: "medium", med: "medium", low: "low", "عاجل": "urgent", "عالي": "high", "مرتفع": "high", "متوسط": "medium", "منخفض": "low", "واطي": "low" };
-    each(`(?<![\\p{L}\\p{N}_!])!(urgent|high|medium|med|low|عاجل|عالي|مرتفع|متوسط|منخفض|واطي)${E}`, (m) => {
+    const P: Record<string, QuickAddResult["priority"]> = { urgent: "urgent", high: "high", medium: "medium", med: "medium", low: "low", "1": "high", "2": "medium", "3": "low", "عاجل": "urgent", "عالي": "high", "مرتفع": "high", "متوسط": "medium", "منخفض": "low", "واطي": "low" };
+    each(`(?<![\\p{L}\\p{N}_!])!(urgent|high|medium|med|low|[123]|عاجل|عالي|مرتفع|متوسط|منخفض|واطي)${E}`, (m) => {
       const p = P[m[1]];
       cands.push({ kind: "priority", start: m.index, end: m.index + m[0].length, weight: 20, apply: (r) => { r.priority = p; } });
     });

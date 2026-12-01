@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import html2pdf from "html2pdf.js";
+import { fmtDateTime } from "../utils/timeDisplay";
 import { marked } from "marked";
 import "react-quill-new/dist/quill.snow.css";
 
@@ -16,7 +17,7 @@ import { LucideIcon } from "./icons/Icons.jsx";
 // Initialize Quill globally
 setupQuill();
 
-export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {} }) {
+export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {}, tasks = [] }) {
   const isAr = settings.lang === "ar";
   const TODAY = new Date().toISOString().slice(0, 10);
   
@@ -387,7 +388,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
 
   const startRecording = (source = "mic") => {
     setPendingSource(source);
-    setNamingModalInput(`${source.toUpperCase()} Rec - ${new Date().toLocaleTimeString().slice(0, 5)}`);
+    setNamingModalInput(`${source.toUpperCase()} Rec - ${fmtDateTime(new Date(), settings)}`);
     setShowNamingModal(true);
     setShowRecordingMenu(false);
   };
@@ -1075,12 +1076,13 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           isRecording={isRecording} recordingTime={recordingTime}
           showRecordingMenu={showRecordingMenu} setShowRecordingMenu={setShowRecordingMenu}
           folders={folders} active={active} editorRef={editorRef}
-          isAr={isAr} bg={bg} accent={accent} ROOT_NOTES_FOLDER_ID={ROOT_NOTES_FOLDER_ID}
+          isAr={isAr} bg={bg} accent={accent} settings={settings} ROOT_NOTES_FOLDER_ID={ROOT_NOTES_FOLDER_ID}
           patchNote={patchNote} stopRecording={stopRecording} startRecording={startRecording}
           exportToPDF={openPdfExportModal} exportToPDFDirect={directPdfExport} exportToPDFPreview={openPdfExportModal}
           exportToWord={exportToWord} deleteAttachment={deleteAttachment}
           handleEditorChange={handleEditorChange} updateStore={updateStore}
           editorSession={editorSessionRef.current}
+          tasks={tasks}
         />
         </div>
         

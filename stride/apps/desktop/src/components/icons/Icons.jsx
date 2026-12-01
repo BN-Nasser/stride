@@ -1,5 +1,7 @@
 import React from "react";
 import { LucideIcon as BaseLucideIcon } from "../common/LucideIcon";
+import { StrideIcon } from "./StrideIcon";
+import { iconById } from "@stride/shared";
 
 /**
  * ProfessionalIcon (LucideIcon) wrapper for the Stride iconography system.
@@ -8,67 +10,81 @@ function ProfessionalIcon(props) {
   return <BaseLucideIcon {...props} />;
 }
 
+// Own-set first: ids that exist in the Stride icon set render the set's glyph, everything else falls back to Lucide.
+function SetOrLucide({ setId, fallback, size, color, strokeWidth }) {
+  if (setId && iconById(setId)) return <StrideIcon id={setId} size={size} color={color} strokeWidth={strokeWidth} />;
+  return <ProfessionalIcon icon={fallback} size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
 function TrashIcon({ size = 18, color = "currentColor" }) {
-  return <ProfessionalIcon icon="trash-2" size={size} color={color} />;
+  return <SetOrLucide setId="trash" fallback="trash-2" size={size} color={color} />;
 }
 
 function EditIcon({ size = 18, color = "currentColor" }) {
-  return <ProfessionalIcon icon="pencil" size={size} color={color} />;
+  return <SetOrLucide setId="edit" fallback="pencil" size={size} color={color} />;
 }
 
 function MoreIcon({ size = 18, color = "currentColor" }) {
-  return <ProfessionalIcon icon="more-horizontal" size={size} color={color} />;
+  return <SetOrLucide setId="more" fallback="more-horizontal" size={size} color={color} />;
 }
 
 function SettingsGlyph({ icon, size = 18, color = "currentColor" }) {
+  // [Stride set id or null, Lucide fallback]. "plus" is the key for the Zapier entry in SettingsPanel (renamed from the old name).
   const mapping = {
-    account: "user",
-    premium: "crown",
-    features: "layers",
-    smartlist: "list-todo",
-    notifications: "bell",
-    datetime: "clock",
-    appearance: "palette",
-    more: "more-horizontal",
-    integrations: "plug",
-    collaborate: "users",
-    shortcuts: "keyboard",
-    about: "info",
-    calendar: "calendar",
-    today: "calendar-days",
-    tasks: "clipboard-list",
-    notes: "file-text",
-    settings: "settings",
-    cloud: "cloud",
-    link: "link",
-    language: "languages"
+    account: ["user", "user"],
+    plus: ["star", "crown"],
+    features: [null, "layers"],
+    smartlist: ["list", "list-todo"],
+    notifications: ["bell", "bell"],
+    datetime: ["clock", "clock"],
+    appearance: ["palette", "palette"],
+    more: ["more", "more-horizontal"],
+    integrations: ["sync", "plug"],
+    collaborate: ["users", "users"],
+    shortcuts: ["keyboard", "keyboard"],
+    about: ["info", "info"],
+    calendar: ["calendar", "calendar"],
+    today: ["today", "calendar-days"],
+    tasks: ["tasks", "clipboard-list"],
+    notes: ["notes", "file-text"],
+    settings: ["settings", "settings"],
+    cloud: ["cloud", "cloud"],
+    link: ["link", "link"],
+    language: ["globe", "languages"]
   };
-  return <ProfessionalIcon icon={mapping[icon] || icon} size={size} color={color} />;
+  const m = mapping[icon];
+  if (m) return <SetOrLucide setId={m[0]} fallback={m[1]} size={size} color={color} />;
+
+  return <SetOrLucide setId={iconById(icon) ? icon : null} fallback={icon} size={size} color={color} />;
 }
 
 function TabIcon({ id, size = 18, color = "currentColor", strokeWidth = 2 }) {
+  // [Stride set id or null, Lucide fallback]. calendar and next7 are now distinct glyphs; "settings-2" is dropped in favour of the set's settings.
   const mapping = {
-    today: "sun",
-    calendar: "calendar-range",
-    next7: "calendar-range",
-    tasks: "clipboard-check",
-    habits: "activity",
-    courses: "graduation-cap",
-    notes: "file-text",
-    notebook: "book-open",
-    stats: "bar-chart-3",
-    graph: "network",
-    settings: "settings-2",
-    pomodoro: "timer",
-    goal: "target",
-    review: "check-circle-2",
-    all: "layout-grid",
-    inbox: "inbox",
-    summary: "pie-chart",
-    more: "more-horizontal"
+    today: ["today", "sun"],
+    calendar: ["calendar", "calendar"],
+    next7: ["next7", "calendar-range"],
+    tasks: ["tasks", "clipboard-check"],
+    habits: ["habits", "activity"],
+    courses: ["courses", "graduation-cap"],
+    notes: ["notes", "file-text"],
+    notebook: ["notebook", "book-open"],
+    stats: ["stats", "bar-chart-3"],
+    graph: [null, "network"],
+    settings: ["settings", "settings"],
+    pomodoro: ["focus", "timer"],
+    goal: [null, "target"],
+    review: ["completed", "check-circle-2"],
+    all: ["all", "layout-grid"],
+    inbox: ["inbox", "inbox"],
+    summary: [null, "pie-chart"],
+    more: ["more", "more-horizontal"]
   };
+  const m = mapping[id];
+  if (m) return <SetOrLucide setId={m[0]} fallback={m[1]} size={size} color={color} strokeWidth={strokeWidth} />;
 
-  return <ProfessionalIcon icon={mapping[id] || id} size={size} color={color} strokeWidth={strokeWidth} />;
+
+  return <SetOrLucide setId={iconById(id) ? id : null} fallback={id} size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
 export {
@@ -78,5 +94,6 @@ export {
   SettingsGlyph,
   TabIcon,
   ProfessionalIcon,
+  StrideIcon,
   ProfessionalIcon as LucideIcon
 };

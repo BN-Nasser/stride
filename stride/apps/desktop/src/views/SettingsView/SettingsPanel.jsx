@@ -1,12 +1,23 @@
 import { clearSyncBaselines } from "@stride/shared";
 import SyncScopeCard from "./SyncScopeCard";
+import CloudSyncCard from "./CloudSyncCard";
+import BackupScheduleCard from "./BackupScheduleCard";
+import TaskDefaultsCard from "./TaskDefaultsCard";
+import TagManager from "../../components/tags/TagManager";
+import ImportCard from "./ImportCard";
+import FocusPresetsCard from "./FocusPresetsCard";
+import CalendarColorsCard from "./CalendarColorsCard";
+import AccountDeletionCard from "./AccountDeletionCard";
 import CaptureShortcutRow from "./CaptureShortcutRow";
 import { freezeStorageForReset, drainPendingWrites } from "../../hooks/useStorage";
 import OfflineEmojiDownload from "../../components/common/OfflineEmojiDownload";
 import React, { useState, useEffect } from "react";
 import { SettingsGlyph } from "../../components/icons/Icons";
 import { BackgroundCropModal } from "../../components/BackgroundCropModal";
-import { DoodleBackgroundSection } from "./DoodleBackgroundSection";
+import { BackgroundPickerTabs } from "./BackgroundPickerTabs";
+import { fmtDateTime } from "../../utils/timeDisplay";
+import { useHijriSettings, setHijriSettings } from "../../hooks/hijriSettings";
+import { useGcalLink, saveGcalLink, clearGcalLink } from "../../hooks/gcalLink";
 import { getBackgroundPreviewStyle, SCENIC_BACKGROUND_STYLES, BACKGROUND_GROUPS, DEFAULT_SOUNDS } from "../../config/backgrounds";
 import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon, LucideIcon } from "../../components/icons/Icons";
@@ -60,6 +71,9 @@ export function SettingsPanel({
   onExportBackup,
   onParseBackup,
   onApplyBackup,
+  onBuildBackupText,
+  tasks,
+  setTasks,
   isMobile = typeof window !== "undefined" && window.innerWidth < 900,
   settings,
   setSettings,
@@ -106,6 +120,10 @@ export function SettingsPanel({
   GRAPH_SETTINGS_DEFAULT,
 }) {
   const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const hijri = useHijriSettings();
+  const gcal = useGcalLink();
+  const [gcalDraft, setGcalDraft] = useState("");
+  const [gcalBusy, setGcalBusy] = useState(false);
   const compactSettingsLayout = viewportW < 980;
   const extraWideSettingsLayout = viewportW >= 1600;
   const [backupMsg, setBackupMsg] = useState("");
@@ -371,7 +389,7 @@ export function SettingsPanel({
     { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About", desc: settings.lang === "ar" ? "النُسخة والحالة" : "Version and status" },
   ];
   const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
-  const premiumFeatureList = [
+  const plusFeatureList = [
     "Subscribe Calendar",
     "Calendar",
     "Mini Calendar",
@@ -396,20 +414,10 @@ export function SettingsPanel({
   const integrateProviders = [
     { id: "integrate_google", icon: "calendar", name: "Google Calendar" },
     { id: "integrate_notion", icon: "features", name: "Notion" },
-    { id: "integrate_zapier", icon: "premium", name: "Zapier" },
+    { id: "integrate_zapier", icon: "plus", name: "Zapier" },
     { id: "integrate_ifttt", icon: "integrations", name: "IFTTT" },
   ];
   const connectedServices = settings.connectedServices || {};
-  const syncIntervalOptions = [
-    { value: 30000, label: settings.lang === "ar" ? "30 ثانية" : "30 seconds" },
-    { value: 60000, label: settings.lang === "ar" ? "1 دقيقة" : "1 minute" },
-    { value: 300000, label: settings.lang === "ar" ? "5 دقائق" : "5 minutes" },
-    { value: 600000, label: settings.lang === "ar" ? "10 دقائق" : "10 minutes" },
-  ];
-  const autoSyncEnabled = settings.autoSyncEnabled !== false;
-  const autoSyncIntervalMs = [30000, 60000, 300000, 600000].includes(Number(settings.autoSyncIntervalMs))
-    ? Number(settings.autoSyncIntervalMs)
-    : 60000;
   const activeBgStyle = backgroundLookup.get(settings.bgStyle) || BG_STYLES[0];
   const normalizedBgQuery = bgQuery.trim().toLowerCase();
   const groupedBackgrounds = [
@@ -429,15 +437,15 @@ export function SettingsPanel({
   }).filter(group => group.entries.length > 0);
 
   return (
-    <div className="settings-premium-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
+    <div className="settings-plus-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
       <style>{`
-        .settings-premium-root .section-card {
+        .settings-plus-root .section-card {
           backdrop-filter: blur(10px);
           -webkit-backdrop-filter: blur(10px);
           position: relative;
           overflow: hidden;
         }
-        .settings-premium-root .section-card::after {
+        .settings-plus-root .section-card::after {
           content: "";
           position: absolute;
           inset: 0;
@@ -445,17 +453,17 @@ export function SettingsPanel({
           background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
           opacity: 0.5;
         }
-        .settings-premium-root button {
+        .settings-plus-root button {
           transition: all 180ms ease;
         }
-        .settings-premium-root input,
-        .settings-premium-root select,
-        .settings-premium-root textarea {
+        .settings-plus-root input,
+        .settings-plus-root select,
+        .settings-plus-root textarea {
           box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset;
           border-radius: 10px;
           min-height: 36px;
         }
-        .settings-premium-root input[type="checkbox"] {
+        .settings-plus-root input[type="checkbox"] {
           width: 16px;
           height: 16px;
           accent-color: ${accent};
@@ -533,6 +541,13 @@ export function SettingsPanel({
               ))}
             </div>
             <div style={{ fontSize: 11, color: bg.muted }}>Enable filters to manage tasks based on your need and create fast smart views.</div>
+            {/* Stage 7b Batch 2 (T02): smart quick add gate. Parses dates,
+                times, repeats, priorities and #tags out of the quick-add
+                title (en + ar); off by default. */}
+            <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>
+              <span style={{ color: bg.text }}>{settings.lang === "ar" ? "إضافة سريعة ذكية (تفهم التاريخ والأولوية والوسوم في العنوان)" : "Smart quick add (reads dates, priorities and #tags in the title)"}</span>
+              <input type="checkbox" checked={Boolean(settings.smartQuickAdd)} onChange={e => setSettings(p => ({ ...p, smartQuickAdd: e.target.checked }))} />
+            </label>
           </div>
         </Section>
 
@@ -681,6 +696,22 @@ export function SettingsPanel({
               <input value={settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} onChange={e => setSettings(p => ({ ...p, timezone: e.target.value }))} style={{ width: "100%", marginTop: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, outline: "none" }} />
             </label>
           </div>
+          <div data-testid="hijri-card" style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
+            <div>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "التاريخ الهجري" : "Hijri date"}</div>
+              <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "تاريخ محسوب على الجهاز" : "Calculated on-device; shown next to Gregorian dates"}</div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {hijri.enabled && (
+                <select data-testid="hijri-adjust" value={hijri.adjust} onChange={e => setHijriSettings({ adjust: Number(e.target.value) })} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "6px 8px", color: bg.text }}>
+                  <option value={-1}>{settings.lang === "ar" ? "−1 يوم" : "-1 day"}</option>
+                  <option value={0}>{settings.lang === "ar" ? "بدون تعديل" : "No adjust"}</option>
+                  <option value={1}>{settings.lang === "ar" ? "+1 يوم" : "+1 day"}</option>
+                </select>
+              )}
+              <button data-testid="hijri-toggle" onClick={() => setHijriSettings({ enabled: !hijri.enabled })} style={{ padding: "7px 14px", borderRadius: 99, border: `1px solid ${hijri.enabled ? accent : bg.border}`, background: hijri.enabled ? accent + "22" : "transparent", color: hijri.enabled ? accent : bg.muted, fontWeight: 800, cursor: "pointer", fontSize: 12 }}>{hijri.enabled ? (settings.lang === "ar" ? "مفعّل" : "On") : (settings.lang === "ar" ? "متوقف" : "Off")}</button>
+            </div>
+          </div>
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import"} group="integrations" icon="integrations">
@@ -698,6 +729,21 @@ export function SettingsPanel({
                 </button>
               );
             })}
+          </div>
+          <div data-testid="gcal-link-card" style={{ margin: "0 0 12px", padding: "10px 12px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "رابط Google Calendar (قراءة فقط)" : "Google Calendar link (read-only)"}</div>
+            <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "رابط ICS السري يُحفظ على هذا الجهاز فقط ولا يُزامَن أبداً" : "Your secret ICS URL stays on this device only; it is never synced or backed up"}</div>
+            {gcal.url ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
+                <span style={{ fontSize: 12, color: gcal.status === "error" ? "#e07a7a" : accent, fontWeight: 700 }}>{gcal.status === "loading" ? (settings.lang === "ar" ? "جارٍ التحديث..." : "Refreshing...") : gcal.status === "ok" ? (settings.lang === "ar" ? `مرتبط، ${gcal.events.length} حدث` : `Linked - ${gcal.events.length} events`) : gcal.status === "error" ? (gcal.reason === "link-invalid" ? (settings.lang === "ar" ? "الرابط لم يعد صالحاً" : "Link no longer valid") : (settings.lang === "ar" ? "تعذّر الجلب" : "Fetch failed")) : (settings.lang === "ar" ? "مرتبط" : "Linked")}</span>
+                <button data-testid="gcal-clear" onClick={() => clearGcalLink()} style={{ padding: "6px 12px", borderRadius: 99, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{settings.lang === "ar" ? "إزالة" : "Remove"}</button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <input data-testid="gcal-url-input" type="password" autoComplete="off" value={gcalDraft} onChange={e => setGcalDraft(e.target.value)} placeholder={settings.lang === "ar" ? "الصق رابط ICS السري هنا" : "Paste the secret ICS URL"} style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, outline: "none" }} />
+                <button data-testid="gcal-save" disabled={gcalBusy} onClick={async () => { setGcalBusy(true); await saveGcalLink(gcalDraft); setGcalDraft(""); setGcalBusy(false); }} style={{ padding: "8px 14px", borderRadius: 9, border: "none", background: accent, color: "#fff", fontWeight: 800, cursor: "pointer", fontSize: 12 }}>{settings.lang === "ar" ? "حفظ" : "Save"}</button>
+              </div>
+            )}
           </div>
           <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Integrate</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
@@ -746,6 +792,10 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "حول" : "About"} group="about" icon="about">
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
+            <img src="./icon.svg" alt="" width={48} height={48} style={{ borderRadius: 11 }} />
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 14, fontWeight: 800 }}>Stride</div>
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8 }}>
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Product</div>
@@ -754,10 +804,6 @@ export function SettingsPanel({
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
               <div style={{ fontSize: 10, color: bg.muted }}>Version</div>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{appVersion}</div>
-            </div>
-            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px" }}>
-              <div style={{ fontSize: 10, color: bg.muted }}>Status</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Pro</div>
             </div>
           </div>
           <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", fontSize: isMobile ? "var(--mob-font-base)" : 11, color: bg.muted, lineHeight: 1.6 }}>
@@ -896,7 +942,7 @@ export function SettingsPanel({
                 <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
                   <button
                     onClick={() => setSettings(p => ({ ...p, theme: id, accentColor: th.accent }))}
-                    className="premium-theme-card"
+                    className="plus-theme-card"
                     style={{
                       width: 120,
                       height: 80,
@@ -1008,7 +1054,7 @@ export function SettingsPanel({
             ))}
             {!filteredBackgroundGroups.length && <div style={{ fontSize: 11, color: bg.muted, textAlign: "center", padding: "10px 0" }}>{settings.lang === "ar" ? "لا توجد نتائج مطابقة" : "No matching backgrounds"}</div>}
           </div>
-          <DoodleBackgroundSection bg={bg} accent={accent} lang={settings.lang} isMobile={isMobile} />
+          <BackgroundPickerTabs bg={bg} accent={accent} lang={settings.lang} isMobile={isMobile} />
         </Section>
 
         {/* Font */}
@@ -1026,34 +1072,33 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
-          <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "14px 16px", marginBottom: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-lg)" : 13, color: bg.text, fontWeight: 700, cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={autoSyncEnabled}
-                  onChange={(e) => setSettings((p) => ({ ...p, autoSyncEnabled: e.target.checked }))}
-                />
-                {settings.lang === "ar" ? "المزامنة التلقائية" : "Auto Sync"}
-              </label>
+          {/* Stage 2: cloud switch + auto-sync status chip replace the legacy Auto Sync
+              checkbox. The legacy checkbox maps to DEFAULT_AUTO_SYNC.enabled=false and
+              auto sync stays OFF until the real-host sync gate closes. */}
+          <CloudSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
 
-              <label style={{ minWidth: 170, fontSize: isMobile ? "var(--mob-font-base)" : 12, color: bg.muted }}>
-                {settings.lang === "ar" ? "فاصل المزامنة" : "Sync interval"}
-                <select
-                  value={autoSyncIntervalMs}
-                  onChange={(e) => setSettings((p) => ({ ...p, autoSyncIntervalMs: Number(e.target.value) }))}
-                  style={{ width: "100%", marginTop: 4, background: bg.bg, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12 }}
-                >
-                  {syncIntervalOptions.map((option) => (
-                    <option key={`sync_int_${option.value}`} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
+          {/* Stage 2: scheduled backup card (keepLast 2, 03:00, json). Startup overdue
+              badge via isBackupOverdue; restore is planned via planRestore only until
+              Stage 7 storage lands. Renders signed-in and signed-out (ownerId local-device). */}
+          <BackupScheduleCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
+
+          {/* Stage 7 Batch A: task defaults + tag manager cards. Both store
+              device-local only via their single adapter modules. */}
+          <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
+          <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
+
+          {/* Stage 7 Batch B: import (on-device, no network), focus presets and
+              calendar color rules. All device-local via their adapters. */}
+          <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
+          <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
+
+          {/* Stage 7 Batch C: account deletion plan preview. No delete call is
+              wired anywhere; the card is clearly labeled as not executing. */}
+          <AccountDeletionCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} configured={configured} />
 
           {!user ? (
-            /* ─── NOT SIGNED IN: Premium Welcome + Sign-in Cards ─── */
+            /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {/* Welcome Banner */}
               <div style={{ background: `linear-gradient(135deg, ${accent}18, ${accent}08)`, border: `1px solid ${accent}33`, borderRadius: 16, padding: "24px 20px", textAlign: "center" }}>
@@ -1216,6 +1261,7 @@ export function SettingsPanel({
                 {backupMsg && <span data-testid="backup-msg" style={{ fontSize: 12, color: bg.muted }}>{backupMsg}</span>}
               </div>
 
+
               {/* Setup hint for unconfigured Firebase */}
               {!configured && (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1343,7 +1389,7 @@ export function SettingsPanel({
                       {cloudSync?.status === "saving" ? (settings.lang === "ar" ? "جاري الحفظ..." : "Saving...") :
                        cloudSync?.status === "pulling" ? (settings.lang === "ar" ? "جاري التحميل..." : "Pulling...") :
                        cloudSync?.status === "error" ? (cloudSync?.error || "Error") :
-                       cloudSync?.lastSync ? `${settings.lang === "ar" ? "آخر مزامنة" : "Last sync"}: ${new Date(cloudSync.lastSync).toLocaleTimeString()}` :
+                       cloudSync?.lastSync ? `${settings.lang === "ar" ? "آخر مزامنة" : "Last sync"}: ${fmtDateTime(cloudSync.lastSync, settings)}` :
                        (settings.lang === "ar" ? "جاهز" : "Idle")}
                     </div>
                   </div>
@@ -1648,4 +1694,5 @@ export function SettingsPanel({
 // ═══════════════════════════════════════════════════════════════
 // GRAPH VIEW
 // ═══════════════════════════════════════════════════════════════
+
 

@@ -158,6 +158,31 @@ test("priority and tags", () => {
   assert.equal(p("!unknown thing").priority, undefined);
 });
 
+test("numeric priority !1 !2 !3 alongside word forms", () => {
+  assert.equal(p("Finish deck !1").priority, "high");
+  assert.equal(p("Finish deck !2").priority, "medium");
+  assert.equal(p("Finish deck !3").priority, "low");
+  assert.equal(p("Finish deck !1").title, "Finish deck");
+  assert.equal(p("Finish deck !high").priority, "high");
+  assert.equal(p("Finish deck !medium").priority, "medium");
+  assert.equal(p("Finish deck !med").priority, "medium");
+  assert.equal(p("Finish deck !low").priority, "low");
+  // not inside a longer token, not a multi-digit number
+  assert.equal(p("Wow!1").priority, undefined);
+  assert.equal(p("Room !12").priority, undefined);
+  assert.equal(p("!0 thing").priority, undefined);
+  // Arabic input unaffected; numeric form works in an Arabic query
+  const r = p("اشتري لبن !1 غدًا");
+  assert.equal(r.priority, "high");
+  assert.equal(r.dueDate, "2026-11-30");
+  assert.equal(r.title, "اشتري لبن");
+  assert.equal(p("مهمة !منخفض #عمل").priority, "low");
+  // same weight, longer span wins the tie: the word form beats !N, loser stays in the title
+  const q = p("Do it !1 !low");
+  assert.equal(q.priority, "low");
+  assert.equal(q.title, "Do it !1");
+});
+
 test("cancelling a recognised phrase leaves it in the title", () => {
   const r = p("Call mom tomorrow at 5pm", { disable: ["date"] });
   assert.equal(r.dueDate, undefined);

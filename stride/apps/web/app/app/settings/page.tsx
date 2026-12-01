@@ -5,6 +5,7 @@ import { STRIDE_DEVELOPER, useStrideStore, clearSyncBaselines, ACCENT_PRESETS, t
 import { Button } from "@/components/ui/button";
 import { Mail, ExternalLink, Check } from "lucide-react";
 import { useT, useLang, type Lang } from "@/lib/i18n";
+import SyncedListsStatus from "@/components/app/SyncedListsStatus";
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -32,8 +33,8 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <h1 className="text-2xl font-bold text-white">{t("settings")}</h1>
+    <div className="me-auto max-w-2xl space-y-8 pe-3">
+      <h1 className="ps-2 text-2xl font-bold text-white">{t("settings")}</h1>
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
         <h2 className="font-semibold text-white">{t("language")}</h2>
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("language")}>
@@ -85,6 +86,7 @@ export default function SettingsPage() {
           {t("enableNotifications")}
         </Button>
       </section>
+      <SyncedListsStatus />
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
         <h2 className="font-semibold text-white">{t("export")}</h2>
         <Button className="mt-3" type="button" variant="accent" onClick={exportJson}>

@@ -81,6 +81,23 @@ body {
 .stride-note-quill .ql-toolbar .ql-picker-item.ql-selected { color: var(--stride-accent, #6366f1); }
 .stride-note-quill .ql-editor.ql-blank::before { color: #64748b; }
 
+/* 7b-4: quick-add chips. AA text (>=4.5:1) and >=3:1 border in both themes.
+   Dark: accent lifted toward white; light: accent deepened toward black. */
+.stride-app .stride-chip {
+  border: 1px solid color-mix(in srgb, var(--stride-accent, #6366f1) 60%, #ffffff);
+  background: color-mix(in srgb, var(--stride-accent, #6366f1) 12%, transparent);
+  color: color-mix(in srgb, var(--stride-accent, #6366f1) 60%, #ffffff);
+}
+.stride-app .stride-chip-restore {
+  border-style: dashed;
+  cursor: pointer;
+  background: transparent;
+}
+html.light .stride-app .stride-chip {
+  border-color: color-mix(in srgb, var(--stride-accent, #6366f1) 75%, #000000);
+  color: color-mix(in srgb, var(--stride-accent, #6366f1) 75%, #000000);
+}
+
 /* ===== Light theme (applies inside the app shell only) ===== */
 html.light { --background: #f4f5fa; --foreground: #0f172a; }
 html.light .stride-app { color-scheme: light; color: #0f172a; }

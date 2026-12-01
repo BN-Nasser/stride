@@ -280,7 +280,7 @@ export function LeftSidebar({
       
       <div style={{ padding: "0 6px" }}>
         
-        {/* PREMIUM SIDEBAR SEARCH */}
+        {/* SIDEBAR SEARCH */}
         <div style={{ marginBottom: 16, padding: "0 4px" }}>
           <div style={{ position: "relative", display: "flex", alignItems: "center", background: cs.surface + "33", border: `1px solid ${cs.border}15`, borderRadius: 12, padding: "6px 10px", backdropFilter: "blur(4px)" }}>
             <LucideIcon name="search" size={14} color={cs.muted} />

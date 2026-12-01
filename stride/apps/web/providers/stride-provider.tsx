@@ -6,6 +6,7 @@ import { useStrideCloudSync, useStrideStore, selectSyncPayload, getDeviceSyncOwn
 import { useShallow } from "zustand/react/shallow";
 import { auth, db, ensureFirestorePersistence } from "@/lib/firebase";
 import { useSyncUi } from "@/lib/sync-ui";
+import { onSyncedListsChanged, overlaySyncedEnvelopes, syncedListSetters } from "@/lib/syncedListsSync";
 
 const LS_KEY = "stride-web-hydrated";
 // Raw stored value that could not be parsed. While set, local persistence is blocked so the value is never overwritten.
@@ -100,26 +101,64 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const configured = Boolean(auth && db);
 
   const rawPayload = useStrideStore(useShallow((s) => selectSyncPayload(s)));
+  // The four synced lists live in their localStorage envelopes (source of truth on web), not in the store. They join
+  // the payload here at sync time; a kind with no stored envelope stays absent so a cloud copy can apply on first
+  // sync, and an unreadable kind stays out entirely (fail closed). syncedListsVer rebuilds the payload when a write
+  // (local edit or sync-applied envelope) lands in storage.
+  const [syncedListsVer, setSyncedListsVer] = useState(0);
+  useEffect(() => onSyncedListsChanged(() => setSyncedListsVer((v) => v + 1)), []);
   // Firestore rejects undefined fields; a JSON round trip drops them (same shape local storage reloads).
-  const payload = useMemo(() => JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload, [rawPayload]);
+  const payload = useMemo(() => {
+    const base = JSON.parse(JSON.stringify(rawPayload)) as typeof rawPayload;
+    if (typeof window !== "undefined") overlaySyncedEnvelopes(base, window.localStorage, Date.now());
+    return base;
+  }, [rawPayload, syncedListsVer]);
   // Setters run only when sync applies cloud data. A browser that just adopted the cloud copy holds that exact content, so it must not
   // read as "Unsaved". The marker is the content of the store right after the setters ran (same tick), compared to the payload by
   // full equality: an edit made after the apply changes the content and stays "Unsaved". It counts only after a cycle ends synced.
   const adoptedRef = useRef<string | null>(null);
   const [adoptedHash, setAdoptedHash] = useState("");
+  // Hash of the full local payload (store core + synced-list envelopes) as built right now. Used as the adoption
+  // marker: it goes through the exact construction the payload memo uses, so equal content compares equal.
+  const fullLocalPayloadHash = () => {
+    const base = JSON.parse(JSON.stringify(selectSyncPayload(useStrideStore.getState())));
+    if (typeof window !== "undefined") overlaySyncedEnvelopes(base, window.localStorage, Date.now());
+    return JSON.stringify(base);
+  };
   const setters = useMemo(() => {
     const base = cloudSettersFromStore() as Record<string, (...a: any[]) => any>;
-    return Object.fromEntries(
+    const wrapped = Object.fromEntries(
       Object.entries(base).map(([k, f]) => [
         k,
         (...a: any[]) => {
           const r = f(...a);
-          adoptedRef.current = JSON.stringify(JSON.parse(JSON.stringify(selectSyncPayload(useStrideStore.getState()))));
+          adoptedRef.current = fullLocalPayloadHash();
           return r;
         },
       ])
-    ) as ReturnType<typeof cloudSettersFromStore>;
-  }, []);
+    );
+    // The four synced-list setters: sync-applied envelopes are written to this device's syncedListsWeb storage
+    // (fail closed, caps-checked) and the UI is notified through SYNCED_LISTS_EVENT. Their presence is what makes
+    // the hook participate in those kinds. They restage the same adoption marker: the synced apply runs after the
+    // core setters, so the last wrapper to run captures the complete post-apply state.
+    const lists =
+      typeof window === "undefined"
+        ? {}
+        : syncedListSetters(window.localStorage, () => Date.now(), (message) => useSyncUi.getState().set({ localSaveError: message }));
+    const wrappedLists = Object.fromEntries(
+      Object.entries(lists).map(([k, f]) => [
+        k,
+        (...a: any[]) => {
+          const r = (f as (...x: any[]) => any)(...a);
+          adoptedRef.current = fullLocalPayloadHash();
+          return r;
+        },
+      ])
+    );
+    return { ...wrapped, ...wrappedLists } as ReturnType<typeof cloudSettersFromStore>;
+    // syncedListsVer rebuilds the setters when list readability may have changed; the hook reads the setters it
+    // captured when its cycle started, and these closures all read storage at call time, so nothing goes stale.
+  }, [syncedListsVer]);
 
   // The shared sync hook runs one cycle each time it is (re)enabled. Like desktop, a cycle runs once on
   // sign-in (conflict check) and then only when the user asks (Sync now). Edits stay "Unsaved" until a

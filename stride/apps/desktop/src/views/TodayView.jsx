@@ -5,6 +5,8 @@ import { TODAY } from "../config/appData";
 import { DailyFocusOrbit } from "../components/DailyFocusOrbit";
 import { useStorage } from "../hooks/useStorage";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
+import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
+import { useHijriSettings } from "../hooks/hijriSettings";
 
 const LazyQuoteSettingsPanel = lazy(() =>
   import("../components/common/QuoteSettingsPanel").then((module) => ({ default: module.QuoteSettingsPanel }))
@@ -44,6 +46,7 @@ export function TodayView({
     }));
   };
   const isAr = settings.lang === "ar";
+  const hijri = useHijriSettings();
 
   const [quotesLibrary, setQuotesLibrary] = useStorage("mlpv4_quotes_library", DEFAULT_QUOTES_LIBRARY);
   const [quotePrefs, setQuotePrefs] = useStorage("mlpv4_quotes_prefs", {
@@ -563,7 +566,7 @@ export function TodayView({
   }, [todayPendingTasks, folders, collectFolderScopeIds, tasks]);
 
   return (
-    <div style={{ paddingBottom: isMobile ? 80 : 20 }}>
+    <div style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <style>{`
         @keyframes quoteFlowLine {
           0% { transform: translateX(-40%); }
@@ -636,7 +639,7 @@ export function TodayView({
         }
       `}</style>
 
-      {/* Daily Quote Premium */}
+      {/* Daily Quote */}
       {quotePrefs?.enabled && (
         <div style={{
           marginBottom: 2,
@@ -768,7 +771,7 @@ export function TodayView({
       <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
         <button 
           onClick={() => setTodayOpen(p => ({ ...p, timeline: !p.timeline }))} 
-          className="premium-strip"
+          className="classic-strip"
           style={getHeaderStyle("#4F8EF7", "79, 142, 247")}
         >
           <div className="strip-title" style={{ color: "#4F8EF7", display: "flex", alignItems: "center", gap: 10 }}>
@@ -779,9 +782,12 @@ export function TodayView({
             <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.timeline ? "open" : ""}`} color="#4F8EF7" />
           </div>
         </button>
-        {todayOpen.timeline && <div style={{ padding: "12px" }}>
+        {todayOpen.timeline && <div style={{ padding: "12px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10, ...(isMobile ? {} : { paddingInlineStart: 8 }) }}>
+              <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
+              {hijri.enabled && todayFocusDate && (() => { const h = hijriDate(new Date(todayFocusDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <div data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</div> : null; })()}
+            </div>
             <button onClick={() => { setTodayFocusDate(todayDateKey); setDayCenterTick(v => v + 1); }} style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 13, padding: "7px 16px", borderRadius: 99, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 700, boxShadow: `0 4px 10px ${accent}44` }}>{isRTL ? "اليوم" : "Today"}</button>
           </div>
           <div
@@ -814,6 +820,7 @@ export function TodayView({
                     color: d.isTodayDay ? "white" : (isSelected ? "var(--accent-blue)" : "var(--text-primary)"),
                     border: "none"
                   }}>{d.day}</div>
+                  {(() => { const hs = holidaysOn(new Date(d.iso + "T00:00:00"), hijri.adjust); return hs.length ? <div data-testid={"holiday-dot-" + d.iso} title={hs.map(h => (isAr ? h.ar : h.en) + (h.expected ? (isAr ? " (متوقع)" : " (expected)") : "")).join("، ")} style={{ position: "absolute", bottom: 6, insetInlineStart: "50%", transform: "translateX(-50%)", width: 6, height: 6, borderRadius: "50%", background: "#e8a33d" }} /> : null; })()}
                 </button>
               );
             })}
@@ -1047,7 +1054,7 @@ export function TodayView({
       <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
         <button 
           onClick={() => setTodayOpen(p => ({ ...p, habits: !p.habits }))} 
-          className="premium-strip"
+          className="classic-strip"
           style={getHeaderStyle("#7C6FF7", "124, 111, 247")}
         >
           <div className="strip-title" style={{ color: "#7C6FF7" }}>
@@ -1058,7 +1065,7 @@ export function TodayView({
             <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.habits ? "open" : ""}`} color="#7C6FF7" />
           </div>
         </button>
-        {todayOpen.habits && <div style={{ padding: "14px" }}>
+        {todayOpen.habits && <div style={{ padding: "14px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>
           <div style={{ height: 6, background: "var(--bg-primary)", borderRadius: 99, overflow: "hidden", marginBottom: 14, border: `1px solid var(--border)` }}>
             <div style={{ height: "100%", width: `${Math.round(habDone / Math.max(visibleTodayHabits.length, 1) * 100)}%`, background: "var(--accent-green)", borderRadius: 99, transition: "width 0.6s ease" }} />
           </div>
@@ -1114,7 +1121,7 @@ export function TodayView({
               <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
                 <button 
                   onClick={() => setTodayOpen(p => ({ ...p, courses: !p.courses }))} 
-                  className="premium-strip"
+                  className="classic-strip"
                   style={getHeaderStyle("#2DD4BF", "45, 212, 191")}
                 >
                   <div className="strip-title" style={{ color: "#2DD4BF" }}>
@@ -1125,7 +1132,7 @@ export function TodayView({
                     <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.courses !== false ? "open" : ""}`} color="#2DD4BF" />
                   </div>
                 </button>
-                {todayOpen.courses !== false && <div style={{ padding: "10px" }}>{activeCourses.map(renderCourseCard)}</div>}
+                {todayOpen.courses !== false && <div style={{ padding: "10px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>{activeCourses.map(renderCourseCard)}</div>}
               </div>
             )}
 
@@ -1133,7 +1140,7 @@ export function TodayView({
               <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden", opacity: 0.8 }}>
                 <button 
                   onClick={() => setTodayOpen(p => ({ ...p, completedCourses: !p.completedCourses }))} 
-                  className="premium-strip"
+                  className="classic-strip"
                   style={getHeaderStyle("var(--accent-green)", "16, 185, 129")}
                 >
                   <div className="strip-title" style={{ color: "var(--accent-green)" }}>
@@ -1144,19 +1151,19 @@ export function TodayView({
                     <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.completedCourses ? "open" : ""}`} color="var(--accent-green)" />
                   </div>
                 </button>
-                {todayOpen.completedCourses && <div style={{ padding: "10px" }}>{completedCourses.map(renderCourseCard)}</div>}
+                {todayOpen.completedCourses && <div style={{ padding: "10px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>{completedCourses.map(renderCourseCard)}</div>}
               </div>
             )}
           </>
         );
       })()}
 
-      {/* COMPLETED TASKS SECTION (Premium & Reordered to Bottom) */}
+      {/* COMPLETED TASKS SECTION (Reordered to Bottom) */}
       {!!todayCompletedTasks.length && (
         <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden", opacity: 0.8 }}>
           <button 
             onClick={() => setTodayOpen(p => ({ ...p, completed: !p.completed }))} 
-            className="premium-strip"
+            className="classic-strip"
             style={getHeaderStyle("var(--text-muted)", "100, 116, 139")}
           >
             <div className="strip-title" style={{ color: "var(--text-muted)" }}>
@@ -1169,7 +1176,7 @@ export function TodayView({
           </button>
           
           {todayOpen.completed && (
-            <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ padding: "12px", ...(isMobile ? {} : { paddingInlineStart: 0 }), display: "flex", flexDirection: "column", gap: 8 }}>
               {completedShown.map(task => {
                 const folder = (folders || []).find(f => f.id === task.folderId);
                 return (
