@@ -571,7 +571,7 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   margin-inline-start: 4px !important;
 }
 
-/* 7b-3 fix round: Quill snow icons default to #444 (near-invisible on dark glass) — token-driven icon color. */
+/* 7b-3 fix round: Quill snow icons default to #444 (near-invisible on dark glass), token-driven icon color. */
 #notes-toolbar.notes-rich-toolbar .ql-stroke {
   stroke: var(--ntb-icon, #cbd5e1) !important;
 }
@@ -1098,4 +1098,5 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 .orbit-text-animate {
   animation: fi 0.5s ease-out forwards;
 }
+
 

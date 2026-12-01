@@ -735,7 +735,7 @@ export function SettingsPanel({
             <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "رابط ICS السري يُحفظ على هذا الجهاز فقط ولا يُزامَن أبداً" : "Your secret ICS URL stays on this device only; it is never synced or backed up"}</div>
             {gcal.url ? (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8 }}>
-                <span style={{ fontSize: 12, color: gcal.status === "error" ? "#e07a7a" : accent, fontWeight: 700 }}>{gcal.status === "loading" ? (settings.lang === "ar" ? "جارٍ التحديث..." : "Refreshing...") : gcal.status === "ok" ? (settings.lang === "ar" ? `مرتبط — ${gcal.events.length} حدث` : `Linked - ${gcal.events.length} events`) : gcal.status === "error" ? (gcal.reason === "link-invalid" ? (settings.lang === "ar" ? "الرابط لم يعد صالحاً" : "Link no longer valid") : (settings.lang === "ar" ? "تعذّر الجلب" : "Fetch failed")) : (settings.lang === "ar" ? "مرتبط" : "Linked")}</span>
+                <span style={{ fontSize: 12, color: gcal.status === "error" ? "#e07a7a" : accent, fontWeight: 700 }}>{gcal.status === "loading" ? (settings.lang === "ar" ? "جارٍ التحديث..." : "Refreshing...") : gcal.status === "ok" ? (settings.lang === "ar" ? `مرتبط، ${gcal.events.length} حدث` : `Linked - ${gcal.events.length} events`) : gcal.status === "error" ? (gcal.reason === "link-invalid" ? (settings.lang === "ar" ? "الرابط لم يعد صالحاً" : "Link no longer valid") : (settings.lang === "ar" ? "تعذّر الجلب" : "Fetch failed")) : (settings.lang === "ar" ? "مرتبط" : "Linked")}</span>
                 <button data-testid="gcal-clear" onClick={() => clearGcalLink()} style={{ padding: "6px 12px", borderRadius: 99, border: `1px solid ${bg.border}`, background: "transparent", color: bg.muted, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{settings.lang === "ar" ? "إزالة" : "Remove"}</button>
               </div>
             ) : (
@@ -1694,4 +1694,5 @@ export function SettingsPanel({
 // ═══════════════════════════════════════════════════════════════
 // GRAPH VIEW
 // ═══════════════════════════════════════════════════════════════
+
 

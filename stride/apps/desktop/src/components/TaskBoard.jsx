@@ -285,7 +285,7 @@ export function TaskBoard({
     }, defs, LIVE_TODAY);
     const parsedDue = smart ? quickDerived.dueDate : null;
     const parsedPriority = smart ? quickDerived.priority : null;
-    // Rafiq 7b-2 review: one rule for what is SAVED and what the picker SHOWS —
+    // Rafiq 7b-2 review: one rule for what is SAVED and what the picker SHOWS,
     // a manual picker choice wins over the parsed phrase; untouched, the
     // parsed phrase wins over task defaults, then today/medium.
     const savedDue = resolveQuickSave({ parsed: parsedDue, manual: quickDate, touched: quickDateTouchedRef.current, defaults: applied.dueDate, fallback: LIVE_TODAY });
@@ -402,3 +402,4 @@ export function TaskBoard({
     </div>
   );
 }
+

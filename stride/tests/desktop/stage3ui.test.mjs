@@ -1,5 +1,5 @@
 // Stage 3 UI (synthetic): 12/24h time display, device-local Hijri settings,
-// Egypt holidays, and the read-only Google Calendar ICS link — all against a
+// Egypt holidays, and the read-only Google Calendar ICS link, all against a
 // fake localStorage and injected fetchers. No real URL is ever fetched.
 // Run:
 //   TSX_TSCONFIG_PATH=tests/desktop/tsconfig.capture.json /usr/bin/tsx --test tests/desktop/stage3ui.test.mjs
@@ -184,3 +184,4 @@ test("clearGcalLink wipes the secret and events; refresh without a URL is a no-o
   assert.equal(r.ok, false);
   assert.equal(r.reason, "empty");
 });
+

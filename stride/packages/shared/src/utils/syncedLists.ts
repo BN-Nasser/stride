@@ -1,5 +1,5 @@
 /**
- * A1-A4: synced sets — saved filters, tag defs, task defaults, calendar color rules.
+ * A1-A4: synced sets. Saved filters, tag defs, task defaults, calendar color rules.
  * Pure per-entry merge (last-writer-wins per entry, tombstones), no I/O. These four extras/v1 keys never
  * produce a "conflict" outcome in the sync cycle; every device converges by merging. Everything is keyed
  * under the owner's uid (same-account devices only): an envelope whose owner is a different account never
@@ -376,4 +376,5 @@ export function decideSyncedExtra(
   if (eqL && envelopesEqual(env, localEnv)) return { action: 'push', env, overCap: !caps.ok, errors: caps.errors };
   return { action: 'both', env, overCap: !caps.ok, errors: caps.errors };
 }
+
 

@@ -55,7 +55,7 @@ export function NightSketchSection({ bg, accent, lang, isMobile }) {
           <div>
             <div style={{ fontSize: fs, fontWeight: 800, color: bg.text }}>{ar ? "يظهر في" : "Show on"}</div>
             <div style={{ fontSize: fs, color: bg.muted, marginTop: 2 }}>
-              {ar ? "كل التطبيق" : "Whole app"}{!master && exceptions > 0 ? (ar ? ` — إلا ${exceptions} شاشات` : ` — except ${exceptions}`) : ""}
+              {ar ? "كل التطبيق" : "Whole app"}{!master && exceptions > 0 ? (ar ? `، إلا ${exceptions} شاشات` : `, except ${exceptions}`) : ""}
             </div>
           </div>
           <Switch on={master} onClick={() => setSketchMaster(!master)} accent={accent} border={bg.border} />
@@ -72,3 +72,4 @@ export function NightSketchSection({ bg, accent, lang, isMobile }) {
     </div>
   );
 }
+

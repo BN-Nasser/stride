@@ -1,7 +1,7 @@
 // P02: sticky-note window content. One BrowserWindow per note (electron/stickyWindows.cjs),
 // opened at #/sticky/<id> (same entry pattern as #/capture). Content and color edits go
 // through window.strideSticky to the main process, which persists them device-local
-// (userData/sticky-notes.json) — never in synced storage or backups.
+// (userData/sticky-notes.json), never in synced storage or backups.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { STICKY_COLORS } from "@stride/shared";
 
@@ -99,3 +99,4 @@ export default function StickyWindow() {
     </div>
   );
 }
+

@@ -1,6 +1,6 @@
 // I05: renderer intake for stride:// links (registered OS-side in main.cjs).
 // Links are untrusted input from other apps: parseDeepLink validates, and the
-// allowlist below is the ONLY handling — navigate (open) or prefill the palette
+// allowlist below is the ONLY handling. Navigate (open) or prefill the palette
 // (add/search). Nothing saves and nothing destructive runs from a link.
 import { useEffect } from "react";
 import { parseDeepLink } from "@stride/shared";
@@ -51,3 +51,4 @@ export function useDeepLinks({ setTab, openPaletteWith }) {
     return off;
   }, [setTab, openPaletteWith]);
 }
+
