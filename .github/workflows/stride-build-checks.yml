@@ -178,3 +178,4 @@ jobs:
 
 # ci touch 36 (A1-A4: shared web payload envelopes for the four synced sets)
 # ci touch 37 (web lint fix: precise envelope type in syncedListsWeb)
+# ci touch 38 (A1-A4: web opt-in for the four synced lists via localStorage envelopes)
