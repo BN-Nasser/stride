@@ -111,3 +111,4 @@ export type { GroupKey, SortKey, GroupSortTask } from "./utils/taskGroupSort";
 export * from "./utils/accountDeletion";
 export * from "./utils/noteSummary";
 export * from "./utils/backgroundSketch";
+export * from "./utils/notesMarkdown";
