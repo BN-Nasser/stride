@@ -119,6 +119,12 @@ html.light .stride-note-quill {
   --snq-muted: #64748b;
 }
 
+/* Soften the snow theme's default bright #ccc frame borders to the card's border tone. */
+.stride-note-quill .ql-toolbar.ql-snow,
+.stride-note-quill .ql-container.ql-snow {
+  border-color: var(--snq-border);
+}
+
 /* Custom toolbar container: flex wrap with logical gaps so RTL mirrors cleanly. */
 .stride-note-quill .stride-note-toolbar {
   display: flex;
