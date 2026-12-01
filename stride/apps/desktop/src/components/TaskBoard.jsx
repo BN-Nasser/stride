@@ -4,6 +4,7 @@ import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
 import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind } from "@stride/shared";
 import { deriveQuickAdd, repeatFieldsFor, resolveQuickSave, resolveQuickDisplay } from "../utils/quickAddDerive";
+import { readAddBarPrefs, writeAddBarPrefs } from "../utils/stores/addBarPrefsStore";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -65,6 +66,36 @@ export function TaskBoard({
   const [subtaskInput, setSubtaskInput] = useState("");
   const [note, setNote] = useState("");
   const [location, setLocation] = useState("");
+  // Y09: add-bar customization prefs (device-local store).
+  const [addBarPrefs, setAddBarPrefs] = useState(() => readAddBarPrefs());
+  const updateAddBarPrefs = (fn) => setAddBarPrefs(p => writeAddBarPrefs(fn(p)));
+  const applyAddBarTemplate = (f) => {
+    if (!f) return;
+    if (f.taskType !== undefined) setTaskType(f.taskType);
+    if (f.priority !== undefined) setPriority(f.priority);
+    if (f.dueTime !== undefined) setDueTime(f.dueTime);
+    if (f.repeat !== undefined) setRepeat(f.repeat);
+    if (f.repeatRule !== undefined) setRepeatRule(f.repeatRule);
+    if (f.reminder !== undefined) setReminder(f.reminder);
+    if (f.reminder2 !== undefined) setReminder2(f.reminder2);
+    if (f.reminderChannel !== undefined) setReminderChannel(f.reminderChannel);
+    if (f.reminderSound !== undefined) setReminderSound(f.reminderSound);
+    if (f.constantReminder !== undefined) setConstantReminder(f.constantReminder);
+    if (f.estimateMin !== undefined) setEstimateMin(f.estimateMin);
+    if (f.tags !== undefined) setTagsInput(f.tags);
+    if (f.note !== undefined) setNote(f.note);
+  };
+  // Shift+Enter in an add input: carry the title into the main composer, open
+  // Details and focus the Notes field (the "description" of the task).
+  const onShiftEnterNote = (fromQuick) => {
+    if (fromQuick) {
+      const qt = (quickTitle || "").trim();
+      if (qt) setTitle(qt);
+      setQuickAddOpen(false);
+    }
+    setAdvancedOpen(true);
+    setTimeout(() => { const el = document.getElementById("addbar-note-input"); if (el) { el.focus(); el.scrollIntoView({ block: "nearest" }); } }, 60);
+  };
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [uiMode, setUiMode] = useState("simple");
@@ -308,6 +339,7 @@ export function TaskBoard({
         tagsInput={tagsInput} setTagsInput={setTagsInput} subtaskInput={subtaskInput} setSubtaskInput={setSubtaskInput}
         note={note} setNote={setNote} location={location} setLocation={setLocation}
         advancedOpen={advancedOpen} setAdvancedOpen={setAdvancedOpen}
+        addBarPrefs={addBarPrefs} updateAddBarPrefs={updateAddBarPrefs} applyAddBarTemplate={applyAddBarTemplate} onShiftEnterNote={onShiftEnterNote}
         fieldStyle={fieldStyle} iconBtnBase={iconBtnBase}
         quickAddOpen={quickAddOpen} setQuickAddOpen={setQuickAddOpen} quickTitle={quickTitle} setQuickTitle={setQuickTitle} quickAddTask={quickAddTask}
         quickFolderId={quickFolderId} setQuickFolderId={setQuickFolderId} quickPriority={effQuickPriority} setQuickPriority={(v) => { quickPrioTouchedRef.current = true; setQuickPriority(v); }}
