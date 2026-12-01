@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const http = require("node:http");
 const { createCaptureQueue } = require("./captureQueue.cjs");
 const { createQuickCapture, prepareLinuxShortcuts } = require("./quickCapture.cjs");
+const { createDeepLinks, registerProtocol } = require("./deepLinks.cjs");
+const { createQuickAdd } = require("./quickAdd.cjs");
+const { createStickyNotes } = require("./stickyNotes.cjs");
 
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
@@ -25,7 +28,9 @@ if (!gotTheLock) {
 } else {
   // --- SINGLE INSTANCE SUCCESS --- (Only runs for the master instance)
   app.setAppUserModelId('Stride');
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    // A stride:// link (Windows/Linux pass it in argv) is validated and handed to the main window; main performs no action from it.
+    try { for (const u of deepLinks.extractFromArgv(argv)) deepLinks.handle(u); } catch { /* never block the focus handoff */ }
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       if (!mainWindow.isVisible()) mainWindow.show();
@@ -69,6 +74,29 @@ if (!gotTheLock) {
     preload: path.join(__dirname, "preload.cjs"),
     getMainWindow: () => mainWindow,
     log: (...a) => { try { console.log("[quick-capture]", ...a); } catch { /* no console */ } },
+  });
+  const showMainWindow = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  };
+  // stride:// deep links (validated allowlist, no action in main), global quick-add hotkey (opens the renderer palette), sticky-note windows.
+  const deepLinks = createDeepLinks({ ipcMain, getMainWindow: () => mainWindow, showMainWindow });
+  app.on("open-url", (event, url) => { event.preventDefault(); deepLinks.handle(url); }); // macOS
+  const quickAdd = createQuickAdd({
+    electron: { globalShortcut, ipcMain }, fs,
+    configFile: path.join(app.getPath("userData"), "stride-quickadd-config.json"),
+    getMainWindow: () => mainWindow, showMainWindow,
+    getReserved: () => [quickCapture.getStatus().accelerator],
+    log: (...a) => { try { console.log("[quick-add]", ...a); } catch { /* no console */ } },
+  });
+  const stickyNotes = createStickyNotes({
+    electron: { BrowserWindow, ipcMain, screen }, fs, path,
+    file: path.join(app.getPath("userData"), "stride-sticky.json"),
+    preload: path.join(__dirname, "preload.cjs"),
+    getMainWindow: () => mainWindow,
+    log: (...a) => { try { console.log("[sticky]", ...a); } catch { /* no console */ } },
   });
   let localServer = null;
 
@@ -414,6 +442,7 @@ if (!gotTheLock) {
 
     mainWindow = win;
     quickCapture.attachMainWindow(win);
+    deepLinks.attachMainWindow(win);
 
     win.on('maximize', () => win.webContents.send('window-maximized-change', true));
     win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
@@ -447,6 +476,7 @@ if (!gotTheLock) {
 
     if (target.kind === "url") {
       quickCapture.setAppUrl(target.value);
+      stickyNotes.setAppUrl(target.value);
       win.loadURL(target.value).catch(err => {
         console.error("Load Error:", err);
         app.quit();
@@ -454,6 +484,7 @@ if (!gotTheLock) {
     } else {
       startLocalServer().then((localUrl) => {
         quickCapture.setAppUrl(localUrl);
+        stickyNotes.setAppUrl(localUrl);
         win.loadURL(localUrl).catch(err => {
           console.error("Load Error:", err);
           app.quit();
@@ -709,6 +740,7 @@ if (!gotTheLock) {
         { type: "separator" },
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
         { label: "Quick Capture", click: () => quickCapture.show() },
+        { label: "New Sticky Note", click: () => stickyNotes.create({}) },
         { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
       ]);
       tray.setContextMenu(contextMenu);
@@ -733,11 +765,18 @@ if (!gotTheLock) {
     if (!resolveStorageAtStartup()) return;
     createMainWindow();
     quickCapture.start();
+    deepLinks.registerIpc();
+    quickAdd.start();
+    stickyNotes.start();
+    if (app.isPackaged) registerProtocol(app, { execPath: process.execPath, argv: process.argv, defaultApp: !!process.defaultApp, resolve: path.resolve });
+    for (const u of deepLinks.extractFromArgv(process.argv)) deepLinks.handle(u); // started by a stride:// link
   });
 
   app.on("window-all-closed", () => { /* Stay in tray */ });
   app.on("before-quit", () => {
     quickCapture.dispose();
+    quickAdd.dispose();
+    stickyNotes.dispose();
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("notifications:stop");
