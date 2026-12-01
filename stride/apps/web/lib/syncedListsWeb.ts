@@ -13,7 +13,7 @@ import {
   viewTagDefs,
   viewTaskDefaults,
   viewColorRules,
-  type Envelope,
+  type ColorRulePayload,
   type SyncedKind,
 } from "@stride/shared";
 
@@ -29,22 +29,32 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export type ReadResult = { env: Envelope<any>; status: "ok" | "empty" | "unreadable"; dropped: number };
+type SavedFilterEnv = Parameters<typeof viewSavedFilters>[0];
+type TagDefEnv = Parameters<typeof viewTagDefs>[0];
+type TaskDefaultsEnv = Parameters<typeof viewTaskDefaults>[0];
+type ColorRuleEnv = Parameters<typeof viewColorRules>[0];
+// One envelope of any of the four lists. Which payload type it holds follows the kind.
+export type ListEnvelope = SavedFilterEnv | TagDefEnv | TaskDefaultsEnv | ColorRuleEnv;
+
+// A fresh, empty envelope for any kind (no entries, so the payload type does not matter).
+const emptyList = (kind: SyncedKind): ListEnvelope => emptyEnvelope<ColorRulePayload>(kind, null);
+
+export type ReadResult = { env: ListEnvelope; status: "ok" | "empty" | "unreadable"; dropped: number };
 
 // Reads one list. A missing key is "empty". Text that does not parse is "unreadable": callers must not overwrite it.
 export function readList(storage: StorageLike, kind: SyncedKind, now: number): ReadResult {
   let raw: string | null = null;
-  try { raw = storage.getItem(WEB_LIST_KEYS[kind]); } catch { return { env: emptyEnvelope(kind, null), status: "unreadable", dropped: 0 }; }
-  if (raw == null) return { env: emptyEnvelope(kind, null), status: "empty", dropped: 0 };
+  try { raw = storage.getItem(WEB_LIST_KEYS[kind]); } catch { return { env: emptyList(kind), status: "unreadable", dropped: 0 }; }
+  if (raw == null) return { env: emptyList(kind), status: "empty", dropped: 0 };
   let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return { env: emptyEnvelope(kind, null), status: "unreadable", dropped: 0 }; }
+  try { parsed = JSON.parse(raw); } catch { return { env: emptyList(kind), status: "unreadable", dropped: 0 }; }
   const { env, dropped } = normalizeEnvelope(kind, parsed, now);
   return { env, status: "ok", dropped };
 }
 
 // Writes one list after the size caps pass, then reads it back. Returns false and leaves storage as it was if the caps
 // fail or the write does not read back identically.
-export function writeList(storage: StorageLike, kind: SyncedKind, env: Envelope<any>): boolean {
+export function writeList(storage: StorageLike, kind: SyncedKind, env: ListEnvelope): boolean {
   if (!validateCaps(kind, env).ok) return false;
   const text = JSON.stringify(env);
   try {
@@ -68,11 +78,11 @@ export function deleteLocal(storage: StorageLike, kind: SyncedKind, id: string, 
 }
 
 // What the UI shows for each list.
-export function viewOfList(kind: SyncedKind, env: Envelope<any>) {
-  if (kind === "savedFilters") return viewSavedFilters(env);
-  if (kind === "tagDefs") return viewTagDefs(env);
-  if (kind === "taskDefaults") return viewTaskDefaults(env);
-  return viewColorRules(env);
+export function viewOfList(kind: SyncedKind, env: ListEnvelope) {
+  if (kind === "savedFilters") return viewSavedFilters(env as SavedFilterEnv);
+  if (kind === "tagDefs") return viewTagDefs(env as TagDefEnv);
+  if (kind === "taskDefaults") return viewTaskDefaults(env as TaskDefaultsEnv);
+  return viewColorRules(env as ColorRuleEnv);
 }
 
 export { SYNCED_KINDS };
