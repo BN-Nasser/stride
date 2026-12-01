@@ -2,6 +2,7 @@ import { useState } from "react";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
 import RepeatEditor from "./RepeatEditor";
 import { ADD_BAR_FIELD_IDS, ADD_BAR_INPUT_STYLES } from "../../utils/stores/addBarPrefsStore";
+import { isDarkHex } from "../../utils/helpers";
 
 export default function TaskAddBar({
   bg, bgBorder22, accent, t, isRTL, isMobile,
@@ -32,7 +33,7 @@ export default function TaskAddBar({
     : (addBarPrefs?.inputStyle || "filled") === "soft"
       ? { background: bg.surface, border: "1px solid transparent", boxShadow: "none" }
       : { background: `linear-gradient(145deg, ${bg.bg}cc, ${bg.surface}dd)`, border: `1px solid ${bg.border}66`, boxShadow: `inset 0 1px 0 ${bg.card}88` };
-  const advFieldStyle = { ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px" };
+  const advFieldStyle = { ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px", colorScheme: isDarkHex(bg.bg) ? "dark" : "light" };
   const FIELD_LABELS = {
     type: ["Type", "النوع"], due: ["Due date", "تاريخ الاستحقاق"], start: ["Start date", "تاريخ البدء"],
     time: ["Time", "الوقت"], repeat: ["Repeat", "التكرار"], repeatRule: ["Repeat rule", "قاعدة التكرار"],
@@ -137,7 +138,7 @@ export default function TaskAddBar({
               </button>
             )}
             {custOpen && updateAddBarPrefs && (
-              <div data-testid="addbar-customize-pop" onClick={e => e.stopPropagation()} style={{ position: "absolute", top: "calc(100% + 8px)", insetInlineEnd: 0, width: 300, maxHeight: 420, overflowY: "auto", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, boxShadow: "0 16px 32px #0006", padding: 10, zIndex: 40 }}>
+              <div data-testid="addbar-customize-pop" className="addbar-customize-pop" onClick={e => e.stopPropagation()} style={{ position: "absolute", top: "calc(100% + 8px)", insetInlineEnd: 0, width: 300, maxHeight: 420, overflowY: "auto", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 14, boxShadow: "0 16px 32px #0006", padding: 10, zIndex: 40, ["--ab-scroll-thumb"]: `${bg.muted}88`, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{isRTL ? "تخصيص شريط الإضافة" : "Customize add bar"}</div>
                 <div style={{ fontSize: 11, color: bg.muted, marginBottom: 6 }}>{isRTL ? "نمط مربع الإدخال" : "Input box style"}</div>
                 <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
@@ -291,7 +292,7 @@ export default function TaskAddBar({
                     <button onClick={() => setQuickDate(TODAY)} style={{ padding: "6px 10px", borderRadius: 999, border: `1px solid ${quickDate === TODAY ? accent : bg.border}`, background: quickDate === TODAY ? accent + "22" : "transparent", color: quickDate === TODAY ? accent : bg.muted, cursor: "pointer", fontSize: 11 }}>{isRTL ? "اليوم" : "Today"}</button>
                     <button onClick={() => setQuickDate(quickTomorrow)} style={{ padding: "6px 10px", borderRadius: 999, border: `1px solid ${quickDate === quickTomorrow ? accent : bg.border}`, background: quickDate === quickTomorrow ? accent + "22" : "transparent", color: quickDate === quickTomorrow ? accent : bg.muted, cursor: "pointer", fontSize: 11 }}>{isRTL ? "غدًا" : "Tomorrow"}</button>
                   </div>
-                  <input type="date" value={quickDate} onChange={e => setQuickDate(e.target.value)} style={{ width: "100%", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "8px", color: bg.text }} />
+                  <input type="date" value={quickDate} onChange={e => setQuickDate(e.target.value)} style={{ width: "100%", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "8px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
                 </div>
               )}
 
