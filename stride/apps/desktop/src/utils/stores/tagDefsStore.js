@@ -2,9 +2,10 @@
 // Device-local ONLY: this key is excluded from sync, extras, selective sync and
 // backups (not in backupKeys.js; no synced tagDefs field exists yet). When the
 // synced field is approved upstream, this module is the ONE file that changes.
-import { useStorage } from "../../hooks/useStorage";
+import { useSyncedList } from "./useSyncedList.js";
 import { normalizeTagDef, normalizeTagName, isValidTagName, sortTags } from "@stride/shared";
 
+// LEGACY key: frozen backup, read once by the migration, never written. The live key is LIST_KINDS.tagDefs.key.
 export const TAG_DEFS_KEY = "stride_local_tag_defs";
 
 export const isValidTagDefs = (v) => Array.isArray(v) && v.every((e) => normalizeTagDef(e) !== null);
@@ -40,5 +41,5 @@ export function deleteTagDef(list, id) {
 
 // React binding: [tagDefs, setTagDefs, loaded, readFailed, writesPaused].
 export function useTagDefs() {
-  return useStorage(TAG_DEFS_KEY, [], isValidTagDefs);
+  return useSyncedList("tagDefs");
 }

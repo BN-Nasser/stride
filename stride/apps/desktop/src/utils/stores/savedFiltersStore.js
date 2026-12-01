@@ -3,9 +3,10 @@
 // backups (not in backupKeys.js; no synced field exists for it yet). When the
 // synced savedFilters field is approved upstream, this module is the ONE file
 // that changes.
-import { useStorage } from "../../hooks/useStorage";
+import { useSyncedList } from "./useSyncedList.js";
 import { normalizeFilterGroup } from "@stride/shared";
 
+// LEGACY key: frozen backup, read once by the migration, never written. The live key is LIST_KINDS.savedFilters.key.
 export const SAVED_FILTERS_KEY = "stride_local_saved_filters";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -41,5 +42,5 @@ export function deleteSavedFilter(list, id) {
 
 // React binding: [savedFilters, setSavedFilters, loaded, readFailed, writesPaused].
 export function useSavedFilters() {
-  return useStorage(SAVED_FILTERS_KEY, [], isValidSavedFilters);
+  return useSyncedList("savedFilters");
 }

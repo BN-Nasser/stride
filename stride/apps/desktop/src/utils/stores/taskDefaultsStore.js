@@ -3,9 +3,10 @@
 // selective sync and backups (not in backupKeys.js; no synced taskDefaults or
 // taskDefaultsPerList field exists yet). When those fields are approved
 // upstream, this module is the ONE file that changes.
-import { useStorage } from "../../hooks/useStorage";
+import { useSyncedList } from "./useSyncedList.js";
 import { DEFAULT_TASK_DEFAULTS, normalizeTaskDefaults } from "@stride/shared";
 
+// LEGACY key: frozen backup, read once by the migration, never written. The live key is LIST_KINDS.taskDefaults.key.
 export const TASK_DEFAULTS_KEY = "stride_local_task_defaults";
 
 const EMPTY = { app: DEFAULT_TASK_DEFAULTS, perList: {} };
@@ -39,6 +40,6 @@ export function clearListDefaults(store, listId) {
 // React binding: [store, setStore, loaded, readFailed, writesPaused] where
 // store = { app: TaskDefaults, perList: { [listId]: TaskDefaults } }.
 export function useTaskDefaultsStore() {
-  const [raw, setRaw, ...rest] = useStorage(TASK_DEFAULTS_KEY, EMPTY, isValidStore);
+  const [raw, setRaw, ...rest] = useSyncedList("taskDefaults");
   return [isValidStore(raw) ? normalizeStore(raw) : EMPTY, setRaw, ...rest];
 }
