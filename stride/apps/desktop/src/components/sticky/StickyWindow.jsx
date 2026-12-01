@@ -11,6 +11,18 @@ const stickyIdFromHash = () => {
   return m ? decodeURIComponent(m[1]) : null;
 };
 
+// Inline SVG chrome icons (no emoji glyphs: they depend on an installed emoji font and can render blank). Stroke follows currentColor (INK).
+const Svg = ({ children, fill = "none" }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" style={{ display: "block" }}>{children}</svg>
+);
+const PinIcon = ({ filled }) => (
+  <Svg fill={filled ? "currentColor" : "none"}>
+    <path d="M12 17v5" />
+    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+  </Svg>
+);
+const CloseIcon = () => (<Svg><path d="M18 6 6 18" /><path d="m6 6 12 12" /></Svg>);
+
 export default function StickyWindow() {
   const bridge = typeof window !== "undefined" ? window.strideSticky : null;
   const id = useMemo(stickyIdFromHash, []);
@@ -59,7 +71,7 @@ export default function StickyWindow() {
   const close = () => { if (bridge && id) bridge.close(id).catch?.(() => {}); };
 
   const color = note?.color || STICKY_COLORS[0];
-  const chromeBtn = { background: "rgba(0,0,0,0.08)", border: "none", borderRadius: 6, color: INK, cursor: "pointer", fontSize: 12, padding: "3px 8px", fontWeight: 700, WebkitAppRegion: "no-drag" };
+  const chromeBtn = { background: "rgba(0,0,0,0.08)", border: "none", borderRadius: 6, color: INK, cursor: "pointer", fontSize: 12, padding: 0, width: 26, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700, WebkitAppRegion: "no-drag" };
 
   if (missing) {
     return (
@@ -75,8 +87,8 @@ export default function StickyWindow() {
           <button key={c} aria-label={`color ${c}`} onClick={() => pickColor(c)} style={{ ...chromeBtn, width: 14, height: 14, padding: 0, borderRadius: "50%", background: c, outline: c === color ? "2px solid rgba(0,0,0,0.55)" : "1px solid rgba(0,0,0,0.2)" }} />
         ))}
         <div style={{ flex: 1 }} />
-        <button aria-label="always on top" title="Always on top" onClick={togglePin} style={{ ...chromeBtn, opacity: note?.alwaysOnTop ? 1 : 0.75 }}>📌</button>
-        <button aria-label="close sticky" title="Close" onClick={close} style={chromeBtn}>✕</button>
+        <button aria-label="always on top" aria-pressed={!!note?.alwaysOnTop} title="Always on top" onClick={togglePin} style={{ ...chromeBtn, opacity: note?.alwaysOnTop ? 1 : 0.75 }}><PinIcon filled={!!note?.alwaysOnTop} /></button>
+        <button aria-label="close sticky" title="Close" onClick={close} style={chromeBtn}><CloseIcon /></button>
       </div>
       <textarea
         value={content}
