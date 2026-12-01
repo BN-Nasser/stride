@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { filterPaletteActions, parseQuickAdd } from "@stride/shared";
 
-export default function CommandPalette({ open, onClose, onRun, actions, createLabel, hint, placeholder, parseSummaryPrefix, bg, accent, isRTL, seedQuery = "" }) {
+export default function CommandPalette({ open, onClose, onRun, actions, createLabel, hint, placeholder, parseSummaryPrefix, priorityLabels, createGroupLabel, bg, accent, isRTL, seedQuery = "" }) {
   const [query, setQuery] = useState(seedQuery);
   const [sel, setSel] = useState(0);
   const inputRef = useRef(null);
@@ -24,6 +24,8 @@ export default function CommandPalette({ open, onClose, onRun, actions, createLa
     const q = query.trim();
     return q ? { action: { id: "__create", label: `${createLabel}: "${q.length > 60 ? q.slice(0, 60) + "…" : q}"`, group: "create", hint: "↵" }, score: 999 } : null;
   }, [query, createLabel]);
+  // Display-only group heading: the create row carries the internal id "create"; show the localized label.
+  const groupHead = (g) => (g === "create" && createGroupLabel ? createGroupLabel : g);
   const rows = useMemo(() => (createRow ? [createRow, ...results] : results), [createRow, results]);
 
   // Live parse summary (date/time/priority/tags the parser found), so the user
@@ -34,13 +36,15 @@ export default function CommandPalette({ open, onClose, onRun, actions, createLa
     try {
       const r = parseQuickAdd(q, { now: new Date() });
       const bits = [];
-      if (r.dueDate) bits.push(`${parseSummaryPrefix.date}: ${r.dueDate}`);
-      if (r.dueTime) bits.push(`${parseSummaryPrefix.time}: ${r.dueTime}`);
-      if (r.priority) bits.push(`${parseSummaryPrefix.priority}: ${r.priority}`);
+      // In RTL, wrap numeric values in a left-to-right isolate so 2026-12-02 / 17:00 keep their digit order.
+      const ltr = (s) => (isRTL ? "\u2066" + s + "\u2069" : s);
+      if (r.dueDate) bits.push(`${parseSummaryPrefix.date}: ${ltr(r.dueDate)}`);
+      if (r.dueTime) bits.push(`${parseSummaryPrefix.time}: ${ltr(r.dueTime)}`);
+      if (r.priority) bits.push(`${parseSummaryPrefix.priority}: ${(priorityLabels && priorityLabels[r.priority]) || r.priority}`);
       if (r.tags.length) bits.push(r.tags.map((x) => "#" + x).join(" "));
       return bits.length ? bits.join("  ·  ") : null;
     } catch { return null; }
-  }, [query, parseSummaryPrefix]);
+  }, [query, parseSummaryPrefix, priorityLabels, isRTL]);
 
   useEffect(() => { if (sel >= rows.length) setSel(Math.max(0, rows.length - 1)); }, [rows.length, sel]);
 
@@ -75,7 +79,7 @@ export default function CommandPalette({ open, onClose, onRun, actions, createLa
           {rows.length === 0 && <div style={{ padding: "14px 16px", color: bg.muted, fontSize: 13 }}>{hint}</div>}
           {rows.map((row, i) => {
             const g = row.action.group;
-            const head = g !== lastGroup ? g : null;
+            const head = g !== lastGroup ? groupHead(g) : null;
             lastGroup = g;
             const active = i === sel;
             return (
