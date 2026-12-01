@@ -57,7 +57,7 @@ function fakeElectron({ taken = [], displays } = {}) {
   }
   return { windows, registered, handlers, electron: {
     BrowserWindow: Win,
-    globalShortcut: { register: (a, cb) => { if (taken.includes(a)) return false; registered.set(a, cb); return true; }, unregisterAll: () => registered.clear() },
+    globalShortcut: { register: (a, cb) => { if (taken.includes(a)) return false; registered.set(a, cb); return true; }, unregister: (a) => { registered.delete(a); } },
     ipcMain: { handle: (ch, fn) => handlers.set(ch, fn) },
     screen: { getCursorScreenPoint: () => ({ x: 10, y: 10 }), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
   } };
