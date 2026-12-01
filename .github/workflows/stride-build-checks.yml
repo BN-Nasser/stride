@@ -87,9 +87,24 @@ jobs:
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=desktop
+      - name: Get electron-builder version
+        id: electron-builder-version
+        working-directory: stride/apps/desktop
+        run: echo "version=$(node --print "require('electron-builder/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache electron-builder binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: ${{ runner.os }}-electron-builder-${{ steps.electron-builder-version.outputs.version }}
       - name: electron-builder (deb + AppImage)
         working-directory: stride/apps/desktop
-        run: npx electron-builder --linux deb AppImage --publish never
+        run: |
+          if ! npx electron-builder --linux deb AppImage --publish never; then
+            echo "electron-builder (deb + AppImage) failed; retrying once"
+            npx electron-builder --linux deb AppImage --publish never
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-desktop
@@ -179,3 +194,4 @@ jobs:
 # ci touch 36 (A1-A4: shared web payload envelopes for the four synced sets)
 # ci touch 37 (web lint fix: precise envelope type in syncedListsWeb)
 # ci touch 38 (A1-A4: web opt-in for the four synced lists via localStorage envelopes)
+# ci touch 39 (linux electron-builder: retry once on failure, cache binaries keyed on electron-builder version)
