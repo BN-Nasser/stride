@@ -373,12 +373,12 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   justify-content: center !important;
   border-radius: 6px !important;
   transition: all 0.2s !important;
-  color: #94a3b8 !important;
+  color: var(--ntb-icon, #94a3b8) !important;
 }
 
 .custom-list-toggle:hover, .custom-list-toggle.active {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #fff !important;
+  background: color-mix(in srgb, var(--ntb-icon, #94a3b8) 14%, transparent) !important;
+  color: var(--note-accent, #6366f1) !important;
 }
 
 /* Let explicitly direction-tagged blocks behave naturally */
@@ -762,13 +762,13 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   background: transparent !important;
   border-radius: 8px !important;
   transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease !important;
-  color: #94a3b8 !important;
+  color: var(--ntb-icon, #94a3b8) !important;
 }
 
 .ql-snow.ql-toolbar button:hover,
 .ql-snow .ql-toolbar button:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #f1f5f9 !important;
+  background: color-mix(in srgb, var(--ntb-icon, #94a3b8) 14%, transparent) !important;
+  color: var(--note-accent, #6366f1) !important;
 }
 
 .ql-snow.ql-toolbar button:active,
