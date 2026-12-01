@@ -369,8 +369,8 @@ export function parseQuickAdd(input: string, opts: QuickAddOptions): QuickAddRes
 
   // ----- priority -----
   if (!off.has("priority")) {
-    const P: Record<string, QuickAddResult["priority"]> = { urgent: "urgent", high: "high", medium: "medium", med: "medium", low: "low", "عاجل": "urgent", "عالي": "high", "مرتفع": "high", "متوسط": "medium", "منخفض": "low", "واطي": "low" };
-    each(`(?<![\\p{L}\\p{N}_!])!(urgent|high|medium|med|low|عاجل|عالي|مرتفع|متوسط|منخفض|واطي)${E}`, (m) => {
+    const P: Record<string, QuickAddResult["priority"]> = { urgent: "urgent", high: "high", medium: "medium", med: "medium", low: "low", "1": "high", "2": "medium", "3": "low", "عاجل": "urgent", "عالي": "high", "مرتفع": "high", "متوسط": "medium", "منخفض": "low", "واطي": "low" };
+    each(`(?<![\\p{L}\\p{N}_!])!(urgent|high|medium|med|low|[123]|عاجل|عالي|مرتفع|متوسط|منخفض|واطي)${E}`, (m) => {
       const p = P[m[1]];
       cands.push({ kind: "priority", start: m.index, end: m.index + m[0].length, weight: 20, apply: (r) => { r.priority = p; } });
     });
