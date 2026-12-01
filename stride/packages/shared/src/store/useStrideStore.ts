@@ -88,12 +88,18 @@ export function selectSyncPayload(s: StrideState): StrideSyncPayload {
     habHist: s.habHist,
     notes: s.notes,
     recStart: s.recStart,
+    savedFilters: s.savedFilters,
+    tagDefs: s.tagDefs,
+    taskDefaults: s.taskDefaults,
+    calendarColorRules: s.calendarColorRules,
   };
 }
 
 export const useStrideStore = create<StrideState>((set, get) => ({
   ...emptyPayload(),
-  resetToDefaults: () => set(emptyPayload()),
+  // The four optional envelope fields are not in emptyPayload; zustand merges set(), so clear them explicitly or a
+  // previous sync state would survive a reset and later upload next to the cloud copy.
+  resetToDefaults: () => set({ ...emptyPayload(), savedFilters: undefined, tagDefs: undefined, taskDefaults: undefined, calendarColorRules: undefined }),
   hydrate: (payload) =>
     set((s) => ({
       ...s,
@@ -113,6 +119,10 @@ export const useStrideStore = create<StrideState>((set, get) => ({
       habHist: payload.habHist ?? s.habHist,
       notes: payload.notes ?? s.notes,
       recStart: payload.recStart ?? s.recStart,
+      savedFilters: payload.savedFilters ?? s.savedFilters,
+      tagDefs: payload.tagDefs ?? s.tagDefs,
+      taskDefaults: payload.taskDefaults ?? s.taskDefaults,
+      calendarColorRules: payload.calendarColorRules ?? s.calendarColorRules,
     })),
   exportPayload: () => {
     const s = get();
@@ -132,6 +142,10 @@ export const useStrideStore = create<StrideState>((set, get) => ({
       habHist: s.habHist,
       notes: s.notes,
       recStart: s.recStart,
+      savedFilters: s.savedFilters,
+      tagDefs: s.tagDefs,
+      taskDefaults: s.taskDefaults,
+      calendarColorRules: s.calendarColorRules,
     };
   },
 }));

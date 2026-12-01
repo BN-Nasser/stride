@@ -353,6 +353,9 @@ export function decideSyncedExtra(
   if (hasFutureVersion(localRaw) || hasFutureVersion(remoteRaw)) return { action: 'carry' };
   if (!uid) return { action: 'none' };
   const localEnv = localRaw == null ? emptyEnvelope<any>(kind, null) : normalizeEnvelope(kind, localRaw, now).env;
+  // Account isolation is symmetric: a local envelope owned by a different account is refused exactly like a foreign
+  // cloud copy - never merged, never applied, never pushed. The hook escalates this to the different-account flow.
+  if (localEnv.owner && localEnv.owner !== uid) return { action: 'owner-mismatch' };
   if (remoteRaw == null) {
     if (Object.keys(localEnv.entries).length === 0 && Object.keys(localEnv.tombs).length === 0) return { action: 'none' };
     const env = setOwner(localEnv, uid);

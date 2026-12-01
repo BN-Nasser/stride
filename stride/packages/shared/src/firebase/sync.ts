@@ -226,6 +226,12 @@ export function checkExtrasApplySize(items: Record<string, unknown>): { ok: bool
   const bytes = stableStringify(items).length;
   return { ok: bytes <= EXTRAS_APPLY_MAX, bytes };
 }
+// A1-A4: the payload-setter apply path for the four synced sets shares the 900 KB apply bound and fails closed the
+// same way: everything bound for the setters is measured BEFORE any apply runs; over the bound nothing is applied,
+// a visible error ends the cycle, and only the user's Sync retries.
+export function checkSyncedSetterApplySize(items: Record<string, unknown>): { ok: boolean; bytes: number } {
+  return checkExtrasApplySize(items);
+}
 const ABSENT = "~absent~";
 // Marker "k:" + JSON {allowed, st, prov}. allowed: per key, the values this device may legitimately hold mid-apply (pre-apply + every
 // cloud value tried): the value-only fallback for a host that reports no provenance. st: with a provenance host, the exact per-key
@@ -247,6 +253,46 @@ const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPa
 // "conflict". Core-only views keep the old baseline format byte-identical (these keys are new, old baselines never
 // contained them).
 const SYNCED_KEY_SET: ReadonlySet<string> = new Set(SYNCED_KINDS as readonly string[]);
+
+/** A1-A4 payload exposure: the setter name that makes a host sync one of the four approved envelopes straight from
+    StrideSyncPayload (useStrideCloudSync payload), instead of the opaque extras map. A host participates in a set by
+    providing its setter; the envelope itself may still be absent on first sync (a cloud copy then applies). */
+export const SYNCED_PAYLOAD_SETTERS: Record<SyncedKind, string> = {
+  savedFilters: "setSavedFilters",
+  tagDefs: "setTagDefs",
+  taskDefaults: "setTaskDefaults",
+  calendarColorRules: "setCalendarColorRules",
+};
+/** Synced-set kinds the host syncs from its payload: the kind's payload setter exists. */
+export function payloadSyncedKinds(setters: any): SyncedKind[] {
+  return SYNCED_KINDS.filter((k) => setters && typeof setters[SYNCED_PAYLOAD_SETTERS[k]] === "function");
+}
+/** Local view of the four synced sets. A kind with a payload setter reads from the payload (authoritative for that kind);
+    any other kind reads from the opaque extras map. Same-account isolation: a payload-carried envelope whose owner is a
+    different account is dropped here, so it is never merged, applied or uploaded; uid null/undefined skips that check. */
+export function collectSyncedLocals(setters: any, payload: any, extras: Record<string, unknown> | undefined, uid?: string | null): Partial<Record<SyncedKind, unknown>> {
+  const out: Partial<Record<SyncedKind, unknown>> = {};
+  const pk = payloadSyncedKinds(setters);
+  for (const k of SYNCED_KINDS) {
+    const v = pk.includes(k) ? (payload ? (payload as any)[k] : undefined) : extras ? extras[k] : undefined;
+    if (v === undefined) continue;
+    const owner = uid != null && v && typeof v === "object" ? (v as any).owner : null;
+    if (uid != null && typeof owner === "string" && owner !== "" && owner !== uid) continue;
+    out[k] = v;
+  }
+  return out;
+}
+/** Where an applied merged envelope goes: the payload setter when the host participates via payload, else the extras apply path. */
+export function routeSyncedApply(setters: any, items: Record<string, unknown>): { viaSetters: Array<{ key: SyncedKind; setter: string; env: unknown }>; viaExtras: Record<string, unknown> } {
+  const viaSetters: Array<{ key: SyncedKind; setter: string; env: unknown }> = [];
+  const viaExtras: Record<string, unknown> = {};
+  for (const k of Object.keys(items)) {
+    const sn = (SYNCED_PAYLOAD_SETTERS as Record<string, string>)[k];
+    if (sn && setters && typeof setters[sn] === "function") viaSetters.push({ key: k as SyncedKind, setter: sn, env: items[k] });
+    else viaExtras[k] = items[k];
+  }
+  return { viaSetters, viaExtras };
+}
 function coreOnly(m: Record<string, unknown> | null | undefined): Record<string, unknown> {
   const o: Record<string, unknown> = {};
   if (m) for (const k of Object.keys(m)) if (!SYNCED_KEY_SET.has(k)) o[k] = m[k];
@@ -962,9 +1008,12 @@ export function useStrideCloudSync({
         const remote = await fetchRemote();
         if (!isMounted) return;
 
-        const extrasOn = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
+        const extrasArmed = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
+        // A1-A4: payload-carried envelopes (the host provides the kind's setter) run the same extras pipeline.
+        const extrasOn = extrasArmed || payloadSyncedKinds(setters).length > 0;
         const localE: Record<string, unknown> = {};
-        if (extrasOn) for (const k of EXTRAS_KEYS) if (extrasRef.current && extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
+        if (extrasArmed && extrasRef.current) for (const k of EXTRAS_KEYS) if (extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
+        Object.assign(localE, collectSyncedLocals(setters, payloadRef.current, extrasArmed ? extrasRef.current : undefined, uid));
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
         // A1-A4: core extras = everything except the four synced sets.
@@ -1371,9 +1420,20 @@ export function useStrideCloudSync({
         // on both sides but not pushed; that surfaces as a visible error with no retry loop.
         if (extrasOn && syncedExec.length > 0) {
           if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
-          const syncedApply: Record<string, unknown> = {};
-          for (const d of syncedExec) if ((d.action === "apply" || d.action === "both") && d.env) syncedApply[d.key] = d.env;
-          if (Object.keys(syncedApply).length > 0 && applyExtrasRef.current) { await applyExtrasAck(syncedApply); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } }
+          const syncedApplyAll: Record<string, unknown> = {};
+          for (const d of syncedExec) if ((d.action === "apply" || d.action === "both") && d.env) syncedApplyAll[d.key] = d.env;
+          // Payload-participating sets apply through their payload setters (same durability class as the core payload apply);
+          // every other set keeps the durable extras apply path (backup + pending marker).
+          const routed = routeSyncedApply(setters, syncedApplyAll);
+          // The setter path fails closed on size like the extras path: measure everything bound for payload setters
+          // BEFORE any apply runs (extras or setter), so an oversized incoming set changes nothing on this device.
+          if (routed.viaSetters.length > 0) {
+            const setterApply: Record<string, unknown> = {};
+            for (const r of routed.viaSetters) setterApply[r.key] = r.env;
+            if (!checkSyncedSetterApplySize(setterApply).ok) throw new Error("The downloaded saved filters, tags and defaults are too large to save on this device. Nothing was changed.");
+          }
+          if (Object.keys(routed.viaExtras).length > 0 && applyExtrasRef.current) { await applyExtrasAck(routed.viaExtras); await confirmCoreAck(); if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } }
+          if (routed.viaSetters.length > 0 && cycleEpoch === baselineEpoch) { for (const r of routed.viaSetters) setters[r.setter](r.env); }
           const syncedPush = syncedExec.filter((d) => (d.action === "push" || d.action === "both") && !d.overCap && d.env);
           if (syncedPush.length > 0) {
             const rx2 = await fetchExtras();

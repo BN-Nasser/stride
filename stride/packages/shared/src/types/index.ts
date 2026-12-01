@@ -209,6 +209,13 @@ export interface StrideSyncPayload {
   habHist: Record<string, unknown>;
   notes: NotesBlob;
   recStart: string;
+  /** The four approved synced sets (saved filters, tag defs, task defaults, calendar color rules), each a per-entry-merged
+      envelope keyed to the owner's account uid. Same-account sync only: an envelope whose owner is another account is never
+      merged, applied or uploaded. Optional: a host that omits a field does not sync that set. */
+  savedFilters?: import("../utils/syncedLists").Envelope<import("../utils/syncedLists").SavedFilterPayload>;
+  tagDefs?: import("../utils/syncedLists").Envelope<import("../utils/tags").TagDef>;
+  taskDefaults?: import("../utils/syncedLists").Envelope<import("../utils/taskDefaults").TaskDefaults>;
+  calendarColorRules?: import("../utils/syncedLists").Envelope<import("../utils/syncedLists").ColorRulePayload>;
 }
 
 export type CloudSyncStatus = "idle" | "pulling" | "saving" | "synced" | "error";

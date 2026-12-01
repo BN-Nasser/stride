@@ -307,3 +307,20 @@ for (const kind of KINDS) {
   });
 }
 
+test('v18 account isolation is symmetric: a foreign-owned LOCAL envelope is refused, never applied or pushed', () => {
+  // Foreign local + untouched cloud: previously re-own-pushed; now refused outright.
+  const foreign = S.upsertEntry('savedFilters', S.emptyEnvelope('savedFilters', 'other-account'), 'f1', F(100, 'A'), 100);
+  const d1 = S.decideSyncedExtra('savedFilters', foreign, undefined, 'u1', 200);
+  assert.equal(d1.action, 'owner-mismatch');
+  assert.equal(d1.env, undefined); // nothing to apply or push
+  // Foreign local + cloud owned by this account: refused too (merge would mismatch anyway).
+  const own = S.upsertEntry('savedFilters', S.emptyEnvelope('savedFilters', 'u1'), 'f2', F(100, 'B'), 100);
+  const d2 = S.decideSyncedExtra('savedFilters', foreign, own, 'u1', 200);
+  assert.equal(d2.action, 'owner-mismatch');
+  // Ownerless local still re-owns and pushes (v195 behavior intact).
+  const ownerless = S.upsertEntry('savedFilters', S.emptyEnvelope('savedFilters', null), 'f3', F(100, 'C'), 100);
+  const d3 = S.decideSyncedExtra('savedFilters', ownerless, undefined, 'u1', 200);
+  assert.ok(d3.action === 'push' || d3.action === 'both');
+  assert.equal(d3.env.owner, 'u1');
+});
+
