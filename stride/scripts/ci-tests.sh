@@ -33,9 +33,14 @@ run_file() {
 for f in packages/shared/src/utils/*.test.ts packages/shared/src/utils/*.test.mts packages/shared/src/utils/*.test.mjs \
          packages/shared/src/firebase/*.test.ts \
          tests/shared/*.test.ts tests/shared/*.test.mts tests/shared/*.test.mjs tests/shared/*.test.tsx \
-         tests/desktop/*.test.mjs \
          apps/desktop/src/utils/backupKeys.stickyGuard.test.mjs; do
   [ -e "$f" ] && run_file "$f"
+done
+# tests/desktop imports "@stride/shared", which no workspace package on its resolution path
+# links (root package.json does not depend on it). Map the specifier to source, exactly as
+# the capture tests document: TSX_TSCONFIG_PATH=tests/desktop/tsconfig.capture.json.
+for f in tests/desktop/*.test.mjs; do
+  [ -e "$f" ] && TSX_TSCONFIG_PATH=tests/desktop/tsconfig.capture.json run_file "$f"
 done
 for f in apps/web/lib/*.test.ts; do
   [ -e "$f" ] && run_file "$f" --tsconfig apps/web/tsconfig.json
