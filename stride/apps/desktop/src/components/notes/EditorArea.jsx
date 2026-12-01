@@ -1855,7 +1855,7 @@ export default function EditorArea({
                   }}
                   className={`custom-list-toggle ${numberMenuOpen ? "active" : ""}`}
                   title={isAr ? "قائمة مرقمة" : "Numbered list"}
-                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
                 >
                   <LucideIcon name="list-ordered" size={16} />
                   <span style={{ fontSize: 7, opacity: 0.65 }}>▼</span>
@@ -1885,7 +1885,7 @@ export default function EditorArea({
                   }}
                   className={`custom-list-toggle ${bulletMenuOpen ? "active" : ""}`}
                   title={isAr ? "قائمة نقطية" : "Bullet list"}
-                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                  style={{ display: "flex", alignItems: "center", gap: 3, minWidth: 40, padding: "0 6px", background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
                 >
                   <LucideIcon name="list" size={16} />
                   <span style={{ fontSize: 7, opacity: 0.65 }}>▼</span>
@@ -1912,7 +1912,7 @@ export default function EditorArea({
                   setSizeMenuOpen(false);
                 }}
                 title={isAr ? "قائمة مهام" : "Todo list"}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8, transition: "background 0.2s ease, color 0.2s ease" }}
               >
                 <LucideIcon name="check-square" size={17} />
               </button>
@@ -1931,7 +1931,7 @@ export default function EditorArea({
                   setSizeMenuOpen(false);
                   setAlignMenuOpen(v => !v);
                 }}
-                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "#94a3b8", borderRadius: 8 }}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, background: "transparent", border: "none", cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", borderRadius: 8 }}
               >
                 <LucideIcon name="align-left" size={16} />
                 <span style={{ fontSize: 7, opacity: 0.65, marginLeft: 2 }}>▼</span>
