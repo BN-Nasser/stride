@@ -173,3 +173,4 @@ jobs:
 # ci touch 31 (A1-A4 seam swap and backup wiring)
 # ci touch 33 (A1-A4 CA syncedLists upsert alias + TS2308 resolution)
 # ci touch 32 (A1-A4 batch 2: synced-list toggles, banned-word cleanup, alias switch)
+# ci touch 34 (comment-only: behavior-only wording in shared module headers)
