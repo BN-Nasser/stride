@@ -1700,6 +1700,9 @@ export default function EditorArea({
             ["--ntb-icon"]: bg.text,
             ["--ntb-select-bg"]: bg.card,
             ["--ntb-scheme"]: isDarkHex(bg.bg) ? "dark" : "light",
+            ["--ntb-shadow"]: isDarkHex(bg.bg)
+              ? "0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06)"
+              : "0 3px 12px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.6)",
           }}>
             <div className="notes-tb-group" style={{ gap: 6 }}>
               <div style={{ position: "relative", display: "inline-block" }}>
