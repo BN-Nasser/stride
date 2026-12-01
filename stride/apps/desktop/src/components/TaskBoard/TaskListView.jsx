@@ -3,6 +3,7 @@ import { fmtStoredTime } from "../../utils/timeDisplay";
 import { flatSubsDeep } from "../../utils/subtasks";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
 import { displayTime } from "@stride/shared";
+import { isDarkHex } from "../../utils/helpers";
 
 // Stage 7 Batch B (T14, display-only): task times are floating wall-clock
 // ("9:00 wherever the user is"); displayTime resolves what to show in the
@@ -243,8 +244,8 @@ export default function TaskListView({
               <div style={{ margin: "0 14px 10px", padding: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 7 }}>
                 <input defaultValue={task.title} onBlur={e => updateTask(task.id, { title: e.target.value })} placeholder={t.taskTitle} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <select defaultValue={task.priority} onChange={e => updateTask(task.id, { priority: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }}><option value="low">{t.low}</option><option value="medium">{t.medium}</option><option value="high">{t.high}</option></select>
-                <input type="date" defaultValue={task.dueDate || ""} onChange={e => updateTask(task.id, { dueDate: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
-                <input type="time" defaultValue={task.dueTime || ""} onChange={e => updateTask(task.id, { dueTime: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
+                <input type="date" defaultValue={task.dueDate || ""} onChange={e => updateTask(task.id, { dueDate: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
+                <input type="time" defaultValue={task.dueTime || ""} onChange={e => updateTask(task.id, { dueTime: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
                 <input defaultValue={(task.tags || []).join(", ")} onBlur={e => updateTask(task.id, { tags: e.target.value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 8) })} placeholder={t.tags} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <input defaultValue={task.location || ""} onBlur={e => updateTask(task.id, { location: e.target.value })} placeholder={t.location} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <input placeholder={t.addSubtask} onKeyDown={e => { if (e.key !== "Enter") return; addSubtaskToTask(task.id, e.currentTarget.value); e.currentTarget.value = ""; }} style={{ gridColumn: "1 / -1", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
