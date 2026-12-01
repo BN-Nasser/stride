@@ -62,6 +62,7 @@ export * from "./utils/selectiveSyncMerge";
 export * from "./utils/selectiveSyncExt";
 export * from "./utils/selectiveSyncGate";
 export { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras, FOLDER_KEYED_EXTRAS } from "./utils/selectiveSyncExtras";
+export * from "./utils/syncedLists";
 export * from "./utils/editorToolbar";
 export * from "./utils/quickCapture";
 export * from "./utils/courseActions";
@@ -108,3 +109,4 @@ export type { GroupKey, SortKey, GroupSortTask } from "./utils/taskGroupSort";
 export * from "./utils/accountDeletion";
 export * from "./utils/noteSummary";
 export * from "./utils/backgroundSketch";
+

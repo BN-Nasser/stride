@@ -8,8 +8,11 @@ export interface SyncRules {
   excludedFolderIds: string[];
   excludedCourseIds: string[];
   maxFileBytes: number | null; // null = no limit
+  excludedExtraKeys: string[]; // A1-A4: per-set opt-out for the four synced extras keys (savedFilters, tagDefs, taskDefaults, calendarColorRules)
 }
-export const DEFAULT_SYNC_RULES: SyncRules = { all: true, excludedFolderIds: [], excludedCourseIds: [], maxFileBytes: null };
+export const DEFAULT_SYNC_RULES: SyncRules = { all: true, excludedFolderIds: [], excludedCourseIds: [], maxFileBytes: null, excludedExtraKeys: [] };
+/** The only extras keys selective sync can exclude (the A1-A4 synced sets). Same names as SYNCED_KINDS in syncedLists.ts. */
+export const EXCLUDABLE_EXTRA_KEYS: readonly string[] = ['savedFilters', 'tagDefs', 'taskDefaults', 'calendarColorRules'];
 
 export interface SyncItem {
   kind: 'note' | 'task' | 'course' | 'file';
@@ -28,7 +31,8 @@ const uniq = (a: unknown): string[] => Array.from(new Set(Array.isArray(a) ? a.f
 export function normalizeSyncRules(v: any): SyncRules {
   if (!v || typeof v !== 'object') return { ...DEFAULT_SYNC_RULES };
   const m = typeof v.maxFileBytes === 'number' && isFinite(v.maxFileBytes) && v.maxFileBytes > 0 ? Math.floor(v.maxFileBytes) : null;
-  return { all: v.all !== false, excludedFolderIds: uniq(v.excludedFolderIds), excludedCourseIds: uniq(v.excludedCourseIds), maxFileBytes: m };
+  const extraKeys = uniq(v.excludedExtraKeys).filter((k) => (EXCLUDABLE_EXTRA_KEYS as readonly string[]).includes(k));
+  return { all: v.all !== false, excludedFolderIds: uniq(v.excludedFolderIds), excludedCourseIds: uniq(v.excludedCourseIds), maxFileBytes: m, excludedExtraKeys: extraKeys };
 }
 export function parseSyncRules(raw: string | null | undefined): SyncRules {
   try { return normalizeSyncRules(raw ? JSON.parse(raw) : null); } catch { return { ...DEFAULT_SYNC_RULES }; }
@@ -86,6 +90,13 @@ export function toggleCourse(r: SyncRules, id: string): SyncRules {
   const s = new Set(r.excludedCourseIds); s.has(id) ? s.delete(id) : s.add(id);
   return normalizeSyncRules({ ...r, all: false, excludedCourseIds: [...s] });
 }
+/** Exclude or re-include one of the four synced extras keys. Excluding turns "Sync all" off (like the folder/course toggles); an unknown name is ignored. Re-including merges on the next cycle, never overwrites. */
+export function setExtraKeyExcluded(r: SyncRules, name: string, excluded: boolean): SyncRules {
+  if (!(EXCLUDABLE_EXTRA_KEYS as readonly string[]).includes(name)) return normalizeSyncRules(r);
+  const s = new Set(normalizeSyncRules(r).excludedExtraKeys);
+  if (excluded) s.add(name); else s.delete(name);
+  return normalizeSyncRules({ ...r, all: false, excludedExtraKeys: [...s] });
+}
 export const setSyncAll = (r: SyncRules, all: boolean): SyncRules => normalizeSyncRules({ ...r, all });
 export const setMaxFileBytes = (r: SyncRules, b: number | null): SyncRules => normalizeSyncRules({ ...r, all: false, maxFileBytes: b });
 /** One-line summary for the settings row. */
@@ -114,3 +125,4 @@ export function reincludeAction(local: { id: string; updatedAt: number } | null,
   if (!local || !remote) return 'noop';
   return local.updatedAt > remote.updatedAt ? 'push' : local.updatedAt < remote.updatedAt ? 'pull' : 'noop';
 }
+
