@@ -68,3 +68,32 @@ contextBridge.exposeInMainWorld("strideCapture", {
   onApply: (cb) => { const l = (_e, entries) => cb?.(entries); ipcRenderer.on("capture:apply", l); return () => ipcRenderer.removeListener("capture:apply", l); },
   onShown: (cb) => { const l = () => cb?.(); ipcRenderer.on("capture:shown", l); return () => ipcRenderer.removeListener("capture:shown", l); },
 });
+
+// stride:// deep links. Main validates the link against an allowlist and hands over the raw string; the renderer parses it with the shared
+// parseDeepLink and asks the user before anything is saved. Cold start: call getPending() until it returns null, then listen with onLink.
+contextBridge.exposeInMainWorld("strideDeepLinks", {
+  getPending: () => ipcRenderer.invoke("app:getPendingDeepLink"),
+  onLink: (cb) => { const l = (_e, url) => cb?.(url); ipcRenderer.on("app:deepLink", l); return () => ipcRenderer.removeListener("app:deepLink", l); },
+});
+
+// Global quick-add hotkey. Main only focuses the window and sends "open"; the renderer palette creates the task.
+contextBridge.exposeInMainWorld("strideQuickAdd", {
+  getStatus: () => ipcRenderer.invoke("quickadd:getStatus"),
+  setShortcut: (accelerator) => ipcRenderer.invoke("quickadd:setShortcut", accelerator),
+  setEnabled: (on) => ipcRenderer.invoke("quickadd:setEnabled", !!on),
+  onOpen: (cb) => { const l = () => cb?.(); ipcRenderer.on("quickadd:open", l); return () => ipcRenderer.removeListener("quickadd:open", l); },
+});
+
+// Sticky notes. Device-local, kept in main (stride-sticky.json). The main window can act on any note; a sticky window only on its own id.
+contextBridge.exposeInMainWorld("strideSticky", {
+  list: () => ipcRenderer.invoke("sticky:list"),
+  create: (opts) => ipcRenderer.invoke("sticky:create", opts || {}),
+  getSelf: (id) => ipcRenderer.invoke("sticky:getSelf", id),
+  update: (id, patch) => ipcRenderer.invoke("sticky:update", id, patch),
+  setBounds: (id, bounds) => ipcRenderer.invoke("sticky:setBounds", id, bounds),
+  setAlwaysOnTop: (id, on) => ipcRenderer.invoke("sticky:setAlwaysOnTop", id, !!on),
+  close: (id) => ipcRenderer.invoke("sticky:close", id),
+  remove: (id) => ipcRenderer.invoke("sticky:remove", id),
+  open: (id) => ipcRenderer.invoke("sticky:open", id),
+  onChanged: (cb) => { const l = (_e, list) => cb?.(list); ipcRenderer.on("sticky:changed", l); return () => ipcRenderer.removeListener("sticky:changed", l); },
+});
