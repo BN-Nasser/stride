@@ -93,7 +93,7 @@ jobs:
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=desktop
       - name: Install smoke dependencies
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
       - name: electron-builder (AppImage)
         working-directory: stride/apps/desktop
         run: npx electron-builder --linux AppImage --publish never
