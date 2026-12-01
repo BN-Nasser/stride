@@ -106,7 +106,7 @@ jobs:
           chmod +x "$img"
           "$img" --appimage-extract >/dev/null
           test -x squashfs-root/AppRun || { echo 'SMOKE FAIL: AppRun missing after extract'; exit 1; }
-          xvfb-run -a squashfs-root/AppRun --no-sandbox --disable-gpu &
+          APPDIR="$PWD/squashfs-root" xvfb-run -a squashfs-root/AppRun --no-sandbox --disable-gpu &
           APP_PID=$!
           sleep 25
           if ! kill -0 $APP_PID 2>/dev/null; then
