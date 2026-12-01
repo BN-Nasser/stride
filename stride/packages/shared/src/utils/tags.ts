@@ -1,6 +1,6 @@
 /** O05: nested tags, colors, pinned order, quick create from "#a/b". Pure model; storage decision on the line. */
 
-export interface TagDef { id: string; name: string; color: string | null; pinned: boolean }
+export interface TagDef { id: string; name: string; color: string | null; pinned: boolean; pinOrder?: number }
 
 export const TAG_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'gray'] as const;
 export type TagColor = (typeof TAG_COLORS)[number];
@@ -30,12 +30,13 @@ export function normalizeTagDef(v: unknown): TagDef | null {
   if (!o || typeof o.name !== 'string') return null;
   const name = normalizeTagName(o.name);
   if (!isValidTagName(name)) return null;
-  return { id: typeof o.id === 'string' && o.id ? o.id : name, name, color: TAG_COLORS.includes(o.color as TagColor) ? (o.color as TagColor) : null, pinned: o.pinned === true };
+  const pinOrder = typeof o.pinOrder === 'number' && Number.isFinite(o.pinOrder) && o.pinOrder >= 0 ? Math.floor(o.pinOrder) : 0;
+  return { id: typeof o.id === 'string' && o.id ? o.id : name, name, color: TAG_COLORS.includes(o.color as TagColor) ? (o.color as TagColor) : null, pinned: o.pinned === true, pinOrder };
 }
 
 /** Display order: pinned first (user order), then a stable name order with ancestors before descendants. */
 export function sortTags(tags: TagDef[]): TagDef[] {
-  const pinned = tags.filter((t) => t.pinned);
+  const pinned = tags.filter((t) => t.pinned).sort((a, b) => ((a.pinOrder ?? 0) - (b.pinOrder ?? 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const rest = tags.filter((t) => !t.pinned).sort((a, b) => a.name.localeCompare(b.name));
   return [...pinned, ...rest];
 }
