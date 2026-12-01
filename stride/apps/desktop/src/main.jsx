@@ -70,7 +70,8 @@ window.addEventListener("error", (event) => {
 const loadApp = async () => {
   try {
     const isCapture = typeof location !== "undefined" && /^#\/capture(\/|$|\?)/.test(location.hash || "");
-    const module = isCapture ? await import("./components/capture/CaptureWindow") : await import("./App");
+    const isSticky = typeof location !== "undefined" && /^#\/sticky\//.test(location.hash || "");
+    const module = isCapture ? await import("./components/capture/CaptureWindow") : isSticky ? await import("./components/sticky/StickyWindow") : await import("./App");
     const App = module.default;
     root.render(
       <ErrorBoundary>
