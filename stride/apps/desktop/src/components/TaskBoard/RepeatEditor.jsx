@@ -6,6 +6,7 @@
 import React from "react";
 import { previewDates, describeRule, normalizeRule } from "@stride/shared";
 import { LucideIcon } from "../icons/Icons";
+import { isDarkHex } from "../../utils/helpers";
 
 const EN_DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const AR_DAYS = ["أح", "إث", "ثل", "أر", "خم", "جم", "سب"];
@@ -33,7 +34,7 @@ export default function RepeatEditor({ value, onChange, baseDate, bg, accent, la
 
   const row = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
   const label = { fontSize: 11, color: bg.muted, fontWeight: 700, minWidth: 64 };
-  const input = { background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 10, padding: "7px 10px", color: bg.text, fontSize: 12, outline: "none" };
+  const input = { background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 10, padding: "7px 10px", color: bg.text, fontSize: 12, outline: "none", colorScheme: isDarkHex(bg.bg) ? "dark" : "light" };
   const chip = (on) => ({ padding: "5px 9px", borderRadius: 999, border: `1px solid ${on ? accent : bg.border}66`, background: on ? accent + "22" : bg.surface, color: on ? accent : bg.muted, cursor: "pointer", fontSize: 11, fontWeight: 700 });
   const dayNames = ar ? AR_DAYS : EN_DAYS;
 
