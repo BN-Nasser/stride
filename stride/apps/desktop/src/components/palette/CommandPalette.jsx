@@ -4,6 +4,7 @@
 // times, priorities and #tags behave exactly like the quick-add bar.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { filterPaletteActions, parseQuickAdd } from "@stride/shared";
+import { buildParseSummary } from "./paletteSummary";
 
 export default function CommandPalette({ open, onClose, onRun, actions, createLabel, hint, placeholder, parseSummaryPrefix, priorityLabels, createGroupLabel, bg, accent, isRTL, seedQuery = "" }) {
   const [query, setQuery] = useState(seedQuery);
@@ -35,14 +36,7 @@ export default function CommandPalette({ open, onClose, onRun, actions, createLa
     if (!q) return null;
     try {
       const r = parseQuickAdd(q, { now: new Date() });
-      const bits = [];
-      // In RTL, wrap numeric values in a left-to-right isolate so 2026-12-02 / 17:00 keep their digit order.
-      const ltr = (s) => (isRTL ? "\u2066" + s + "\u2069" : s);
-      if (r.dueDate) bits.push(`${parseSummaryPrefix.date}: ${ltr(r.dueDate)}`);
-      if (r.dueTime) bits.push(`${parseSummaryPrefix.time}: ${ltr(r.dueTime)}`);
-      if (r.priority) bits.push(`${parseSummaryPrefix.priority}: ${(priorityLabels && priorityLabels[r.priority]) || r.priority}`);
-      if (r.tags.length) bits.push(r.tags.map((x) => "#" + x).join(" "));
-      return bits.length ? bits.join("  ·  ") : null;
+      return buildParseSummary(r, parseSummaryPrefix, priorityLabels, isRTL);
     } catch { return null; }
   }, [query, parseSummaryPrefix, priorityLabels, isRTL]);
 
