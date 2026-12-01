@@ -257,13 +257,12 @@ git push origin v1.2.0
 
 ## CI/CD Workflows
 
-Defined in `.github/workflows`:
+Active workflows, defined in the repository-root `.github/workflows`:
 
-- `build-desktop.yml`
-- `build-mobile.yml`
-- `deploy-web.yml`
-- `preview.yml`
-- `release.yml`
+- `stride-build-checks.yml` - build checks: web build, Windows NSIS, Linux deb/AppImage, Android APK, and the node test suites (`scripts/ci-tests.sh`).
+- `stride-test-build.yml` - Windows packaging check.
+
+The workflow files under `stride/.github/workflows` (`build-desktop.yml`, `build-mobile.yml`, `deploy-web.yml`, `preview.yml`, `release.yml`) are legacy definitions; GitHub Actions only runs workflows from the repository-root `.github/workflows` directory, so they are inactive.
 
 Typical required GitHub secrets/variables:
 
