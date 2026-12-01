@@ -578,6 +578,11 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar .ql-fill {
   fill: var(--ntb-icon, #cbd5e1) !important;
 }
+/* 7b-3 icon-parity fix: snow ships list icons with ql-thin strokes (width 1) which read
+   as faint next to width-2 icons; even out the weight inside the notes toolbar. */
+#notes-toolbar.notes-rich-toolbar .ql-thin {
+  stroke-width: 2 !important;
+}
 #notes-toolbar.notes-rich-toolbar .ql-picker {
   color: var(--ntb-text, #f1f5f9) !important;
 }
