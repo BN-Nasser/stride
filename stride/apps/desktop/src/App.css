@@ -391,10 +391,10 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   align-items: center !important;
   flex-wrap: wrap !important;
   gap: 0 !important;
-  row-gap: 8px !important;
-  padding: 10px 14px !important;
-  background: linear-gradient(135deg, rgba(22, 27, 42, 0.72), rgba(15, 18, 28, 0.78)) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  row-gap: 6px !important;
+  padding: 8px 12px !important;
+  background: var(--ntb-bg, linear-gradient(135deg, rgba(22, 27, 42, 0.72), rgba(15, 18, 28, 0.78))) !important;
+  border: 1px solid var(--ntb-border, rgba(255, 255, 255, 0.09)) !important;
   border-radius: 14px !important;
   backdrop-filter: blur(20px) saturate(1.35) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.35) !important;
@@ -405,7 +405,7 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar .notes-tb-group {
   display: inline-flex !important;
   align-items: center !important;
-  flex-wrap: wrap !important;
+  flex-wrap: nowrap !important;
   gap: 4px !important;
   padding: 0 6px !important;
 }
@@ -413,7 +413,7 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar .notes-tb-sep {
   width: 1px !important;
   height: 22px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: var(--ntb-sep, rgba(255, 255, 255, 0.08)) !important;
   margin: 0 4px !important;
   flex-shrink: 0 !important;
   align-self: center !important;
@@ -424,13 +424,13 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar .ql-font,
 #notes-toolbar.notes-rich-toolbar .ql-size {
   border-radius: 10px !important;
-  border: 1px solid rgba(148, 163, 184, 0.28) !important;
-  background-color: rgba(15, 23, 42, 0.96) !important;
+  border: 1px solid var(--ntb-border, rgba(148, 163, 184, 0.28)) !important;
+  background-color: var(--ntb-select-bg, rgba(15, 23, 42, 0.96)) !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: right 9px center !important;
-  color: #f1f5f9 !important;
-  color-scheme: dark !important;
+  color: var(--ntb-text, #f1f5f9) !important;
+  color-scheme: var(--ntb-scheme, dark) !important;
   height: 32px !important;
   min-width: 5.5rem !important;
   padding: 0 32px 0 11px !important;
@@ -461,8 +461,8 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 #notes-toolbar.notes-rich-toolbar select.notes-toolbar-native-select option,
 #notes-toolbar.notes-rich-toolbar .ql-font option,
 #notes-toolbar.notes-rich-toolbar .ql-size option {
-  background-color: #0f172a !important;
-  color: #f8fafc !important;
+  background-color: var(--ntb-select-bg, #0f172a) !important;
+  color: var(--ntb-text, #f8fafc) !important;
   padding: 10px 12px !important;
   font-size: 14px !important;
 }
@@ -521,9 +521,9 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
 /* قوائم خط / حجم مخصصة (بديل <select> لتفادي القائمة البيضاء للنظام) */
 #notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger {
   border-radius: 10px !important;
-  border: 1px solid rgba(148, 163, 184, 0.28) !important;
-  background-color: rgba(15, 23, 42, 0.96) !important;
-  color: #f1f5f9 !important;
+  border: 1px solid var(--ntb-border, rgba(148, 163, 184, 0.28)) !important;
+  background-color: var(--ntb-select-bg, rgba(15, 23, 42, 0.96)) !important;
+  color: var(--ntb-text, #f1f5f9) !important;
   height: 32px !important;
   min-width: 5.5rem !important;
   padding: 0 28px 0 11px !important;
@@ -557,6 +557,53 @@ input,textarea,select{user-select:auto;-webkit-user-select:auto; font-family: in
   flex: 1 1 auto !important;
   min-width: 0 !important;
   text-align: start !important;
+}
+
+/* 7b-3 fix round: font family / size get fixed widths + spacing so labels never collide. */
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger[data-notes-popover-trigger="font"] {
+  width: 10rem !important;
+  max-width: 10rem !important;
+}
+#notes-toolbar.notes-rich-toolbar button.notes-toolbar-flyout-trigger[data-notes-popover-trigger="size"] {
+  width: 6.5rem !important;
+  max-width: 6.5rem !important;
+  min-width: 6.5rem !important;
+  margin-inline-start: 4px !important;
+}
+
+/* 7b-3 fix round: Quill snow icons default to #444 (near-invisible on dark glass) — token-driven icon color. */
+#notes-toolbar.notes-rich-toolbar .ql-stroke {
+  stroke: var(--ntb-icon, #cbd5e1) !important;
+}
+#notes-toolbar.notes-rich-toolbar .ql-fill {
+  fill: var(--ntb-icon, #cbd5e1) !important;
+}
+#notes-toolbar.notes-rich-toolbar .ql-picker {
+  color: var(--ntb-text, #f1f5f9) !important;
+}
+#notes-toolbar.notes-rich-toolbar button:hover .ql-stroke,
+#notes-toolbar.notes-rich-toolbar button.ql-active .ql-stroke {
+  stroke: var(--note-accent, #6366f1) !important;
+}
+#notes-toolbar.notes-rich-toolbar button:hover .ql-fill,
+#notes-toolbar.notes-rich-toolbar button.ql-active .ql-fill {
+  fill: var(--note-accent, #6366f1) !important;
+}
+
+/* 7b-3 Y09: themed scrollbar for the add-bar customize popover. */
+.addbar-customize-pop {
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--ab-scroll-thumb, rgba(148, 163, 184, 0.55)) transparent !important;
+}
+.addbar-customize-pop::-webkit-scrollbar {
+  width: 8px !important;
+}
+.addbar-customize-pop::-webkit-scrollbar-thumb {
+  background: var(--ab-scroll-thumb, rgba(148, 163, 184, 0.55)) !important;
+  border-radius: 8px !important;
+}
+.addbar-customize-pop::-webkit-scrollbar-track {
+  background: transparent !important;
 }
 
 #notes-toolbar.notes-rich-toolbar .notes-toolbar-flyout {
