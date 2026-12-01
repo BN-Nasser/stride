@@ -63,6 +63,8 @@ export * from "./utils/selectiveSyncExt";
 export * from "./utils/selectiveSyncGate";
 export { mergeExtrasForPush, mergeExtrasForPull, extrasView, lostExtras, FOLDER_KEYED_EXTRAS } from "./utils/selectiveSyncExtras";
 export * from "./utils/syncedLists";
+export { upsertEntry as upsertSyncedEntry } from "./utils/syncedLists"; // explicit alias: ./utils/journal also exports upsertEntry, so the star export is dropped (TS2308)
+export { upsertEntry } from "./utils/journal"; // resolves the star ambiguity explicitly (TS2308): bare upsertEntry stays the journal one, as before
 export * from "./utils/editorToolbar";
 export * from "./utils/quickCapture";
 export * from "./utils/courseActions";
@@ -109,4 +111,3 @@ export type { GroupKey, SortKey, GroupSortTask } from "./utils/taskGroupSort";
 export * from "./utils/accountDeletion";
 export * from "./utils/noteSummary";
 export * from "./utils/backgroundSketch";
-
