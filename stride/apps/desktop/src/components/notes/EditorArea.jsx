@@ -1988,7 +1988,7 @@ export default function EditorArea({
                 type="button"
                 onClick={() => attachInputRef.current?.click()}
                 title={isAr ? "إرفاق ملف" : "Attach file"}
-                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "#94a3b8", transition: "background 0.2s ease, color 0.2s ease" }}
+                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", transition: "background 0.2s ease, color 0.2s ease" }}
               >
                 <LucideIcon name="paperclip" size={16} />
               </button>
@@ -1996,7 +1996,7 @@ export default function EditorArea({
                 type="button"
                 onClick={() => { setShowGridPicker(true); setAlignMenuOpen(false); }}
                 title={isAr ? "جدول" : "Table"}
-                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "#94a3b8", transition: "background 0.2s ease, color 0.2s ease" }}
+                style={{ width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", background: "transparent", border: "none", borderRadius: 8, cursor: "pointer", color: "var(--ntb-icon, #94a3b8)", transition: "background 0.2s ease, color 0.2s ease" }}
               >
                 <LucideIcon name="table" size={16} />
               </button>
