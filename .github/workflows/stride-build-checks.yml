@@ -168,3 +168,4 @@ jobs:
 # ci touch 26 (7b-5 arabic i18n)
 # ci touch 27 (palette isolate regression tests)
 # ci touch 28 (gap flush batch)
+# ci touch 29 (A1-A4 batch 1 synced-list stores)
