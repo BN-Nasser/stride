@@ -79,7 +79,7 @@ export function SortableTaskRow({
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-label={t("subtasks")}
-            className="flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-300"
+            className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-300"
           >
             <CollapseIcon className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
             <span>
@@ -92,12 +92,12 @@ export function SortableTaskRow({
             type="button"
             onClick={() => setOpen(true)}
             aria-label={t("addSubtask")}
-            className="text-slate-600 hover:text-slate-300"
+            className="text-slate-500 hover:text-slate-300"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
-        <span className="text-[10px] uppercase text-slate-600">{t(task.priority === "low" ? "pLow" : task.priority === "high" ? "pHigh" : task.priority === "urgent" ? "pUrgent" : "pMed")}</span>
+        <span className="text-[10px] uppercase text-slate-400">{t(task.priority === "low" ? "pLow" : task.priority === "high" ? "pHigh" : task.priority === "urgent" ? "pUrgent" : "pMed")}</span>
         <button type="button" onClick={onDelete} className="text-xs text-red-400 hover:underline">
           {t("delete")}
         </button>
@@ -126,7 +126,7 @@ export function SortableTaskRow({
                     type="button"
                     onClick={() => { setChildFor(childFor === s.id ? null : s.id); setChildInput(""); }}
                     aria-label={t("addChildSubtask")}
-                    className="text-slate-600 hover:text-slate-300"
+                    className="text-slate-500 hover:text-slate-300"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -135,7 +135,7 @@ export function SortableTaskRow({
                   type="button"
                   onClick={() => removeSubtask(task.id, s.id)}
                   aria-label={t("removeSubtask")}
-                  className="text-slate-600 hover:text-red-400"
+                  className="text-slate-500 hover:text-red-400"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
