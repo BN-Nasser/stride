@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { SYNCED_KINDS, type SyncedKind } from "@stride/shared";
 import { useT, type Key } from "@/lib/i18n";
 import { readList } from "@/lib/syncedListsWeb";
+import SyncScopeToggles from "@/components/app/SyncScopeToggles";
 
 const LABEL: Record<SyncedKind, Key> = {
   savedFilters: "listSavedFilters",
@@ -45,6 +46,7 @@ export default function SyncedListsStatus() {
           </li>
         ))}
       </ul>
+      <SyncScopeToggles />
     </section>
   );
 }
