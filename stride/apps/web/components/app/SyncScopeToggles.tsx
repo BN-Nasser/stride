@@ -1,8 +1,8 @@
 "use client";
 
 // Settings: per-list sync choice for the four synced lists, same rules key as desktop (SyncRules.excludedExtraKeys).
-// THIS DEVICE ONLY: the choice is stored in this browser, and the web app does not send these lists to the account yet,
-// so unticking one changes nothing about what leaves the browser today. Local copies are never deleted.
+// The choice is stored in this browser and read by the shared sync hook: an unticked list stays on this device only.
+// Local copies are never deleted.
 import { useEffect, useState } from "react";
 import {
   EXCLUDABLE_EXTRA_KEYS,

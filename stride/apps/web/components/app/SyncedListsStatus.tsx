@@ -1,7 +1,7 @@
 "use client";
 
 // Settings section: how many entries each synced list holds in this browser. Read only.
-// THIS DEVICE ONLY: the shared sync payload does not carry these lists yet, so nothing here is sent to the account.
+// Synced with the account through the shared payload; the localStorage envelopes are the source of truth.
 import { useCallback, useEffect, useState } from "react";
 import { SYNCED_KINDS, type SyncedKind } from "@stride/shared";
 import { useT, type Key } from "@/lib/i18n";

@@ -1,6 +1,6 @@
 "use client";
 
-// Saved filters for the tasks page. THIS DEVICE ONLY for now: the shared sync payload does not carry these lists yet.
+// Saved filters for the tasks page. Syncs across this account's devices through the shared payload (see syncedListsSync).
 // "Save current" stores the all/open/done switch as a rule group. Selecting one filters the list with evaluateFilter.
 import { useCallback, useEffect, useState } from "react";
 import type { FilterGroup } from "@stride/shared";
