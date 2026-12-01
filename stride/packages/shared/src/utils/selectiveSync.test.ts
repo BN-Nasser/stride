@@ -38,6 +38,18 @@ test('re-include catches up only unsynced; parse/summary are safe', () => {
   assert.equal(S.summarizeSyncRules(r), 'Everything');
   assert.deepEqual(S.parseSyncRules(S.serializeSyncRules(q)), q);
 });
+test('summary reflects excluded extras and never claims Everything under exclusion', () => {
+  const r = S.setExtraKeyExcluded(S.DEFAULT_SYNC_RULES, 'tagDefs', true);
+  const s = S.summarizeSyncRules(r);
+  assert.ok(s.includes('tagDefs'));
+  assert.notEqual(s, 'Everything');
+  // stored/legacy state can hold all:true alongside exclusions (normalize keeps both) - still no "Everything"
+  const legacy = S.summarizeSyncRules({ all: true, excludedFolderIds: [], excludedCourseIds: [], maxFileBytes: null, excludedExtraKeys: ['savedFilters', 'tagDefs'] });
+  assert.notEqual(legacy, 'Everything');
+  assert.ok(legacy.includes('savedFilters') && legacy.includes('tagDefs'));
+  // no exclusions anywhere still summarizes as Everything
+  assert.equal(S.summarizeSyncRules(S.DEFAULT_SYNC_RULES), 'Everything');
+});
 test('diff guard hides exclusions; re-include merges by id', () => {
   const r = S.toggleFolder(S.DEFAULT_SYNC_RULES, 'f1');
   const d = [{ op: 'delete', item: { kind: 'note', id: 'a', folderId: 'f1' } }, { op: 'delete', item: { kind: 'note', id: 'b', folderId: 'f2' } }];
