@@ -12,6 +12,7 @@ import DrawingCanvas from "./DrawingCanvas.jsx";
 import { formatTime } from "./utils.js";
 import ListDropdown from './ListDropdown';
 import { matchMarkdownShortcut, filterSlashItems, SLASH_FORMATS } from "../../utils/notesMarkdown.js";
+import { isDarkHex } from "../../utils/helpers";
 import {
   NOTES_FONT_OPTIONS,
   NOTES_SIZE_PRESETS,
@@ -1690,7 +1691,16 @@ export default function EditorArea({
           )}
 
           {/* Quill toolbar — grouped, glass style (see App.css #notes-toolbar.notes-rich-toolbar) */}
-          <div id="notes-toolbar" className="ql-toolbar ql-snow notes-rich-toolbar" style={{ ["--note-accent"]: accent }}>
+          <div id="notes-toolbar" className="ql-toolbar ql-snow notes-rich-toolbar" style={{
+            ["--note-accent"]: accent,
+            ["--ntb-bg"]: `linear-gradient(135deg, ${bg.card}e0, ${bg.bg}e6)`,
+            ["--ntb-border"]: `${bg.border}59`,
+            ["--ntb-sep"]: `${bg.border}66`,
+            ["--ntb-text"]: bg.text,
+            ["--ntb-icon"]: bg.text,
+            ["--ntb-select-bg"]: bg.card,
+            ["--ntb-scheme"]: isDarkHex(bg.bg) ? "dark" : "light",
+          }}>
             <div className="notes-tb-group" style={{ gap: 6 }}>
               <div style={{ position: "relative", display: "inline-block" }}>
                 <button
