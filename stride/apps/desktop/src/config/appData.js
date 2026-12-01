@@ -156,7 +156,7 @@ const THEMES = {
   },
   light: {
     name: "Light", nameAr: "فاتح",
-    bg: "#F8FAFC", surface: "#FFFFFF", card: "#FFFFFF", hover: "#F1F5F9", border: "#E2E8F0",
+    bg: "#F8FAFC", surface: "#FFFFFF", card: "#FFFFFF", hover: "#F1F5F9", border: "#CBD5E1",
     text: "#0F172A", muted: "#64748B", accent: "#6366F1", isLight: true
   },
   turquoise: {
