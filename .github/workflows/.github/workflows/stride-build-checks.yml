@@ -225,3 +225,4 @@ jobs:
 # ci touch 47 (D3b: delete desktop clutter scripts/data + stale packaging/stride_1.0.0_amd64 tree)
 
 # ci touch 48 (Item 1 phase A: reminder engine logic, snooze/quiet stores, type-only task fields)
+# ci touch 49 (Item 1 phase B: reminder popup, taskboard wiring, settings quiet row)

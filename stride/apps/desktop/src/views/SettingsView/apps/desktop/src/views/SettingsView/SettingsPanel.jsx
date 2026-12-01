@@ -23,6 +23,7 @@ import { THEMES, ACCENTS, FONTS, BG_STYLES } from "../../config/appData";
 import { TabIcon, LucideIcon } from "../../components/icons/Icons";
 import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseKeys.js";
 import { Glyph } from "../../components/common/Glyph";
+import ReminderQuietRow from "./ReminderQuietRow";
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS PANEL
@@ -553,6 +554,7 @@ export function SettingsPanel({
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
+            <ReminderQuietRow bg={bg} isRTL={settings.lang === "ar"} />
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
               {[
                 { id: "enableOsNotifications", label: settings.lang === "ar" ? "تفعيل إشعارات النظام" : "Enable OS notifications" },
@@ -1694,5 +1696,4 @@ export function SettingsPanel({
 // ═══════════════════════════════════════════════════════════════
 // GRAPH VIEW
 // ═══════════════════════════════════════════════════════════════
-
 

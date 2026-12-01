@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { TrashIcon } from "./icons/Icons";
 import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind, reminderSnoozeUntilFor } from "@stride/shared";
 import { deriveQuickAdd, repeatFieldsFor, resolveQuickSave, resolveQuickDisplay } from "../utils/quickAddDerive";
 import { readAddBarPrefs, writeAddBarPrefs } from "../utils/stores/addBarPrefsStore";
+import { readReminderPrefs, writeReminderPrefs, snoozeAlertInPrefs } from "../utils/stores/reminderPrefsStore";
+import ReminderPopup from "./TaskBoard/ReminderPopup";
 import { TODAY } from "../config/appData";
 import { SOUND_ASSET_MAP } from "../config/backgrounds";
 import TaskListView from "./TaskBoard/TaskListView";
@@ -154,6 +156,9 @@ export function TaskBoard({
   const [calendarResizeTaskId, setCalendarResizeTaskId] = useState(null);
   const [nowMarkerTs, setNowMarkerTs] = useState(Date.now());
   const remindedRef = useRef(new Set());
+  // Item 1 (T10/T11/Y12): device-local reminder prefs (persisted snooze map + nag quiet hours) and the actionable popup.
+  const [reminderPrefs, setReminderPrefs] = useState(() => readReminderPrefs());
+  const [reminderAlert, setReminderAlert] = useState(null);
   const listLongPressRef = useRef(null);
 
   const myLifeFolderId = useMemo(() => ((folders || []).some(f => f.id === ROOT_MY_LIFE_ID) ? ROOT_MY_LIFE_ID : (folders || [])[0]?.id || ROOT_MY_LIFE_ID), [folders]);
@@ -187,7 +192,7 @@ export function TaskBoard({
   }, [folders, folderFilter]);
 
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
-  useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent });
+  useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent, snoozeMap: reminderPrefs.snooze, quietHours: reminderPrefs.quiet, onReminderAction: setReminderAlert });
   const { filtered, grouped, kanbanColumns, timelineItems, smartBase } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
   // Stage 7b Batch 1 (O04): smart-list visibility modes (device-local) and
   // per-chip counts over smartBase, so badges never hide a chip's own matches.
@@ -213,6 +218,24 @@ export function TaskBoard({
     const clean = (title || "").trim(); if (!clean) return;
     const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || LIVE_TODAY, dueDate: dueDate || LIVE_TODAY, dueTime: dueTime || "", ...(repeatRule ? repeatFieldsFor(repeatRule) : { repeat }), reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
     setTasks(p => [task, ...(p || [])]); setTitle(""); setNote(""); setLocation(""); setTagsInput(""); setSubtaskInput(""); setDueTime(""); setRepeat("none"); setRepeatRule(null); setReminder("none"); setReminder2("none"); setConstantReminder(false); setReminderChannel(defaultNotifyChannel || "notification"); setReminderSound(defaultNotifySound || "tick"); setEstimateMin(25);
+  };
+  // Item 1: popup actions. Done reuses toggleTask (repeat-safe). Start Focus drives the App-level pomodoro core.
+  const startFocusOnTask = (id) => {
+    const task = (tasks || []).find(x => x.id === id);
+    if (!task || !pomodoroCore) return;
+    pomodoroCore.setSelectedItem?.({ type: "task", id, label: task.title });
+    pomodoroCore.setViewMode?.("pomo");
+    pomodoroCore.setSessionMode?.("work");
+    pomodoroCore.setRemainingSecs?.((pomodoroCore.workMinutes || 40) * 60 + (pomodoroCore.workSeconds || 0));
+    pomodoroCore.setIsRunning?.(true);
+  };
+  const snoozeReminderAlert = (opt) => {
+    if (!reminderAlert) return;
+    const now = Date.now();
+    const until = reminderSnoozeUntilFor(opt, now);
+    setReminderPrefs(writeReminderPrefs(snoozeAlertInPrefs(reminderPrefs, reminderAlert.key, until, now)));
+    remindedRef.current?.delete?.(reminderAlert.key);
+    setReminderAlert(null);
   };
   const setTaskStatus = (id, status) => setTasks(p => (p || []).map(x => (x.id !== id ? x : { ...x, status, done: status === "done", completedOn: status === "done" ? LIVE_TODAY : null, completedAt: status === "done" ? Date.now() : null })));
   const toggleTask = (id) => setTasks(p => {
@@ -399,7 +422,15 @@ export function TaskBoard({
       {viewMode === "kanban" && <TaskKanbanView kanbanColumns={kanbanColumns} bg={bg} t={t} onSelectTask={onSelectTask} settings={settings} />}
       {viewMode === "matrix" && <TaskMatrixView tasks={filtered} bg={bg} accent={accent} isRTL={isRTL} onSelectTask={onSelectTask} />}
       {viewMode === "timeline" && <TaskTimelineView timelineItems={timelineItems} timelineMin={timelineMin} timelineRange={timelineRange} bg={bg} accent={accent} priorityColor={priorityColor} onSelectTask={onSelectTask} t={t} />}
+      {reminderAlert && (
+        <ReminderPopup
+          alert={reminderAlert} bg={bg} accent={accent} isRTL={isRTL} settings={settings}
+          onDone={() => { toggleTask(reminderAlert.taskId); setReminderAlert(null); }}
+          onStartFocus={() => { startFocusOnTask(reminderAlert.taskId); setReminderAlert(null); }}
+          onSnooze={snoozeReminderAlert}
+          onDismiss={() => setReminderAlert(null)}
+        />
+      )}
     </div>
   );
 }
-
