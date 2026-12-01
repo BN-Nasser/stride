@@ -195,3 +195,4 @@ jobs:
 # ci touch 37 (web lint fix: precise envelope type in syncedListsWeb)
 # ci touch 38 (A1-A4: web opt-in for the four synced lists via localStorage envelopes)
 # ci touch 39 (linux electron-builder: retry once on failure, cache binaries keyed on electron-builder version)
+# ci touch 40 (web labels now say synced with your account, writeList type fix)
