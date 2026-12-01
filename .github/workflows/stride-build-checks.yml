@@ -164,3 +164,4 @@ jobs:
 # ci touch 22 (7b-4 web dark contrast fix round)
 # ci touch 23 (7b-5 batch)
 # ci touch 24 (7b-5 contrast patches)
+# ci touch 25 (7b-5 parser !N priority, final gate)
