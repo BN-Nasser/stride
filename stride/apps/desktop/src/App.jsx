@@ -504,6 +504,8 @@ export default function App() {
         hint={t.paletteNoResults || "No matching actions"}
         placeholder={t.paletteHint || "Type a command or a new task…"}
         parseSummaryPrefix={{ date: t.taskDueDate || "Due", time: t.dueTime || "Time", priority: t.taskPriority || "Priority" }}
+        priorityLabels={{ urgent: t.priorityUrgent, high: t.priorityHigh, medium: t.priorityMedium, low: t.priorityLow }}
+        createGroupLabel={t.paletteGroupCreate}
         bg={cs}
         accent={accent}
         isRTL={isRTL}
