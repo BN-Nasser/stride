@@ -23,6 +23,16 @@ export function viewOf(kind, env) {
   return L.viewColorRules(env);
 }
 
+// The shared index has two exports named upsertEntry (journal.ts and syncedLists.ts), so `export *` drops both and
+// the seam cannot supply it. Until the shared index exports an unambiguous name, upsert is built from the public
+// normalizeEnvelope: same normalization and clamping, and the id's tombstone is cleared like upsertEntry does.
+function upsertVia(kind, env, id, payload, now) {
+  const { env: one } = L.normalizeEnvelope(kind, { v: 1, owner: null, entries: { [id]: { ...payload, updatedAt: now } }, tombs: {} }, now);
+  if (!one.entries[id]) return env;
+  const tombs = { ...env.tombs }; delete tombs[id];
+  return { ...env, entries: { ...env.entries, [id]: one.entries[id] }, tombs };
+}
+
 const strip = (e) => { if (!e) return e; const { updatedAt, ...p } = e; return p; };
 const same = (a, b) => L.stableStringify(a) === L.stableStringify(b);
 
@@ -52,11 +62,11 @@ export function applyView(kind, env, nextView, now) {
   let out = env;
   for (const id of Object.keys(want)) {
     const before = strip(out.entries[id]);
-    const probe = L.upsertEntry(kind, { ...out, entries: {}, tombs: {} }, id, want[id], now);
+    const probe = upsertVia(kind, { ...out, entries: {}, tombs: {} }, id, want[id], now);
     const after = strip(probe.entries[id]);
     if (!after) continue; // not representable: ignored, like the old store
     if (before && same(before, after)) continue;
-    out = L.upsertEntry(kind, out, id, want[id], now);
+    out = upsertVia(kind, out, id, want[id], now);
   }
   for (const id of Object.keys(out.entries)) {
     if (!(id in want) && !(kind === "taskDefaults" && id === "app")) out = L.deleteEntry(kind, out, id, now);

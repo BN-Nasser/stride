@@ -1,4 +1,4 @@
-// Synced lists, local layer (synthetic data only). REAL logic against the LOCAL STUB; the backend is SIMULATED
+// Synced lists, local layer (synthetic data only). REAL logic against the shared module (via the seam); the backend is SIMULATED
 // (in-memory docs). Real Firestore, real devices, the shared hook and live rules are NOT RUN.
 // Run:
 //   TSX_TSCONFIG_PATH=tests/desktop/tsconfig.capture.json /usr/bin/tsx --test tests/desktop/syncedListsMigration.test.mjs
@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 const L = await import("../../apps/desktop/src/utils/stores/syncedListsLocal.js");
 const S = await import("../../apps/desktop/src/utils/stores/syncedListsSeam.js");
-const { BACKUP_KEYS, CORE_STORAGE_KEYS, BACKUP_EXTRAS } = await import("../../apps/desktop/src/utils/backupKeys.js");
+const { BACKUP_KEYS, CORE_STORAGE_KEYS, BACKUP_EXTRAS, checkShape } = await import("../../apps/desktop/src/utils/backupKeys.js");
 
 const NOW = 1_800_000_000_000;
 const fakeIO = () => { const m = new Map(); return { m, get: (k) => (m.has(k) ? m.get(k) : null), set: (k, v) => { m.set(k, v); } }; };
@@ -138,12 +138,16 @@ test("two devices: a delete beats an older edit, a newer edit beats an older del
   assert.equal(m2.tombs.sf_1, undefined);
 });
 
-test("two devices: tags with the same name collapse to one entry", () => {
+test("two devices: same-name tags stay in storage but collapse to one in the view, and an edit clears the hidden duplicate", () => {
   const a = L.applyView("tagDefs", S.emptyEnvelope("tagDefs"), [{ id: "x1", name: "#same", color: null, pinned: false }], NOW);
   const b = L.applyView("tagDefs", S.emptyEnvelope("tagDefs"), [{ id: "x2", name: "#same", color: null, pinned: false }], NOW + 1);
   const m = S.mergeEnvelopes("tagDefs", a, b, NOW + 5).env;
-  assert.equal(Object.keys(m.entries).length, 1);
-  assert.equal(L.viewOf("tagDefs", m).length, 1);
+  assert.equal(Object.keys(m.entries).length, 2); // shared merge keeps both (dedupe is view-only)
+  const v = L.viewOf("tagDefs", m);
+  assert.equal(v.length, 1);
+  const after = L.applyView("tagDefs", m, v, NOW + 9); // UI writes back the one visible tag
+  assert.equal(Object.keys(after.entries).length, 1);
+  assert.equal(Object.keys(after.tombs).length, 1);
 });
 
 test("account isolation (SIMULATED cloud: one in-memory doc per uid)", () => {
