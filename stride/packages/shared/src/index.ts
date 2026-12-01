@@ -9,6 +9,7 @@ export * from "./utils/productivity";
 export * from "./utils/formatting";
 export * from "./utils/repeat";
 export * from "./utils/quickAdd";
+export * from "./utils/paletteActions";
 export * from "./utils/board";
 export * from "./utils/occurrence";
 export * from "./utils/weekStart";
