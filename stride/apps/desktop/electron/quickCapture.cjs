@@ -26,6 +26,7 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
   let attachedMain = null;
   let captureContext = null; // latest folders/courses/notes/rules snapshot published by the main window (read-only data for the picker)
   let started = false;
+  let registeredAcc = null; // only this accelerator is ever unregistered here; other features (quick-add) own their own global shortcuts
   const wayland = platform === "linux" && (env.XDG_SESSION_TYPE === "wayland" || !!env.WAYLAND_DISPLAY);
   let status = { registered: false, accelerator: null, tried: [], reason: "not-started", wayland };
 
@@ -37,7 +38,8 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
   }
 
   function registerShortcut() {
-    try { globalShortcut.unregisterAll(); } catch { /* nothing registered */ }
+    try { if (registeredAcc) globalShortcut.unregister(registeredAcc); } catch { /* nothing registered */ }
+    registeredAcc = null;
     const cfg = readConfig();
     if (!cfg.enabled) { status = { registered: false, accelerator: null, tried: [], reason: "disabled", wayland }; return status; }
     const cands = [...(cfg.accelerator ? [cfg.accelerator] : []), ...(DEFAULT_ACCELERATORS[platform] || DEFAULT_ACCELERATORS.linux)].filter((a, i, all) => all.indexOf(a) === i);
@@ -46,7 +48,7 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
       let ok = false;
       try { ok = !!globalShortcut.register(acc, () => toggle()); } catch { ok = false; }
       tried.push({ accelerator: acc, ok });
-      if (ok) { status = { registered: true, accelerator: acc, tried, reason: "ok", wayland }; return status; }
+      if (ok) { registeredAcc = acc; status = { registered: true, accelerator: acc, tried, reason: "ok", wayland }; return status; }
     }
     status = { registered: false, accelerator: null, tried, reason: wayland ? "wayland-portal-refused" : "all-taken", wayland };
     log("quick capture: no global shortcut registered", status.reason);
@@ -154,7 +156,7 @@ function createQuickCapture({ electron, fs, path, platform = process.platform, e
     start() { if (started) return status; started = true; registerIpc(); registerShortcut(); try { ensureWindow(); } catch (e) { log("quick capture window failed", String(e && e.message)); } return status; },
     show, hide, toggle, flush, registerShortcut,
     getStatus: () => status,
-    dispose() { quitting = true; try { globalShortcut.unregisterAll(); } catch { /* ignore */ } },
+    dispose() { quitting = true; try { if (registeredAcc) globalShortcut.unregister(registeredAcc); } catch { /* ignore */ } registeredAcc = null; },
     _internals: { get rendererReady() { return rendererReady; }, get attachedMain() { return attachedMain; } },
   };
 }
