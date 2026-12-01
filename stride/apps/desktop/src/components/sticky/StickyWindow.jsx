@@ -75,7 +75,7 @@ export default function StickyWindow() {
           <button key={c} aria-label={`color ${c}`} onClick={() => pickColor(c)} style={{ ...chromeBtn, width: 14, height: 14, padding: 0, borderRadius: "50%", background: c, outline: c === color ? "2px solid rgba(0,0,0,0.55)" : "1px solid rgba(0,0,0,0.2)" }} />
         ))}
         <div style={{ flex: 1 }} />
-        <button aria-label="always on top" title="Always on top" onClick={togglePin} style={{ ...chromeBtn, opacity: note?.alwaysOnTop ? 1 : 0.55 }}>📌</button>
+        <button aria-label="always on top" title="Always on top" onClick={togglePin} style={{ ...chromeBtn, opacity: note?.alwaysOnTop ? 1 : 0.75 }}>📌</button>
         <button aria-label="close sticky" title="Close" onClick={close} style={chromeBtn}>✕</button>
       </div>
       <textarea
