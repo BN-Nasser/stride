@@ -175,3 +175,5 @@ jobs:
 # ci touch 32 (A1-A4 batch 2: synced-list toggles, banned-word cleanup, alias switch)
 # ci touch 34 (comment-only: behavior-only wording in shared module headers)
 # ci touch 35 (web W1-W4 synced lists, button padding, old_app cleanup)
+
+# ci touch 36 (A1-A4: shared web payload envelopes for the four synced sets)
