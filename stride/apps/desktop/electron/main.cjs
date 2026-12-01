@@ -27,7 +27,7 @@ if (!gotTheLock) {
   app.quit();
 } else {
   // --- SINGLE INSTANCE SUCCESS --- (Only runs for the master instance)
-  app.setAppUserModelId('Stride');
+  app.setAppUserModelId('com.monasser.stride');
   app.on('second-instance', (_event, argv) => {
     // A stride:// link (Windows/Linux pass it in argv) is validated and handed to the main window; main performs no action from it.
     try { for (const u of deepLinks.extractFromArgv(argv)) deepLinks.handle(u); } catch { /* never block the focus handoff */ }
@@ -51,6 +51,19 @@ if (!gotTheLock) {
   // Prefer the agreed tray art; fall back to the previous icon, then the inline PNG.
   const trayIconImage = () => {
     try {
+      if (process.platform === 'linux') {
+        // AppIndicator/AppTray cannot read icon files from inside the ASAR on some
+        // distros, so materialize the chosen art to userData and load it from there.
+        try {
+          if (fs.existsSync(TRAY_ICON_PATH)) fs.copyFileSync(TRAY_ICON_PATH, LINUX_TRAY_PATH);
+          else if (fs.existsSync(STATIC_PNG_PATH)) fs.copyFileSync(STATIC_PNG_PATH, LINUX_TRAY_PATH);
+          else if (!fs.existsSync(LINUX_TRAY_PATH)) fs.writeFileSync(LINUX_TRAY_PATH, Buffer.from(STAIRS_PNG_B64, 'base64'));
+          if (fs.existsSync(LINUX_TRAY_PATH)) {
+            const img = nativeImage.createFromPath(LINUX_TRAY_PATH);
+            if (!img.isEmpty()) return img;
+          }
+        } catch {}
+      }
       if (fs.existsSync(TRAY_ICON_PATH)) return nativeImage.createFromPath(TRAY_ICON_PATH);
       if (fs.existsSync(STATIC_PNG_PATH)) return nativeImage.createFromPath(STATIC_PNG_PATH);
     } catch {}
@@ -263,7 +276,7 @@ if (!gotTheLock) {
       cancelId: 0,
     });
     if (choice !== 1) {
-      app.isQuiting = true;
+      app.isQuitting = true;
       app.quit();
       return false;
     }
@@ -448,7 +461,7 @@ if (!gotTheLock) {
     win.on('unmaximize', () => win.webContents.send('window-maximized-change', false));
 
     win.on('close', (e) => {
-      if (!app.isQuiting) {
+      if (!app.isQuitting) {
         e.preventDefault();
         win.hide();
       }
@@ -505,7 +518,7 @@ if (!gotTheLock) {
     }
   });
   ipcMain.on("window:close", () => { if (mainWindow) mainWindow.hide(); });
-  ipcMain.on("app:quit", () => { app.isQuiting = true; app.quit(); });
+  ipcMain.on("app:quit", () => { app.isQuitting = true; app.quit(); });
   ipcMain.handle("app:getVersion", () => app.getVersion());
   ipcMain.handle("app:getFontBase64", async (_event, fileName = "") => {
     try {
@@ -741,7 +754,7 @@ if (!gotTheLock) {
         { label: "Show App", click: () => { if (mainWindow) mainWindow.show(); } },
         { label: "Quick Capture", click: () => quickCapture.show() },
         { label: "New Sticky Note", click: () => stickyNotes.create({}) },
-        { label: "Quit", click: () => { app.isQuiting = true; app.quit(); } }
+        { label: "Quit", click: () => { app.isQuitting = true; app.quit(); } }
       ]);
       tray.setContextMenu(contextMenu);
       tray.setToolTip("Stride Notes");

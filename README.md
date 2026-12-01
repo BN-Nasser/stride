@@ -2,6 +2,8 @@
 
 > Professional cross-platform productivity system built as a monorepo.
 
+**Current version: 1.2.0** (source of truth: `apps/desktop/package.json`).
+
 [![Monorepo](https://img.shields.io/badge/Monorepo-Turborepo-blue)](https://turbo.build/)
 [![Package Manager](https://img.shields.io/badge/Package%20Manager-pnpm-orange)](https://pnpm.io/)
 [![Desktop](https://img.shields.io/badge/Desktop-Electron-2f3241)](https://www.electronjs.org/)
@@ -249,19 +251,18 @@ pnpm --filter desktop package:win
 Create a release tag:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 ## CI/CD Workflows
 
-Defined in `.github/workflows`:
+Active workflows, defined in the repository-root `.github/workflows`:
 
-- `build-desktop.yml`
-- `build-mobile.yml`
-- `deploy-web.yml`
-- `preview.yml`
-- `release.yml`
+- `stride-build-checks.yml` - build checks: web build, Windows NSIS, Linux deb/AppImage, Android APK, and the node test suites (`scripts/ci-tests.sh`).
+- `stride-test-build.yml` - Windows packaging check.
+
+The workflow files under `stride/.github/workflows` (`build-desktop.yml`, `build-mobile.yml`, `deploy-web.yml`, `preview.yml`, `release.yml`) are legacy definitions; GitHub Actions only runs workflows from the repository-root `.github/workflows` directory, so they are inactive.
 
 Typical required GitHub secrets/variables:
 
@@ -286,4 +287,5 @@ Typical required GitHub secrets/variables:
 | Email | mohamed@users.noreply.github.com |
 | GitHub | https://github.com/MO-NASSER9 |
 | LinkedIn | https://linkedin.com/in/mohamed-nasser-7857702b2/ |
+
 

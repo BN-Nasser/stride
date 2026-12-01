@@ -1,9 +1,10 @@
-name: Stride test build (windows installer, private artifact)
+name: Stride test build + smoke (windows installer, linux AppImage, private artifacts on failure only)
 
 # Runs only when THIS file changes on rafiq/stride-main-line, or when started by hand.
-# No tag trigger, no release step, no secrets, no reusable workflows.
-# No Firebase values are passed, so the build has no cloud sign-in. It is an internal
-# packaging check, not a sync-capable test build.
+# No tag trigger, no release step, no secrets, no reusable workflows, unsigned packages,
+# --publish never. No Firebase values are passed, so the apps launch with a fresh local
+# profile only (synthetic data). Installer artifacts upload only on failure (private repo,
+# 3-day retention) for debugging; smoke evidence is the job-log assertion lines.
 on:
   push:
     branches: [rafiq/stride-main-line]
@@ -17,7 +18,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: stride
@@ -34,9 +35,90 @@ jobs:
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=desktop
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
+      - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
+        working-directory: stride/apps/desktop
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist_electron\*.exe | Where-Object { $_.Name -notmatch 'Uninstall' } | Select-Object -First 1
+          if (-not $installer) { Write-Error 'SMOKE FAIL: no installer exe produced'; exit 1 }
+          Write-Host "Installer: $($installer.Name)"
+          & $installer.FullName /S
+          Start-Sleep -Seconds 25
+          $appExe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Stride.exe' -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $appExe) { Write-Error 'SMOKE FAIL: Stride.exe not found under %LOCALAPPDATA%\Programs after silent install'; exit 1 }
+          Write-Host "Installed exe: $($appExe.FullName)"
+          $p = Start-Process $appExe.FullName -ArgumentList '--disable-gpu' -PassThru
+          Start-Sleep -Seconds 20
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $alive) { Write-Error 'SMOKE FAIL: Stride exited within 20s of launch'; exit 1 }
+          Write-Host 'SMOKE OK: Stride process alive 20s after launch'
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: "Smoke: AppUserModelId on Start shortcut"
+        shell: pwsh
+        run: |
+          $match = $null
+          foreach ($i in 1..3) {
+            $hit = Get-StartApps | Where-Object { $_.Name -match 'Stride' }
+            foreach ($h in $hit) { Write-Host "StartApps entry: $($h.Name) AppID=$($h.AppID)" }
+            $match = $hit | Where-Object { $_.AppID -eq 'com.monasser.stride' }
+            if ($match) { break }
+            Start-Sleep -Seconds 10
+          }
+          if (-not $match) { Write-Error 'SMOKE FAIL: no Start shortcut with AppUserModelID com.monasser.stride after 3 reads'; exit 1 }
+          Write-Host 'SMOKE OK: Start shortcut AppUserModelID is com.monasser.stride'
       - uses: actions/upload-artifact@v4
+        if: failure()
         with:
           name: STRIDE-Setup-test
           path: stride/apps/desktop/dist_electron/*.exe
           retention-days: 3
           if-no-files-found: error
+
+  linux-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: stride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: stride/pnpm-lock.yaml
+      - run: pnpm install
+      - run: pnpm exec turbo run build --filter=desktop
+      - name: Install smoke dependencies
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
+      - name: electron-builder (AppImage)
+        working-directory: stride/apps/desktop
+        run: npx electron-builder --linux AppImage --publish never
+      - name: "Smoke: extract + launch under xvfb (unsigned, synthetic profile)"
+        working-directory: stride/apps/desktop
+        run: |
+          set -e
+          img=$(ls dist_electron/*.AppImage | head -1)
+          echo "AppImage: $img"
+          chmod +x "$img"
+          "$img" --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun || { echo 'SMOKE FAIL: AppRun missing after extract'; exit 1; }
+          APPDIR="$PWD/squashfs-root" xvfb-run -a squashfs-root/AppRun --no-sandbox --disable-gpu &
+          APP_PID=$!
+          sleep 25
+          if ! kill -0 $APP_PID 2>/dev/null; then
+            echo 'SMOKE FAIL: Stride exited within 25s of launch under xvfb'
+            exit 1
+          fi
+          echo 'SMOKE OK: Stride process alive 25s under xvfb'
+          tray=$(ls "$HOME"/.config/*/stride_tray.png 2>/dev/null | head -1)
+          if [ -z "$tray" ]; then
+            echo 'SMOKE FAIL: stride_tray.png not materialized in userData (D2 linux tray fallback)'
+            kill $APP_PID 2>/dev/null || true
+            exit 1
+          fi
+          echo "SMOKE OK: tray fallback materialized $tray"
+          kill $APP_PID 2>/dev/null || true

@@ -37,7 +37,6 @@ jobs:
           node-version: "20"
           cache: "pnpm"
           cache-dependency-path: pnpm-lock.yaml
-      - run: sudo apt-get update && sudo apt-get install -y rpm
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=desktop
       - name: Package Linux
@@ -46,3 +45,4 @@ jobs:
         with:
           name: STRIDE-Ubuntu
           path: apps/desktop/dist_electron/*.deb
+
