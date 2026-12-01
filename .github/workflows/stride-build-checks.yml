@@ -166,3 +166,4 @@ jobs:
 # ci touch 24 (7b-5 contrast patches)
 # ci touch 25 (7b-5 parser !N priority, final gate)
 # ci touch 26 (7b-5 arabic i18n)
+# ci touch 27 (palette isolate regression tests)
