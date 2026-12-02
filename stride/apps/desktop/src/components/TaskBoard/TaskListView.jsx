@@ -124,16 +124,12 @@ export default function TaskListView({
               <div style={{ flex: 1, minWidth: 0 }} onClick={() => onSelectTask && onSelectTask(task.id)}>
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                   <div style={{ fontWeight: 700, fontSize: 15, textDecoration: nonOpen ? "line-through" : "none", color: bg.text }}>{task.title}</div>
-                  {task.pinned && <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: accent, background: accent + "18", padding: "2px 8px", borderRadius: 99 }}>
-                    <LucideIcon name="pin" size={10} color={accent} />
-                    <span>{isRTL ? "مثبت" : "Pinned"}</span>
-                  </span>}
                   {status === "wontdo" && <span style={{ fontSize: 11, color: "#f59e0b", background: "#f59e0b18", padding: "1px 7px", borderRadius: 99 }}>Won't Do</span>}
                   {status === "trash" && <span style={{ fontSize: 11, color: "#ef4444", background: "#ef444418", padding: "1px 7px", borderRadius: 99 }}>Trash</span>}
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: bg.muted, marginTop: 3 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 7h18M3 12h18M3 17h18" /></svg>{folder?.name || "Inbox"}</span>
-                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>{task.dueDate}{task.dueTime ? ` ${fmtFloating(task, settings)}` : ""}</span>}
+                  {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg><bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>{task.dueDate}{task.dueTime ? ` ${fmtFloating(task, settings)}` : ""}</bdi></span>}
                   <span style={{ color: priorityColor[task.priority], fontWeight: 600 }}>{t[task.priority]}</span>
                   {task.taskType && <span>{t[task.taskType] || task.taskType}</span>}
                   {task.repeat && task.repeat !== "none" && (
@@ -163,6 +159,20 @@ export default function TaskListView({
                     <div style={{ fontSize: 13, fontWeight: 700, color: subsPercent === 100 ? successGreen : accent }}>{subsPercent}%</div>
                     <div style={{ fontSize: 11, color: bg.muted }}>{subsDone}/{subsTotal}</div>
                   </div>
+                )}
+                {pinTask && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); pinTask(task.id); }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) { e.currentTarget.style.outline = `2px solid ${accent}`; e.currentTarget.style.outlineOffset = "2px"; } }}
+                    onBlur={(e) => { e.currentTarget.style.outline = "none"; }}
+                    aria-pressed={!!task.pinned}
+                    aria-label={task.pinned ? (isRTL ? "إلغاء التثبيت" : "Unpin") : (isRTL ? "تثبيت" : "Pin")}
+                    title={task.pinned ? (isRTL ? "إلغاء التثبيت" : "Unpin") : (isRTL ? "تثبيت" : "Pin")}
+                    style={{ width: 28, height: 28, borderRadius: 8, border: `${task.pinned ? 2 : 1}px solid ${task.pinned ? accent : bg.border}`, background: task.pinned ? accent + "18" : "transparent", color: task.pinned ? accent : bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}
+                  >
+                    <LucideIcon name="pin" size={14} strokeWidth={task.pinned ? 2.75 : 2} fill={task.pinned ? "currentColor" : "none"} />
+                  </button>
                 )}
                 <button 
                   onClick={(e) => { e.stopPropagation(); toggleExpand(); }} 
