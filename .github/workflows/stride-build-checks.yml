@@ -233,3 +233,5 @@ jobs:
 # ci touch 54 (folder sections)
 
 # ci touch 55 (subtask progress readout)
+
+# ci touch 56 (subtask reorder and text mode)

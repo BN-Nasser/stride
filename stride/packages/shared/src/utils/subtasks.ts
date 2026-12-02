@@ -192,3 +192,103 @@ export function subtaskProgress(subs: SubtaskNode[]): { done: number; total: num
   const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
   return { done: doneCount, total: totalCount, pct };
 }
+
+/**
+ * Move a subtask one step up (dir -1) or down (dir 1) among its siblings.
+ * With sameDone, it swaps with the nearest sibling in that direction that has
+ * the same done state, so the move is visible in lists that show open items first.
+ * Returns the same array when nothing can move.
+ */
+export function moveSubDeep(subs: SubtaskNode[], subId: string, dir: -1 | 1, sameDone = false): SubtaskNode[] {
+  const list = subs || [];
+  const idx = list.findIndex((s) => s.id === subId);
+  if (idx >= 0) {
+    let j = idx + dir;
+    if (sameDone) {
+      while (j >= 0 && j < list.length && Boolean(list[j].done) !== Boolean(list[idx].done)) j += dir;
+    }
+    if (j < 0 || j >= list.length) return subs;
+    const next = list.slice();
+    const tmp = next[idx];
+    next[idx] = next[j];
+    next[j] = tmp;
+    return next;
+  }
+  let changed = false;
+  const out = list.map((s) => {
+    if (s.subtasks && s.subtasks.length) {
+      const next = moveSubDeep(s.subtasks, subId, dir, sameDone);
+      if (next !== s.subtasks) {
+        changed = true;
+        return { ...s, subtasks: next };
+      }
+    }
+    return s;
+  });
+  return changed ? out : subs;
+}
+
+/** Outline text for a subtask tree: two spaces per level, "- [ ]" or "- [x]" markers. */
+export function subtasksToText(subs: SubtaskNode[], depth = 0): string {
+  const lines: string[] = [];
+  (subs || []).forEach((s) => {
+    lines.push(`${"  ".repeat(depth)}- [${s.done ? "x" : " "}] ${s.title || ""}`);
+    if (s.subtasks && s.subtasks.length) lines.push(subtasksToText(s.subtasks, depth + 1));
+  });
+  return lines.join("\n");
+}
+
+/**
+ * Parse outline text back into a subtask tree. Accepts "- [ ] title", "- [x] title",
+ * "- title" or a bare title. Indent (2 spaces or a tab per level) sets nesting; a line
+ * can nest at most one level below the line above it. Existing nodes keep their id,
+ * note and other fields when a title matches, so editing text does not drop data.
+ */
+export function textToSubtasks(text: string, prev: SubtaskNode[] = [], makeId?: () => string): SubtaskNode[] {
+  const pool: SubtaskNode[] = [];
+  const collect = (list: SubtaskNode[]) =>
+    (list || []).forEach((s) => {
+      pool.push(s);
+      if (s.subtasks && s.subtasks.length) collect(s.subtasks);
+    });
+  collect(prev);
+  const used = new Set<string>();
+  let counter = 0;
+  const newId = makeId || (() => `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${counter++}`);
+
+  const root: SubtaskNode[] = [];
+  const stack: Array<{ depth: number; list: SubtaskNode[] }> = [{ depth: -1, list: root }];
+  String(text || "")
+    .split(/\r?\n/)
+    .forEach((raw) => {
+      if (!raw.trim()) return;
+      const lead = (raw.match(/^[ \t]*/) as RegExpMatchArray)[0];
+      let level = Math.floor(lead.replace(/\t/g, "  ").length / 2);
+      let body = raw.slice(lead.length);
+      let marker: boolean | null = null;
+      const m = body.match(/^(?:[-*]\s+)?\[( |x|X)\]\s*(.*)$/);
+      if (m) {
+        marker = m[1] !== " ";
+        body = m[2];
+      } else {
+        body = body.replace(/^[-*]\s+/, "");
+      }
+      const title = body.trim();
+      if (!title) return;
+      const maxLevel = stack.length - 1;
+      if (level > maxLevel) level = maxLevel;
+      while (stack.length - 1 > level) stack.pop();
+      const old = pool.find((p) => !used.has(p.id) && p.title === title);
+      if (old) used.add(old.id);
+      const node: SubtaskNode = {
+        ...(old || {}),
+        id: old ? old.id : newId(),
+        title,
+        done: marker === null ? (old ? Boolean(old.done) : false) : marker,
+        subtasks: [],
+      };
+      stack[stack.length - 1].list.push(node);
+      stack.push({ depth: level, list: node.subtasks });
+    });
+  return root;
+}
