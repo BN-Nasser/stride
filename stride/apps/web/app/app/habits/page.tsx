@@ -8,7 +8,7 @@ import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
 
 export default function HabitsPage() {
-  const { habitDefs, habits, markHabitDone, createHabit } = useHabitStore();
+  const { habitDefs, habits, toggleHabit, createHabit } = useHabitStore();
   const habitMap = habits as Record<string, Record<string, boolean>>;
   const t = useT();
   const [name, setName] = useState("");
@@ -53,7 +53,7 @@ export default function HabitsPage() {
                 <div className="font-medium text-white">{h.nameEn || h.name}</div>
                 <div className="text-xs text-slate-500">{(h.frequency ?? "daily") === "daily" ? t("daily") : h.frequency}</div>
               </div>
-              <Button type="button" variant={done ? "accent" : "outline"} size="sm" onClick={() => markHabitDone(h.id, today, !done)}>
+              <Button type="button" variant={done ? "accent" : "outline"} size="sm" onClick={() => toggleHabit(h.id, today, done, h.target)}>
                 {done ? (<><Check className="me-1 h-4 w-4" aria-hidden="true" />{t("doneBtn")}</>) : t("markDone")}
               </Button>
             </li>

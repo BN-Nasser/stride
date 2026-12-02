@@ -28,6 +28,11 @@ export function useHabitStore() {
         habits: habitOps.deleteHabitFromMaps(st.habits, habitId),
         habHist: habitOps.deleteHabitFromMaps(st.habHist, habitId),
       })),
+    // H05: check-button toggle. A boolean/legacy day behaves exactly like markHabitDone(!done); a stored amount is not erased.
+    toggleHabit: (habitId: string, dayKey: string, done: boolean, target?: number) =>
+      useStrideStore.setState((st) => ({
+        habits: habitOps.toggleHabitDone(st.habits as HabitDayMap, habitId, dayKey, done, target),
+      })),
     markHabitDone: (habitId: string, dayKey: string, done: boolean) =>
       useStrideStore.setState((st) => ({
         habits: habitOps.markHabitDone(st.habits as HabitDayMap, habitId, dayKey, done),

@@ -2,7 +2,7 @@ import { BACKUP_KEYS, BACKUP_EXTRAS, CORE_STORAGE_KEYS, checkShape, PREIMPORT_PR
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
-import { useStrideCloudSync, weekStartFromSetting, weekColumn } from "@stride/shared";
+import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjection, habitValueDone } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -649,8 +649,10 @@ export function useAppState({
     .filter(Boolean);
   const MORE_TABS = ["notes", "stats"];
 
-  const todayH = habits[liveTodayKey] || {};
-  const focusDayHabits = habits[todayFocusDate] || {};
+  // H05: readers of todayH test truthiness; a measured amount below its target must not read as done. The projection
+  // returns the very same object when the day holds no number (legacy data untouched).
+  const todayH = useMemo(() => habitDoneProjection(habits[liveTodayKey] || {}, habitDefs), [habits, liveTodayKey, habitDefs]);
+  const focusDayHabits = useMemo(() => habitDoneProjection(habits[todayFocusDate] || {}, habitDefs), [habits, todayFocusDate, habitDefs]);
   const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
   const visibleTodayHabits = visibleHabitsForFolder;
   const selectedTaskForSidebar = sidebarSelection.type === "task" ? (tasks || []).find(x => x.id === sidebarSelection.id) : null;
@@ -877,12 +879,13 @@ export function useAppState({
     const day = base.getDay();
     const weekStart = new Date(base); // first day of the week (Saturday by default)
     weekStart.setDate(base.getDate() - weekColumn(day, weekStartFromSetting(settings.weekStart)));
+    const target = (habitDefs || []).find(h => h.id === hid)?.target;
     let done = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date(weekStart);
       d.setDate(weekStart.getDate() + i);
       const k = toDateKey(d);
-      if ((habHist[k] || {})[hid]) done += 1;
+      if (habitValueDone((habHist[k] || {})[hid], target)) done += 1;
     }
     return done;
   }

@@ -1,11 +1,12 @@
 import React, { useMemo } from "react";
 import { reorderByIds } from "../utils/helpers";
+import { toggleHabitInMap, markHabitAmount } from "@stride/shared";
 
 export function useAppActions(S) {
   const {
     sideNavPosition, leftSidebarW, rightSidebarW, setLeftSidebarW, setRightSidebarW, setIsResizing,
     navLongPressTimerRef, setIsNavEditMode, setSettings, bottomNavOrder, bottomNavVisible,
-    setHabits, setHabHist, TODAY, suppressRailClickRef, railOrder, setRailGhostPos,
+    setHabits, setHabHist, habitDefs, TODAY, suppressRailClickRef, railOrder, setRailGhostPos,
     railPressTimerRef, setRailDragId, collectFolderScopeIds, allOpenTasks, ROOT_MY_LIFE_ID,
     setTaskBoardPreset, setSidebarSelection, setTab, setTodayFocusDate, todayDateKey,
     setActiveFolderId, dayStripRef, dayDragRef, suppressDayClickRef
@@ -56,17 +57,16 @@ export function useAppActions(S) {
     });
   };
 
-  const toggleHab = (id, dateKey = TODAY) => {
-    setHabits(prev => {
-      const dayMap = { ...((prev || {})[dateKey] || {}) };
-      dayMap[id] = !dayMap[id];
-      return { ...(prev || {}), [dateKey]: dayMap };
-    });
-    setHabHist(prev => {
-      const dayMap = { ...((prev || {})[dateKey] || {}) };
-      dayMap[id] = !dayMap[id];
-      return { ...(prev || {}), [dateKey]: dayMap };
-    });
+  // H05: toggleHab(id, day) flips exactly like before for boolean/legacy values; a stored amount goes to the
+  // habit target, or clears to 0 when it already meets it. toggleHab(id, day, amount) logs a measured amount.
+  // Both maps (habits and habHist) always get the same write.
+  const toggleHab = (id, dateKey = TODAY, amount) => {
+    const target = (habitDefs || []).find(h => h.id === id)?.target;
+    const apply = typeof amount === "number"
+      ? (prev) => markHabitAmount(prev, id, dateKey, amount)
+      : (prev) => toggleHabitInMap(prev, id, dateKey, target);
+    setHabits(apply);
+    setHabHist(apply);
   };
 
   const reorderRailIcons = (fromId, toId) => {

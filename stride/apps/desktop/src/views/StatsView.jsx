@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../components/icons/Icons";
 import { fmtClock, fmtDateTime } from "../utils/timeDisplay";
-import { calculateProductivityScore, longestStreakFromDates } from "@stride/shared";
+import { calculateProductivityScore, longestStreakFromDates, habitValueDone } from "@stride/shared";
 import CountdownPanel from "../components/stats/CountdownPanel";
 import { FocusRecordsPanel } from "../components/stats/FocusRecordsPanel";
 import { habitDoneDaysAll, focusYearGrid } from "../utils/statsInsights";
@@ -83,14 +83,21 @@ export function StatsView({
     [records, isAr]
   );
 
+  // H05: id -> measured target (absent for plain habits); numbers count only when they meet it.
+  const habitTargets = useMemo(() => {
+    const out = {};
+    (habitDefs || []).forEach((h) => { out[h.id] = h.target; });
+    return out;
+  }, [habitDefs]);
+
   const habitChecksByDay = useMemo(() => {
     const out = {};
     Object.entries(habHist || {}).forEach(([d, v]) => {
-      const count = Object.values(v || {}).filter(Boolean).length;
+      const count = Object.entries(v || {}).filter(([id, x]) => habitValueDone(x, habitTargets[id])).length;
       out[d] = count;
     });
     return out;
-  }, [habHist]);
+  }, [habHist, habitTargets]);
 
   const last14 = useMemo(() => daysBack(14), [todayKey]);
   const last30 = useMemo(() => daysBack(30), [todayKey]);
@@ -232,10 +239,10 @@ export function StatsView({
 
   // Stage 7b Batch 1 (Y01): shared productivity score + best habit streak.
   const productivityScore = useMemo(
-    () => calculateProductivityScore({ tasks, habitHistory: habHist, habitIds: (habitDefs || []).map((h) => h.id) }),
-    [tasks, habHist, habitDefs]
+    () => calculateProductivityScore({ tasks, habitHistory: habHist, habitIds: (habitDefs || []).map((h) => h.id), habitTargets }),
+    [tasks, habHist, habitDefs, habitTargets]
   );
-  const bestHabitStreak = useMemo(() => longestStreakFromDates(habitDoneDaysAll(habHist)), [habHist]);
+  const bestHabitStreak = useMemo(() => longestStreakFromDates(habitDoneDaysAll(habHist, habitTargets)), [habHist, habitTargets]);
   // Stage 7b Batch 1 (Y02): Saturday-first year grid for the focus tab.
   const focusYear = useMemo(() => focusYearGrid(focusByDaySec, todayKey), [focusByDaySec, todayKey]);
   const focusYearMax = useMemo(() => Math.max(1, ...focusYear.flat().map((c) => c.secs)), [focusYear]);

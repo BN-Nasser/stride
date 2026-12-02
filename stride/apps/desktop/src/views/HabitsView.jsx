@@ -1,7 +1,7 @@
 import React from "react";
 import { MoreIcon, EditIcon, TrashIcon, LucideIcon } from "../components/icons/Icons";
 import { toDateKey } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, habitValueDone } from "@stride/shared";
 
 export function HabitsView({
   cs, accent, isMobile, settings, t, icons,
@@ -48,6 +48,12 @@ export function HabitsView({
         const streak = streakFn(habit.id);
         const weekDone = getHabitWeekDone(habit.id);
         const targetDays = habit.targetDays || 7;
+        // H05 measured habit: a positive numeric target turns on the amount UI; no target = plain habit.
+        const target = Number(habit.target) > 0 ? Number(habit.target) : 0;
+        const unit = habit.unit || "";
+        const rawToday = (habHist[toDateKey()] || {})[habit.id];
+        const amountToday = typeof rawToday === "number" && Number.isFinite(rawToday) && rawToday > 0 ? rawToday : (rawToday === true ? target : 0);
+        const ringColor = cs.isLight ? `color-mix(in srgb, ${habit.color} 60%, #000)` : habit.color;
         const pct = Math.min(100, Math.round(weekDone / targetDays * 100));
 
         return (
@@ -89,7 +95,18 @@ export function HabitsView({
                 }}>
                   {habit.name}
                 </div>
-                {isDoneToday && (
+                {target > 0 && (
+                  <div data-testid={`habit-amount-${habit.id}`} style={{
+                    display: "inline-block", marginTop: 4, padding: "2px 10px", borderRadius: 99,
+                    fontSize: 12, fontWeight: 700, color: cs.text, background: cs.surface,
+                    border: `1px solid ${cs.border}`, fontVariantNumeric: "tabular-nums"
+                  }}>
+                    {settings.lang === "ar"
+                      ? <><bdi dir="ltr">{amountToday}</bdi> من <bdi dir="ltr">{target}</bdi></>
+                      : <bdi dir="ltr">{amountToday} / {target}</bdi>}{unit ? ` ${unit}` : ""}
+                  </div>
+                )}
+                {target === 0 && isDoneToday && (
                   <div style={{
                     display: "flex", alignItems: "center", gap: 4,
                     fontSize: 11, fontWeight: 700,
@@ -117,6 +134,26 @@ export function HabitsView({
                 <LucideIcon name="more-horizontal" size={16} />
               </button>
             </div>
+
+            {/* H05: log today's amount (measured habits only) */}
+            {target > 0 && (
+              <div onClick={e => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 16px 8px" }}>
+                <span style={{ fontSize: 12, color: cs.muted, marginInlineEnd: 4 }}>{settings.lang === "ar" ? "سجّل الكمية" : "Log amount"}</span>
+                <button type="button" aria-label={settings.lang === "ar" ? "إنقاص" : "Decrease"} disabled={amountToday <= 0}
+                  onClick={() => toggleHab(habit.id, toDateKey(), Math.max(0, amountToday - 1))}
+                  style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, fontSize: 16, cursor: amountToday <= 0 ? "default" : "pointer", opacity: amountToday <= 0 ? 0.5 : 1 }}>{"\u2212"}</button>
+                <input type="number" inputMode="decimal" min={0} step="any" aria-label={settings.lang === "ar" ? "الكمية اليوم" : "Amount today"}
+                  value={amountToday}
+                  onChange={e => { const n = Number(e.target.value); toggleHab(habit.id, toDateKey(), Number.isFinite(n) && n > 0 ? Math.min(n, 1000000) : 0); }}
+                  style={{ width: 64, height: 30, textAlign: "center", borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, fontWeight: 700, fontSize: 14 }} />
+                <button type="button" aria-label={settings.lang === "ar" ? "زيادة" : "Increase"}
+                  onClick={() => toggleHab(habit.id, toDateKey(), amountToday + 1)}
+                  style={{ width: 30, height: 30, borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, fontSize: 16, cursor: "pointer" }}>+</button>
+                <span style={{ fontSize: 12, color: cs.muted }}>{settings.lang === "ar"
+                  ? <>من <bdi dir="ltr">{target}</bdi></>
+                  : <bdi dir="ltr">/ {target}</bdi>}{unit ? ` ${unit}` : ""}</span>
+              </div>
+            )}
 
             {/* Divider */}
             <div style={{ height: 1, background: cs.border + "33", margin: "0 16px" }} />
@@ -146,7 +183,9 @@ export function HabitsView({
                 justifyContent: "center", gap: 5
               }}>
                 {weekDays.map(day => {
-                  const done = (habHist[day.iso] || {})[habit.id];
+                  const rawDay = (habHist[day.iso] || {})[habit.id];
+                  const done = habitValueDone(rawDay, target || undefined);
+                  const partial = target > 0 && !done && typeof rawDay === "number" && rawDay > 0;
                   return (
                     <div key={day.iso} onClick={e => {
                       e.stopPropagation();
@@ -162,14 +201,15 @@ export function HabitsView({
                       }}>{day.label}</span>
                       <div style={{
                         width: 28, height: 28, borderRadius: "50%",
-                        background: done ? habit.color : "transparent",
-                        border: `2px solid ${done ? habit.color : day.isToday ? habit.color + "99" : cs.border}`,
+                        background: done ? habit.color : partial ? `conic-gradient(${ringColor} ${Math.min(359, rawDay / target * 360)}deg, transparent 0)` : "transparent",
+                        border: `2px solid ${done ? habit.color : partial ? ringColor : day.isToday ? habit.color + "99" : cs.border}`,
                         display: "flex", alignItems: "center",
                         justifyContent: "center",
                         transition: "all 0.15s",
                         boxShadow: done ? `0 2px 8px ${habit.color}55` : "none"
                       }}>
                         {done && <LucideIcon name="check" size={14} strokeWidth={3} color="#fff" />}
+                        {partial && <span style={{ width: 20, height: 20, borderRadius: "50%", background: cs.card, color: cs.text, fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}><bdi dir="ltr">{rawDay >= 100 ? "99+" : Math.round(rawDay * 10) / 10}</bdi></span>}
                       </div>
                     </div>
                   );

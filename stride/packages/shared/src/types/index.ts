@@ -102,6 +102,10 @@ export interface HabitDefinition {
   color?: string;
   folderId?: string;
   targetDays?: number;
+  /** Measured habit (H05): daily amount goal. Absent = plain done/not-done habit. Lives inside the existing habitDefs entry. */
+  target?: number;
+  /** Measured habit (H05): unit label shown next to the amount (for example "ml", "pages"). */
+  unit?: string;
   frequency?: string;
   archived?: boolean;
   pageId?: string;
@@ -138,7 +142,8 @@ export interface CourseDefinition {
   sessions: CourseSession[];
 }
 
-export type HabitDayMap = Record<string, Record<string, boolean>>;
+/** A day entry is a boolean (legacy and plain habits) or a number (the amount logged for a measured habit). */
+export type HabitDayMap = Record<string, Record<string, boolean | number>>;
 
 export interface GraphSettings {
   showLocked?: boolean;

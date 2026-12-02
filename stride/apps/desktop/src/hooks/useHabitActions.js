@@ -1,3 +1,5 @@
+import { habitValueDone } from "@stride/shared";
+
 export function useHabitActions(S) {
   const {
     setHabitDefs, habitDefs, setHabits, setHabHist,
@@ -7,13 +9,15 @@ export function useHabitActions(S) {
     habitEditorId, setHabitEditorId, habitEditorDraft, setHabitEditorDraft,
     habHist, TODAY, toDateKey,
   } = S;
+  // H05: done-ness of a stored day value goes through the shared rule (amount >= target, legacy truthiness otherwise).
+  const targetOf = (hid) => (habitDefs || []).find(h => h.id === hid)?.target;
 
   const streakFn = (hid) => {
     let streak = 0;
     let d = new Date(`${TODAY}T00:00:00`);
     while (true) {
       const k = toDateKey(d);
-      if ((habHist[k] || {})[hid]) {
+      if (habitValueDone((habHist[k] || {})[hid], targetOf(hid))) {
         streak++;
         d.setDate(d.getDate() - 1);
       } else {
@@ -70,6 +74,8 @@ export function useHabitActions(S) {
     setHabitEditorDraft({
       name: settings.lang === "ar" ? (habit.nameAr || habit.nameEn || habit.name) : (habit.nameEn || habit.nameAr || habit.name),
       targetDays: Number(habit.targetDays) || 7,
+      amountTarget: Number(habit.target) > 0 ? String(habit.target) : "",
+      amountUnit: habit.unit || "",
       color: habit.color || "#10b981",
       iconKey: icons[habit.iconKey] || icons.habit_generic || "check-circle",
       duration: habit.duration || "forever",
@@ -85,14 +91,21 @@ export function useHabitActions(S) {
 
   const closeHabitEditor = () => {
     setHabitEditorId(null);
-    setHabitEditorDraft({ name: "", targetDays: 7, color: "#10b981", iconKey: "", duration: "forever", durationDays: null, startDate: null, reminderEnabled: false, reminderTime: "08:00", reminderDays: [0, 1, 2, 3, 4, 5, 6], reminderSound: "default", note: "" });
+    setHabitEditorDraft({ name: "", targetDays: 7, amountTarget: "", amountUnit: "", color: "#10b981", iconKey: "", duration: "forever", durationDays: null, startDate: null, reminderEnabled: false, reminderTime: "08:00", reminderDays: [0, 1, 2, 3, 4, 5, 6], reminderSound: "default", note: "" });
   };
 
   const saveHabitEditor = () => {
     if (!habitEditorId) return;
     const name = (habitEditorDraft.name || "").trim();
     if (!name) return;
-    setHabitDefs(prev => (prev || []).map(h => h.id === habitEditorId ? {
+    // H05: optional measured target + unit live in the same habitDefs entry; an empty/invalid target removes both keys.
+    const amountTarget = Number(habitEditorDraft.amountTarget);
+    const measured = Number.isFinite(amountTarget) && amountTarget > 0 ? Math.min(amountTarget, 1000000) : 0;
+    const amountUnit = String(habitEditorDraft.amountUnit || "").trim().slice(0, 16);
+    setHabitDefs(prev => (prev || []).map(h => h.id === habitEditorId ? (({ target: _t, unit: _u, ...rest }) => ({
+      ...rest,
+      ...(measured ? { target: measured, ...(amountUnit ? { unit: amountUnit } : {}) } : {}),
+    }))({
       ...h,
       nameEn: name,
       nameAr: name,
@@ -106,7 +119,7 @@ export function useHabitActions(S) {
       reminderDays: habitEditorDraft.reminderDays,
       reminderSound: habitEditorDraft.reminderSound,
       note: habitEditorDraft.note,
-    } : h));
+    }) : h));
     const baseHabit = (habitDefs || []).find(h => h.id === habitEditorId);
     if (baseHabit?.iconKey) {
       setIcons(prev => ({ ...prev, [baseHabit.iconKey]: habitEditorDraft.iconKey || prev[baseHabit.iconKey] }));
