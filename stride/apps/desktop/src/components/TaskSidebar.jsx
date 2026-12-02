@@ -109,7 +109,7 @@ export function TaskSidebar({
           <div style={{ marginBottom: 10 }}>
             <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`subtask-note-${openSub.id}`} />
           </div>
-          <RenderedNote
+          <RenderedNote lang={lang}
             value={openSub.note || ""}
             onChange={val => patchSidebarSubtask(openSub.id, { note: val })}
             placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
@@ -401,7 +401,7 @@ export function TaskSidebar({
         <div style={{ position: "sticky", top: 0, zIndex: 10, marginBottom: 8 }}>
           <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`task-note-${task.id}`} />
         </div>
-        <RenderedNote
+        <RenderedNote lang={lang}
           value={task.note || ""}
           onChange={val => patchSidebarTask({ note: val })}
           placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}

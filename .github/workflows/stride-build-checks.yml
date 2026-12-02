@@ -235,3 +235,4 @@ jobs:
 # ci touch 55 (subtask progress readout)
 
 # ci touch 56 (subtask reorder and text mode)
+# ci touch 57 (note highlight, collapse, slash menu)

@@ -93,7 +93,7 @@ export function CourseSidebar({
           <div style={{ marginBottom: 10 }}>
             <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId="subtask-note-area" />
           </div>
-          <RenderedNote
+          <RenderedNote lang={lang}
             value={viewingCourseSubNote}
             onChange={val => setViewingCourseSubNote(val)}
             placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}

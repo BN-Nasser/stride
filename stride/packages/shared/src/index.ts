@@ -115,3 +115,4 @@ export * from "./utils/accountDeletion";
 export * from "./utils/noteSummary";
 export * from "./utils/backgroundSketch";
 export * from "./utils/notesMarkdown";
+export * from "./utils/noteSyntax";

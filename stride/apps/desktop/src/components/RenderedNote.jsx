@@ -1,16 +1,52 @@
 import React, { useState, useRef, useEffect } from "react";
 import { LucideIcon } from "./icons/Icons";
+import { noteSplitHighlight, noteHeadingKeys, noteVisibleLines, noteSlashContext, noteFilterSlash, noteApplySlash } from "../utils/noteSyntax";
 
 /**
- * RenderedNote — Professional interactive note renderer.
+ * RenderedNote - Professional interactive note renderer.
  * Renders `- [ ] text` as clickable checkboxes with professional styling.
  * Completed items get strikethrough + faded color + smooth animation.
  * Double-click or pencil icon to switch to edit mode.
  */
-export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobile, textareaId, style = {} }) {
+export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobile, textareaId, lang, style = {} }) {
   const [editMode, setEditMode] = useState(false);
   const textareaRef = useRef(null);
   const containerRef = useRef(null);
+  // View-only state: collapsed headings and the slash menu. Nothing here is written to the note.
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  const [slash, setSlash] = useState(null);
+  const [slashSel, setSlashSel] = useState(0);
+  const [focusLine, setFocusLine] = useState(-1);
+  // Text green that passes 4.5:1 on the current surface (the plain #10b981 is too light on light themes).
+  const hex = String(cs.surface || cs.bg || "#000").replace("#", "");
+  const lumHex = hex.length >= 6 ? [0, 2, 4].map(k => parseInt(hex.slice(k, k + 2), 16)).reduce((a, v, k) => a + v * [0.299, 0.587, 0.114][k], 0) : 0;
+  const doneText = lumHex > 150 ? "#047857" : "#10b981";
+  const isAr = (lang || (typeof document !== "undefined" ? document.documentElement.lang : "")) === "ar";
+  const slashItems = slash ? noteFilterSlash(slash.query) : [];
+  const syncSlash = (el) => {
+    const ctx = noteSlashContext(el.value, el.selectionStart);
+    setSlash(ctx);
+    setSlashSel(0);
+  };
+  const pickSlash = (item) => {
+    const el = textareaRef.current;
+    if (!el || !slash) return;
+    const r = noteApplySlash(el.value, slash.lineStart, el.selectionStart, item);
+    onChange(r.text);
+    setSlash(null);
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(r.caret, r.caret); });
+  };
+  const onSlashKey = (e) => {
+    if (!slash || !slashItems.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setSlashSel((i) => (i + 1) % slashItems.length); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setSlashSel((i) => (i - 1 + slashItems.length) % slashItems.length); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickSlash(slashItems[Math.min(slashSel, slashItems.length - 1)]); }
+    else if (e.key === "Escape") { e.preventDefault(); setSlash(null); }
+  };
+  const toggleCollapsed = (key) => setCollapsed((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const inline = (txt) => noteSplitHighlight(txt).map((seg, k) => seg.hl
+    ? <mark key={k} style={{ background: accent + "33", color: "inherit", borderRadius: 3, padding: "0 2px" }}>{seg.text}</mark>
+    : <React.Fragment key={k}>{seg.text}</React.Fragment>);
 
   // Auto-focus textarea when entering edit mode
   useEffect(() => {
@@ -81,12 +117,12 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
           ...style
         }}
       >
-        {placeholder || "Write your notes here..."}
+        {placeholder || (isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here...")}
       </div>
     );
   }
 
-  // Edit mode — show textarea
+  // Edit mode - show textarea
   if (editMode) {
     return (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, position: "relative", ...style }}>
@@ -101,14 +137,17 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
               transition: "all 0.15s"
             }}
           >
-            <LucideIcon name="eye" size={13} /> Preview
+            <LucideIcon name="eye" size={13} /> {isAr ? "معاينة" : "Preview"}
           </button>
         </div>
         <textarea
           ref={textareaRef}
           id={textareaId}
           value={value || ""}
-          onChange={e => onChange(e.target.value)}
+          onChange={e => { onChange(e.target.value); syncSlash(e.target); }}
+          onKeyDown={onSlashKey}
+          onKeyUp={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") syncSlash(e.target); }}
+          onBlur={() => setSlash(null)}
           placeholder={placeholder}
           dir="auto"
           style={{
@@ -119,11 +158,35 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
             fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
           }}
         />
+        {slash && slashItems.length > 0 && (
+          <div role="listbox" style={{
+            position: "absolute", insetInlineStart: 0, top: 34, zIndex: 20, minWidth: 180, maxHeight: 240, overflowY: "auto",
+            background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, padding: 4,
+            boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
+          }}>
+            {slashItems.map((it, k) => (
+              <div key={it.id} role="option" aria-selected={k === slashSel}
+                onMouseDown={e => { e.preventDefault(); pickSlash(it); }}
+                onMouseEnter={() => setSlashSel(k)}
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14,
+                  padding: "6px 10px", borderRadius: 7, cursor: "pointer", fontSize: 14,
+                  color: cs.text, background: k === slashSel ? accent + "22" : "transparent",
+                }}>
+                <span>{isAr ? it.ar : it.en}</span>
+                <span dir="ltr" style={{ unicodeBidi: "isolate", color: cs.muted, fontSize: 12, fontFamily: "'JetBrains Mono', monospace" }}>{it.insert.trim() || ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
 
-  // Rendered mode — professional display
+  const hKeys = noteHeadingKeys(lines);
+  const visible = noteVisibleLines(lines, collapsed);
+
+  // Rendered mode - professional display
   return (
     <div
       ref={containerRef}
@@ -147,13 +210,14 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
           onMouseEnter={e => { e.currentTarget.style.background = cs.surface; e.currentTarget.style.color = cs.text; }}
           onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = cs.muted; }}
         >
-          <LucideIcon name="pencil" size={13} /> Edit
+          <LucideIcon name="pencil" size={13} /> {isAr ? "تعديل" : "Edit"}
         </button>
       </div>
 
       {/* Rendered lines */}
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {lines.map((line, i) => {
+          if (!visible[i]) return null;
           const parsed = parseLine(line);
 
           if (parsed.type === "empty") {
@@ -171,15 +235,26 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
 
           if (parsed.type === "heading") {
             const sizes = { 1: 22, 2: 18, 3: 16 };
+            const hk = hKeys[i];
+            const isCollapsed = collapsed.has(hk);
             return (
-              <div key={i} style={{
+              <div key={i} role="button" tabIndex={0} aria-expanded={!isCollapsed}
+                onClick={() => toggleCollapsed(hk)}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleCollapsed(hk); } }}
+                onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setFocusLine(i); }}
+                onBlur={() => setFocusLine(-1)}
+                style={{
+                outline: "none", borderRadius: 6,
+                boxShadow: focusLine === i ? `0 0 0 2px ${accent}` : "none",
                 fontSize: sizes[parsed.level] || 16,
-                fontWeight: 700, color: accent,
+                fontWeight: 700, color: accent, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: 6,
                 marginTop: 12, marginBottom: 4,
                 borderBottom: parsed.level === 1 ? `2px solid ${accent}33` : "none",
                 paddingBottom: parsed.level === 1 ? 6 : 0
               }}>
-                {parsed.text}
+                <span aria-hidden="true" style={{ fontSize: 11, width: 12, display: "inline-block", transform: isCollapsed ? (isAr ? "rotate(180deg)" : "none") : "rotate(90deg)", transition: "transform 0.15s" }}>▶</span>
+                <span>{inline(parsed.text)}</span>
               </div>
             );
           }
@@ -231,17 +306,17 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
                   flex: 1,
                   lineHeight: 1.5,
                 }}>
-                  {parsed.text || " "}
+                  {parsed.text ? inline(parsed.text) : " "}
                 </span>
 
                 {/* Completion indicator */}
                 {parsed.done && (
                   <span style={{
                     fontSize: 10, fontWeight: 700,
-                    color: "#10b981", opacity: 0.6,
+                    color: doneText,
                     letterSpacing: "0.05em",
                   }}>
-                    DONE
+                    {isAr ? "تم" : "DONE"}
                   </span>
                 )}
               </div>
@@ -263,7 +338,7 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
                   fontSize: isMobile ? "var(--mob-font-lg)" : 15,
                   color: cs.text, lineHeight: 1.7,
                 }}>
-                  {parsed.text}
+                  {inline(parsed.text)}
                 </span>
               </div>
             );
@@ -276,7 +351,8 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
                 padding: "3px 10px",
                 marginLeft: (parsed.indent || 0) * 8,
               }}>
-                <span style={{
+                <span dir="ltr" style={{
+                  unicodeBidi: "isolate",
                   fontSize: 13, fontWeight: 700,
                   color: accent, minWidth: 20, textAlign: "right",
                   flexShrink: 0, marginTop: 2,
@@ -287,7 +363,7 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
                   fontSize: isMobile ? "var(--mob-font-lg)" : 15,
                   color: cs.text, lineHeight: 1.7,
                 }}>
-                  {parsed.text}
+                  {inline(parsed.text)}
                 </span>
               </div>
             );
@@ -299,7 +375,7 @@ export function RenderedNote({ value, onChange, placeholder, cs, accent, isMobil
               fontSize: isMobile ? "var(--mob-font-lg)" : 15,
               color: cs.text, lineHeight: 1.7, padding: "2px 10px",
             }}>
-              {parsed.text}
+              {inline(parsed.text)}
             </div>
           );
         })}
