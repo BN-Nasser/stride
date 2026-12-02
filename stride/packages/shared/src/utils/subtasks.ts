@@ -173,3 +173,22 @@ export function calculateProgressDeep(subs: SubtaskNode[]): { done: number; tota
   const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
   return { done: doneCount, total: totalCount, pct };
 }
+
+export function subtaskProgress(subs: SubtaskNode[]): { done: number; total: number; pct: number } {
+  if (!subs || subs.length === 0) return { done: 0, total: 0, pct: 0 };
+
+  let doneCount = 0;
+  let totalCount = 0;
+
+  const visit = (list: SubtaskNode[]) => {
+    list.forEach((item) => {
+      totalCount++;
+      if (item.done) doneCount++;
+      if (item.subtasks && item.subtasks.length) visit(item.subtasks);
+    });
+  };
+
+  visit(subs);
+  const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+  return { done: doneCount, total: totalCount, pct };
+}

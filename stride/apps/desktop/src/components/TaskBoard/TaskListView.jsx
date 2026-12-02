@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { fmtStoredTime } from "../../utils/timeDisplay";
-import { flatSubsDeep } from "../../utils/subtasks";
+import { flatSubsDeep, subtaskProgress } from "../../utils/subtasks";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
 import { displayTime } from "@stride/shared";
 import { isDarkHex } from "../../utils/helpers";
@@ -103,9 +103,8 @@ export default function TaskListView({
         const nonOpen = status !== "open";
         const hasSubs = !!(task.subtasks || []).length;
         const flatSubs = hasSubs ? flatSubsDeep(task.subtasks) : [];
-        const subsDone = flatSubs.filter(s => s.done).length;
-        const subsTotal = flatSubs.length;
-        const subsPercent = subsTotal ? Math.round(subsDone / subsTotal * 100) : 0;
+        const { done: subsDone, total: subsTotal, pct: subsPercent } = subtaskProgress(task.subtasks || []);
+        const successGreen = isDarkHex(bg.bg) ? "#10b981" : "#047857";
         const isExpanded = listExpandedIds.has(task.id);
         const toggleExpand = () => setListExpandedIds(prev => { const next = new Set(prev); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next; });
         return (
@@ -161,7 +160,7 @@ export default function TaskListView({
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 {hasSubs && (
                   <div style={{ textAlign: "right" }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: subsPercent === 100 ? "#10b981" : accent }}>{subsPercent}%</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: subsPercent === 100 ? successGreen : accent }}>{subsPercent}%</div>
                     <div style={{ fontSize: 11, color: bg.muted }}>{subsDone}/{subsTotal}</div>
                   </div>
                 )}
@@ -188,7 +187,7 @@ export default function TaskListView({
               </div>
             </div>
             {/* Subtask progress bar */}
-            {hasSubs && <div style={{ height: 3, background: bg.surface, margin: "0 14px" }}><div style={{ height: "100%", background: subsPercent === 100 ? "#10b981" : accent, borderRadius: 3, width: `${subsPercent}%`, transition: "width .3s" }} /></div>}
+            {hasSubs && <div style={{ height: 3, background: bg.surface, margin: "0 14px" }}><div style={{ height: "100%", background: subsPercent === 100 ? successGreen : accent, borderRadius: 3, width: `${subsPercent}%`, transition: "width .3s" }} /></div>}
             {/* Expanded subtasks */}
             {isExpanded && (
               <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 1 }}>

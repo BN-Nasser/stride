@@ -1,5 +1,6 @@
 import React from "react";
-import { findSubDeep, flatSubsDeep } from "../utils/subtasks";
+import { findSubDeep, flatSubsDeep, subtaskProgress } from "../utils/subtasks";
+import { isDarkHex } from "../utils/helpers";
 import { DEFAULT_FOCUS_PRESETS } from "@stride/shared";
 import { useFocusPresets } from "../utils/stores/focusPresetsStore";
 import { NoteEditorToolbar } from "./NoteEditorToolbar";
@@ -22,8 +23,8 @@ export function TaskSidebar({
   const openSub = openSubtaskId ? findSubDeep(task.subtasks, openSubtaskId) : null;
   const allSubs = flatSubsDeep(task.subtasks || []);
   const orderedSubs = [...allSubs].sort((a, b) => Number(a.done) - Number(b.done));
-  const doneSubsCount = allSubs.filter(s => s.done).length;
-  const subsPct = allSubs.length ? Math.round((doneSubsCount / allSubs.length) * 100) : 0;
+  const { done: doneSubsCount, pct: subsPct } = subtaskProgress(task.subtasks || []);
+  const successGreen = isDarkHex(cs.bg) ? "#10b981" : "#047857";
 
   const addQuickSubtask = () => {
     const clean = (newSubTitle || "").trim();
@@ -150,7 +151,7 @@ export function TaskSidebar({
           <div style={{ fontSize: 12, color: accent, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             {isAr ? "المهام الداخلية" : "Subtasks"}
           </div>
-          <div style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>
+          <div style={{ fontSize: 11, color: allSubs.length && subsPct === 100 ? successGreen : cs.muted, fontWeight: 700 }}>
             {doneSubsCount}/{allSubs.length} · {subsPct}%
           </div>
         </div>
@@ -193,7 +194,7 @@ export function TaskSidebar({
         </div>
 
         <div style={{ height: 4, background: `${cs.border}88`, borderRadius: 99, overflow: "hidden", marginBottom: 8 }}>
-          <div style={{ height: "100%", width: `${subsPct}%`, background: accent, borderRadius: 99, transition: "width 0.25s ease" }} />
+          <div style={{ height: "100%", width: `${subsPct}%`, background: subsPct === 100 && allSubs.length ? successGreen : accent, borderRadius: 99, transition: "width 0.25s ease" }} />
         </div>
         {allSubs.length === 0 ? (
           <div style={{ color: cs.muted + "88", fontSize: 12, fontStyle: "italic", padding: "4px 2px 2px" }}>
