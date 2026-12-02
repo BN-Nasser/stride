@@ -7,6 +7,7 @@ import {
   constantNagBucketNow,
   reminderSnoozeActive,
   normalizeReminderQuietHours,
+  subtaskReminderStates,
 } from "@stride/shared";
 
 // Item 1 (T10/T11/Y12): reminder engine. Fires per-code alerts inside their
@@ -24,7 +25,8 @@ export function taskReminderTick({ tasks, now, snoozeMap, quietHours, reminded, 
   const snoozes = snoozeMap || {};
   const quiet = normalizeReminderQuietHours(quietHours || DEFAULT_REMINDER_QUIET_HOURS);
   const seen = reminded || new Set();
-  (tasks || []).forEach(task => {
+  // Reminder per subtask: extra states (id "taskId:subId", title "Task > subtask") go through the same loop, keys and snooze map.
+  [...(tasks || []), ...subtaskReminderStates(tasks)].forEach(task => {
     const hasAnyReminder = reminderCodesForTask(task).length > 0 || task.constantReminder;
     if (!task.dueDate || !hasAnyReminder) return;
     const channel = task.reminderChannel || "notification";
@@ -35,7 +37,8 @@ export function taskReminderTick({ tasks, now, snoozeMap, quietHours, reminded, 
       if (reminderSnoozeActive(snoozes, key, now)) return;
       seen.add(key);
       const body = [task.dueDate, task.dueTime || "", task.location || ""].filter(Boolean).join(" • ");
-      alerts.push({ key, code, taskId: task.id, title: task.title, body, channel, sound, action: { key, code, taskId: task.id, title: task.title, body } });
+      const subIds = task.subtaskId ? { parentTaskId: task.parentTaskId, subtaskId: task.subtaskId } : null;
+      alerts.push({ key, code, taskId: task.id, ...subIds, title: task.title, body, channel, sound, action: { key, code, taskId: task.id, ...subIds, title: task.title, body } });
     });
     const bucket = constantNagBucketNow(task, now, quiet);
     if (bucket !== null) {

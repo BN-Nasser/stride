@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { fmtStoredTime } from "../../utils/timeDisplay";
-import { flatSubsDeep, subtaskProgress } from "../../utils/subtasks";
+import { flatSubsDeep, subtaskProgress, patchSubDeep } from "../../utils/subtasks";
 import { TrashIcon, LucideIcon } from "../icons/Icons";
 import { displayTime } from "@stride/shared";
 import { isDarkHex } from "../../utils/helpers";
@@ -10,6 +10,97 @@ import { isDarkHex } from "../../utils/helpers";
 // viewer's zone. No task field changes; zoned storage stays deferred.
 const VIEWER_ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } });
 const fmtFloating = (task, settings) => fmtStoredTime(displayTime({ date: task.dueDate || "", time: task.dueTime || null, floating: true }, null, VIEWER_ZONE).time || task.dueTime, settings);
+
+// Reminder per subtask: one small pill per expanded subtask row. Codes match the task engine
+// (at_time, 15m, 60m, 1d). The subtask needs its own dueDate; the alert uses the parent task's
+// time, else the engine's end-of-day rule. Clearing writes "" (never undefined) so sync payloads stay valid.
+export const SUBTASK_REMINDER_OPTIONS = [
+  ["at_time", "At time", "في الوقت"],
+  ["15m", "15 min before", "قبل 15 دقيقة"],
+  ["60m", "1 hour before", "قبل ساعة"],
+  ["1d", "1 day before", "قبل يوم"],
+];
+export function subtaskReminderLabel(code, isRTL) {
+  const row = SUBTASK_REMINDER_OPTIONS.find(([c]) => c === code);
+  return row ? (isRTL ? row[2] : row[1]) : "";
+}
+export function subtaskReminderHint(parentTime, isRTL, settings) {
+  if (parentTime) { const tm = fmtStoredTime(parentTime, settings); return isRTL ? `يستخدم وقت المهمة (${tm})` : `Uses the task's time (${tm})`; }
+  return isRTL ? "المهمة بلا وقت: يُستخدم نهاية اليوم" : "Task has no time: uses end of day";
+}
+function fmtSubDue(day, isRTL) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || "");
+  if (!m) return "";
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(isRTL ? "ar-u-nu-latn" : "en-US", { month: "short", day: "numeric" });
+}
+function SubtaskReminderControl({ st, task, bg, accent, isRTL, settings, open, setOpen, onSet }) {
+  const btnRef = useRef(null);
+  const popRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const first = popRef.current && popRef.current.querySelector("button");
+    if (first) first.focus();
+    const away = (e) => { if (popRef.current && !popRef.current.contains(e.target) && btnRef.current && !btnRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  if (st.done) return null;
+  const ring = (e) => { if (e.currentTarget.matches(":focus-visible")) { e.currentTarget.style.outline = `2px solid ${accent}`; e.currentTarget.style.outlineOffset = "2px"; } };
+  const noRing = (e) => { e.currentTarget.style.outline = "none"; };
+  if (!st.dueDate) {
+    return <span data-testid="subtask-reminder-hint" style={{ fontSize: 11, color: bg.muted, flexShrink: 0 }}>{isRTL ? "حدّد تاريخ الاستحقاق أولاً" : "Set a due date first"}</span>;
+  }
+  const code = st.reminder || "";
+  const hint = subtaskReminderHint(task.dueTime, isRTL, settings);
+  const label = code ? subtaskReminderLabel(code, isRTL) : (isRTL ? "بدون تذكير" : "No reminder");
+  const close = () => { setOpen(false); if (btnRef.current) btnRef.current.focus(); };
+  return (
+    <>
+      <button
+        ref={btnRef} type="button" data-testid="subtask-reminder-pill" aria-haspopup="menu" aria-expanded={open}
+        aria-label={`${isRTL ? "تذكير" : "Reminder"}: ${label}`} title={`${isRTL ? "تذكير" : "Reminder"}: ${hint}`}
+        onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
+        onFocus={ring} onBlur={noRing}
+        style={{ display: "inline-flex", alignItems: "center", gap: 5, height: 24, padding: "0 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0, whiteSpace: "nowrap", background: code ? accent + "1a" : "transparent", color: code ? bg.text : bg.muted, border: code ? `1px solid ${accent}` : `1px dashed ${bg.muted}` }}
+      >
+        {code && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>}
+        <span>{label}</span>
+      </button>
+      {open && (
+        <div
+          ref={popRef} role="menu" dir={isRTL ? "rtl" : "ltr"} data-testid="subtask-reminder-menu"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") { e.stopPropagation(); close(); return; }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const items = Array.from(popRef.current.querySelectorAll("button"));
+              const i = items.indexOf(document.activeElement);
+              items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+            }
+          }}
+          style={{ order: 100, flexBasis: "100%", boxSizing: "border-box", maxWidth: 240, margin: "4px 30px 2px", padding: 4, display: "flex", flexDirection: "column", gap: 2, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10 }}
+        >
+          {SUBTASK_REMINDER_OPTIONS.map(([c, en, ar]) => {
+            const sel = c === code;
+            return (
+              <button
+                key={c} type="button" role="menuitemradio" aria-checked={sel} data-testid={`subtask-reminder-opt-${c}`}
+                onClick={(e) => { e.stopPropagation(); onSet(sel ? "" : c); close(); }}
+                onFocus={ring} onBlur={noRing}
+                style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 28, padding: "0 8px", borderRadius: 7, border: sel ? `1px solid ${accent}` : "1px solid transparent", background: sel ? accent + "1a" : "transparent", color: bg.text, fontSize: 12, fontWeight: sel ? 700 : 500, cursor: "pointer", textAlign: "start" }}
+              >
+                <span style={{ width: 14, display: "inline-flex", justifyContent: "center", flexShrink: 0 }}>{sel && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>}</span>
+                <span>{isRTL ? ar : en}</span>
+              </button>
+            );
+          })}
+          <div data-testid="subtask-reminder-hint-text" style={{ fontSize: 11, color: bg.muted, padding: "4px 8px 2px" }}>{hint}</div>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function TaskListView({
   filtered, groups, groupBy, folders, bg, accent, isRTL, t, isMobile, settings,
@@ -34,6 +125,7 @@ export default function TaskListView({
   const PAGE = 60;
   const [visibleCount, setVisibleCount] = useState(PAGE);
   const sentinelRef = useRef(null);
+  const [reminderOpenKey, setReminderOpenKey] = useState(null);
   const total = filtered.length;
   // Stage 7 Batch C (Z25): optional grouped rendering. When groups are
   // provided, header rows are interleaved with the group tasks and the same
@@ -204,7 +296,7 @@ export default function TaskListView({
                 {flatSubs.map((st, idx) => {
                   const isEditing = editingSubId === st.id;
                   return (
-                    <div key={st.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 10, marginLeft: st._depth * 18, transition: "all .15s", cursor: "pointer", background: "transparent", position: "relative" }} onMouseEnter={e => e.currentTarget.style.background = bg.surface + "88"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                    <div key={st.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 10, marginLeft: st._depth * 18, transition: "all .15s", cursor: "pointer", background: "transparent", position: "relative", flexWrap: reminderOpenKey === `${task.id}:${st.id}` ? "wrap" : "nowrap" }} onMouseEnter={e => e.currentTarget.style.background = bg.surface + "88"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
                       {/* Depth connector line */}
                       {st._depth > 0 && <div style={{ position: "absolute", left: st._depth * 18 - 10, top: 0, bottom: 0, width: 2, background: bg.border + "44", borderRadius: 1 }} />}
                       {/* Animated checkbox */}
@@ -216,6 +308,16 @@ export default function TaskListView({
                         <input autoFocus value={editingSubTitle} onChange={e => setEditingSubTitle(e.target.value)} onBlur={() => { renameSubtaskInTask(task.id, st.id, editingSubTitle); setEditingSubId(null); }} onKeyDown={e => { if (e.key === "Enter") { renameSubtaskInTask(task.id, st.id, editingSubTitle); setEditingSubId(null); } if (e.key === "Escape") setEditingSubId(null); }} style={{ flex: 1, background: bg.card, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 8px", color: bg.text, fontSize: 14, outline: "none", fontWeight: 500 }} />
                       ) : (
                         <span onDoubleClick={() => { setEditingSubId(st.id); setEditingSubTitle(st.title); }} onClick={() => { onSelectTask && onSelectTask(task.id, st.id); }} style={{ flex: 1, fontSize: 14, color: st.done ? bg.muted : bg.text, textDecoration: st.done ? "line-through" : "none", fontWeight: st.done ? 400 : 500, lineHeight: 1.4 }}>{st.title}</span>
+                      )}
+                      {/* Reminder per subtask: due-date label, then the reminder pill */}
+                      {!isEditing && !!st.dueDate && <span data-testid="subtask-due-label" style={{ fontSize: 11, color: bg.muted, flexShrink: 0 }}><bdi>{fmtSubDue(st.dueDate, isRTL)}</bdi></span>}
+                      {!isEditing && (
+                        <SubtaskReminderControl
+                          st={st} task={task} bg={bg} accent={accent} isRTL={isRTL} settings={settings}
+                          open={reminderOpenKey === `${task.id}:${st.id}`}
+                          setOpen={(v) => setReminderOpenKey(v ? `${task.id}:${st.id}` : null)}
+                          onSet={(code) => updateTask(task.id, { subtasks: patchSubDeep(task.subtasks, st.id, { reminder: code }) })}
+                        />
                       )}
                       {/* Action buttons - visible on hover via parent */}
                       {!isEditing && (

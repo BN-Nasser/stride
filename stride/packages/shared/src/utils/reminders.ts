@@ -198,3 +198,63 @@ export function reminderSnoozeUntilFor(option: "10m" | "1h" | "tomorrow9", nowMs
   d.setHours(9, 0, 0, 0);
   return d.getTime();
 }
+
+/* ---------------- per-subtask reminders ---------------- */
+
+/** Codes a subtask reminder may use (a subset of the task codes). */
+export const SUBTASK_REMINDER_CODES = ["at_time", "15m", "60m", "1d"];
+
+export interface SubtaskReminderState extends ReminderTaskState {
+  parentTaskId: string;
+  subtaskId: string;
+  reminderChannel?: string;
+  reminderSound?: string;
+}
+
+interface SubtaskReminderNode {
+  id?: string;
+  title?: string;
+  done?: boolean;
+  dueDate?: string | null;
+  reminder?: string | null;
+  subtasks?: SubtaskReminderNode[] | null;
+}
+
+/**
+ * Reminder states for undone subtasks (any depth) of open parent tasks that have
+ * their own dueDate and a reminder code. Same shape the engine already takes:
+ * id is `${taskId}:${subId}`, dueDate is the subtask's, dueTime is the parent's
+ * time (none = the engine's end-of-day rule). Pure; existing functions unchanged.
+ */
+export function subtaskReminderStates(tasks: unknown): SubtaskReminderState[] {
+  const out: SubtaskReminderState[] = [];
+  if (!Array.isArray(tasks)) return out;
+  for (const raw of tasks) {
+    const task = raw as (ReminderTaskState & { subtasks?: SubtaskReminderNode[] | null }) | null;
+    if (!task || typeof task.id !== "string" || !reminderTaskIsOpen(task) || !Array.isArray(task.subtasks)) continue;
+    const walk = (nodes: SubtaskReminderNode[]): void => {
+      for (const n of nodes) {
+        if (!n || typeof n.id !== "string") continue;
+        if (!n.done && typeof n.dueDate === "string" && DAY_KEY.test(n.dueDate) && typeof n.reminder === "string" && SUBTASK_REMINDER_CODES.includes(n.reminder)) {
+          out.push({
+            id: `${task.id}:${n.id}`,
+            parentTaskId: task.id,
+            subtaskId: n.id,
+            title: `${task.title || ""} > ${n.title || ""}`,
+            status: "open",
+            done: false,
+            dueDate: n.dueDate,
+            dueTime: task.dueTime || null,
+            reminder: n.reminder,
+            location: task.location || null,
+            reminderChannel: (task as { reminderChannel?: string }).reminderChannel,
+            reminderSound: (task as { reminderSound?: string }).reminderSound,
+          });
+        }
+        if (Array.isArray(n.subtasks)) walk(n.subtasks);
+      }
+    };
+    walk(task.subtasks);
+  }
+  return out;
+}

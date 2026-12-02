@@ -8,6 +8,8 @@ export interface SubtaskNode {
   note?: string;
   dueDate?: string;
   priority?: string;
+  /** Optional per-subtask reminder code: "at_time" | "15m" | "60m" | "1d". Needs the subtask's own dueDate. */
+  reminder?: string;
 }
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent" | string;

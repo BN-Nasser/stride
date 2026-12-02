@@ -565,8 +565,8 @@ export function TaskBoard({
       {reminderAlert && (
         <ReminderPopup
           alert={reminderAlert} bg={bg} accent={accent} isRTL={isRTL} settings={settings}
-          onDone={() => { const a = popupDoneAction(reminderAlert); toggleTask(a.taskId); setReminderAlert(null); }}
-          onStartFocus={() => { const a = popupFocusAction(reminderAlert); startFocusOnTask(a.taskId); setReminderAlert(null); }}
+          onDone={() => { const a = popupDoneAction(reminderAlert); if (reminderAlert.subtaskId) toggleSubtask(reminderAlert.parentTaskId, reminderAlert.subtaskId); else toggleTask(a.taskId); setReminderAlert(null); }}
+          onStartFocus={() => { const a = popupFocusAction(reminderAlert); startFocusOnTask(reminderAlert.subtaskId ? reminderAlert.parentTaskId : a.taskId); setReminderAlert(null); }}
           onSnooze={snoozeReminderAlert}
           onDismiss={() => setReminderAlert(null)}
         />
