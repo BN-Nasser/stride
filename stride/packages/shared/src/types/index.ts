@@ -109,6 +109,10 @@ export interface HabitDefinition {
   /** Measured habit: unit label shown next to the amount (for example "ml", "pages"). */
   unit?: string;
   frequency?: string;
+  /** Desktop fires the habit reminder; the web app only displays it (read-only). */
+  reminderEnabled?: boolean;
+  /** Reminder fire time, HH:MM. Desktop-owned; web displays it read-only. */
+  reminderTime?: string;
   archived?: boolean;
   pageId?: string;
 }
