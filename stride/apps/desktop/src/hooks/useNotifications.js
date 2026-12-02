@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createNotificationEngine, getTodayKey } from "../notificationEngine";
+import { habitValueDone } from "@stride/shared";
 
 export function useNotifications({
   settings,
@@ -46,6 +47,8 @@ export function useNotifications({
       getTasks: () => tasksRef.current,
       getHabitDefs: () => habitDefsRef.current,
       getHabitCalendar: () => habitCalendarRef.current,
+      // One done-rule for the habit reminder; partial measured amounts stay "remaining".
+      isHabitDone: (habit, dayMap) => habitValueDone(dayMap?.[habit?.id], habit?.target),
       getTodayKeyFn: () => todayDateKeyRef.current,
       pushNotification: (entry) => pushNotificationRef.current?.(entry),
       notifyNative: (payload) => notifyNativeRef.current?.(payload),

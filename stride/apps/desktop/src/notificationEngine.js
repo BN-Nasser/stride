@@ -143,11 +143,14 @@ function computeToday(tasks, todayKey) {
   };
 }
 
-function computeHabitRemaining(habitDefs, habitCalendar, todayKey) {
+function computeHabitRemaining(habitDefs, habitCalendar, todayKey, isHabitDone) {
   const completedToday = (habitCalendar && typeof habitCalendar === "object" && habitCalendar[todayKey]) || {};
+  // The caller injects the one done-rule (habitValueDone with the habit target) so a partial
+  // measured amount still counts as remaining. Fallback without it is the legacy truthy read.
+  const doneFn = typeof isHabitDone === "function" ? isHabitDone : (habit) => Boolean(completedToday[habit.id]);
   const remaining = (Array.isArray(habitDefs) ? habitDefs : []).filter((habit) => {
     if (!habit || habit.id === "recovery") return false;
-    return !Boolean(completedToday[habit.id]);
+    return !doneFn(habit, completedToday, todayKey);
   });
   return {
     count: remaining.length,
@@ -178,6 +181,7 @@ export function createNotificationEngine({
   getTasks,
   getHabitDefs,
   getHabitCalendar,
+  isHabitDone,
   getTodayKeyFn,
   pushNotification,
   notifyNative,
@@ -270,7 +274,7 @@ export function createNotificationEngine({
     const habitCalendar = getHabitCalendar?.() || {};
     const todayKey = typeof getTodayKeyFn === "function" ? getTodayKeyFn() : getTodayKey();
     if (settings?.habitReminderEnabled === false) return;
-    const { count, ids } = computeHabitRemaining(habitDefs, habitCalendar, todayKey);
+    const { count, ids } = computeHabitRemaining(habitDefs, habitCalendar, todayKey, isHabitDone);
     if (!count) return;
     await emit({
       type: "habit",
