@@ -1,4 +1,4 @@
-// Stage 7 Batch B (F05): custom focus timer presets. Bundled defaults come
+// Stage 7 Batch B: custom focus timer presets. Bundled defaults come
 // from the shared module; user presets are device-local via focusPresetsStore.
 import React, { useState } from "react";
 import { DEFAULT_FOCUS_PRESETS, totalCycleMinutes } from "@stride/shared";
@@ -18,7 +18,7 @@ export default function FocusPresetsCard({ lang, bg, accent, isMobile }) {
   const row = (p, customOne) => (
     <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "7px 10px" }}>
       <span style={{ flex: 1, fontSize: 13, color: bg.text, fontWeight: 600 }}>{p.name}</span>
-      <span style={{ fontSize: 11, color: bg.muted }}>{p.focusMinutes}/{p.breakMinutes} × {p.cycles} · {totalCycleMinutes(p)}m</span>
+      <span style={{ fontSize: 11, color: bg.muted }}>{ar ? (<><bdi dir="ltr">{p.focusMinutes}/{p.breakMinutes} × {p.cycles}</bdi>{" · "}<bdi dir="ltr">{totalCycleMinutes(p)}</bdi>{" "}د</>) : (<>{p.focusMinutes}/{p.breakMinutes} × {p.cycles} · {totalCycleMinutes(p)}m</>)}</span>
       {customOne && (
         <button aria-label="delete" onClick={() => setCustom((l) => deleteFocusPreset(l || [], p.id))}
           style={{ border: "none", background: "transparent", color: "#ef4444", cursor: "pointer", padding: 2, display: "inline-flex" }}>

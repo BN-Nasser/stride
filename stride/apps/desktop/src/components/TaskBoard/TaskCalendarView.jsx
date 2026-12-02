@@ -365,7 +365,7 @@ export default function TaskCalendarView({
                               style={{ border: `1px solid ${pColor}55`, background: pColor + "1f", borderRadius: 8, padding: "6px 7px", cursor: "grab" }}
                             >
                               <div style={{ fontSize: 11, fontWeight: 700, textDecoration: done ? "line-through" : "none" }}>{task.title}</div>
-                              <div style={{ fontSize: 9, color: bg.muted }}>{task.dueTime ? fmtStoredTime(task.dueTime, settings) : "All day"} · {(task.estimateMin || 30)}m</div>
+                              <div style={{ fontSize: 9, color: bg.muted }}>{task.dueTime ? fmtStoredTime(task.dueTime, settings) : "All day"} · {isRTL ? (<><bdi dir="ltr">{task.estimateMin || 30}</bdi>{" "}د</>) : (`${task.estimateMin || 30}m`)}</div>
                               <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
                                 <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, -1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>◀ Day</button>
                                 <button onClick={(e) => { e.stopPropagation(); moveTaskDays(task.id, 1); }} style={{ fontSize: 9, padding: "2px 6px", borderRadius: 6, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted, cursor: "pointer" }}>Day <Glyph name="chevR" size={10} /></button>

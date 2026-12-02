@@ -2,6 +2,9 @@ import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../../components/common/LucideIcon";
 import { fmtDateTime } from "../../utils/timeDisplay";
 
+export const FOCUS_WEEKDAY_LABELS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const FOCUS_WEEKDAY_LABELS_AR = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+
 export function FocusStatistics({ 
   onClose, accent, bg, isRTL, isMobile, settings, 
   records = [], todayPomo = 0, todayFocusSecs = 0, 
@@ -172,7 +175,7 @@ export function FocusStatistics({
             <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 16, opacity: 0.5 }}>{isAr ? "حالة العادات الأسبوعية" : "Weekly Habit Status"}</div>
                <div style={{ display: "flex", justifyContent: "space-around" }}>
-                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
+                  {(isAr ? FOCUS_WEEKDAY_LABELS_AR : FOCUS_WEEKDAY_LABELS_EN).map(day => (
                     <div key={day} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                       <div style={{ width: 12, height: 12, borderRadius: 100, border: `2px solid ${bg.border}44` }} />
                       <div style={{ fontSize: 10, fontWeight: 700, color: bg.muted }}>{day}</div>

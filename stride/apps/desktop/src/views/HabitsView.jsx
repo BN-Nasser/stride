@@ -3,6 +3,9 @@ import { MoreIcon, EditIcon, TrashIcon, LucideIcon } from "../components/icons/I
 import { toDateKey } from "../utils/helpers";
 import { weekStartFromSetting, orderedWeekdays, weekColumn, habitValueDone } from "@stride/shared";
 
+export const HABIT_WEEKDAY_LETTERS_EN = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+export const HABIT_WEEKDAY_LETTERS_AR = ["أح", "اث", "ثل", "أر", "خم", "جم", "سب"];
+
 export function HabitsView({
   cs, accent, isMobile, settings, t, icons,
   newHabitInlineName, setNewHabitInlineName, addInlineHabit,
@@ -22,7 +25,7 @@ export function HabitsView({
       const iso = toDateKey(d);
       return {
         iso,
-        label: ["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()],
+        label: (settings?.lang === "ar" ? HABIT_WEEKDAY_LETTERS_AR : HABIT_WEEKDAY_LETTERS_EN)[d.getDay()],
         isToday: iso === toDateKey()
       };
     });
@@ -115,7 +118,7 @@ export function HabitsView({
                     marginTop: 4, width: "fit-content"
                   }}>
                     <LucideIcon name="check-circle" size={10} strokeWidth={3} />
-                    <span>Done today</span>
+                    <span>{settings.lang === "ar" ? "أُنجزت اليوم" : "Done today"}</span>
                   </div>
                 )}
               </div>
@@ -174,7 +177,7 @@ export function HabitsView({
                   color: streak > 0 ? "#f59e0b" : cs.muted,
                   fontVariantNumeric: "tabular-nums"
                 }}>{streak}</span>
-                <span style={{ fontSize: 10, color: cs.muted, fontWeight: 600 }}>d</span>
+                <span style={{ fontSize: 10, color: cs.muted, fontWeight: 600 }}>{settings.lang === "ar" ? "يوم" : "d"}</span>
               </div>
 
               {/* أيام الأسبوع */}

@@ -233,7 +233,7 @@ export default function TaskListView({
                   {task.estimateMin > 0 && (
                     <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
                       <LucideIcon name="timer" size={10} />
-                      {task.estimateMin}m
+                      {isRTL ? (<><bdi dir="ltr">{task.estimateMin}</bdi>{" "}د</>) : (`${task.estimateMin}m`)}
                     </span>
                   )}
                   {task.location && (

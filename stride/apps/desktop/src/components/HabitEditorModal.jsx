@@ -18,6 +18,15 @@ const ICON_GROUPS = {
   "Nature": ["sun", "moon", "stars", "leaf", "flower", "mountain", "waves", "wind", "cloud", "tree-pine", "palm-tree", "bird", "fish", "dog"],
 };
 
+const ICON_GROUP_LABELS_AR = {
+  Popular: "شائعة", Fitness: "لياقة", Health: "صحة", Mindset: "عقلية",
+  Finance: "مالية", Work: "عمل", Home: "منزل", Social: "اجتماعي", Nature: "طبيعة"
+};
+export const DURATION_OPTION_AR = {
+  forever: { label: "دائمًا", desc: "بلا تاريخ انتهاء" },
+  custom: { label: "فترة مخصصة", desc: "حدّد عدد أيام معين" }
+};
+
 export function HabitEditorModal({
   activeHabitEditor, closeHabitEditor, saveHabitEditor,
   cs, accent, isMobile, settings, habitEditorDraft,
@@ -202,7 +211,7 @@ export function HabitEditorModal({
                     cursor: "pointer", fontSize: 11,
                     fontWeight: activeIconGroup === group ? 700 : 400
                   }}
-                >{group}</button>
+                >{isAr ? (ICON_GROUP_LABELS_AR[group] || group) : group}</button>
               ))}
             </div>
 
@@ -321,7 +330,7 @@ export function HabitEditorModal({
               fontSize: 11, fontWeight: 700, color: cs.muted,
               textTransform: "uppercase", letterSpacing: "0.07em",
               display: "block", marginBottom: 10
-            }}>Duration</label>
+            }}>{isAr ? "المدة" : "Duration"}</label>
 
             {[
               { id: "forever", label: "Forever", desc: "No end date" },
@@ -359,9 +368,9 @@ export function HabitEditorModal({
                   <div style={{
                     fontSize: 13, fontWeight: 600,
                     color: draft.duration === opt.id ? accent : cs.text
-                  }}>{opt.label}</div>
+                  }}>{isAr ? (DURATION_OPTION_AR[opt.id]?.label || opt.label) : opt.label}</div>
                   <div style={{ fontSize: 11, color: cs.muted }}>
-                    {opt.desc}
+                    {isAr ? (DURATION_OPTION_AR[opt.id]?.desc || opt.desc) : opt.desc}
                   </div>
                 </div>
               </button>

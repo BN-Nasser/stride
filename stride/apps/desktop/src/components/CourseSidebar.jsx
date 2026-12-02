@@ -150,7 +150,7 @@ export function CourseSidebar({
             }} 
             style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", display: "flex", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700 }}
           >
-            <span>+ Add</span>
+            <span>{isAr ? "إضافة +" : "+ Add"}</span>
           </button>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
