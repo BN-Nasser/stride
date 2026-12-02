@@ -57,7 +57,7 @@ export function useAppActions(S) {
     });
   };
 
-  // H05: toggleHab(id, day) flips exactly like before for boolean/legacy values; a stored amount goes to the
+  // toggleHab(id, day) flips exactly like before for boolean/legacy values; a stored amount goes to the
   // habit target, or clears to 0 when it already meets it. toggleHab(id, day, amount) logs a measured amount.
   // Both maps (habits and habHist) always get the same write.
   const toggleHab = (id, dateKey = TODAY, amount) => {

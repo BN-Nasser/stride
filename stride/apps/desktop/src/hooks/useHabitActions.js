@@ -9,7 +9,7 @@ export function useHabitActions(S) {
     habitEditorId, setHabitEditorId, habitEditorDraft, setHabitEditorDraft,
     habHist, TODAY, toDateKey,
   } = S;
-  // H05: done-ness of a stored day value goes through the shared rule (amount >= target, legacy truthiness otherwise).
+  // Done-ness of a stored day value goes through the shared rule (amount >= target, legacy truthiness otherwise).
   const targetOf = (hid) => (habitDefs || []).find(h => h.id === hid)?.target;
 
   const streakFn = (hid) => {
@@ -98,7 +98,7 @@ export function useHabitActions(S) {
     if (!habitEditorId) return;
     const name = (habitEditorDraft.name || "").trim();
     if (!name) return;
-    // H05: optional measured target + unit live in the same habitDefs entry; an empty/invalid target removes both keys.
+    // Optional measured target + unit live in the same habitDefs entry; an empty/invalid target removes both keys.
     const amountTarget = Number(habitEditorDraft.amountTarget);
     const measured = Number.isFinite(amountTarget) && amountTarget > 0 ? Math.min(amountTarget, 1000000) : 0;
     const amountUnit = String(habitEditorDraft.amountUnit || "").trim().slice(0, 16);

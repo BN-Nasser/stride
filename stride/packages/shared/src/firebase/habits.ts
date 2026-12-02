@@ -47,7 +47,7 @@ export function toggleHabitDone(habits: HabitDayMap, habitId: string, dayKey: st
 }
 
 /**
- * Measured habit (H05): writes the amount for a day in the same canonical date-first shape. A negative or
+ * Measured habit: writes the amount for a day in the same canonical date-first shape. A negative or
  * non-finite amount is stored as 0 (not done). Legacy habit-first entry for the same habit/day is removed.
  */
 export function markHabitAmount(habits: HabitDayMap, habitId: string, dayKey: string, amount: number): HabitDayMap {

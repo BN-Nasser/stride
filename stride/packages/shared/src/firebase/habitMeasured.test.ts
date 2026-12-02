@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { habitDoneAt, habitValueDone, habitAmountAt, habitDoneDays, markHabitAmount, markHabitDone, toggleHabitValue, toggleHabitInMap, habitDoneProjection, toggleHabitDone } from "./habits";
 import { monthTable, habitStreaks, dayRecord, recentRate } from "../utils/habitReview";
 
-// H05 measured habits (B1): one done-rule, legacy booleans unchanged. Synthetic data only.
+// Measured habits: one done-rule, legacy booleans unchanged. Synthetic data only.
 const D1 = "2026-12-01";
 const D2 = "2026-12-02";
 

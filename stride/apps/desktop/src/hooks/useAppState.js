@@ -649,7 +649,7 @@ export function useAppState({
     .filter(Boolean);
   const MORE_TABS = ["notes", "stats"];
 
-  // H05: readers of todayH test truthiness; a measured amount below its target must not read as done. The projection
+  // Readers of todayH test truthiness; a measured amount below its target must not read as done. The projection
   // returns the very same object when the day holds no number (legacy data untouched).
   const todayH = useMemo(() => habitDoneProjection(habits[liveTodayKey] || {}, habitDefs), [habits, liveTodayKey, habitDefs]);
   const focusDayHabits = useMemo(() => habitDoneProjection(habits[todayFocusDate] || {}, habitDefs), [habits, todayFocusDate, habitDefs]);

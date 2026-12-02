@@ -104,9 +104,9 @@ export interface HabitDefinition {
   color?: string;
   folderId?: string;
   targetDays?: number;
-  /** Measured habit (H05): daily amount goal. Absent = plain done/not-done habit. Lives inside the existing habitDefs entry. */
+  /** Measured habit: daily amount goal. Absent = plain done/not-done habit. Lives inside the existing habitDefs entry. */
   target?: number;
-  /** Measured habit (H05): unit label shown next to the amount (for example "ml", "pages"). */
+  /** Measured habit: unit label shown next to the amount (for example "ml", "pages"). */
   unit?: string;
   frequency?: string;
   archived?: boolean;

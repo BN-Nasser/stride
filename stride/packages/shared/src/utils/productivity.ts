@@ -7,7 +7,7 @@ export interface ProductivityInput {
   tasks: StrideTask[];
   habitHistory: HabitDayMap;
   habitIds: string[];
-  /** Optional measured-habit targets by habit id (H05). Absent = plain done/not-done. */
+  /** Optional measured-habit targets by habit id. Absent = plain done/not-done. */
   habitTargets?: Record<string, number | undefined>;
 }
 

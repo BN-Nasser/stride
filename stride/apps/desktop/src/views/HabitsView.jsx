@@ -48,7 +48,7 @@ export function HabitsView({
         const streak = streakFn(habit.id);
         const weekDone = getHabitWeekDone(habit.id);
         const targetDays = habit.targetDays || 7;
-        // H05 measured habit: a positive numeric target turns on the amount UI; no target = plain habit.
+        // Measured habit: a positive numeric target turns on the amount UI; no target = plain habit.
         const target = Number(habit.target) > 0 ? Number(habit.target) : 0;
         const unit = habit.unit || "";
         const rawToday = (habHist[toDateKey()] || {})[habit.id];
@@ -135,7 +135,7 @@ export function HabitsView({
               </button>
             </div>
 
-            {/* H05: log today's amount (measured habits only) */}
+            {/* Log today's amount (measured habits only) */}
             {target > 0 && (
               <div onClick={e => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 16px 8px" }}>
                 <span style={{ fontSize: 12, color: cs.muted, marginInlineEnd: 4 }}>{settings.lang === "ar" ? "سجّل الكمية" : "Log amount"}</span>

@@ -281,7 +281,7 @@ export function HabitEditorModal({
             </div>
           </div>
 
-          {/* H05: optional measured amount. Empty target = plain done / not done habit. */}
+          {/* Optional measured amount. Empty target = plain done / not done habit. */}
           <div data-testid="habit-amount-fields" style={{
             marginBottom: 16, background: cs.surface,
             border: `1px solid ${cs.border}22`,

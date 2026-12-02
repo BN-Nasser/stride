@@ -83,7 +83,7 @@ export function StatsView({
     [records, isAr]
   );
 
-  // H05: id -> measured target (absent for plain habits); numbers count only when they meet it.
+  // id -> measured target (absent for plain habits); numbers count only when they meet it.
   const habitTargets = useMemo(() => {
     const out = {};
     (habitDefs || []).forEach((h) => { out[h.id] = h.target; });
