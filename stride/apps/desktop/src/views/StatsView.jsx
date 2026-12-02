@@ -3,13 +3,14 @@ import { LucideIcon } from "../components/icons/Icons";
 import { fmtClock, fmtDateTime } from "../utils/timeDisplay";
 import { calculateProductivityScore, longestStreakFromDates } from "@stride/shared";
 import CountdownPanel from "../components/stats/CountdownPanel";
+import { FocusRecordsPanel } from "../components/stats/FocusRecordsPanel";
 import { habitDoneDaysAll, focusYearGrid } from "../utils/statsInsights";
 
 export function StatsView({
   cs, accent, isMobile, settings, t, icons,
   COURSES = [], progress = {}, getCourseIcon, donS = 0, totS = 0, recDays = 0, noteCount = 0,
   tasks = [], habits = {}, records = [], todayPomo = 0, todayFocusSecs = 0,
-  totalPomo = 0, totalFocusSecs = 0, habitDefs = [], habHist = {},
+  totalPomo = 0, totalFocusSecs = 0, habitDefs = [], habHist = {}, pomodoroCore = null,
   tab: externalTab, setTab: externalSetTab
 }) {
   const [internalTab, setInternalTab] = useState("overview");
@@ -535,6 +536,16 @@ export function StatsView({
                 <span>{todayKey}</span>
               </div>
             </div>
+              {pomodoroCore && typeof pomodoroCore.setRecords === "function" && (
+                <div style={{ gridColumn: "1 / -1" }}>
+                <FocusRecordsPanel
+                  records={records} setRecords={pomodoroCore.setRecords}
+                  totalFocusSecs={totalFocusSecs} setTotalFocusSecs={pomodoroCore.setTotalFocusSecs}
+                  dailyFocusLog={pomodoroCore.dailyFocusLog} setDailyFocusLog={pomodoroCore.setDailyFocusLog}
+                  cs={cs} accent={accent} isAr={isAr} settings={settings}
+                />
+                </div>
+              )}
           </div>
         )}
 

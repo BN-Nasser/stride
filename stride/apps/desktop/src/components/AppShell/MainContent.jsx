@@ -467,7 +467,7 @@ export const MainContent = React.memo((P) => {
               last7={last7} donS={donS} totS={totS} recDays={recDays} noteCount={noteCount} 
               cloudSync={cloudSync} isDemoMode={isDemoMode} handleExportBackup={handleExportBackup} handleImportBackup={handleImportBackup}
               tasks={tasks} habits={habits} records={records} todayPomo={todayPomo} todayFocusSecs={todayFocusSecs}
-              totalPomo={totalPomo} totalFocusSecs={totalFocusSecs} habitDefs={habitDefs} habHist={habHist}
+              totalPomo={totalPomo} totalFocusSecs={totalFocusSecs} habitDefs={habitDefs} habHist={habHist} pomodoroCore={pomodoroCore}
               tab={statsSubTab} setTab={setStatsSubTab}
             />
           )}
