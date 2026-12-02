@@ -1,6 +1,7 @@
 import React from "react";
 import { LucideIcon } from "./icons/Icons";
 import { Glyph } from "./common/Glyph";
+import { FolderEditExtras } from "./FolderEditExtras";
 
 export function FolderTree({
   parentId, depth, folderChildren, folderCollapsed, setFolderCollapsed,
@@ -12,7 +13,7 @@ export function FolderTree({
   commitAddChildFolder, cancelAddChildFolder, settings, renderFolderTree,
   ACCENTS, setIconTarget, editingFolderColor, setEditingFolderColor,
   editingFolderIcon, setEditingFolderIcon,
-  listPrefs, toggleListPin, moveListOrder
+  listPrefs, toggleListPin, moveListOrder, folders, setFolders
 }) {
   // Stage 7b Batch 2 (Y07): pin + reorder are device-local list preferences
   // (listPrefsStore); the synced folder object is never touched.
@@ -26,6 +27,7 @@ export function FolderTree({
         <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 8px", borderRadius: 8, background: cs.surface, border: `1px solid ${cs.border}`, marginLeft: depth * 12 }}>
           <button onClick={() => setFolderCollapsed(p => ({ ...p, [f.id]: !(p?.[f.id]) }))} style={{ width: 20, height: 20, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}>{children.length ? (open ? "▾" : "▸") : "•"}</button>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: f.color, display: "inline-block" }} />
+          {f.emoji && !isEditing && <span aria-hidden="true" dir="ltr" style={{ fontSize: 13, lineHeight: 1, unicodeBidi: "isolate" }}>{f.emoji}</span>}
           {isEditing ? (
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 5 }}>
               <input autoFocus value={editingFolderName} onChange={e => setEditingFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") commitFolderRename(); if (e.key === "Escape") cancelFolderRename(); }} style={{ width: "100%", background: cs.card, border: `1px solid ${accent}`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
@@ -37,6 +39,7 @@ export function FolderTree({
                   ))}
                 </div>
               </div>
+              <FolderEditExtras folder={f} folders={folders} setFolders={setFolders} rootId={ROOT_MY_LIFE_ID} cs={cs} accent={accent} lang={settings && settings.lang} />
             </div>
           ) : (
             <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); setFolderSidebarOpen(false); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: activeFolderId === f.id ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer", padding: 0, fontWeight: activeFolderId === f.id ? 700 : 500 }}>{f.name}</button>

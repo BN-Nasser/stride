@@ -118,3 +118,4 @@ export * from "./utils/notesMarkdown";
 export * from "./utils/noteSyntax";
 
 export * from "./utils/focusRecords";
+export * from "./utils/listMove";
