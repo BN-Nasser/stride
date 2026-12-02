@@ -10,6 +10,7 @@ export * from "./utils/formatting";
 export * from "./utils/repeat";
 export * from "./utils/quickAdd";
 export * from "./utils/templates";
+export * from "./utils/sections";
 export * from "./utils/paletteActions";
 export * from "./utils/board";
 export * from "./utils/occurrence";

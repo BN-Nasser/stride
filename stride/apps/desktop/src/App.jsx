@@ -248,7 +248,7 @@ export default function App() {
     visibleTodayHabits: ctx.visibleTodayHabits, focusDayHabits: ctx.focusDayHabits,
     todayH: ctx.todayH, todayPendingTasks: ctx.todayPendingTasks,
     todayCompletedTasks: ctx.todayCompletedTasks, setTasks: ctx.setTasks,
-    folders: ctx.folders, collectFolderScopeIds: ctx.collectFolderScopeIds,
+    folders: ctx.folders, setFolders: ctx.setFolders, collectFolderScopeIds: ctx.collectFolderScopeIds,
     todayOpen: ctx.todayOpen, setTodayOpen: ctx.setTodayOpen, selectedFolder,
     focusMonthLabel: ctx.focusMonthLabel, todayFocusDate: ctx.todayFocusDate,
     setTodayFocusDate: ctx.setTodayFocusDate, todayDateKey: ctx.todayDateKey,

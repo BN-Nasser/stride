@@ -24,7 +24,10 @@ export default function TaskListView({
   toggleSubtask, deleteSubtaskFromTask, addSubtaskToTask, renameSubtaskInTask,
   getTaskStatus, isTaskDone,
   filteredCourses = [], renderCourseCard,
-  setTaskCtxMenu
+  setTaskCtxMenu,
+  // Item 3: optional custom group header renderer (folder sections). When
+  // set, group header rows render through it instead of the plain label.
+  renderGroupHeader
 }) {
   // Render rows progressively: mounting thousands of task cards at once froze the UI.
   // More rows load automatically as the user scrolls to the end of the list, so nothing is hidden.
@@ -87,6 +90,7 @@ export default function TaskListView({
       )}
       {listRows.slice(0, visibleCount).map(task => {
         if (task.__groupHeader !== undefined) {
+          if (renderGroupHeader) return <React.Fragment key={task.id}>{renderGroupHeader(task.__groupHeader)}</React.Fragment>;
           return (
             <div key={task.id} style={{ fontSize: 11, fontWeight: 700, color: bg.muted, letterSpacing: "0.06em", textTransform: "uppercase", padding: "10px 4px 2px" }}>
               {groupHeaderLabel(task.__groupHeader)}

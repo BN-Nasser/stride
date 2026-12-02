@@ -57,6 +57,16 @@ export interface StrideTask {
   dueChangeCount?: number;
   /** Z25: last edit time (ms). Optional; absent = createdAt. Set by the store on edit, not by sync. */
   modifiedAt?: number;
+  /** Item 3: section the task sits in (a section id on its own folder). Optional; absent = unsectioned. */
+  sectionId?: string | null;
+  /** Item 3: fractional order inside the section. Optional; ties break on createdAt. */
+  sectionOrder?: number | null;
+}
+
+/** Item 3: a named section inside a folder. Kept to {id,name}: collapsed state is device-local, never synced. */
+export interface StrideSection {
+  id: string;
+  name: string;
 }
 
 export interface StrideFolder {
@@ -70,6 +80,8 @@ export interface StrideFolder {
   /** Z38: emoji icon and background key. Optional. Per-device view settings are NOT here (local storage only). */
   emoji?: string;
   background?: string;
+  /** Item 3: sections inside this folder. Optional; rides the folder object through whole-object sync. */
+  sections?: StrideSection[];
 }
 
 export interface FolderPage {

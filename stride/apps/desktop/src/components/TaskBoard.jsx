@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { toggleSubDeep, removeSubDeep, addSubDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
-import { TrashIcon } from "./icons/Icons";
-import { toDateKey, makeSubId } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind } from "@stride/shared";
+import { TrashIcon, LucideIcon } from "./icons/Icons";
+import { toDateKey, makeSubId, isDarkHex } from "../utils/helpers";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind, normalizeFolderSections, addSectionToFolder, renameSectionInFolder, removeSectionFromFolder, removeSectionFromTasks, groupTasksBySection, moveTaskToSection } from "@stride/shared";
+import { readSectionCollapse, writeSectionCollapse, toggleSectionCollapsed, pruneSectionCollapse, sectionCollapseKey } from "../utils/stores/sectionCollapseStore";
 import { deriveQuickAdd, repeatFieldsFor, resolveQuickSave, resolveQuickDisplay } from "../utils/quickAddDerive";
 import { readAddBarPrefs, writeAddBarPrefs } from "../utils/stores/addBarPrefsStore";
 import { readReminderPrefs, writeReminderPrefs, snoozeAlertInPrefs } from "../utils/stores/reminderPrefsStore";
@@ -33,7 +34,7 @@ const ROOT_MY_LIFE_ID = "my_life";
 
 export function TaskBoard({ 
   isMobile = typeof window !== "undefined" && window.innerWidth < 900, 
-  tasks, setTasks, folders, t, bg, accent, isRTL, activeFolderId, 
+  tasks, setTasks, folders, setFolders, t, bg, accent, isRTL, activeFolderId, 
   onActiveFolderChange, onSelectTask, externalPreset, onNotificationEvent, 
   defaultNotifyChannel = "notification", defaultNotifySound = "tick", 
   courses = [], renderCourseCard, settings = {},
@@ -215,6 +216,132 @@ export function TaskBoard({
     return groupTasks(filtered.map(tk => ({ ...tk, listId: tk.folderId ?? null })), groupBy);
   }, [filtered, groupBy]);
 
+  // Item 3: folder sections. When a single folder is in view and it has
+  // sections, its tasks render under section headers (unsectioned first).
+  // Collapsed state is device-local (stride_local_ key), keyed folder+section.
+  // A user-picked grouping (groupBy) wins over section grouping.
+  const [sectionCollapse, setSectionCollapse] = useState(() => readSectionCollapse());
+  const [editingSectionId, setEditingSectionId] = useState(null);
+  const [editingSectionName, setEditingSectionName] = useState("");
+  const [confirmingSectionDeleteId, setConfirmingSectionDeleteId] = useState(null);
+  const activeSectionFolder = useMemo(() => (folderFilter === "all" ? null : (folders || []).find(f => f.id === folderFilter) || null), [folders, folderFilter]);
+  const activeSections = useMemo(() => normalizeFolderSections(activeSectionFolder?.sections), [activeSectionFolder]);
+  useEffect(() => {
+    // Drop collapse entries for sections that no longer exist (deleted here or on another device).
+    if (!setFolders) return;
+    const live = new Set();
+    (folders || []).forEach(f => normalizeFolderSections(f.sections).forEach(s => live.add(sectionCollapseKey(f.id, s.id))));
+    setSectionCollapse(prev => {
+      const pruned = pruneSectionCollapse(prev, live);
+      return Object.keys(pruned).length === Object.keys(prev).length ? prev : writeSectionCollapse(pruned);
+    });
+  }, [folders, setFolders]);
+  const sectionGroups = useMemo(() => {
+    if (!setFolders || groups || !activeSectionFolder || activeSections.length === 0) return null;
+    const grouped = groupTasksBySection(filtered, activeSectionFolder.id, activeSections, isRTL ? "بدون قسم" : "No section");
+    return grouped.map(g => ({
+      key: g.sectionId ? `sec:${g.sectionId}` : "sec:(none)",
+      tasks: g.sectionId && sectionCollapse[sectionCollapseKey(activeSectionFolder.id, g.sectionId)] ? [] : g.tasks,
+    }));
+  }, [setFolders, groups, activeSectionFolder, activeSections, filtered, isRTL, sectionCollapse]);
+  const sectionCounts = useMemo(() => {
+    const counts = new Map();
+    if (!activeSectionFolder || activeSections.length === 0) return counts;
+    groupTasksBySection(filtered, activeSectionFolder.id, activeSections, "").forEach(g => counts.set(g.sectionId ? `sec:${g.sectionId}` : "sec:(none)", g.tasks.length));
+    return counts;
+  }, [activeSectionFolder, activeSections, filtered]);
+  const sectionHeaderInfo = useMemo(() => {
+    const info = new Map();
+    if (!activeSectionFolder) return info;
+    info.set("sec:(none)", { sectionId: null, name: isRTL ? "بدون قسم" : "No section" });
+    activeSections.forEach(s => info.set(`sec:${s.id}`, { sectionId: s.id, name: s.name }));
+    return info;
+  }, [activeSectionFolder, activeSections, isRTL]);
+  const patchFolderSections = (fn) => {
+    if (!setFolders || !activeSectionFolder) return;
+    setFolders(p => (p || []).map(f => (f.id === activeSectionFolder.id ? fn(f) : f)));
+  };
+  const addSection = () => {
+    if (!setFolders || !activeSectionFolder) return;
+    const id = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    patchFolderSections(f => addSectionToFolder(f, isRTL ? "قسم جديد" : "New section", id));
+    setEditingSectionId(id);
+    setEditingSectionName(isRTL ? "قسم جديد" : "New section");
+  };
+  const commitSectionRename = () => {
+    if (!editingSectionId) return;
+    const name = (editingSectionName || "").trim();
+    if (name) patchFolderSections(f => renameSectionInFolder(f, editingSectionId, name));
+    setEditingSectionId(null);
+    setEditingSectionName("");
+  };
+  const deleteSection = (sectionId) => {
+    if (!setFolders || !activeSectionFolder) return;
+    pushBoardUndo && pushBoardUndo(isRTL ? "حذف قسم" : "Deleted a section");
+    patchFolderSections(f => removeSectionFromFolder(f, sectionId));
+    setTasks(p => removeSectionFromTasks(p || [], sectionId));
+    setConfirmingSectionDeleteId(null);
+    if (editingSectionId === sectionId) { setEditingSectionId(null); setEditingSectionName(""); }
+  };
+  const toggleSection = (sectionId) => {
+    if (!activeSectionFolder || !sectionId) return;
+    setSectionCollapse(prev => writeSectionCollapse(toggleSectionCollapsed(prev, activeSectionFolder.id, sectionId)));
+  };
+  // Item 3: section header row for the list view (chevron, name, count, rename, delete).
+  // Delete of a section that has tasks needs an inline confirm (Rafiq, Item 3 adjustment 4).
+  const renderSectionHeader = (key) => {
+    const info = sectionHeaderInfo.get(key);
+    if (!info) return null;
+    const fid = activeSectionFolder?.id;
+    const total = sectionCounts.get(key) || 0;
+    const collapsed = info.sectionId ? !!sectionCollapse[sectionCollapseKey(fid, info.sectionId)] : false;
+    const isEditing = editingSectionId && editingSectionId === info.sectionId;
+    const headerBtn = { ...iconBtnBase, width: 26, height: 26, fontSize: 13 };
+    // AA contrast: #ef4444 passes 4.5:1 only on dark surfaces; #b91c1c on light.
+    const sectionDanger = isDarkHex(bg.bg) ? "#ef4444" : "#b91c1c";
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 4px 2px", fontSize: 13, fontWeight: 700, color: bg.text }}>
+        {info.sectionId && (
+          <button onClick={() => toggleSection(info.sectionId)} style={headerBtn} aria-label={isRTL ? (collapsed ? "إظهار القسم" : "إخفاء القسم") : (collapsed ? "Expand section" : "Collapse section")} title={isRTL ? (collapsed ? "إظهار" : "إخفاء") : (collapsed ? "Expand" : "Collapse")}>
+            <LucideIcon name={collapsed ? "chevron-right" : "chevron-down"} size={14} color={bg.muted} />
+          </button>
+        )}
+        {isEditing ? (
+          <input
+            autoFocus
+            value={editingSectionName}
+            onChange={e => setEditingSectionName(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") commitSectionRename(); if (e.key === "Escape") { setEditingSectionId(null); setEditingSectionName(""); } }}
+            onBlur={commitSectionRename}
+            style={{ ...fieldStyle, padding: "4px 8px", fontSize: 13, fontWeight: 700, flex: "0 1 240px" }}
+            aria-label={isRTL ? "اسم القسم" : "Section name"}
+          />
+        ) : (
+          <span style={{ color: info.sectionId ? bg.text : bg.muted }}>{info.name}</span>
+        )}
+        <span style={{ fontSize: 11, fontWeight: 600, color: bg.muted }}>({total})</span>
+        {info.sectionId && !isEditing && (
+          <>
+            <button onClick={() => { setEditingSectionId(info.sectionId); setEditingSectionName(info.name); }} style={headerBtn} title={isRTL ? "إعادة تسمية القسم" : "Rename section"} aria-label={isRTL ? "إعادة تسمية القسم" : "Rename section"}>
+              <LucideIcon name="pencil" size={13} color={bg.muted} />
+            </button>
+            {confirmingSectionDeleteId === info.sectionId ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 500, color: sectionDanger }}>
+                <span>{total > 0 ? (isRTL ? "حذف القسم ونقل مهامه إلى بدون قسم؟" : "Delete section and move its tasks to No section?") : (isRTL ? "حذف القسم؟" : "Delete section?")}</span>
+                <button onClick={() => deleteSection(info.sectionId)} style={{ ...headerBtn, width: "auto", padding: "2px 10px", fontSize: 12, color: "#fff", background: sectionDanger, borderRadius: 6 }}>{isRTL ? "حذف" : "Delete"}</button>
+                <button onClick={() => setConfirmingSectionDeleteId(null)} style={{ ...headerBtn, width: "auto", padding: "2px 10px", fontSize: 12, color: bg.muted }}>{isRTL ? "إلغاء" : "Cancel"}</button>
+              </span>
+            ) : (
+              <button onClick={() => setConfirmingSectionDeleteId(info.sectionId)} style={headerBtn} title={isRTL ? "حذف القسم" : "Delete section"} aria-label={isRTL ? "حذف القسم" : "Delete section"}>
+                <LucideIcon name="trash-2" size={13} color={bg.muted} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
+
   const addTask = () => {
     const clean = (title || "").trim(); if (!clean) return;
     const task = { id: `task_${Date.now()}`, title: clean, folderId: folderId || myLifeFolderId, priority, taskType, startDate: startDate || LIVE_TODAY, dueDate: dueDate || LIVE_TODAY, dueTime: dueTime || "", ...(repeatRule ? repeatFieldsFor(repeatRule) : { repeat }), reminder, reminderList: [reminder, reminder2].filter(r => r && r !== "none"), constantReminder, reminderChannel, reminderSound, estimateMin: Number(estimateMin) || 0, tags: (tagsInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8), subtasks: (subtaskInput || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 20).map(txt => ({ id: makeSubId(), title: txt, done: false, subtasks: [], note: "", dueDate: "", priority: "none" })), note: (note || "").trim(), location: (location || "").trim(), pinned: false, status: "open", done: false, createdAt: Date.now() };
@@ -387,7 +514,8 @@ export function TaskBoard({
       />
       {viewMode === "list" && (
         <TaskListView
-          filtered={filtered} groups={groups} groupBy={groupBy} folders={folders} bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile}
+          filtered={filtered} groups={sectionGroups || groups} groupBy={sectionGroups ? "section" : groupBy} folders={folders} bg={bg} accent={accent} isRTL={isRTL} t={t} isMobile={isMobile}
+          renderGroupHeader={sectionGroups ? renderSectionHeader : undefined}
           priorityColor={priorityColor} emptyArtStyle={emptyArtStyle} iconBtnBase={iconBtnBase}
           listExpandedIds={listExpandedIds} setListExpandedIds={setListExpandedIds}
           listDragTaskId={listDragTaskId} setListDragTaskId={setListDragTaskId}
@@ -402,6 +530,18 @@ export function TaskBoard({
           setTaskCtxMenu={setTaskCtxMenu}
                   settings={settings}
         />
+      )}
+      {viewMode === "list" && setFolders && activeSectionFolder && (
+        <div style={{ padding: "8px 4px 0" }}>
+          <button
+            onClick={addSection}
+            style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 8, border: `1px dashed ${bg.border}`, background: "transparent", color: bg.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 600 }}
+            aria-label={isRTL ? "إضافة قسم" : "Add section"}
+          >
+            <LucideIcon name="plus" size={14} color={bg.muted} />
+            <span>{isRTL ? "إضافة قسم" : "Add section"}</span>
+          </button>
+        </div>
       )}
       {viewMode === "calendar" && (
         <TaskCalendarView

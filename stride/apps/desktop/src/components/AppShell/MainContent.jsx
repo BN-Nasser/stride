@@ -37,7 +37,7 @@ export const MainContent = React.memo((P) => {
     pushUndo, setGentleTaskNotice,
     renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, t, isRTL,
     visibleTodayHabits, focusDayHabits, todayH, todayPendingTasks, todayCompletedTasks, setTasks,
-    folders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
+    folders, setFolders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
     todayFocusDate, setTodayFocusDate, todayDateKey, dayCenterTick, setDayCenterTick, dayStripRef,
     onDayStripMouseDown, onDayStripMouseMove, onDayStripMouseUp, onDayStripTouchStart, onDayStripTouchMove, onDayStripTouchEnd,
     dayDragRef, suppressDayClickRef, dayStrip, setSidebarSelection, dragTodayTaskId, setDragTodayTaskId,
@@ -312,7 +312,7 @@ export const MainContent = React.memo((P) => {
 
           {tab === "tasks" && (
             <TaskBoard 
-              tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} 
+              tasks={tasks} setTasks={setTasks} folders={folders} setFolders={setFolders} t={t} bg={cs} accent={accent} isRTL={isRTL} 
               activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} 
               onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); setOpenSubtaskId(subId || null); }} 
               externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} 
