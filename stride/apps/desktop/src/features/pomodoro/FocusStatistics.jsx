@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../../components/common/LucideIcon";
 import { fmtDateTime } from "../../utils/timeDisplay";
+import { StatsOverviewPanel, FocusInsightsPanel } from "./StatsPanels";
 
 export const FOCUS_WEEKDAY_LABELS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const FOCUS_WEEKDAY_LABELS_AR = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
@@ -9,7 +10,7 @@ export function FocusStatistics({
   onClose, accent, bg, isRTL, isMobile, settings, 
   records = [], todayPomo = 0, todayFocusSecs = 0, 
   totalPomo = 0, totalFocusSecs = 0, tasks = [], 
-  habitDefs = [], habits = {}, t 
+  habitDefs = [], habits = {}, habHist = {}, t 
 }) {
   const [tab, setTab] = useState("overview"); // overview, task, focus
   const [period, setPeriod] = useState("day"); // day, week, month
@@ -152,24 +153,7 @@ export function FocusStatistics({
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)", gap: 24, marginBottom: 24 }}>
-              {[
-                { title: isAr ? "منحنى الإكمال" : "Recent Completion" },
-                { title: isAr ? "معدل الإكمال" : "Completion Rate" },
-                { title: isAr ? "منحنى بومو" : "Recent Pomo" },
-                { title: isAr ? "مدة التركيز" : "Focused Duration" }
-              ].map((c, i) => (
-                <div key={i} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 20, border: `1px solid ${bg.border}11`, height: 160, display: "flex", flexDirection: "column" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, opacity: 0.5 }}>{c.title}</div>
-                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.05)", fontWeight: 700 }}>{isAr ? "يوم" : "Day"}</div>
-                  </div>
-                  <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.2 }}>
-                    <LucideIcon name="line-chart" size={32} />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <StatsOverviewPanel bg={bg} accent={accent} isAr={isAr} settings={settings} tasks={tasks} records={records} habits={habHist} />
 
             {/* Weekly Habit Status */}
             <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
@@ -274,32 +258,7 @@ export function FocusStatistics({
         {tab === "focus" && (
           <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "3fr 1.2fr", gap: 24 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-               <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 24 }}>
-                  <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-                      <div style={{ fontSize: 13, fontWeight: 800, opacity: 0.5 }}>{isAr ? "التوجهات" : "Trends"}</div>
-                      <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.05)" }}>{isAr ? "أسبوع" : "Week"}</div>
-                    </div>
-                    <div style={{ height: 140, opacity: 0.1, display: "flex", alignItems: "center", justifyContent: "center" }}><LucideIcon name="activity" size={48} /></div>
-                  </div>
-                  <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 20, opacity: 0.5 }}>{isAr ? "أكثر أوقات التركيز" : "Most Focused Time"}</div>
-                    <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 120 }}>
-                       {Array.from({ length: 24 }).map((_, i) => (
-                         <div key={i} style={{ flex: 1, height: `${Math.random() * 100}%`, background: accent + "55", borderRadius: 1 }} />
-                       ))}
-                    </div>
-                  </div>
-               </div>
-
-              <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
-                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 20, opacity: 0.5 }}>{isAr ? "شبكة التركيز السنوية" : "Year Grids"}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(52, 1fr)", gap: 2, height: 80 }}>
-                  {Array.from({ length: 52 * 7 }).map((_, i) => (
-                    <div key={i} style={{ borderRadius: 1, background: Math.random() > 0.95 ? accent : "rgba(255,255,255,0.02)" }} />
-                  ))}
-                </div>
-              </div>
+               <FocusInsightsPanel bg={bg} accent={accent} isAr={isAr} settings={settings} records={records} />
             </div>
 
             <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
