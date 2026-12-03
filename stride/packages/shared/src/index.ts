@@ -120,3 +120,10 @@ export * from "./utils/noteSyntax";
 export * from "./utils/focusRecords";
 export * from "./utils/habitWeek";
 export * from "./utils/listMove";
+
+export * from "./utils/taskProgress";
+export * from "./utils/bulkPostpone";
+export * from "./utils/statsOverview";
+export * from "./utils/dailyReview";
+export * from "./utils/extraTimezone";
+export * from "./utils/hubSearch";
