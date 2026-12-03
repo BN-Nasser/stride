@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { LucideIcon } from "../../components/common/LucideIcon";
 import { fmtDateTime } from "../../utils/timeDisplay";
 import { StatsOverviewPanel, FocusInsightsPanel } from "./StatsPanels";
+import { statsSummaryCounts, weeklyHabitStrip, todayVsYesterday, localDayFns, weekStartFromSetting } from "@stride/shared";
 
 export const FOCUS_WEEKDAY_LABELS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const FOCUS_WEEKDAY_LABELS_AR = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
@@ -17,20 +18,33 @@ export function FocusStatistics({
   const isAr = isRTL;
 
   // --- Helpers ---
+  const numF = (n) => (isAr ? String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) : String(n));
   const fmtF = (s) => { 
     const safe = Math.max(0, Math.floor(Number(s) || 0)); 
     const h = Math.floor(safe / 3600), m = Math.floor((safe % 3600) / 60); 
-    if (h > 0) return isAr ? `${h}س ${m}د` : `${h}h ${m}m`;
-    return isAr ? `${m}د` : `${m}m`;
+    if (h > 0) return isAr ? `${numF(h)}س ${numF(m)}د` : `${h}h ${m}m`;
+    return isAr ? `${numF(m)}د` : `${m}m`;
   };
 
   // --- Derived Data ---
-  const completedCount = tasks.filter(t => t.completed).length;
-  const listCount = 0; // Placeholder or calculate from ctx
-  const activeDays = 1866; // Placeholder or calculate
-  const productivityPct = 74; // Placeholder
+  const summary = useMemo(() => statsSummaryCounts(tasks, records, habHist, localDayFns.dayOf), [tasks, records, habHist]);
+  const completedCount = summary.completed;
+  const habitIds = useMemo(() => (habitDefs || []).filter(h => h && h.id !== "recovery").map(h => h.id), [habitDefs]);
+  const weekStrip = useMemo(
+    () => weeklyHabitStrip(habitIds, habHist, localDayFns.dayOf(Date.now()), weekStartFromSetting(settings && settings.weekStart)),
+    [habitIds, habHist, settings]
+  );
   const achievementScore = 8210;
 
+  const tvy = useMemo(
+    () => todayVsYesterday({ tasks, records, today: localDayFns.dayOf(Date.now()), dayOfMs: localDayFns.dayOf, todayPomo, todayFocusSecs }),
+    [tasks, records, todayPomo, todayFocusSecs]
+  );
+  const deltaText = (d, fmt) => {
+    const body = fmt(Math.abs(d.delta));
+    if (isAr) return d.delta > 0 ? `أكثر بـ ${body} من الأمس` : d.delta < 0 ? `أقل بـ ${body} من الأمس` : "مثل الأمس";
+    return d.delta > 0 ? `+${body} from yesterday` : d.delta < 0 ? `-${body} from yesterday` : "Same as yesterday";
+  };
   const chartData = useMemo(() => {
     return [0, 400, 1200, 3200, 5200, 6800, achievementScore]; // Sample growth
   }, []);
@@ -43,13 +57,10 @@ export function FocusStatistics({
       border: `1px solid ${bg.border}11`, borderRadius: 12, marginBottom: 24 
     }}>
       <div style={{ display: "flex", gap: 24, fontSize: 13, fontWeight: 700 }}>
-        <div style={{ display: "flex", gap: 8 }}><span style={{ color: bg.muted }}>0</span> {isAr ? "مهام" : "Tasks"}</div>
-        <div style={{ display: "flex", gap: 8 }}><span>{completedCount}</span> <span style={{ color: bg.muted }}>{isAr ? "مكتملة" : "Completed"}</span></div>
-        <div style={{ display: "flex", gap: 8 }}><span style={{ color: bg.muted }}>0</span> {isAr ? "قوائم" : "Lists"}</div>
-        <div style={{ display: "flex", gap: 8 }}><span>{activeDays}</span> <span style={{ color: bg.muted }}>{isAr ? "أيام" : "Days"}</span></div>
-      </div>
-      <div style={{ fontSize: 12, fontWeight: 600, color: bg.muted }}>
-        {isAr ? `أنت أكثر إنتاجية من ${productivityPct}%` : `You are more productive than ${productivityPct}%`}
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.tasks)}</span> <span style={{ color: bg.muted }}>{isAr ? "مهام" : "Tasks"}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(completedCount)}</span> <span style={{ color: bg.muted }}>{isAr ? "مكتملة" : "Completed"}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.lists)}</span> <span style={{ color: bg.muted }}>{isAr ? "قوائم" : "Lists"}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.activeDays)}</span> <span style={{ color: bg.muted }}>{isAr ? "أيام نشطة" : "Active days"}</span></div>
       </div>
     </div>
   );
@@ -131,11 +142,11 @@ export function FocusStatistics({
               <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 32, border: `1px solid ${bg.border}11` }}>
                 <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 24, opacity: 0.5 }}>{isAr ? "نظرة عامة" : "Overview"}</div>
                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr 1fr 1fr", gap: 20 }}>
-                  <StatMetric val="0" label={isAr ? "إكمال اليوم" : "Today's Completion"} sub={isAr ? "0 من الأمس" : "0 from yesterday"} up />
-                  <StatMetric val={todayPomo} label={isAr ? "بومو اليوم" : "Today's Pomo"} sub={isAr ? "0 من الأمس" : "0 from yesterday"} up />
-                  <StatMetric val="0h0m" label={isAr ? "تركيز اليوم" : "Today's Focus"} sub={isAr ? "0 من الأمس" : "0 from yesterday"} up />
-                  <StatMetric val={completedCount} label={isAr ? "إجمالي الإكمال" : "Total Completion"} />
-                  <StatMetric val={totalPomo} label={isAr ? "إجمالي بومو" : "Total Pomos"} />
+                  <StatMetric val={numF(tvy.completion.today)} label={isAr ? "إكمال اليوم" : "Today's Completion"} sub={deltaText(tvy.completion, numF)} up={tvy.completion.delta > 0} />
+                  <StatMetric val={numF(tvy.pomo.today)} label={isAr ? "بومو اليوم" : "Today's Pomo"} sub={deltaText(tvy.pomo, numF)} up={tvy.pomo.delta > 0} />
+                  <StatMetric val={fmtF(tvy.focusSec.today)} label={isAr ? "تركيز اليوم" : "Today's Focus"} sub={deltaText(tvy.focusSec, fmtF)} up={tvy.focusSec.delta > 0} />
+                  <StatMetric val={numF(completedCount)} label={isAr ? "إجمالي الإكمال" : "Total Completion"} />
+                  <StatMetric val={numF(totalPomo)} label={isAr ? "إجمالي بومو" : "Total Pomos"} />
                   <StatMetric val={fmtF(totalFocusSecs)} label={isAr ? "إجمالي التركيز" : "Total Focus Duration"} />
                 </div>
               </div>
@@ -159,12 +170,19 @@ export function FocusStatistics({
             <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 24, padding: 24, border: `1px solid ${bg.border}11` }}>
                <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 16, opacity: 0.5 }}>{isAr ? "حالة العادات الأسبوعية" : "Weekly Habit Status"}</div>
                <div style={{ display: "flex", justifyContent: "space-around" }}>
-                  {(isAr ? FOCUS_WEEKDAY_LABELS_AR : FOCUS_WEEKDAY_LABELS_EN).map(day => (
-                    <div key={day} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                      <div style={{ width: 12, height: 12, borderRadius: 100, border: `2px solid ${bg.border}44` }} />
-                      <div style={{ fontSize: 10, fontWeight: 700, color: bg.muted }}>{day}</div>
-                    </div>
-                  ))}
+                  {weekStrip.map(d => {
+                    const label = (isAr ? FOCUS_WEEKDAY_LABELS_AR : FOCUS_WEEKDAY_LABELS_EN)[d.weekday];
+                    const fill = d.state === "all" ? accent : d.state === "some" ? `${accent}66` : "transparent";
+                    const ring = d.state === "none" || d.state === "future" ? `${bg.muted}88` : accent;
+                    const status = d.state === "all" ? (isAr ? "كل العادات" : "All habits") : d.state === "some" ? `${d.done}/${d.total}` : d.state === "future" ? (isAr ? "لم يأت بعد" : "Upcoming") : (isAr ? "بدون تسجيل" : "None logged");
+                    return (
+                      <div key={d.day} data-testid={`habit-day-${d.day}`} data-state={d.state} title={`${d.day}: ${status}`} aria-label={`${label}: ${status}`} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                        <div style={{ width: 14, height: 14, borderRadius: 100, border: `2px solid ${ring}`, background: fill, boxShadow: d.isToday ? `0 0 0 3px ${accent}33` : "none" }} />
+                        <div style={{ fontSize: 10, fontWeight: d.isToday ? 900 : 700, color: d.isToday ? bg.text : bg.muted }}>{label}</div>
+                        {d.total > 0 && d.state !== "future" && <div dir="ltr" style={{ fontSize: 10, color: bg.muted }}>{numF(d.done)}/{numF(d.total)}</div>}
+                      </div>
+                    );
+                  })}
                </div>
             </div>
           </>

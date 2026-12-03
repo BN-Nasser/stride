@@ -140,3 +140,4 @@ export * from "./utils/countdownGroups";
 export * from "./utils/barCustomize";
 export * from "./utils/noteBoard";
 export * from "./utils/statsPanels";
+export * from "./utils/statsSummary";
