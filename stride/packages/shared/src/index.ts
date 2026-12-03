@@ -50,6 +50,7 @@ export * from "./utils/listDisplay";
 export * from "./utils/kanbanSections";
 export * from "./utils/listStyle";
 export * from "./utils/weekLayout";
+export * from "./utils/agenda";
 export * from "./utils/dragActions";
 export * from "./utils/subscribedToday";
 export * from "./utils/workweek";
