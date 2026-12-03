@@ -87,10 +87,10 @@ export function FocusStatistics({
       border: `1px solid ${bg.border}11`, borderRadius: 12, marginBottom: 24 
     }}>
       <div style={{ display: "flex", gap: 24, fontSize: 13, fontWeight: 700 }}>
-        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.tasks)}</span> <span style={{ color: mutedC }}>{isAr ? "مهام" : "Tasks"}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.tasks)}</span> <span style={{ color: mutedC }}>{isAr ? (summary.tasks === 1 ? "مهمة" : "مهام") : (summary.tasks === 1 ? "Task" : "Tasks")}</span></div>
         <div style={{ display: "flex", gap: 8 }}><span>{numF(completedCount)}</span> <span style={{ color: mutedC }}>{isAr ? "مكتملة" : "Completed"}</span></div>
-        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.lists)}</span> <span style={{ color: mutedC }}>{isAr ? "قوائم" : "Lists"}</span></div>
-        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.activeDays)}</span> <span style={{ color: mutedC }}>{isAr ? "أيام نشطة" : "Active days"}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.lists)}</span> <span style={{ color: mutedC }}>{isAr ? (summary.lists === 1 ? "قائمة" : "قوائم") : (summary.lists === 1 ? "List" : "Lists")}</span></div>
+        <div style={{ display: "flex", gap: 8 }}><span>{numF(summary.activeDays)}</span> <span style={{ color: mutedC }}>{isAr ? (summary.activeDays === 1 ? "يوم نشط" : "أيام نشطة") : (summary.activeDays === 1 ? "Active day" : "Active days")}</span></div>
       </div>
     </div>
   );
