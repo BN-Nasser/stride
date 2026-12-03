@@ -391,10 +391,10 @@ export function CalendarView({
           <div style={{ display: "flex", alignItems: "center", gap: 12, paddingLeft: 12 }}>
             <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: cs.text }}>{calView === "month" ? monthName : rangeTitle}</h2>
             <div style={{ display: "flex", gap: 4 }}>
-              <button onClick={() => stepView(-1)} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <button onClick={() => stepView(-1)} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${edgeColor(edgeColor(cs.border, cs.text, cs.card), cs.text, cs.surface)}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <LucideIcon name="chevron-left" size={18} />
               </button>
-              <button onClick={() => stepView(1)} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <button onClick={() => stepView(1)} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${edgeColor(edgeColor(cs.border, cs.text, cs.card), cs.text, cs.surface)}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <LucideIcon name="chevron-right" size={18} />
               </button>
             </div>
