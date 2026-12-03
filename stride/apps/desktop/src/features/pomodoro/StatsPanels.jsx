@@ -138,7 +138,7 @@ export function StatsOverviewPanel({ bg, accent, isAr, settings, tasks = [], rec
         <Bars items={p.bars} bg={bg} color={tn.low} hiColor={tn.high} height={130} label={barLabel} value={(b) => b.completed} hi={(b) => b.best} />
         {p.bestDay && (
           <div style={{ fontSize: 12, color: bg.muted, marginTop: 14 }}>
-            {isAr ? "أفضل يوم" : "Best day"}: {names[new Date(p.bestDay + "T00:00:00Z").getUTCDay()]} <bdi>{p.bestDay}</bdi> · {num(p.bestDayCount)} {isAr ? "مهام" : "tasks"}
+            {isAr ? "أفضل يوم" : "Best day"}: {names[new Date(p.bestDay + "T00:00:00Z").getUTCDay()]} <bdi dir="ltr">{p.bestDay}</bdi> · {num(p.bestDayCount)} {isAr ? "مهام" : "tasks"}
           </div>
         )}
       </div>
@@ -191,12 +191,12 @@ export function FocusInsightsPanel({ bg, accent, isAr, settings, records = [] })
         </div>
         <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: bg.muted, marginTop: 6 }}><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
         <div data-testid="focus-peak" style={{ fontSize: 12, color: bg.muted, marginTop: 10 }}>
-          {f.peakHour === null ? (isAr ? "لا توجد جلسات بعد." : "No sessions yet.") : <>{isAr ? "الذروة" : "Peak"}: <bdi>{hh(f.peakHour)}–{hh((f.peakHour + 1) % 24)}</bdi></>}
+          {f.peakHour === null ? (isAr ? "لا توجد جلسات بعد." : "No sessions yet.") : <>{isAr ? "الذروة" : "Peak"}: <bdi dir="ltr">{hh(f.peakHour)}–{hh((f.peakHour + 1) % 24)}</bdi></>}
         </div>
       </div>
 
       <div style={cardStyle(bg, tn)}>
-        <div style={{ ...titleStyle(bg), marginBottom: 16 }}>{isAr ? "جدول الأمس" : "Yesterday"} <bdi>{f.yesterday}</bdi></div>
+        <div style={{ ...titleStyle(bg), marginBottom: 16 }}>{isAr ? "جدول الأمس" : "Yesterday"} <bdi dir="ltr">{f.yesterday}</bdi></div>
         <div dir="ltr" style={{ position: "relative", height: 22, borderRadius: 8, background: tn.tint(0.06) }}>
           {f.timeline.map((s, i) => (
             <div key={i} title={`${dur(s.sec)}`} style={{ position: "absolute", top: 0, bottom: 0, left: `${(s.startMin / 1440) * 100}%`, width: `${Math.max(0.4, ((s.endMin - s.startMin) / 1440) * 100)}%`, background: tn.high, borderRadius: 4 }} />
@@ -207,7 +207,7 @@ export function FocusInsightsPanel({ bg, accent, isAr, settings, records = [] })
       </div>
 
       <div style={cardStyle(bg, tn)}>
-        <div style={{ ...titleStyle(bg), marginBottom: 16 }}>{isAr ? "شبكة السنة" : "Year grid"} <bdi>{f.year}</bdi></div>
+        <div style={{ ...titleStyle(bg), marginBottom: 16 }}>{isAr ? "شبكة السنة" : "Year grid"} <bdi dir="ltr">{f.year}</bdi></div>
         <div dir="ltr" data-testid="focus-year-grid" style={{ display: "grid", gridTemplateRows: "repeat(7, 1fr)", gridAutoFlow: "column", gridAutoColumns: "1fr", gap: 3, height: 110 }}>
           {Array.from({ length: f.gridLeadBlanks }).map((_, i) => <div key={`b${i}`} />)}
           {f.grid.map((c) => (
