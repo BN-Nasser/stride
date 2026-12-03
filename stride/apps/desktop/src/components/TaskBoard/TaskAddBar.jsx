@@ -330,8 +330,8 @@ export default function TaskAddBar({
                 <div style={{ fontSize: 11, color: bg.muted, marginBottom: 6 }}>{isRTL ? "مفتاح Enter" : "Enter key"}</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
                   {[
-                    { id: "enter-adds", l: isRTL ? <><bdi dir="ltr">Enter</bdi> يضيف المهمة</> : "Enter adds the task", sub: isRTL ? <><bdi dir="ltr">Shift+Enter</bdi> ينتقل إلى الوصف</> : "Shift+Enter goes to the description" },
-                    { id: "enter-newline", l: isRTL ? <><bdi dir="ltr">Enter</bdi> يبدأ سطرا جديدا</> : "Enter starts a new line", sub: isRTL ? <><bdi dir="ltr">Shift+Enter</bdi> يضيف المهمة (للأسطر المتعددة والبطاقة)</> : "Shift+Enter adds the task (multi line and card)" },
+                    { id: "enter-adds", l: isRTL ? <><bdi dir="ltr">Enter</bdi> يضيف المهمة</> : "Enter adds the task", sub: isRTL ? <><bdi dir="ltr" style={{ marginInlineEnd: 4 }}>Shift+Enter</bdi> ينتقل إلى الوصف</> : "Shift+Enter goes to the description" },
+                    { id: "enter-newline", l: isRTL ? <><bdi dir="ltr">Enter</bdi> يبدأ سطرا جديدا</> : "Enter starts a new line", sub: isRTL ? <><bdi dir="ltr" style={{ marginInlineEnd: 4 }}>Shift+Enter</bdi> يضيف المهمة (للأسطر المتعددة والبطاقة)</> : "Shift+Enter adds the task (multi line and card)" },
                   ].map(m => (
                     <label key={m.id} style={{ display: "flex", alignItems: "flex-start", gap: 8, cursor: "pointer" }}>
                       <input type="radio" name="addbar-enter-mode" data-testid={`addbar-enter-${m.id}`} checked={(addBarPrefs?.enterMode || "enter-adds") === m.id} onChange={() => updateAddBarPrefs(p => setAddBarEnterMode(p, m.id))} style={{ accentColor: accent, marginTop: 2 }} />
