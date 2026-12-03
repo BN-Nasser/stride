@@ -38,6 +38,7 @@ export * from "./utils/deeplink";
 export * from "./utils/ics";
 export * from "./utils/journal";
 export * from "./utils/dayKeys";
+export * from "./utils/railVisible";
 export * from "./utils/habitReview";
 export * from "./utils/countdown";
 export * from "./utils/suggested";

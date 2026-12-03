@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjection, habitValueDone } from "@stride/shared";
+import { normalizeRailVisible } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -55,8 +56,8 @@ export function useAppState({
     bottomNavVisible: ["today", "tasks", "habits", "settings", "more"],
     sideNavOrder: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
     sideNavVisible: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
-    railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
-    railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
+    railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"],
+    railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"],
     profileDisplayName: "",
     profileAvatarUrl: "",
     profileGender: "",
@@ -638,8 +639,8 @@ export function useAppState({
     RAIL_IDS.forEach(id => { if (!next.includes(id)) next.push(id); });
     return next;
   };
-  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
-  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
+  const railVisible = normalizeRailVisible(settings.railVisible, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
   const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
 
   const APP_ORDERED_BOTTOM = (bottomNavOrder || []).map(id => NAV_CATALOG.find(x => x.id === id)).filter(Boolean);
