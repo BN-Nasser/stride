@@ -138,7 +138,7 @@ export function StatsOverviewPanel({ bg, accent, isAr, settings, tasks = [], rec
         <Bars items={p.bars} bg={bg} color={tn.low} hiColor={tn.high} height={130} label={barLabel} value={(b) => b.completed} hi={(b) => b.best} />
         {p.bestDay && (
           <div style={{ fontSize: 12, color: bg.muted, marginTop: 14 }}>
-            {isAr ? "أفضل يوم" : "Best day"}: {names[new Date(p.bestDay + "T00:00:00Z").getUTCDay()]} <bdi dir="ltr">{p.bestDay}</bdi> · {num(p.bestDayCount)} {isAr ? "مهام" : "tasks"}
+            {isAr ? "أفضل يوم" : "Best day"}: {names[new Date(p.bestDay + "T00:00:00Z").getUTCDay()]} <bdi dir="ltr">{p.bestDay}</bdi> · {num(p.bestDayCount)} {isAr ? (p.bestDayCount === 1 ? "مهمة" : "مهام") : (p.bestDayCount === 1 ? "task" : "tasks")}
           </div>
         )}
       </div>
