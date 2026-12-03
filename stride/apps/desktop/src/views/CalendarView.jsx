@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
 import { toDateKey } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, colorForTask, filterByLists } from "@stride/shared";
+import { edgeColor, weekStartFromSetting, orderedWeekdays, weekColumn, colorForTask, filterByLists } from "@stride/shared";
 import { visibleDays, stepAnchor, agendaRange, stepAgenda } from "@stride/shared";
 import { RangeView, readableText } from "./CalendarRangeViews";
 import { useCalendarColorRules } from "../utils/stores/calendarColorRulesStore";
@@ -328,7 +328,7 @@ export function CalendarView({
               {hijri.enabled && (() => { const h = hijriDate(new Date(selectedDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <span data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</span> : null; })()}
               {holidaysOn(new Date(selectedDate + "T00:00:00"), hijri.adjust).map((h, i) => <span key={i} data-testid={"holiday-selected-" + i} style={{ fontSize: 11, color: "#e8a33d", fontWeight: 700 }}>{holidayLabel(h, isAr ? "ar" : "en")}</span>)}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {allSelectedItems.length === 1 ? (isAr ? "عنصر" : "item") : (isAr ? "عناصر" : "items")}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: readableText(accent, cs), background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {allSelectedItems.length === 1 ? (isAr ? "عنصر" : "item") : (isAr ? "عناصر" : "items")}</div>
           </div>
           
           {selectedDate && pomodoroCore?.dailyFocusLog?.[selectedDate] ? (
@@ -405,7 +405,7 @@ export function CalendarView({
         <div data-testid="calendar-view-switcher" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {viewOptions.map(([id, en, ar]) => (
             <button key={id} onClick={() => { setCalView(id); if (id === "month") setCurrentMonth(new Date(selectedDate + "T00:00:00")); }} aria-pressed={calView === id}
-              style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${calView === id ? accent : cs.border}`, background: calView === id ? accent + "22" : cs.surface, color: calView === id ? readableText(accent, cs) : cs.text, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{isAr ? ar : en}</button>
+              style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${calView === id ? edgeColor(accent, cs.text, cs.surface) : edgeColor(edgeColor(cs.border, cs.text, cs.bg), cs.text, cs.surface)}`, background: calView === id ? accent + "22" : cs.surface, color: calView === id ? readableText(accent, cs) : cs.text, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{isAr ? ar : en}</button>
           ))}
         </div>
 

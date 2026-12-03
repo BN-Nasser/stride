@@ -1,6 +1,6 @@
 import React from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
-import { buildAgenda, agendaRange } from "@stride/shared";
+import { buildAgenda, agendaRange, edgeColor } from "@stride/shared";
 
 // Text colors that stay readable on light themes: move the color toward the theme text color until it reaches 4.5:1 on the card tint.
 const toRgb = (h) => { const m = /^#([0-9a-f]{6})/i.exec(String(h || "")); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
@@ -46,6 +46,7 @@ function ItemRow({ item, cs, isAr, onOpen, compact }) {
 /** Day, 3-day, week and agenda views. Read only: clicking an item opens it in the side panel, nothing is edited. */
 export function RangeView({ view, anchor, days, itemsFor, todayKey, selectedDate, onSelect, onOpen, holidayFor, cs, accent, isAr, isMobile }) {
   const mu = readableText(cs.muted, cs), ac = readableText(accent, cs);
+  const cardEdge = edgeColor(edgeColor(cs.border, cs.text, cs.bg), cs.text, cs.card);
   if (view === "agenda") {
     const keys = agendaRange(anchor);
     const all = keys.flatMap((k) => itemsFor(k));
@@ -53,7 +54,7 @@ export function RangeView({ view, anchor, days, itemsFor, todayKey, selectedDate
     return (
       <div data-testid="agenda-view" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {groups.length === 0 && (
-          <div style={{ textAlign: "center", padding: "40px 10px", color: mu, fontSize: 13, background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 20 }}>
+          <div style={{ textAlign: "center", padding: "40px 10px", color: mu, fontSize: 13, background: cs.card, border: `1px solid ${cardEdge}`, borderRadius: 20 }}>
             {isAr ? "لا شيء في الأيام الـ14 القادمة" : "Nothing in the next 14 days"}
           </div>
         )}
@@ -79,7 +80,7 @@ export function RangeView({ view, anchor, days, itemsFor, todayKey, selectedDate
         const items = itemsFor(k);
         const isToday = k === todayKey, isSel = k === selectedDate;
         return (
-          <div key={k} style={{ background: isSel ? accent + "10" : cs.card, border: `1px solid ${isSel ? accent : cs.border + "55"}`, borderRadius: 16, padding: 10, display: "flex", flexDirection: "column", gap: 6, minHeight: view === "day" ? 240 : 320 }}>
+          <div key={k} style={{ background: isSel ? accent + "10" : cs.card, border: `1px solid ${isSel ? accent : cardEdge}`, borderRadius: 16, padding: 10, display: "flex", flexDirection: "column", gap: 6, minHeight: view === "day" ? 240 : 320 }}>
             <div onClick={() => onSelect(k)} style={{ cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
               <div>
                 <div style={{ fontSize: 10, fontWeight: 800, color: mu, letterSpacing: 0.5 }}>{dayLabel(k, isAr, { weekday: view === "week" ? "short" : "long" })}</div>

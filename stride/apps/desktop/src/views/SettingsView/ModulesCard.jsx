@@ -1,5 +1,5 @@
 import React from "react";
-import { WIRED_MODULES, MODULE_LABELS, isFixedModule } from "@stride/shared";
+import { WIRED_MODULES, MODULE_LABELS, isFixedModule, edgeColor } from "@stride/shared";
 import { useModuleConfig } from "../../utils/stores/modulesStore";
 
 // Show or hide parts of the app. Tasks and Settings stay on so nobody can be left without a way back.
@@ -7,6 +7,7 @@ import { useModuleConfig } from "../../utils/stores/modulesStore";
 export default function ModulesCard({ lang, bg, accent, isMobile }) {
   const [config, setModuleOn, reset] = useModuleConfig();
   const ar = lang === "ar";
+  const offEdge = edgeColor(bg.muted, bg.text, bg.surface);
   const on = (id) => config.entries.some((e) => e.id === id && e.on);
   const card = { background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 16, padding: isMobile ? 14 : 18, display: "flex", flexDirection: "column", gap: 12 };
   return (
@@ -25,8 +26,8 @@ export default function ModulesCard({ lang, bg, accent, isMobile }) {
               {fixed && <span style={{ fontSize: 11, color: bg.muted }}>{ar ? "دائما ظاهر" : "Always on"}</span>}
               <button type="button" role="switch" aria-checked={enabled} aria-label={MODULE_LABELS[id][ar ? "ar" : "en"]} disabled={fixed}
                 data-testid={`module-switch-${id}`} onClick={() => setModuleOn(id, !enabled)}
-                style={{ width: 40, height: 22, borderRadius: 99, border: `1px solid ${enabled ? accent : bg.muted}`, background: enabled ? accent : "transparent", position: "relative", cursor: fixed ? "not-allowed" : "pointer", opacity: fixed ? 0.55 : 1, padding: 0 }}>
-                <span style={{ position: "absolute", top: 2, insetInlineStart: enabled ? 20 : 2, width: 16, height: 16, borderRadius: 99, background: enabled ? "#fff" : bg.muted }} />
+                style={{ width: 40, height: 22, borderRadius: 99, border: `2px solid ${enabled ? accent : offEdge}`, background: enabled ? accent : "transparent", position: "relative", cursor: fixed ? "not-allowed" : "pointer", opacity: fixed ? 0.85 : 1, padding: 0, boxSizing: "border-box" }}>
+                <span style={{ position: "absolute", top: 2, insetInlineStart: enabled ? 20 : 2, width: 14, height: 14, borderRadius: 99, background: enabled ? "#fff" : offEdge }} />
               </button>
             </div>
           );
