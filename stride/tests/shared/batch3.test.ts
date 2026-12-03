@@ -1,11 +1,10 @@
 // @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
-// Batch 3: list groups, focus session edit, focus display, multi-day range. Pure logic, REAL in Node. Synthetic data only.
+// Batch 3: list groups, focus session edit, focus display. Pure logic, REAL in Node. Synthetic data only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as G from "../../packages/shared/src/utils/listGroups";
 import * as E from "../../packages/shared/src/utils/focusSessionEdit";
 import * as D from "../../packages/shared/src/utils/focusDisplay";
-import * as M from "../../packages/shared/src/utils/multiDayRange";
 
 // ---- list groups
 const mk = (b) => ({ ...b });
@@ -121,32 +120,4 @@ test("formatRemaining", () => {
   assert.equal(D.formatRemaining(61, false), "02");
   assert.equal(D.formatRemaining(3725, false), "1:03"); // rounds minutes up
   assert.equal(D.formatRemaining(3600, false), "1:00");
-});
-
-// ---- multi-day range
-test("rangeBounds for days and weeks (Saturday weeks)", () => {
-  assert.deepEqual(M.rangeBounds("2026-12-03", { unit: "days", count: 3 }), { from: "2026-12-03", to: "2026-12-05", days: 3 });
-  assert.deepEqual(M.rangeBounds("2026-12-03", { unit: "weeks", count: 2 }), { from: "2026-11-28", to: "2026-12-11", days: 14 });
-  assert.equal(M.rangeBounds("2026-12-03", { unit: "weeks", count: 1 }, 1).from, "2026-11-30");
-  assert.deepEqual(M.clampSpec({ unit: "days", count: 99 }), { unit: "days", count: 14 });
-  assert.deepEqual(M.clampSpec({ unit: "days", count: 0 }), { unit: "days", count: 2 });
-  assert.deepEqual(M.clampSpec({ unit: "weeks", count: 99 }), { unit: "weeks", count: 6 });
-  assert.deepEqual(M.clampSpec({ unit: "weeks", count: "x" }), { unit: "weeks", count: 1 });
-  assert.equal(M.rangeDays("2026-12-03", { unit: "days", count: 4 }).length, 4);
-});
-test("stepRange moves by the range and weekRows chunks by 7", () => {
-  assert.equal(M.stepRange("2026-12-03", { unit: "days", count: 3 }, 1), "2026-12-06");
-  assert.equal(M.stepRange("2026-12-03", { unit: "days", count: 3 }, -1), "2026-11-30");
-  assert.equal(M.stepRange("2026-12-03", { unit: "weeks", count: 2 }, 1), "2026-12-12");
-  assert.equal(M.stepRange("2026-12-03", { unit: "weeks", count: 2 }, -1), "2026-11-14");
-  const rows = M.weekRows("2026-12-03", { unit: "weeks", count: 3 });
-  assert.equal(rows.length, 3);
-  assert.equal(rows[0][0], "2026-11-28");
-  assert.equal(rows[2][6], "2026-12-18");
-  assert.equal(M.rangeHas("2026-12-03", { unit: "weeks", count: 1 }, "2026-12-04"), true);
-  assert.equal(M.rangeHas("2026-12-03", { unit: "weeks", count: 1 }, "2026-12-05"), false);
-});
-test("itemsInRange includes spanning items and ignores bad end dates", () => {
-  const items = [{ date: "2026-12-01" }, { date: "2026-11-29", endDate: "2026-12-02" }, { date: "2026-12-05" }, { date: "2026-12-03", endDate: "2026-12-01" }, { date: "2026-11-20", endDate: "2026-11-25" }];
-  assert.deepEqual(M.itemsInRange(items, "2026-12-01", "2026-12-03").map((i) => i.date), ["2026-12-01", "2026-11-29", "2026-12-03"]);
 });
