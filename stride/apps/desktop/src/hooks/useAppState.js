@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjection, habitValueDone } from "@stride/shared";
-import { normalizeRailVisible } from "@stride/shared";
+import { normalizeRailVisible, normalizeRailOrder } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -632,14 +632,7 @@ export function useAppState({
     { id: "settings", label: t.settings, icon: "settings", action: "settings" },
   ].filter(x => navAllowed(moduleConfig, x.id));
   const RAIL_IDS = RAIL_CATALOG.map(x => x.id);
-  const normalizeRail = (input, fallback) => {
-    const raw = Array.isArray(input) ? input : [];
-    const filtered = [...new Set(raw.filter(id => RAIL_IDS.includes(id)))];
-    const next = filtered.length ? filtered : [...fallback];
-    RAIL_IDS.forEach(id => { if (!next.includes(id)) next.push(id); });
-    return next;
-  };
-  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
+  const railOrder = normalizeRailOrder(settings.railOrder, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
   const railVisible = normalizeRailVisible(settings.railVisible, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
   const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
 

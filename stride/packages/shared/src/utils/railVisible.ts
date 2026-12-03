@@ -7,3 +7,16 @@ export function normalizeRailVisible(input: unknown, allIds: string[], fallback:
   if (allIds.includes("settings") && !base.includes("settings")) base.push("settings");
   return base;
 }
+
+/** Icon rail order list. Missing ids are appended at the end, except the matrix icon: when a saved order that already
+ *  contains "settings" lacks "matrix", the matrix icon goes right before "settings" so Settings stays last. Pure. */
+export function normalizeRailOrder(input: unknown, allIds: string[], fallback: string[]): string[] {
+  const raw = Array.isArray(input) ? input : [];
+  const filtered = [...new Set(raw.filter((id): id is string => typeof id === "string" && allIds.includes(id)))];
+  const next = filtered.length ? filtered : [...fallback];
+  if (filtered.length && allIds.includes("matrix") && !next.includes("matrix") && next.includes("settings")) {
+    next.splice(next.indexOf("settings"), 0, "matrix");
+  }
+  allIds.forEach((id) => { if (!next.includes(id)) next.push(id); });
+  return next;
+}
