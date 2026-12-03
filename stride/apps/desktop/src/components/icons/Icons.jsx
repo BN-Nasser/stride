@@ -73,6 +73,7 @@ function TabIcon({ id, size = 18, color = "currentColor", strokeWidth = 2 }) {
     graph: [null, "network"],
     settings: ["settings", "settings"],
     pomodoro: ["focus", "timer"],
+    matrix: [null, "layout-grid"],
     goal: [null, "target"],
     review: ["completed", "check-circle-2"],
     all: ["all", "layout-grid"],

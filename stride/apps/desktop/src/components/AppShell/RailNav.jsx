@@ -60,6 +60,7 @@ export const RailNav = React.memo(({
       next7: { a: "#f59e0b", b: "#ef4444", glow: "rgba(245,158,11,0.30)" },
       notes: { a: "#a855f7", b: "#ec4899", glow: "rgba(168,85,247,0.30)" },
       pomodoro: { a: "#8b5cf6", b: "#ec4899", glow: "rgba(139,92,246,0.30)" },
+      matrix: { a: "#ef4444", b: "#3b82f6", glow: "rgba(239,68,68,0.28)" },
       settings: cs.isLight ? { a: "#334155", b: "#475569", glow: "rgba(51,65,85,0.22)" } : { a: "#64748b", b: "#94a3b8", glow: "rgba(100,116,139,0.28)" },
       more: cs.isLight ? { a: "#475569", b: "#334155", glow: "rgba(71,85,105,0.2)" } : { a: "#94a3b8", b: "#475569", glow: "rgba(148,163,184,0.22)" },
     };
@@ -116,7 +117,7 @@ export const RailNav = React.memo(({
         )}
       </button>
       {(desktopRailTabs || []).map(item => {
-        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "settings" && tab === "settings");
+        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "matrix" && tab === "matrix") || (item.id === "settings" && tab === "settings");
         const action = () => {
           setSidebarSelection({ type: null, id: null });
           if (item.action === "tasks") setTab("tasks");
@@ -126,6 +127,7 @@ export const RailNav = React.memo(({
           if (item.action === "notes") setTab("notes");
           if (item.action === "settings") setTab("settings");
           if (item.action === "pomodoro") setTab("pomodoro");
+          if (item.action === "matrix") setTab("matrix");
         };
         return (
           <button

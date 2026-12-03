@@ -11,6 +11,8 @@ import { useNotifications } from "./useNotifications";
 import { startBackupScheduler } from "../views/SettingsView/backupState";
 // Stage 7b Batch 2 (Y07): device-local list pin/reorder preferences.
 import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from "../utils/stores/listPrefsStore";
+import { useModuleConfig } from "../utils/stores/modulesStore";
+import { navAllowed, tabAllowed } from "@stride/shared";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -238,6 +240,9 @@ export function useAppState({
   const lastSyncedPayloadHashRef = useRef("");
 
   const [tab, setTab] = useState("today");
+  const [moduleConfig] = useModuleConfig();
+  // A screen whose module was just switched off is left for Tasks (nothing is deleted).
+  useEffect(() => { if (!tabAllowed(moduleConfig, tab)) setTab("tasks"); }, [moduleConfig, tab]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [todayFocusDate, setTodayFocusDate] = useState(() => toDateKey());
   const [liveTodayKey, setLiveTodayKey] = useState(() => toDateKey());
@@ -590,7 +595,7 @@ export function useAppState({
     { id: "stats", label: t.stats, ik: "tab_stats" },
     { id: "settings", label: t.settings, ik: "tab_settings" },
     { id: "more", label: settings.lang === "ar" ? "المزيد" : "More", ik: "tab_graph" },
-  ];
+  ].filter(x => navAllowed(moduleConfig, x.id));
   const NAV_CATALOG_IDS = NAV_CATALOG.map(x => x.id);
   const normalizeOrder = (order, fallback) => {
     const raw = Array.isArray(order) ? order : [];
@@ -622,8 +627,9 @@ export function useAppState({
     { id: "next7", label: settings.lang === "ar" ? "7 أيام" : "Next 7", icon: "smartlist", action: "next7" },
     { id: "notes", label: t.notes, icon: "notes", action: "notes" },
     { id: "pomodoro", label: t.pomodoroTitle, icon: "datetime", action: "pomodoro" },
+    { id: "matrix", label: settings.lang === "ar" ? "مصفوفة أيزنهاور" : "Eisenhower matrix", icon: "matrix", action: "matrix" },
     { id: "settings", label: t.settings, icon: "settings", action: "settings" },
-  ];
+  ].filter(x => navAllowed(moduleConfig, x.id));
   const RAIL_IDS = RAIL_CATALOG.map(x => x.id);
   const normalizeRail = (input, fallback) => {
     const raw = Array.isArray(input) ? input : [];

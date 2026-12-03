@@ -16,6 +16,7 @@ import { IconPicker } from "../IconPicker";
 import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
 import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
 import { CalendarView } from "../../views/CalendarView";
+import { MatrixView } from "../../views/MatrixView";
 
 const LazyTodayView = React.lazy(() =>
   import("../../views/TodayView").then((module) => ({ default: module.TodayView }))
@@ -459,6 +460,8 @@ export const MainContent = React.memo((P) => {
               COURSES={COURSES} habitDefs={habitDefs} progress={progress} pomodoroCore={pomodoroCore}
             />
           )}
+
+          {tab === "matrix" && <MatrixView cs={cs} accent={accent} isMobile={isMobile} settings={settings} tasks={tasks} setSidebarSelection={setSidebarSelection} />}
 
           {tab === "stats" && (
             <StatsView

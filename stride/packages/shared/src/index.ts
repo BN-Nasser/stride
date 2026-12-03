@@ -141,3 +141,5 @@ export * from "./utils/barCustomize";
 export * from "./utils/noteBoard";
 export * from "./utils/statsPanels";
 export * from "./utils/statsSummary";
+export * from "./utils/moduleNav";
+export * from "./utils/matrixPrefs";
