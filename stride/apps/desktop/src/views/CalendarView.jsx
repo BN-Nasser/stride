@@ -305,7 +305,7 @@ export function CalendarView({
             </div>
             <div style={{ background: "rgba(255,255,255,0.1)", padding: "10px", borderRadius: 14 }}>
               <div style={{ fontSize: 18, fontWeight: 800 }}>{monthStats.totalItems}</div>
-              <div style={{ fontSize: 10, fontWeight: 600 }}>{isAr ? "عناصر" : "Items"}</div>
+              <div style={{ fontSize: 10, fontWeight: 600 }}>{monthStats.totalItems === 1 ? (isAr ? "عنصر" : "Item") : (isAr ? "عناصر" : "Items")}</div>
             </div>
           </div>
         </div>
@@ -328,7 +328,7 @@ export function CalendarView({
               {hijri.enabled && (() => { const h = hijriDate(new Date(selectedDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <span data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</span> : null; })()}
               {holidaysOn(new Date(selectedDate + "T00:00:00"), hijri.adjust).map((h, i) => <span key={i} data-testid={"holiday-selected-" + i} style={{ fontSize: 11, color: "#e8a33d", fontWeight: 700 }}>{holidayLabel(h, isAr ? "ar" : "en")}</span>)}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {isAr ? "عناصر" : "items"}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {allSelectedItems.length === 1 ? (isAr ? "عنصر" : "item") : (isAr ? "عناصر" : "items")}</div>
           </div>
           
           {selectedDate && pomodoroCore?.dailyFocusLog?.[selectedDate] ? (
