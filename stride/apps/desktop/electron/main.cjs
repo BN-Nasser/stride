@@ -520,6 +520,32 @@ if (!gotTheLock) {
   ipcMain.on("window:close", () => { if (mainWindow) mainWindow.hide(); });
   ipcMain.on("app:quit", () => { app.isQuitting = true; app.quit(); });
   ipcMain.handle("app:getVersion", () => app.getVersion());
+  // MCP local server support: hand the settings UI the real command for this
+  // device, and let it boot-check the server before offering connections. The
+  // server enforces tokens itself against the mlpv4_mcp_grants record in the
+  // store file, so revoking in settings takes effect on the next spawn.
+  ipcMain.handle("mcp:getConnectInfo", async () => ({
+    serverPath: path.join(__dirname, "..", "mcp", "server.mjs"),
+    storePath: STORAGE_FILE,
+    nodePath: process.execPath,
+    runAsNode: true,
+  }));
+  ipcMain.handle("mcp:doctor", async () => {
+    const { spawn } = require("node:child_process");
+    const serverPath = path.join(__dirname, "..", "mcp", "server.mjs");
+    return await new Promise((resolve) => {
+      let out = "", errOut = "";
+      let child;
+      try {
+        child = spawn(process.execPath, [serverPath, "--store", STORAGE_FILE, "--selftest"], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
+      } catch (e) { resolve({ ok: false, detail: String((e && e.message) || e) }); return; }
+      const timer = setTimeout(() => { try { child.kill(); } catch {} resolve({ ok: false, detail: "timeout" }); }, 8000);
+      child.stdout.on("data", (d) => { out += d; });
+      child.stderr.on("data", (d) => { errOut += d; });
+      child.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, detail: String((e && e.message) || e) }); });
+      child.on("close", (code) => { clearTimeout(timer); resolve(code === 0 ? { ok: true } : { ok: false, detail: (errOut || out || "exit " + code).trim().slice(0, 300) }); });
+    });
+  });
   ipcMain.handle("app:getFontBase64", async (_event, fileName = "") => {
     try {
       const safeName = path.basename(String(fileName || ""));
