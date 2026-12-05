@@ -6,30 +6,37 @@ const FEATURES = [
   {
     title: "Task Management",
     body: "Multi-level subtasks, priority, due dates, auto-advance when children complete, filters, drag-to-reorder, and bulk actions.",
+    shot: "/screens/feat-tasks.png",
   },
   {
     title: "Habit Tracking",
     body: "Streaks, emoji icons, daily check-in, and a GitHub-style heatmap for consistency.",
+    shot: "/screens/feat-habits.png",
   },
   {
     title: "Notes & Folders",
     body: "Rich text, nested folders, instant search, pin to top, and debounced auto-save.",
+    shot: "/screens/feat-notes.png",
   },
   {
     title: "Statistics",
     body: "Productivity score, line and bar charts, priority distribution, and range toggles.",
+    shot: "/screens/feat-stats.png",
   },
   {
     title: "Graph View",
     body: "Force-directed map linking tasks, habits, and courses with draggable nodes.",
+    shot: "/screens/feat-graph.png",
   },
   {
     title: "Cross-Device Sync",
     body: "Optional Firestore sync when you sign in, with offline persistence in the browser.",
+    shot: "/screens/feat-tasks.png",
   },
   {
     title: "Google Sign-In",
     body: "Sign in with a Google account to sync. Support varies by platform.",
+    shot: "/screens/feat-stats.png",
   },
 ];
 
@@ -63,7 +70,12 @@ export function FeaturesScroll() {
               className="relative flex min-h-[220px] items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-indigo-500/10 to-violet-600/10 p-8"
             >
               <div className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle_at_30%_20%,rgba(99,102,241,0.25),transparent_50%)]" />
-              <span className="relative text-center text-sm text-slate-300">Stride UI preview · {f.title}</span>
+              {"shot" in f && f.shot ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={f.shot} alt={`Stride UI preview · ${f.title}`} className="relative w-full rounded-xl border border-white/10 shadow-2xl shadow-indigo-950/50" />
+              ) : (
+                <span className="relative text-center text-sm text-slate-300">Stride UI preview · {f.title}</span>
+              )}
             </motion.div>
           </div>
         </div>
