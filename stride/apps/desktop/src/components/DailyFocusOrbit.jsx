@@ -1,8 +1,9 @@
 import { toDateKey } from "../utils/helpers";
 import { LucideIcon } from "./icons/Icons";
 import { calculateProgressDeep } from "../utils/subtasks";
+import { AuroraCard } from "./common/AuroraCard";
 
-export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, accent }) => {
+export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isLight, accent }) => {
   const totalTasks = (tasks || []).length;
   const doneTasks = (tasks || []).filter(t => t.done).length;
   
@@ -65,11 +66,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, acc
   const innerCircumference = 2 * Math.PI * innerRadius;
 
   return (
-    <div className="glass-panel" style={{ 
-      padding: "16px", display: "flex", flexDirection: "column", 
-      alignItems: "center", gap: 10, margin: 0, position: "relative", overflow: "hidden"
-    }}>
-      <div style={{ position: "absolute", top: "-30%", right: "-20%", width: "50%", height: "50%", background: accent + "0a", filter: "blur(50px)", borderRadius: "50%" }} />
+    <AuroraCard a1={accent} a2="#7C6FF7" isLight={!!isLight} isAr={isAr} pad="16px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
 
       <div style={{ position: "relative", width: size, height: size }}>
         <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
@@ -110,7 +107,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, acc
           <span style={{ fontSize: 12, fontWeight: 800 }}>{doneTodaySess}/{totalTodaySess}</span>
         </div>
       </div>
-    </div>
+    </AuroraCard>
   );
 };
 
