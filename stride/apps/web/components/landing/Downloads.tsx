@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { STRIDE_DEVELOPER } from "@stride/shared/constants/developer";
 import { Button } from "@/components/ui/button";
 
@@ -52,9 +55,13 @@ export function Downloads() {
           Desktop packages ship through GitHub Releases. The web app runs anywhere, no install needed.
         </p>
         <div className="mt-12 grid gap-4 sm:grid-cols-2">
-          {ITEMS.map((x) => (
-            <div
+          {ITEMS.map((x, i) => (
+            <motion.div
               key={x.title}
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-10%" }}
+              transition={{ delay: i * 0.07, type: "spring" as const, stiffness: 80, damping: 16 }}
               className="group rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-xl transition hover:-translate-y-1 hover:border-indigo-500/40 hover:shadow-[0_0_40px_rgba(99,102,241,0.2)]"
             >
               <h3 className="text-lg font-semibold text-white">{x.title}</h3>
@@ -79,7 +86,7 @@ export function Downloads() {
                   {x.soon ? <p className="mt-2 text-xs text-slate-500">{x.soon}</p> : null}
                 </div>
               )}
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>
