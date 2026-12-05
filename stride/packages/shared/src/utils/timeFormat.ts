@@ -15,8 +15,9 @@ export function formatTimeOfDay(minutes: number, pref: TimeFormatPref, lang: 'ar
   return `${h12}:${pad(mm)} ${suffix}`;
 }
 
-export function formatTimeDate(d: Date | number, pref: TimeFormatPref, lang: 'ar' | 'en' = 'en'): string {
-  const dt = typeof d === 'number' ? new Date(d) : d;
+export function formatTimeDate(d: Date | number | string, pref: TimeFormatPref, lang: 'ar' | 'en' = 'en'): string {
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return "";
   return formatTimeOfDay(dt.getHours() * 60 + dt.getMinutes(), pref, lang);
 }
 
