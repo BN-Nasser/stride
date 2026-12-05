@@ -43,6 +43,9 @@ const KEYS = {
   focusRecords: "mlpv4_pomo_records",
   settings: "mlpv4_settings",
   grants: "mlpv4_mcp_grants",
+  pending: "mlpv4_mcp_pending",
+  approvals: "mlpv4_mcp_approvals",
+  activity: "mlpv4_mcp_activity",
 };
 
 function readStore() {
@@ -129,7 +132,9 @@ if (SELFTEST) {
 
 // --require-token: the desktop app spawns the server this way. The grant record
 // lives in the same store the app writes, so revoking in settings takes effect
-// on the next spawn.
+// on the next spawn. A grant's scope ("read"/"write") or structured perms
+// ({read,create,edit,delete}, plus optional per-list overrides in listPerms)
+// decide which tool categories the client may call.
 let GRANT = null;
 if (REQUIRE_TOKEN) {
   const fail = (msg) => { process.stderr.write("stride-mcp: " + msg + "\n"); process.exit(1); };
@@ -139,9 +144,81 @@ if (REQUIRE_TOKEN) {
   const hash = sha256hex(TOKEN);
   const grant = (Array.isArray(grants.clients) ? grants.clients : []).find((c) => c && c.tokenHash === hash && !c.revokedAt);
   if (!grant) fail("unknown or revoked token");
-  GRANT = { name: grant.name || "client", scope: grant.scope === "write" ? "write" : "read" };
+  const perms = grant.perms && typeof grant.perms === "object"
+    ? { read: grant.perms.read !== false, create: !!grant.perms.create, edit: !!grant.perms.edit, delete: !!grant.perms.delete }
+    : (grant.scope === "write" ? { read: true, create: true, edit: true, delete: true } : { read: true, create: false, edit: false, delete: false });
+  GRANT = { name: grant.name || "client", perms, listPerms: grant.listPerms && typeof grant.listPerms === "object" ? grant.listPerms : {} };
 }
-const WRITES_OK = REQUIRE_TOKEN ? Boolean(GRANT && GRANT.scope === "write") : ALLOW_WRITE;
+const WRITES_OK = REQUIRE_TOKEN ? Boolean(GRANT && (GRANT.perms.create || GRANT.perms.edit || GRANT.perms.delete)) : ALLOW_WRITE;
+
+// Tool -> permission category. Tools not listed here are read tools.
+const CATEGORY = { create_task: "create", create_list: "create", add_check_item: "create", update_task: "edit", complete_task: "edit", reopen_task: "edit", move_task: "edit", delete_task: "delete" };
+
+// Effective permissions for one list: per-list override merged over the grant default.
+function permsForList(listId) {
+  if (!REQUIRE_TOKEN) return { read: true, create: ALLOW_WRITE, edit: ALLOW_WRITE, delete: ALLOW_WRITE };
+  const o = (GRANT.listPerms && (GRANT.listPerms[String(listId ?? "")] || GRANT.listPerms.default)) || {};
+  return { ...GRANT.perms, ...o };
+}
+const listVisible = (t) => !REQUIRE_TOKEN || permsForList(t.folderId ?? t.listId ?? "").read;
+
+function assertListPerm(cat, listId) {
+  if (!REQUIRE_TOKEN) return;
+  if (!permsForList(listId)[cat]) throw err("permission", "client '" + GRANT.name + "' has no " + cat + " permission for list '" + (listId ?? "default") + "'");
+}
+
+// Single-key atomic writes with read-back verification (same pattern as writeStore).
+function writeKeys(obj) {
+  const parsed = JSON.parse(fs.readFileSync(STORE, "utf8"));
+  const out = { ...parsed };
+  for (const k of Object.keys(obj)) out[k] = JSON.stringify(obj[k]);
+  const tmp = STORE + ".mcp-tmp";
+  fs.writeFileSync(tmp, JSON.stringify(out));
+  fs.renameSync(tmp, STORE);
+  const back = JSON.parse(fs.readFileSync(STORE, "utf8"));
+  for (const k of Object.keys(obj)) if (back[k] !== JSON.stringify(obj[k])) throw err("io", "read-back failed for " + k);
+}
+
+// Activity log: last 200 calls, no task content beyond counts. Logging never breaks a call.
+function logActivity(entry) {
+  if (!REQUIRE_TOKEN) return;
+  try {
+    const cur = readStore()[KEYS.activity];
+    const list = Array.isArray(cur) ? cur.slice(-199) : [];
+    list.push({ ts: Date.now(), client: GRANT.name, ...entry });
+    writeKeys({ [KEYS.activity]: list });
+  } catch { /* best effort */ }
+}
+
+// Destructive tools in token mode need an in-app approval: write a pending record,
+// poll the approvals record, refuse on deny or timeout. App closed -> timeout -> refused.
+const APPROVAL_TIMEOUT_MS = Number(flag("--approval-timeout-ms")) || 600000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function requestApproval(tool, detail) {
+  const id = "ap_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const pending = readStore()[KEYS.pending];
+  const pendObj = pending && typeof pending === "object" && !Array.isArray(pending) ? { ...pending } : {};
+  pendObj[id] = { client: GRANT.name, tool, detail, createdAt: Date.now() };
+  writeKeys({ [KEYS.pending]: pendObj });
+  const deadline = Date.now() + APPROVAL_TIMEOUT_MS;
+  let decision = null;
+  while (Date.now() < deadline) {
+    await sleep(1000);
+    let appr;
+    try { appr = readStore()[KEYS.approvals]; } catch { continue; }
+    if (appr && typeof appr === "object" && appr[id] && (appr[id].decision === "allow" || appr[id].decision === "deny")) { decision = appr[id].decision; break; }
+  }
+  try {
+    const p2 = readStore()[KEYS.pending];
+    const a2 = readStore()[KEYS.approvals];
+    const po = p2 && typeof p2 === "object" && !Array.isArray(p2) ? p2 : {};
+    const ao = a2 && typeof a2 === "object" && !Array.isArray(a2) ? a2 : {};
+    delete po[id]; delete ao[id];
+    writeKeys({ [KEYS.pending]: po, [KEYS.approvals]: ao });
+  } catch { /* cleanup best effort */ }
+  if (decision === "allow") return;
+  throw err(decision === "deny" ? "approval_denied" : "approval_timeout", decision === "deny" ? "the user denied this request in Stride settings" : "no approval in Stride within the time limit; the request was refused");
+}
 
 function filterTasks(tasks, f = {}) {
   let out = tasks.slice();
@@ -160,34 +237,43 @@ function dayKey(d) {
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
-function callTool(name, args) {
+async function callTool(name, args) {
   const store = readStore();
   const tasks = arr(store, "tasks");
-  if (WRITE_TOOLS.has(name)) {
-    if (!WRITES_OK) throw err("read-only", REQUIRE_TOKEN ? "client '" + GRANT.name + "' has read-only access; grant write access in Stride settings" : "server started without --allow-write; restart with --allow-write to enable writes");
+  const cat = CATEGORY[name];
+  if (cat) {
+    if (REQUIRE_TOKEN) {
+      if (!GRANT.perms[cat]) throw err("read-only", "client '" + GRANT.name + "' has no " + cat + " access; grant it in Stride settings");
+      if (name === "delete_task") {
+        const ids = (args && args.ids) || [];
+        const titles = ids.slice(0, 3).map((id) => { const t = tasks.find((x) => String(x.id) === String(id)); return t ? String(t.text ?? t.title ?? "") : null; }).filter(Boolean);
+        await requestApproval("delete_task", { ids, titles });
+      }
+    } else if (!ALLOW_WRITE) throw err("read-only", "server started without --allow-write; restart with --allow-write to enable writes");
     return writeTool(name, args || {}, store, tasks);
   }
+  if (REQUIRE_TOKEN && !GRANT.perms.read) throw err("read-only", "client '" + GRANT.name + "' has no read access");
   switch (name) {
     case "list_lists": {
-      const folders = arr(store, "folders");
-      return dataWrap(folders.map((f) => ({ id: f.id, name: f.name, color: f.color ?? null, openTasks: tasks.filter((t) => isOpen(t) && String(t.folderId ?? "") === String(f.id)).length })));
+      const folders = arr(store, "folders").filter((f) => !REQUIRE_TOKEN || permsForList(f.id).read);
+      return dataWrap(folders.map((f) => ({ id: f.id, name: f.name, color: f.color ?? null, openTasks: tasks.filter((t) => isOpen(t) && listVisible(t) && String(t.folderId ?? "") === String(f.id)).length })));
     }
-    case "list_tasks": return dataWrap(filterTasks(tasks, args).map((t) => ({ id: t.id, title: t.text ?? t.title ?? "", status: taskStatus(t), list: t.folderId ?? null, due: t.due ?? null, dueTime: t.dueTime ?? null, tags: t.tags ?? [] })));
+    case "list_tasks": return dataWrap(filterTasks(tasks.filter(listVisible), args).map((t) => ({ id: t.id, title: t.text ?? t.title ?? "", status: taskStatus(t), list: t.folderId ?? null, due: t.due ?? null, dueTime: t.dueTime ?? null, tags: t.tags ?? [] })));
     case "get_task": {
       const t = tasks.find((x) => String(x.id) === String(args && args.id));
-      if (!t) throw err("not_found", "no task with id " + (args && args.id));
+      if (!t || !listVisible(t)) throw err("not_found", "no task with id " + (args && args.id));
       return dataWrap(t);
     }
     case "search_tasks": {
       const q = String((args && args.query) || "").toLowerCase();
       if (!q) return dataWrap([]);
-      return dataWrap(tasks.filter((t) => taskStatus(t) !== "trash" && (String(t.text ?? t.title ?? "").toLowerCase().includes(q) || String(t.notes ?? "").toLowerCase().includes(q) || (Array.isArray(t.subtasks) && t.subtasks.some((s) => String(s.text ?? "").toLowerCase().includes(q))))).map((t) => ({ id: t.id, title: t.text ?? t.title ?? "", status: taskStatus(t) })));
+      return dataWrap(tasks.filter((t) => listVisible(t) && taskStatus(t) !== "trash" && (String(t.text ?? t.title ?? "").toLowerCase().includes(q) || String(t.notes ?? "").toLowerCase().includes(q) || (Array.isArray(t.subtasks) && t.subtasks.some((s) => String(s.text ?? "").toLowerCase().includes(q))))).map((t) => ({ id: t.id, title: t.text ?? t.title ?? "", status: taskStatus(t) })));
     }
     case "list_tags": return dataWrap(arr(store, "tags").map((t) => ({ id: t.id, name: t.name })));
     case "get_agenda": {
       const today = dayKey(new Date());
       const end = dayKey(new Date(Date.now() + 6 * 86400000));
-      const open = tasks.filter((t) => isOpen(t) && t.due);
+      const open = tasks.filter((t) => isOpen(t) && t.due && listVisible(t));
       return dataWrap({
         overdue: open.filter((t) => String(t.due) < today).map((t) => ({ id: t.id, title: t.text ?? t.title ?? "", due: t.due })),
         today: open.filter((t) => String(t.due) === today).map((t) => ({ id: t.id, title: t.text ?? t.title ?? "", dueTime: t.dueTime ?? null })),
@@ -223,6 +309,7 @@ function writeTool(name, args, store, tasks) {
   switch (name) {
     case "create_task": {
       if (!args.title || !String(args.title).trim()) throw err("bad_args", "title is required");
+      assertListPerm("create", args.list ? String(args.list) : "my_life");
       const t = { id: uid(), text: String(args.title).trim(), done: false, createdAt: Date.now(), folderId: args.list ? String(args.list) : "my_life", due: args.due ?? null, dueTime: args.dueTime ?? null, tags: Array.isArray(args.tags) ? args.tags : [], notes: args.notes ?? "" };
       store[KEYS.tasks] = [...tasks, t];
       save();
@@ -230,10 +317,11 @@ function writeTool(name, args, store, tasks) {
     }
     case "update_task": {
       const t = find(args.id);
+      assertListPerm("edit", t.folderId ?? "");
       const allowed = ["title", "text", "notes", "due", "dueTime", "tags", "list", "folderId"];
       for (const k of Object.keys(args.patch || {})) {
         if (!allowed.includes(k)) throw err("bad_args", "field not writable via MCP: " + k);
-        if (k === "list") t.folderId = String(args.patch[k]);
+        if (k === "list") { assertListPerm("edit", String(args.patch[k])); t.folderId = String(args.patch[k]); }
         else if (k === "title") t.text = String(args.patch[k]);
         else t[k] = args.patch[k];
       }
@@ -244,12 +332,14 @@ function writeTool(name, args, store, tasks) {
       const ids = capIds(args.ids);
       const done = name === "complete_task";
       const changed = [];
-      for (const id of ids) { const t = find(id); t.done = done; t.status = done ? "done" : "open"; if (done) t.completedAt = Date.now(); else delete t.completedAt; changed.push(t.id); }
+      for (const id of ids) { const t = find(id); assertListPerm("edit", t.folderId ?? ""); t.done = done; t.status = done ? "done" : "open"; if (done) t.completedAt = Date.now(); else delete t.completedAt; changed.push(t.id); }
       save();
       return dataWrap({ changed });
     }
     case "move_task": {
       const t = find(args.id);
+      assertListPerm("edit", t.folderId ?? "");
+      assertListPerm("edit", String(args.list));
       if (!(store[KEYS.folders] || []).some((f) => String(f.id) === String(args.list))) throw err("not_found", "no list with id " + args.list);
       t.folderId = String(args.list);
       save();
@@ -258,12 +348,13 @@ function writeTool(name, args, store, tasks) {
     case "delete_task": {
       const ids = capIds(args.ids);
       const changed = [];
-      for (const id of ids) { const t = find(id); t.status = "trash"; t.trashedAt = Date.now(); changed.push(t.id); }
+      for (const id of ids) { const t = find(id); assertListPerm("delete", t.folderId ?? ""); t.status = "trash"; t.trashedAt = Date.now(); changed.push(t.id); }
       save();
       return dataWrap({ trashed: changed });
     }
     case "create_list": {
       if (!args.name || !String(args.name).trim()) throw err("bad_args", "name is required");
+      assertListPerm("create", null);
       const f = { id: uid(), name: String(args.name).trim(), color: args.color ?? "#3b82f6", parentId: null };
       store[KEYS.folders] = [...arr(store, "folders"), f];
       save();
@@ -271,6 +362,7 @@ function writeTool(name, args, store, tasks) {
     }
     case "add_check_item": {
       const t = find(args.id);
+      assertListPerm("edit", t.folderId ?? "");
       t.subtasks = [...(Array.isArray(t.subtasks) ? t.subtasks : []), { id: uid(), text: String(args.text ?? ""), done: false }];
       save();
       return dataWrap({ task: t.id, subtasks: t.subtasks.length });
@@ -291,12 +383,15 @@ rl.on("line", (line) => {
   const reply = (result) => { if (req.id !== undefined) send({ jsonrpc: "2.0", id: req.id, result }); };
   const fail = (code, message) => { if (req.id !== undefined) send({ jsonrpc: "2.0", id: req.id, error: { code, message } }); };
   try {
-    if (req.method === "initialize") reply({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stride-mcp", version: "0.2.0" } });
+    if (req.method === "initialize") reply({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stride-mcp", version: "0.3.0" } });
     else if (req.method === "notifications/initialized") { /* no reply */ }
-    else if (req.method === "tools/list") reply({ tools: TOOLS.filter((t) => WRITES_OK || !WRITE_TOOLS.has(t.name)) });
+    else if (req.method === "tools/list") reply({ tools: TOOLS.filter((t) => { const c = CATEGORY[t.name]; if (!c) return REQUIRE_TOKEN ? GRANT.perms.read : true; return REQUIRE_TOKEN ? !!GRANT.perms[c] : ALLOW_WRITE; }) });
     else if (req.method === "tools/call") {
-      const result = callTool(req.params && req.params.name, (req.params && req.params.arguments) || {});
-      reply({ content: [{ type: "text", text: JSON.stringify(result) }] });
+      const toolName = req.params && req.params.name;
+      Promise.resolve()
+        .then(() => callTool(toolName, (req.params && req.params.arguments) || {}))
+        .then((result) => { logActivity({ tool: toolName, ok: true }); reply({ content: [{ type: "text", text: JSON.stringify(result) }] }); })
+        .catch((e) => { logActivity({ tool: toolName, ok: false, detail: e.code || "error" }); fail(-32000, (e.code ? e.code + ": " : "") + (e.message || String(e))); });
     } else if (req.id !== undefined) fail(-32601, "method not found: " + req.method);
   } catch (e) {
     fail(-32000, (e.code ? e.code + ": " : "") + (e.message || String(e)));
