@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+# Stride PPA source package rules.
+# Status: DRAFT, not yet built. Launchpad builders have no network access, so the
+# orig tarball must vendor node_modules (npm ci --omit=dev run locally before
+# dput) or the build step must be replaced by shipping the prebuilt
+# electron-builder linux-unpacked tree as the upstream source. Validate the
+# chosen approach against the proven Rukn PPA recipe before first upload.
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	# Builds the web app and the electron-builder linux-unpacked bundle.
+	npm ci
+	cd apps/desktop && npm run build && npx electron-builder --linux dir
+
+override_dh_auto_install:
+	mkdir -p debian/stride/opt/stride
+	cp -r apps/desktop/dist_electron/linux-unpacked/* debian/stride/opt/stride/
+	mkdir -p debian/stride/usr/bin
+	ln -sf /opt/stride/stride debian/stride/usr/bin/stride
+	mkdir -p debian/stride/usr/share/applications
+	cp apps/desktop/dist_electron/linux-unpacked/stride.desktop debian/stride/usr/share/applications/ || true
+	mkdir -p debian/stride/usr/share/icons/hicolor/512x512/apps
+	cp apps/desktop/electron/assets/icon_512.png debian/stride/usr/share/icons/hicolor/512x512/apps/stride.png
