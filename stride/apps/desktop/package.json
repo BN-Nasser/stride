@@ -1,5 +1,5 @@
 {
-  "name": "desktop",
+  "name": "stride",
   "private": true,
   "version": "1.2.0",
   "description": "Professional productivity app with tasks, habits, and cloud sync.",
@@ -41,7 +41,8 @@
     "linux": {
       "target": [
         "deb",
-        "AppImage"
+        "AppImage",
+        "snap"
       ],
       "maintainer": "BN_NASSER",
       "category": "Utility",
@@ -60,6 +61,10 @@
     },
     "deb": {
       "packageName": "stride"
+    },
+    "snap": {
+      "confinement": "strict",
+      "grade": "stable"
     },
     "win": {
       "target": "nsis",
