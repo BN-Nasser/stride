@@ -689,6 +689,8 @@ export function TodayView({
             <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.after, animationName: "none", animationIterationCount: "1", opacity: 0.08 }} />
           </div>
           <div style={{ position: "absolute", right: -60, top: -60, width: 180, height: 180, borderRadius: "50%", background: `${quoteWidgetTheme.accent}1a`, filter: "blur(28px)", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", inset: 0, opacity: 0.05, pointerEvents: "none", backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E")` }} />
+          <div style={{ position: "absolute", left: -50, bottom: -60, width: 150, height: 150, borderRadius: "50%", background: "#ec48991c", filter: "blur(32px)", pointerEvents: "none" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 2, position: "relative" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", color: quoteWidgetTheme.accent }}>{isAr ? "رسالة اليوم" : "Daily Quote"}</span>
