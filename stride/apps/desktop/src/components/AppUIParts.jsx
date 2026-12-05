@@ -25,6 +25,7 @@ export const AppFolderTree = ({ ctx, parentId = null, depth = 0 }) => {
       setEditingFolderColor={ctx.setEditingFolderColor} editingFolderIcon={ctx.editingFolderIcon}
       setEditingFolderIcon={ctx.setEditingFolderIcon}
       listPrefs={ctx.listPrefs} toggleListPin={ctx.toggleListPin} moveListOrder={ctx.moveListOrder}
+      folders={ctx.folders} setFolders={ctx.setFolders}
       renderFolderTree={(p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />}
     />
   );
@@ -157,7 +158,7 @@ export const AppCourseCard = ({ ctx, course }) => {
 };
 
 /**
- * AppMovePickerOrchestrator — manages the MovePickerModal state and delegates to the right action.
+ * AppMovePickerOrchestrator: manages the MovePickerModal state and delegates to the right action.
  * Place once in the top-level layout alongside context menus.
  */
 export const AppMovePickerOrchestrator = ({ ctx }) => {

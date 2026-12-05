@@ -12,6 +12,7 @@ export default function SettingsPage() {
   const t = useT();
   const lang = useLang();
   const accentId = useStrideStore((st) => st.settings.accent);
+  const smartQuickAddOn = useStrideStore((st) => st.settings.smartQuickAdd === true);
   const patchSettings = (patch: Partial<StrideSettings>) =>
     useStrideStore.setState((s) => ({ settings: { ...s.settings, ...patch } }));
 
@@ -85,6 +86,21 @@ export default function SettingsPage() {
         >
           {t("enableNotifications")}
         </Button>
+      </section>
+      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+        <h2 className="font-semibold text-white">{t("tasks")}</h2>
+        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
+          <span>
+            <span className="block text-sm text-white">{t("smartQuickAdd")}</span>
+            <span className="mt-0.5 block text-xs text-slate-500">{t("smartQuickAddHint")}</span>
+          </span>
+          <input
+            type="checkbox"
+            className="h-4 w-4 shrink-0 accent-[var(--stride-accent)]"
+            checked={smartQuickAddOn}
+            onChange={(e) => patchSettings({ smartQuickAdd: e.target.checked })}
+          />
+        </label>
       </section>
       <SyncedListsStatus />
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">

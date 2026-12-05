@@ -36,6 +36,10 @@ for f in packages/shared/src/utils/*.test.ts packages/shared/src/utils/*.test.mt
          apps/desktop/src/utils/backupKeys.stickyGuard.test.mjs; do
   [ -e "$f" ] && run_file "$f"
 done
+# Desktop popup model + SSR markup tests (no DOM library; react/react-dom resolve from apps/desktop).
+for f in apps/desktop/src/components/TaskBoard/reminderPopup.test.mjs; do
+  [ -e "$f" ] && run_file "$f"
+done
 # tests/desktop imports "@stride/shared", which no workspace package on its resolution path
 # links (root package.json does not depend on it). Map the specifier to source, exactly as
 # the capture tests document: TSX_TSCONFIG_PATH=tests/desktop/tsconfig.capture.json.

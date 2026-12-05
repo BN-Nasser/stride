@@ -52,7 +52,7 @@ function Last7({ habitId, map }: { habitId: string; map: HabitDayMap }) { useThe
 export default function HabitsScreen() { useTheme();
   const tr = useT();
   const accentC = useAccent();
-  const { habitDefs, habits, markHabitDone, createHabit, updateHabit } = useHabitStore();
+  const { habitDefs, habits, toggleHabit, createHabit, updateHabit } = useHabitStore();
   const [name, setName] = useState("");
   const today = toDateKey();
   const habitMap = habits as HabitDayMap;
@@ -113,7 +113,7 @@ export default function HabitsScreen() { useTheme();
               void Haptics.notificationAsync(
                 done ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success
               );
-              markHabitDone(h.id, today, !done);
+              toggleHabit(h.id, today, done, h.target);
             }}
             style={[styles.checkOuter, done && styles.checkOuterOn]}
           >

@@ -1,5 +1,6 @@
 import { TrashIcon, LucideIcon } from "./icons/Icons";
 import { toDateKey } from "../utils/helpers";
+import { normalizeFolderSections, moveTaskToSection } from "@stride/shared";
 
 export function TaskContextMenu({
   taskCtxMenu,
@@ -165,11 +166,54 @@ export function TaskContextMenu({
           {taskCtxSubMenu === "move" && (
             <div style={subMenuStyle}>
               {(folders || []).filter(f => f.id !== task.folderId).slice(0, 15).map(f => (
-                <button key={f.id} onClick={() => { updateTask(task.id, { folderId: f.id }); setTaskCtxMenu(null); }} style={itemStyle}><span style={{ width: 10, height: 10, borderRadius: "50%", background: f.color || accent, flexShrink: 0 }} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span></button>
+                <button key={f.id} onClick={() => { updateTask(task.id, { folderId: f.id, sectionId: null, sectionOrder: null }); setTaskCtxMenu(null); }} style={itemStyle}><span style={{ width: 10, height: 10, borderRadius: "50%", background: f.color || accent, flexShrink: 0 }} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span></button>
               ))}
             </div>
           )}
         </div>
+        {/* Item 3: move to section. Keyboard accessible: the parent button opens
+            the section list on click and focus, not only on hover; every entry is
+            a real button. The list expands INLINE (indented, inside the menu
+            column) because the menu's scroll column clips absolute flyouts that
+            extend past its width. Shown when the task's folder has sections or
+            the task is currently sectioned (so it can move back to No section). */}
+        {(() => {
+          const taskFolder = (folders || []).find(f => f.id === task.folderId);
+          const taskSections = normalizeFolderSections(taskFolder?.sections);
+          if (taskSections.length === 0 && !task.sectionId) return null;
+          const open = taskCtxSubMenu === "section";
+          return (
+            <div onMouseEnter={() => setTaskCtxSubMenu("section")}>
+              <button
+                onClick={() => setTaskCtxSubMenu(open ? null : "section")}
+                onFocus={() => setTaskCtxSubMenu("section")}
+                onKeyDown={e => { if (e.key === "Escape") setTaskCtxSubMenu(null); }}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} style={{ ...itemStyle, justifyContent: "space-between" }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <LucideIcon name="rows-3" size={16} />
+                  <span>{isAr ? "نقل إلى قسم" : "Move to section"}</span>
+                </span>
+                <LucideIcon name={open ? "chevron-down" : "chevron-right"} size={14} color={cs.muted} />
+              </button>
+              {open && (
+                <div role="menu" style={{ margin: "2px 0 4px", paddingInlineStart: 18, borderInlineStart: `2px solid ${cs.border}`, marginInlineStart: 14, display: "flex", flexDirection: "column", gap: 2 }}>
+                  <button onClick={() => { setTasks(p => moveTaskToSection(p || [], task.id, null)); setTaskCtxMenu(null); }} style={itemStyle}>
+                    <span style={{ width: 14, textAlign: "center", fontSize: isMobile ? "var(--mob-font-base)" : 12, color: !task.sectionId ? accent : cs.muted }}>{!task.sectionId ? "✓" : ""}</span>
+                    <span>{isAr ? "بدون قسم" : "No section"}</span>
+                  </button>
+                  {taskSections.map(s => (
+                    <button key={s.id} onClick={() => { setTasks(p => moveTaskToSection(p || [], task.id, s.id)); setTaskCtxMenu(null); }} style={itemStyle}>
+                      <span style={{ width: 14, textAlign: "center", fontSize: isMobile ? "var(--mob-font-base)" : 12, color: task.sectionId === s.id ? accent : cs.muted }}>{task.sectionId === s.id ? "✓" : ""}</span>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         <div style={{ position: "relative" }} onMouseEnter={() => setTaskCtxSubMenu("tags")} onMouseLeave={() => setTaskCtxSubMenu(null)}>
           <button onMouseEnter={e => e.currentTarget.style.background = cs.surface} onMouseLeave={e => e.currentTarget.style.background = "transparent"} style={{ ...itemStyle, justifyContent: "space-between" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 10 }}>

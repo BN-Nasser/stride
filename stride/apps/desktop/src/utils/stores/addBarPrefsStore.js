@@ -13,6 +13,10 @@ export const ADD_BAR_FIELD_IDS = [
 
 export const ADD_BAR_INPUT_STYLES = ["filled", "outline", "soft"];
 
+// Input shape, Enter behavior, and which advanced fields show. All optional, so old saved prefs still load.
+export const ADD_BAR_SHAPES = ["single", "multi", "card"];
+export const ADD_BAR_ENTER_MODES = ["enter-adds", "enter-newline"];
+
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 export function normalizeAddBarPrefs(raw) {
@@ -26,7 +30,14 @@ export function normalizeAddBarPrefs(raw) {
   const templates = Array.isArray(src.templates)
     ? src.templates.filter((t) => isObj(t) && typeof t.id === "string" && typeof t.name === "string" && isObj(t.fields))
     : [];
-  return { order: fullOrder, inputStyle, templates };
+  const hidden = Array.isArray(src.hidden)
+    ? src.hidden.filter((id, i, arr) => ADD_BAR_FIELD_IDS.includes(id) && arr.indexOf(id) === i)
+    : [];
+  const shape = ADD_BAR_SHAPES.includes(src.shape) ? src.shape : "single";
+  const enterMode = ADD_BAR_ENTER_MODES.includes(src.enterMode) ? src.enterMode : "enter-adds";
+  const rowsN = Math.floor(Number(src.rows));
+  const rows = Number.isFinite(rowsN) ? Math.max(2, Math.min(8, rowsN)) : 3;
+  return { order: fullOrder, inputStyle, templates, hidden, shape, enterMode, rows };
 }
 
 export function readAddBarPrefs() {
@@ -88,4 +99,28 @@ export function saveAddBarTemplate(prefs, name, fields) {
 export function deleteAddBarTemplate(prefs, templateId) {
   const clean = normalizeAddBarPrefs(prefs);
   return { ...clean, templates: clean.templates.filter((t) => t.id !== templateId) };
+}
+
+// Show or hide one advanced field. Hiding keeps its place in the order, so turning it back on restores it where it was.
+export function toggleAddBarField(prefs, fieldId, on) {
+  const clean = normalizeAddBarPrefs(prefs);
+  if (!ADD_BAR_FIELD_IDS.includes(fieldId)) return clean;
+  const hidden = on ? clean.hidden.filter((id) => id !== fieldId) : [...clean.hidden.filter((id) => id !== fieldId), fieldId];
+  return { ...clean, hidden };
+}
+
+export function setAddBarShape(prefs, shape) {
+  const clean = normalizeAddBarPrefs(prefs);
+  return { ...clean, shape: ADD_BAR_SHAPES.includes(shape) ? shape : clean.shape };
+}
+
+export function setAddBarEnterMode(prefs, enterMode) {
+  const clean = normalizeAddBarPrefs(prefs);
+  return { ...clean, enterMode: ADD_BAR_ENTER_MODES.includes(enterMode) ? enterMode : clean.enterMode };
+}
+
+// Fields that show in the advanced grid, in saved order.
+export function visibleAddBarFields(prefs) {
+  const clean = normalizeAddBarPrefs(prefs);
+  return clean.order.filter((id) => !clean.hidden.includes(id));
 }

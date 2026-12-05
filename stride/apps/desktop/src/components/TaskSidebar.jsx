@@ -1,5 +1,6 @@
 import React from "react";
-import { findSubDeep, flatSubsDeep } from "../utils/subtasks";
+import { findSubDeep, flatSubsDeep, subtaskProgress, moveSubDeep, subtasksToText, textToSubtasks } from "../utils/subtasks";
+import { isDarkHex } from "../utils/helpers";
 import { DEFAULT_FOCUS_PRESETS } from "@stride/shared";
 import { useFocusPresets } from "../utils/stores/focusPresetsStore";
 import { NoteEditorToolbar } from "./NoteEditorToolbar";
@@ -16,14 +17,42 @@ export function TaskSidebar({
   const [newSubTitle, setNewSubTitle] = React.useState("");
   const [editingSubId, setEditingSubId] = React.useState(null);
   const [editingSubTitle, setEditingSubTitle] = React.useState("");
+  const [textMode, setTextMode] = React.useState(false);
+  const [textDraft, setTextDraft] = React.useState("");
+  const [hoverSubId, setHoverSubId] = React.useState(null);
+  const refocusSubId = React.useRef(null);
   const isAr = lang === "ar";
   const priorityColorMap = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
   const pColor = priorityColorMap[task.priority] || accent;
   const openSub = openSubtaskId ? findSubDeep(task.subtasks, openSubtaskId) : null;
   const allSubs = flatSubsDeep(task.subtasks || []);
   const orderedSubs = [...allSubs].sort((a, b) => Number(a.done) - Number(b.done));
-  const doneSubsCount = allSubs.filter(s => s.done).length;
-  const subsPct = allSubs.length ? Math.round((doneSubsCount / allSubs.length) * 100) : 0;
+  const { done: doneSubsCount, pct: subsPct } = subtaskProgress(task.subtasks || []);
+  const successGreen = isDarkHex(cs.bg) ? "#10b981" : "#047857";
+
+  const moveSub = (subId, dir) => {
+    const next = moveSubDeep(task.subtasks || [], subId, dir, true);
+    if (next === task.subtasks) return;
+    refocusSubId.current = subId;
+    patchSidebarTask({ subtasks: next });
+  };
+
+  React.useEffect(() => {
+    const id = refocusSubId.current;
+    if (!id) return;
+    refocusSubId.current = null;
+    const el = document.getElementById(`subrow_${id}`);
+    if (el) el.focus();
+  });
+
+  const openTextMode = () => {
+    setTextDraft(subtasksToText(task.subtasks || []));
+    setTextMode(true);
+  };
+  const applyTextMode = () => {
+    patchSidebarTask({ subtasks: textToSubtasks(textDraft, task.subtasks || []) });
+    setTextMode(false);
+  };
 
   const addQuickSubtask = () => {
     const clean = (newSubTitle || "").trim();
@@ -80,7 +109,7 @@ export function TaskSidebar({
           <div style={{ marginBottom: 10 }}>
             <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`subtask-note-${openSub.id}`} />
           </div>
-          <RenderedNote
+          <RenderedNote lang={lang}
             value={openSub.note || ""}
             onChange={val => patchSidebarSubtask(openSub.id, { note: val })}
             placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
@@ -150,10 +179,45 @@ export function TaskSidebar({
           <div style={{ fontSize: 12, color: accent, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             {isAr ? "المهام الداخلية" : "Subtasks"}
           </div>
-          <div style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>
-            {doneSubsCount}/{allSubs.length} · {subsPct}%
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ fontSize: 11, color: allSubs.length && subsPct === 100 ? successGreen : cs.muted, fontWeight: 700 }}>
+              {doneSubsCount}/{allSubs.length} · {subsPct}%
+            </div>
+            <button
+              onClick={() => (textMode ? setTextMode(false) : openTextMode())}
+              aria-pressed={textMode}
+              title={isAr ? "التحرير كنص" : "Edit as text"}
+              style={{ background: textMode ? `${accent}22` : "transparent", border: `1px solid ${cs.border}88`, borderRadius: 7, color: cs.text, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+            >
+              {textMode ? (isAr ? "قائمة" : "List") : (isAr ? "نص" : "Text")}
+            </button>
           </div>
         </div>
+        {textMode ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <textarea
+              id={`subtask-text-${task.id}`}
+              autoFocus
+              value={textDraft}
+              onChange={(e) => setTextDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); applyTextMode(); }
+                if (e.key === "Escape") { e.stopPropagation(); setTextMode(false); }
+              }}
+              spellCheck={false}
+              dir="ltr"
+              rows={8}
+              style={{ width: "100%", boxSizing: "border-box", resize: "vertical", background: `${cs.bg}cc`, border: `1px solid ${cs.border}66`, borderRadius: 9, padding: "8px 10px", color: cs.text, fontSize: 12, lineHeight: 1.5, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", outline: "none" }}
+            />
+            <div style={{ fontSize: 11, color: cs.muted, lineHeight: 1.4 }}>
+              {isAr ? "سطر لكل مهمة. أضف مسافتين للتداخل. [x] تعني منجزة." : "One per line. Indent 2 spaces to nest. [x] marks done."}
+            </div>
+            <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+              <button onClick={() => setTextMode(false)} style={{ background: "transparent", border: `1px solid ${cs.border}88`, borderRadius: 9, color: cs.text, padding: "6px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{isAr ? "إلغاء" : "Cancel"}</button>
+              <button onClick={applyTextMode} style={{ background: accent, border: "none", borderRadius: 9, color: "#fff", padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{isAr ? "تطبيق" : "Apply"}</button>
+            </div>
+          </div>
+        ) : (<>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
           <input
@@ -193,7 +257,7 @@ export function TaskSidebar({
         </div>
 
         <div style={{ height: 4, background: `${cs.border}88`, borderRadius: 99, overflow: "hidden", marginBottom: 8 }}>
-          <div style={{ height: "100%", width: `${subsPct}%`, background: accent, borderRadius: 99, transition: "width 0.25s ease" }} />
+          <div style={{ height: "100%", width: `${subsPct}%`, background: subsPct === 100 && allSubs.length ? successGreen : accent, borderRadius: 99, transition: "width 0.25s ease" }} />
         </div>
         {allSubs.length === 0 ? (
           <div style={{ color: cs.muted + "88", fontSize: 12, fontStyle: "italic", padding: "4px 2px 2px" }}>
@@ -204,7 +268,17 @@ export function TaskSidebar({
             {orderedSubs.map((sub) => (
               <button
                 key={sub.id}
+                id={`subrow_${sub.id}`}
                 onClick={() => setOpenSubtaskId(sub.id)}
+                onMouseEnter={() => setHoverSubId(sub.id)}
+                onMouseLeave={() => setHoverSubId((h) => (h === sub.id ? null : h))}
+                onFocus={() => setHoverSubId(sub.id)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && (e.key === "ArrowUp" || e.key === "ArrowDown") && e.target === e.currentTarget) {
+                    e.preventDefault();
+                    moveSub(sub.id, e.key === "ArrowUp" ? -1 : 1);
+                  }
+                }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -278,6 +352,22 @@ export function TaskSidebar({
                     {sub.title || (isAr ? "(بدون عنوان)" : "(Untitled)")}
                   </span>
                 )}
+                {hoverSubId === sub.id && editingSubId !== sub.id ? (
+                  <span style={{ display: "flex", flexDirection: "column", flexShrink: 0 }}>
+                    {[-1, 1].map((dir) => (
+                      <span
+                        key={dir}
+                        role="button"
+                        aria-label={dir < 0 ? (isAr ? "نقل لأعلى" : "Move up") : (isAr ? "نقل لأسفل" : "Move down")}
+                        title={(dir < 0 ? (isAr ? "نقل لأعلى" : "Move up") : (isAr ? "نقل لأسفل" : "Move down")) + " (Ctrl+" + (dir < 0 ? "↑" : "↓") + ")"}
+                        onClick={(e) => { e.stopPropagation(); moveSub(sub.id, dir); }}
+                        style={{ width: 22, height: 11, display: "flex", alignItems: "center", justifyContent: "center", color: cs.text, cursor: "pointer" }}
+                      >
+                        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ transform: dir < 0 ? "none" : "rotate(180deg)" }}><path d="M1 5l4-4 4 4" /></svg>
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -304,13 +394,14 @@ export function TaskSidebar({
             ))}
           </div>
         )}
+        </>)}
       </div>
 
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto", position: "relative" }}>
         <div style={{ position: "sticky", top: 0, zIndex: 10, marginBottom: 8 }}>
           <NoteEditorToolbar isMobile={isMobile} accent={accent} textareaId={`task-note-${task.id}`} />
         </div>
-        <RenderedNote
+        <RenderedNote lang={lang}
           value={task.note || ""}
           onChange={val => patchSidebarTask({ note: val })}
           placeholder={isAr ? "اكتب ملاحظاتك هنا..." : "Write your notes here..."}
@@ -335,7 +426,7 @@ export function TaskSidebar({
               }} 
               style={{ background: "transparent", border: "none", color: accent, cursor: "pointer", display: "flex", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700 }}
             >
-              <span>+ Add</span>
+              <span>{isAr ? "إضافة +" : "+ Add"}</span>
             </button>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

@@ -7,11 +7,13 @@ export interface ProductivityInput {
   tasks: StrideTask[];
   habitHistory: HabitDayMap;
   habitIds: string[];
+  /** Optional measured-habit targets by habit id. Absent = plain done/not-done. */
+  habitTargets?: Record<string, number | undefined>;
 }
 
 /** Returns 0–100 score from task completion rate, habit consistency, and streaks */
 export function calculateProductivityScore(input: ProductivityInput): number {
-  const { tasks, habitHistory, habitIds } = input;
+  const { tasks, habitHistory, habitIds, habitTargets } = input;
   const today = toDateKey();
 
   const totalTasks = tasks.filter((t) => !t.done).length + tasks.filter((t) => t.done).length;
@@ -22,13 +24,13 @@ export function calculateProductivityScore(input: ProductivityInput): number {
   let habitMax = 0;
   for (const hid of habitIds) {
     habitMax += 1;
-    if (habitDoneAt(habitHistory, hid, today)) habitPoints += 1;
+    if (habitDoneAt(habitHistory, hid, today, habitTargets?.[hid])) habitPoints += 1;
   }
   const habitRatio = habitMax === 0 ? 0.5 : habitPoints / habitMax;
 
   const allDates: string[] = [];
   for (const hid of habitIds) {
-    allDates.push(...habitDoneDays(habitHistory, hid));
+    allDates.push(...habitDoneDays(habitHistory, hid, habitTargets?.[hid]));
   }
   const streak = longestStreakFromDates(allDates);
   const streakScore = Math.min(1, streak / 30);

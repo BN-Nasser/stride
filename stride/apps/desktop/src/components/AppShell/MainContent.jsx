@@ -16,6 +16,7 @@ import { IconPicker } from "../IconPicker";
 import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
 import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
 import { CalendarView } from "../../views/CalendarView";
+import { MatrixView } from "../../views/MatrixView";
 
 const LazyTodayView = React.lazy(() =>
   import("../../views/TodayView").then((module) => ({ default: module.TodayView }))
@@ -37,7 +38,7 @@ export const MainContent = React.memo((P) => {
     pushUndo, setGentleTaskNotice,
     renderQuickOrSelectionPanel, onResizeLeftStart, gentleTaskNotice, t, isRTL,
     visibleTodayHabits, focusDayHabits, todayH, todayPendingTasks, todayCompletedTasks, setTasks,
-    folders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
+    folders, setFolders, collectFolderScopeIds, todayOpen, setTodayOpen, selectedFolder, focusMonthLabel,
     todayFocusDate, setTodayFocusDate, todayDateKey, dayCenterTick, setDayCenterTick, dayStripRef,
     onDayStripMouseDown, onDayStripMouseMove, onDayStripMouseUp, onDayStripTouchStart, onDayStripTouchMove, onDayStripTouchEnd,
     dayDragRef, suppressDayClickRef, dayStrip, setSidebarSelection, dragTodayTaskId, setDragTodayTaskId,
@@ -312,7 +313,7 @@ export const MainContent = React.memo((P) => {
 
           {tab === "tasks" && (
             <TaskBoard 
-              tasks={tasks} setTasks={setTasks} folders={folders} t={t} bg={cs} accent={accent} isRTL={isRTL} 
+              tasks={tasks} setTasks={setTasks} folders={folders} setFolders={setFolders} t={t} bg={cs} accent={accent} isRTL={isRTL} 
               activeFolderId={activeFolderId} onActiveFolderChange={setActiveFolderId} 
               onSelectTask={(id, subId) => { setSidebarSelection({ type: "task", id }); setOpenSubtaskId(subId || null); }} 
               externalPreset={taskBoardPreset} onNotificationEvent={pushNotificationEntry} 
@@ -450,7 +451,7 @@ export const MainContent = React.memo((P) => {
 
           {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} tasks={tasks} />}
 
-          {tab === "pomodoro" && <Pomodoro ctx={pomodoroCore} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
+          {tab === "pomodoro" && <Pomodoro ctx={pomodoroCore} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} habHist={habHist} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
 
           {tab === "calendar" && (
             <CalendarView
@@ -460,6 +461,8 @@ export const MainContent = React.memo((P) => {
             />
           )}
 
+          {tab === "matrix" && <MatrixView cs={cs} accent={accent} isMobile={isMobile} settings={settings} tasks={tasks} setSidebarSelection={setSidebarSelection} />}
+
           {tab === "stats" && (
             <StatsView
               cs={cs} accent={accent} isMobile={isMobile} settings={settings} t={t} icons={icons} 
@@ -467,7 +470,7 @@ export const MainContent = React.memo((P) => {
               last7={last7} donS={donS} totS={totS} recDays={recDays} noteCount={noteCount} 
               cloudSync={cloudSync} isDemoMode={isDemoMode} handleExportBackup={handleExportBackup} handleImportBackup={handleImportBackup}
               tasks={tasks} habits={habits} records={records} todayPomo={todayPomo} todayFocusSecs={todayFocusSecs}
-              totalPomo={totalPomo} totalFocusSecs={totalFocusSecs} habitDefs={habitDefs} habHist={habHist}
+              totalPomo={totalPomo} totalFocusSecs={totalFocusSecs} habitDefs={habitDefs} habHist={habHist} pomodoroCore={pomodoroCore}
               tab={statsSubTab} setTab={setStatsSubTab}
             />
           )}

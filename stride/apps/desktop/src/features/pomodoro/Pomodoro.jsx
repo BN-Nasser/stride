@@ -4,7 +4,7 @@ import { FocusStatistics } from "./FocusStatistics";
 import { fmtDateTime } from "../../utils/timeDisplay";
 import { DEFAULT_SOUNDS } from "../../config/backgrounds";
 
-export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, icons = {}, settings = {}, getHabitIcon, pomodoroCore }) {
+export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, tasks = [], habitDefs = [], habits = {}, habHist = {}, icons = {}, settings = {}, getHabitIcon, pomodoroCore }) {
   const {
     viewMode, setViewMode, sessionMode, setSessionMode,
     workMinutes, setWorkMinutes, workSeconds, setWorkSeconds,
@@ -994,6 +994,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
           tasks={tasks}
           habitDefs={habitDefs}
           habits={habits}
+          habHist={habHist}
         />
       )}
     </div>

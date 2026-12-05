@@ -8,6 +8,8 @@ export interface SubtaskNode {
   note?: string;
   dueDate?: string;
   priority?: string;
+  /** Optional per-subtask reminder code: "at_time" | "15m" | "60m" | "1d". Needs the subtask's own dueDate. */
+  reminder?: string;
 }
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent" | string;
@@ -32,6 +34,14 @@ export interface StrideTask {
   /** Kanban: card order inside its column. Optional. */
   boardOrder?: number;
   reminder?: TaskReminder;
+  /** Desktop writes this: extra reminder codes beyond `reminder` (see utils/reminders.ts). Optional; absent on older tasks. */
+  reminderList?: string[];
+  /** Desktop: repeat the reminder every 10 minutes while the task is open (quiet hours apply). */
+  constantReminder?: boolean;
+  /** Desktop: alert channel: notification | voice | silent. */
+  reminderChannel?: string;
+  /** Desktop: alert sound id (tick | soft | focus | urgent | silent or a custom sound id). */
+  reminderSound?: string;
   estimateMin?: number;
   tags: string[];
   subtasks: SubtaskNode[];
@@ -49,6 +59,16 @@ export interface StrideTask {
   dueChangeCount?: number;
   /** Z25: last edit time (ms). Optional; absent = createdAt. Set by the store on edit, not by sync. */
   modifiedAt?: number;
+  /** Item 3: section the task sits in (a section id on its own folder). Optional; absent = unsectioned. */
+  sectionId?: string | null;
+  /** Item 3: fractional order inside the section. Optional; ties break on createdAt. */
+  sectionOrder?: number | null;
+}
+
+/** Item 3: a named section inside a folder. Kept to {id,name}: collapsed state is device-local, never synced. */
+export interface StrideSection {
+  id: string;
+  name: string;
 }
 
 export interface StrideFolder {
@@ -62,6 +82,8 @@ export interface StrideFolder {
   /** Z38: emoji icon and background key. Optional. Per-device view settings are NOT here (local storage only). */
   emoji?: string;
   background?: string;
+  /** Item 3: sections inside this folder. Optional; rides the folder object through whole-object sync. */
+  sections?: StrideSection[];
 }
 
 export interface FolderPage {
@@ -82,7 +104,15 @@ export interface HabitDefinition {
   color?: string;
   folderId?: string;
   targetDays?: number;
+  /** Measured habit: daily amount goal. Absent = plain done/not-done habit. Lives inside the existing habitDefs entry. */
+  target?: number;
+  /** Measured habit: unit label shown next to the amount (for example "ml", "pages"). */
+  unit?: string;
   frequency?: string;
+  /** Desktop fires the habit reminder; the web app only displays it (read-only). */
+  reminderEnabled?: boolean;
+  /** Reminder fire time, HH:MM. Desktop-owned; web displays it read-only. */
+  reminderTime?: string;
   archived?: boolean;
   pageId?: string;
 }
@@ -118,7 +148,8 @@ export interface CourseDefinition {
   sessions: CourseSession[];
 }
 
-export type HabitDayMap = Record<string, Record<string, boolean>>;
+/** A day entry is a boolean (legacy and plain habits) or a number (the amount logged for a measured habit). */
+export type HabitDayMap = Record<string, Record<string, boolean | number>>;
 
 export interface GraphSettings {
   showLocked?: boolean;
@@ -158,6 +189,8 @@ export interface StrideSettings {
   pomodoroSound?: string;
   // Auto-sync of this device's own changes (push when dirty); never a background pull of remote changes.
   autoSyncEnabled?: boolean;
+  // Item 2: web smart quick-add gate (desktop has its own local copy of this flag).
+  smartQuickAdd?: boolean;
   autoSyncIntervalMs?: number;
 }
 
@@ -233,3 +266,4 @@ export interface ThemeColors {
   navBg?: string;
   preview?: string[];
 }
+

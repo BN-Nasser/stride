@@ -18,6 +18,15 @@ const ICON_GROUPS = {
   "Nature": ["sun", "moon", "stars", "leaf", "flower", "mountain", "waves", "wind", "cloud", "tree-pine", "palm-tree", "bird", "fish", "dog"],
 };
 
+const ICON_GROUP_LABELS_AR = {
+  Popular: "شائعة", Fitness: "لياقة", Health: "صحة", Mindset: "عقلية",
+  Finance: "مالية", Work: "عمل", Home: "منزل", Social: "اجتماعي", Nature: "طبيعة"
+};
+export const DURATION_OPTION_AR = {
+  forever: { label: "دائمًا", desc: "بلا تاريخ انتهاء" },
+  custom: { label: "فترة مخصصة", desc: "حدّد عدد أيام معين" }
+};
+
 export function HabitEditorModal({
   activeHabitEditor, closeHabitEditor, saveHabitEditor,
   cs, accent, isMobile, settings, habitEditorDraft,
@@ -202,7 +211,7 @@ export function HabitEditorModal({
                     cursor: "pointer", fontSize: 11,
                     fontWeight: activeIconGroup === group ? 700 : 400
                   }}
-                >{group}</button>
+                >{isAr ? (ICON_GROUP_LABELS_AR[group] || group) : group}</button>
               ))}
             </div>
 
@@ -281,6 +290,36 @@ export function HabitEditorModal({
             </div>
           </div>
 
+          {/* Optional measured amount. Empty target = plain done / not done habit. */}
+          <div data-testid="habit-amount-fields" style={{
+            marginBottom: 16, background: cs.surface,
+            border: `1px solid ${cs.border}22`,
+            borderRadius: 12, padding: 14
+          }}>
+            <label style={{
+              fontSize: 11, fontWeight: 700, color: cs.muted,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              display: "block", marginBottom: 10
+            }}>{isAr ? "الكمية اليومية (اختياري)" : "Daily amount (optional)"}</label>
+            <div style={{ display: "flex", gap: 10 }}>
+              <div>
+                <span style={{ display: "block", fontSize: 11, color: cs.muted, marginBottom: 4 }}>{isAr ? "الهدف" : "Target"}</span>
+                <input type="number" min={0} step="any" inputMode="decimal" value={draft.amountTarget ?? ""}
+                  onChange={e => set({ amountTarget: e.target.value })}
+                  aria-label={isAr ? "الهدف اليومي" : "Daily target"}
+                  style={{ width: 110, height: 32, padding: "0 10px", borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.card, color: cs.text, fontSize: 14, fontWeight: 700 }} />
+              </div>
+              <div>
+                <span style={{ display: "block", fontSize: 11, color: cs.muted, marginBottom: 4 }}>{isAr ? "الوحدة" : "Unit"}</span>
+                <input type="text" maxLength={16} value={draft.amountUnit ?? ""}
+                  onChange={e => set({ amountUnit: e.target.value })}
+                  aria-label={isAr ? "وحدة الكمية" : "Amount unit"}
+                  style={{ width: 130, height: 32, padding: "0 10px", borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.card, color: cs.text, fontSize: 14 }} />
+              </div>
+            </div>
+            <p style={{ fontSize: 12, color: cs.muted, margin: "10px 0 0" }}>{isAr ? "اتركه فارغًا لعادة عادية (تمت / لم تتم)." : "Leave empty for a plain done / not done habit."}</p>
+          </div>
+
           {/* Duration */}
           <div style={{
             marginBottom: 16, background: cs.surface,
@@ -291,7 +330,7 @@ export function HabitEditorModal({
               fontSize: 11, fontWeight: 700, color: cs.muted,
               textTransform: "uppercase", letterSpacing: "0.07em",
               display: "block", marginBottom: 10
-            }}>Duration</label>
+            }}>{isAr ? "المدة" : "Duration"}</label>
 
             {[
               { id: "forever", label: "Forever", desc: "No end date" },
@@ -329,9 +368,9 @@ export function HabitEditorModal({
                   <div style={{
                     fontSize: 13, fontWeight: 600,
                     color: draft.duration === opt.id ? accent : cs.text
-                  }}>{opt.label}</div>
+                  }}>{isAr ? (DURATION_OPTION_AR[opt.id]?.label || opt.label) : opt.label}</div>
                   <div style={{ fontSize: 11, color: cs.muted }}>
-                    {opt.desc}
+                    {isAr ? (DURATION_OPTION_AR[opt.id]?.desc || opt.desc) : opt.desc}
                   </div>
                 </div>
               </button>

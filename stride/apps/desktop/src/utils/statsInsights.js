@@ -1,13 +1,17 @@
 // Stage 7b Batch 1 (Y01/Y02): pure stats helpers for StatsView. No storage,
 // no network; everything derives from the props StatsView already receives.
 
+import { habitValueDone } from "@stride/shared";
+
 // habHist in this app is day-first: { "2027-01-10": { h1: true } }.
 // Returns every day key where at least one habit was checked, for the shared
 // longestStreakFromDates.
-export function habitDoneDaysAll(habHist) {
+// habitTargets (optional, id -> target) lets a measured amount below its target not count; the rule is the
+// shared habitValueDone (non-numbers keep reading by truthiness, exactly as before).
+export function habitDoneDaysAll(habHist, habitTargets) {
   const out = [];
   for (const [day, v] of Object.entries(habHist || {})) {
-    if (v && typeof v === "object" && Object.values(v).some(Boolean)) out.push(day);
+    if (v && typeof v === "object" && Object.entries(v).some(([id, x]) => habitValueDone(x, habitTargets?.[id]))) out.push(day);
   }
   return out;
 }

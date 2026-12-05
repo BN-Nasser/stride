@@ -223,3 +223,25 @@ jobs:
 # ci touch 45 (D2: AUMID com.monasser.stride, isQuitting rename, linux tray ASAR fallback)
 # ci touch 46 (D3: delete 7 unreferenced desktop files, README CI/CD list cleanup)
 # ci touch 47 (D3b: delete desktop clutter scripts/data + stale packaging/stride_1.0.0_amd64 tree)
+
+# ci touch 48 (Item 1 phase A: reminder engine logic, snooze/quiet stores, type-only task fields)
+# ci touch 50 (Item 1 phase B repair: restore taskboard/settings/workflow + add popup and quiet row)
+# ci touch 51
+# ci touch 52 (reminder tick extraction + node tests)
+# ci touch 53 (reminder popup model + SSR/handler tests)
+
+# ci touch 54 (folder sections)
+
+# ci touch 55 (subtask progress readout)
+
+# ci touch 56 (subtask reorder and text mode)
+# ci touch 57 (note highlight, collapse, slash menu)
+
+# ci touch 58 (focus records)
+
+# ci touch 59 (list emoji and move to)
+
+# ci touch 60 (task row pin button)
+
+# ci touch 61 (measured habits)
+# ci touch 62 (reminder per subtask)

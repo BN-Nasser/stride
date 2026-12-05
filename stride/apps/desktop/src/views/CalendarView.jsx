@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { LucideIcon } from "../components/common/LucideIcon";
 import { toDateKey } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, colorForTask, filterByLists } from "@stride/shared";
+import { edgeColor, weekStartFromSetting, orderedWeekdays, weekColumn, colorForTask, filterByLists } from "@stride/shared";
+import { visibleDays, stepAnchor, agendaRange, stepAgenda } from "@stride/shared";
+import { RangeView, readableText } from "./CalendarRangeViews";
 import { useCalendarColorRules } from "../utils/stores/calendarColorRulesStore";
 
 import { hijriDate, hijriNote, holidaysOn, holidayLabel } from "@stride/shared";
@@ -13,6 +15,7 @@ export function CalendarView({
 }) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(toDateKey(new Date()));
+  const [calView, setCalView] = useState("month"); // month | week | threeDay | day | agenda
   const isAr = settings.lang === "ar";
   const hijri = useHijriSettings();
   const gcal = useGcalLink();
@@ -112,6 +115,34 @@ export function CalendarView({
   // Read-only Google Calendar events for the selected day (no writes, no sync).
   const gcalDayEvents = (gcal.events || []).filter(e => { try { return new Date(e.start).toDateString() === new Date(selectedDate + "T00:00:00").toDateString(); } catch { return false; } });
   const allGcalItems = gcalDayEvents.map(e => ({ type: "gcal", color: "#4285f4", title: e.summary || (isAr ? "حدث" : "Event"), done: false, id: "gcal_" + e.uid }));
+
+  // Day / 3-day / week / agenda views: flat, read-only list of everything on one day (same sources as the month view).
+  const itemsFor = (key) => {
+    const ev = getEvents(key);
+    const out = [
+      ...ev.tasks.map(t => ({ kind: "task", color: colorForTask({ listId: t.folderId ?? null, tags: t.tags || [], priority: t.priority }, ccStore.rules, t.priority === "high" ? "#ef4444" : t.priority === "medium" ? "#f59e0b" : accent), title: t.title, done: !!t.done, id: t.id })),
+      ...ev.completedTasks.map(t => ({ kind: "completed", color: "#10b981", title: t.title, done: true, id: t.id })),
+      ...ev.courses.map(c => ({ kind: "course", color: c.color || "#8b5cf6", title: c.name, done: !!c.done, id: c.id })),
+      ...ev.sessions.map(s => ({ kind: "session", color: s.courseColor || "#f59e0b", title: `${s.courseName} → ${s.name}`, done: false, id: s.courseId + "_" + s.si })),
+      ...ev.subtasks.map(s => ({ kind: "subtask", color: s.courseColor || accent, title: `${s.title}`, done: !!s.done, id: "sub_" + (s.title || "") })),
+      ...ev.habits.map(h => ({ kind: "habit", color: "#10b981", title: h.name, done: true, id: "hab_" + h.id })),
+      ...(gcal.events || []).filter(e => { try { return toDateKey(new Date(e.start)) === key; } catch { return false; } })
+        .map(e => ({ kind: "gcal", color: "#4285f4", title: e.summary || (isAr ? "حدث" : "Event"), done: false, id: "gcal_" + e.uid })),
+    ];
+    return out.map(o => ({ ...o, date: key }));
+  };
+  const holidayFor = (key) => { try { const hs = holidaysOn(new Date(key + "T00:00:00"), hijri.adjust); return hs.length ? holidayLabel(hs[0], isAr ? "ar" : "en") : ""; } catch { return ""; } };
+  const viewDays = calView === "month" ? [] : calView === "agenda" ? agendaRange(selectedDate) : visibleDays(calView, selectedDate, weekStart);
+  const stepView = (dir) => {
+    if (calView === "month") { dir > 0 ? nextMonth() : prevMonth(); return; }
+    const next = calView === "agenda" ? stepAgenda(selectedDate, dir) : stepAnchor(calView, selectedDate, dir);
+    setSelectedDate(next); setCurrentMonth(new Date(next + "T00:00:00"));
+  };
+  const rangeTitle = viewDays.length ? (() => {
+    const f = d => { try { return new Date(d + "T00:00:00").toLocaleDateString(isAr ? "ar-u-nu-latn" : "en", { day: "numeric", month: "short" }); } catch { return d; } };
+    return viewDays.length === 1 ? f(viewDays[0]) : `${f(viewDays[0])} - ${f(viewDays[viewDays.length - 1])}`;
+  })() : "";
+  const viewOptions = [["month", "Month", "شهر"], ["week", "Week", "أسبوع"], ["threeDay", "3 days", "٣ أيام"], ["day", "Day", "يوم"], ["agenda", "Agenda", "جدول"]];
 
   // ═══ Type colors & labels ═══
   const typeInfo = {
@@ -274,7 +305,7 @@ export function CalendarView({
             </div>
             <div style={{ background: "rgba(255,255,255,0.1)", padding: "10px", borderRadius: 14 }}>
               <div style={{ fontSize: 18, fontWeight: 800 }}>{monthStats.totalItems}</div>
-              <div style={{ fontSize: 10, fontWeight: 600 }}>{isAr ? "عناصر" : "Items"}</div>
+              <div style={{ fontSize: 10, fontWeight: 600 }}>{monthStats.totalItems === 1 ? (isAr ? "عنصر" : "Item") : (isAr ? "عناصر" : "Items")}</div>
             </div>
           </div>
         </div>
@@ -297,7 +328,7 @@ export function CalendarView({
               {hijri.enabled && (() => { const h = hijriDate(new Date(selectedDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <span data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</span> : null; })()}
               {holidaysOn(new Date(selectedDate + "T00:00:00"), hijri.adjust).map((h, i) => <span key={i} data-testid={"holiday-selected-" + i} style={{ fontSize: 11, color: "#e8a33d", fontWeight: 700 }}>{holidayLabel(h, isAr ? "ar" : "en")}</span>)}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: accent, background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {isAr ? "عناصر" : "items"}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: readableText(accent, cs), background: accent + "18", padding: "4px 10px", borderRadius: 99 }}>{allSelectedItems.length} {allSelectedItems.length === 1 ? (isAr ? "عنصر" : "item") : (isAr ? "عناصر" : "items")}</div>
           </div>
           
           {selectedDate && pomodoroCore?.dailyFocusLog?.[selectedDate] ? (
@@ -358,12 +389,12 @@ export function CalendarView({
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 20 }}>
         <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 24, padding: "8px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, paddingLeft: 12 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: cs.text }}>{monthName}</h2>
+            <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: cs.text }}>{calView === "month" ? monthName : rangeTitle}</h2>
             <div style={{ display: "flex", gap: 4 }}>
-              <button onClick={prevMonth} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <button onClick={() => stepView(-1)} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${edgeColor(edgeColor(cs.border, cs.text, cs.card), cs.text, cs.surface)}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <LucideIcon name="chevron-left" size={18} />
               </button>
-              <button onClick={nextMonth} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <button onClick={() => stepView(1)} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${edgeColor(edgeColor(cs.border, cs.text, cs.card), cs.text, cs.surface)}`, background: cs.surface, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <LucideIcon name="chevron-right" size={18} />
               </button>
             </div>
@@ -371,12 +402,25 @@ export function CalendarView({
           <button onClick={goToToday} style={{ padding: "8px 20px", borderRadius: 12, background: accent, color: "#fff", border: "none", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>{isAr ? "اليوم" : "Today"}</button>
         </div>
 
+        <div data-testid="calendar-view-switcher" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {viewOptions.map(([id, en, ar]) => (
+            <button key={id} onClick={() => { setCalView(id); if (id === "month") setCurrentMonth(new Date(selectedDate + "T00:00:00")); }} aria-pressed={calView === id}
+              style={{ padding: "6px 14px", borderRadius: 10, border: `1px solid ${calView === id ? edgeColor(accent, cs.text, cs.surface) : edgeColor(edgeColor(cs.border, cs.text, cs.bg), cs.text, cs.surface)}`, background: calView === id ? accent + "22" : cs.surface, color: calView === id ? readableText(accent, cs) : cs.text, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{isAr ? ar : en}</button>
+          ))}
+        </div>
+
+        {calView !== "month" ? (
+          <RangeView view={calView} anchor={selectedDate} days={viewDays} itemsFor={itemsFor} holidayFor={holidayFor} todayKey={todayKey} selectedDate={selectedDate}
+            onSelect={setSelectedDate} cs={cs} accent={accent} isAr={isAr} isMobile={isMobile}
+            onOpen={(it) => { if (it.kind === "course") setSidebarSelection({ type: "course", courseId: it.id }); else setSidebarSelection({ type: "task", id: it.id }); }} />
+        ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 10 }}>
           {weekDays.map(d => (
             <div key={d} style={{ textAlign: "center", fontSize: 11, fontWeight: 800, color: cs.muted, padding: "5px 0", letterSpacing: 1 }}>{d}</div>
           ))}
           {buildCalendar().map((cell, idx) => renderDay(cell.day, cell.current, cell.key))}
         </div>
+        )}
       </div>
 
       <style>{`

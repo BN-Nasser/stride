@@ -2,7 +2,8 @@ import { BACKUP_KEYS, BACKUP_EXTRAS, CORE_STORAGE_KEYS, checkShape, PREIMPORT_PR
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
-import { useStrideCloudSync, weekStartFromSetting, weekColumn } from "@stride/shared";
+import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjection, habitValueDone } from "@stride/shared";
+import { normalizeRailVisible, normalizeRailOrder } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -11,6 +12,8 @@ import { useNotifications } from "./useNotifications";
 import { startBackupScheduler } from "../views/SettingsView/backupState";
 // Stage 7b Batch 2 (Y07): device-local list pin/reorder preferences.
 import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from "../utils/stores/listPrefsStore";
+import { useModuleConfig } from "../utils/stores/modulesStore";
+import { navAllowed, tabAllowed } from "@stride/shared";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -53,8 +56,8 @@ export function useAppState({
     bottomNavVisible: ["today", "tasks", "habits", "settings", "more"],
     sideNavOrder: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
     sideNavVisible: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
-    railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
-    railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"],
+    railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"],
+    railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"],
     profileDisplayName: "",
     profileAvatarUrl: "",
     profileGender: "",
@@ -238,6 +241,9 @@ export function useAppState({
   const lastSyncedPayloadHashRef = useRef("");
 
   const [tab, setTab] = useState("today");
+  const [moduleConfig] = useModuleConfig();
+  // A screen whose module was just switched off is left for Tasks (nothing is deleted).
+  useEffect(() => { if (!tabAllowed(moduleConfig, tab)) setTab("tasks"); }, [moduleConfig, tab]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [todayFocusDate, setTodayFocusDate] = useState(() => toDateKey());
   const [liveTodayKey, setLiveTodayKey] = useState(() => toDateKey());
@@ -590,7 +596,7 @@ export function useAppState({
     { id: "stats", label: t.stats, ik: "tab_stats" },
     { id: "settings", label: t.settings, ik: "tab_settings" },
     { id: "more", label: settings.lang === "ar" ? "المزيد" : "More", ik: "tab_graph" },
-  ];
+  ].filter(x => navAllowed(moduleConfig, x.id));
   const NAV_CATALOG_IDS = NAV_CATALOG.map(x => x.id);
   const normalizeOrder = (order, fallback) => {
     const raw = Array.isArray(order) ? order : [];
@@ -622,18 +628,12 @@ export function useAppState({
     { id: "next7", label: settings.lang === "ar" ? "7 أيام" : "Next 7", icon: "smartlist", action: "next7" },
     { id: "notes", label: t.notes, icon: "notes", action: "notes" },
     { id: "pomodoro", label: t.pomodoroTitle, icon: "datetime", action: "pomodoro" },
+    { id: "matrix", label: settings.lang === "ar" ? "مصفوفة أيزنهاور" : "Eisenhower matrix", icon: "matrix", action: "matrix" },
     { id: "settings", label: t.settings, icon: "settings", action: "settings" },
-  ];
+  ].filter(x => navAllowed(moduleConfig, x.id));
   const RAIL_IDS = RAIL_CATALOG.map(x => x.id);
-  const normalizeRail = (input, fallback) => {
-    const raw = Array.isArray(input) ? input : [];
-    const filtered = [...new Set(raw.filter(id => RAIL_IDS.includes(id)))];
-    const next = filtered.length ? filtered : [...fallback];
-    RAIL_IDS.forEach(id => { if (!next.includes(id)) next.push(id); });
-    return next;
-  };
-  const railOrder = normalizeRail(settings.railOrder, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
-  const railVisible = normalizeRail(settings.railVisible, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "settings"]);
+  const railOrder = normalizeRailOrder(settings.railOrder, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
+  const railVisible = normalizeRailVisible(settings.railVisible, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
   const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
 
   const APP_ORDERED_BOTTOM = (bottomNavOrder || []).map(id => NAV_CATALOG.find(x => x.id === id)).filter(Boolean);
@@ -649,8 +649,10 @@ export function useAppState({
     .filter(Boolean);
   const MORE_TABS = ["notes", "stats"];
 
-  const todayH = habits[liveTodayKey] || {};
-  const focusDayHabits = habits[todayFocusDate] || {};
+  // Readers of todayH test truthiness; a measured amount below its target must not read as done. The projection
+  // returns the very same object when the day holds no number (legacy data untouched).
+  const todayH = useMemo(() => habitDoneProjection(habits[liveTodayKey] || {}, habitDefs), [habits, liveTodayKey, habitDefs]);
+  const focusDayHabits = useMemo(() => habitDoneProjection(habits[todayFocusDate] || {}, habitDefs), [habits, todayFocusDate, habitDefs]);
   const activeHabitEditor = HABITS.find(h => h.id === habitEditorId) || null;
   const visibleTodayHabits = visibleHabitsForFolder;
   const selectedTaskForSidebar = sidebarSelection.type === "task" ? (tasks || []).find(x => x.id === sidebarSelection.id) : null;
@@ -877,12 +879,13 @@ export function useAppState({
     const day = base.getDay();
     const weekStart = new Date(base); // first day of the week (Saturday by default)
     weekStart.setDate(base.getDate() - weekColumn(day, weekStartFromSetting(settings.weekStart)));
+    const target = (habitDefs || []).find(h => h.id === hid)?.target;
     let done = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date(weekStart);
       d.setDate(weekStart.getDate() + i);
       const k = toDateKey(d);
-      if ((habHist[k] || {})[hid]) done += 1;
+      if (habitValueDone((habHist[k] || {})[hid], target)) done += 1;
     }
     return done;
   }

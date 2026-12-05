@@ -12,4 +12,8 @@ export {
   patchSubDeep,
   findSubDeep,
   calculateProgressDeep,
+  subtaskProgress,
+  moveSubDeep,
+  subtasksToText,
+  textToSubtasks,
 } from "@stride/shared";

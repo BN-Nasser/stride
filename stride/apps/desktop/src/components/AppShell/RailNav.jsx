@@ -1,5 +1,6 @@
 import React from "react";
 import { TabIcon, LucideIcon } from "../icons/Icons";
+import { edgeColor } from "@stride/shared";
 
 export const RailNav = React.memo(({
   isMobile,
@@ -33,6 +34,8 @@ export const RailNav = React.memo(({
 }) => {
   if (isMobile) return null;
   const titleBarOffset = 32;
+  // Dark themes draw the rail on a fixed near-black gradient (#121214 at its lightest), so icon outlines are measured against that.
+  const railEdge = cs.isLight ? cs.border : edgeColor(cs.border, cs.text, "#121214");
   const [aboutOpen, setAboutOpen] = React.useState(false);
   const [appVersion, setAppVersion] = React.useState("desktop");
 
@@ -60,6 +63,7 @@ export const RailNav = React.memo(({
       next7: { a: "#f59e0b", b: "#ef4444", glow: "rgba(245,158,11,0.30)" },
       notes: { a: "#a855f7", b: "#ec4899", glow: "rgba(168,85,247,0.30)" },
       pomodoro: { a: "#8b5cf6", b: "#ec4899", glow: "rgba(139,92,246,0.30)" },
+      matrix: { a: "#ef4444", b: "#3b82f6", glow: "rgba(239,68,68,0.28)" },
       settings: cs.isLight ? { a: "#334155", b: "#475569", glow: "rgba(51,65,85,0.22)" } : { a: "#64748b", b: "#94a3b8", glow: "rgba(100,116,139,0.28)" },
       more: cs.isLight ? { a: "#475569", b: "#334155", glow: "rgba(71,85,105,0.2)" } : { a: "#94a3b8", b: "#475569", glow: "rgba(148,163,184,0.22)" },
     };
@@ -76,7 +80,7 @@ export const RailNav = React.memo(({
     width: 50,
     height: 50,
     borderRadius: 14,
-    border: `1px solid ${active ? `${tone.a}88` : cs.border}`,
+    border: `1px solid ${active ? `${tone.a}88` : railEdge}`,
     background: active
       ? `linear-gradient(135deg, ${tone.a}22, ${tone.b}16)`
       : "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))",
@@ -103,7 +107,7 @@ export const RailNav = React.memo(({
       <button
         onClick={() => { setSettingsPreferredTab("account"); setTab("settings"); setSidebarSelection({ type: null, id: null }); }}
         title={settings?.lang === "ar" ? "إعدادات الحساب" : "Account settings"}
-        style={{ width: 48, height: 48, borderRadius: 16, border: `1px solid ${tab === "settings" && settingsPreferredTab === "account" ? accent : cs.border}`, background: tab === "settings" && settingsPreferredTab === "account" ? `linear-gradient(135deg, ${accent}33, ${accent}18)` : "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))", color: cs.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 4, overflow: "hidden", boxShadow: tab === "settings" && settingsPreferredTab === "account" ? `0 12px 30px ${accent}22` : "0 8px 18px rgba(0,0,0,0.22)" }}
+        style={{ width: 48, height: 48, borderRadius: 16, border: `1px solid ${tab === "settings" && settingsPreferredTab === "account" ? accent : railEdge}`, background: tab === "settings" && settingsPreferredTab === "account" ? `linear-gradient(135deg, ${accent}33, ${accent}18)` : "linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))", color: cs.muted, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 4, overflow: "hidden", boxShadow: tab === "settings" && settingsPreferredTab === "account" ? `0 12px 30px ${accent}22` : "0 8px 18px rgba(0,0,0,0.22)" }}
       >
         {userPhoto ? (
           <img
@@ -116,7 +120,7 @@ export const RailNav = React.memo(({
         )}
       </button>
       {(desktopRailTabs || []).map(item => {
-        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "settings" && tab === "settings");
+        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "matrix" && tab === "matrix") || (item.id === "settings" && tab === "settings");
         const action = () => {
           setSidebarSelection({ type: null, id: null });
           if (item.action === "tasks") setTab("tasks");
@@ -126,6 +130,7 @@ export const RailNav = React.memo(({
           if (item.action === "notes") setTab("notes");
           if (item.action === "settings") setTab("settings");
           if (item.action === "pomodoro") setTab("pomodoro");
+          if (item.action === "matrix") setTab("matrix");
         };
         return (
           <button
@@ -136,7 +141,7 @@ export const RailNav = React.memo(({
             onPointerUp={endRailHold}
             onPointerCancel={endRailHold}
             onPointerEnter={() => { if (railDragId && railDragId !== item.id) reorderRailIcons(railDragId, item.id); }}
-            style={{ width: 50, height: 50, borderRadius: railShape(item.id), border: `1px solid ${active ? `${railTone(item.id).a}88` : cs.border}`, background: active ? `linear-gradient(135deg, ${railTone(item.id).a}22, ${railTone(item.id).b}16)` : "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))", color: active ? railTone(item.id).a : cs.muted, cursor: railDragId === item.id ? "grabbing" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", opacity: railDragId && railDragId !== item.id ? 0.85 : 1, boxShadow: active ? `0 10px 24px ${railTone(item.id).glow}` : "0 8px 18px rgba(0,0,0,0.22)", transform: active ? "translateY(-1px)" : "none", transition: "all 0.2s ease" }}
+            style={{ width: 50, height: 50, borderRadius: railShape(item.id), border: `1px solid ${active ? `${railTone(item.id).a}88` : railEdge}`, background: active ? `linear-gradient(135deg, ${railTone(item.id).a}22, ${railTone(item.id).b}16)` : "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))", color: active ? railTone(item.id).a : cs.muted, cursor: railDragId === item.id ? "grabbing" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", opacity: railDragId && railDragId !== item.id ? 0.85 : 1, boxShadow: active ? `0 10px 24px ${railTone(item.id).glow}` : "0 8px 18px rgba(0,0,0,0.22)", transform: active ? "translateY(-1px)" : "none", transition: "all 0.2s ease" }}
           >
             <span style={{ position: "absolute", inset: 4, borderRadius: railShape(item.id), background: active ? `radial-gradient(circle at 35% 30%, ${railTone(item.id).a}24 0%, transparent 70%)` : "transparent", pointerEvents: "none" }} />
             <span style={{ width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? (cs.isLight ? railTone(item.id).a : "#fff") : cs.muted }}>

@@ -41,7 +41,7 @@ export default function StatsPage() {
 
   const barData = habitDefs.slice(0, 8).map((h) => ({
     name: (h.nameEn || h.name || h.id).slice(0, 12),
-    n: habitDoneDays(habits, h.id).length,
+    n: habitDoneDays(habits, h.id, h.target).length,
   }));
 
   const pieData = [
