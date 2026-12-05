@@ -144,6 +144,69 @@ check("selftest ok", await new Promise((res) => {
   p.on("close", (code) => res(code === 0 && out.includes('"ok":true')));
 }));
 
+// --- structured permissions + per-list overrides + approvals + activity ---
+const tokP = "sk-stride-permstoken000000004";
+const tokL = "sk-stride-liststoken000000005";
+const tokD = "sk-stride-deletetoken00000006";
+const h = (s) => crypto.createHash("sha256").update(s).digest("hex");
+const grants2 = { enabled: true, clients: [
+  { id: "pm", name: "Perms", scope: "read", perms: { read: true, create: true, edit: false, delete: false }, tokenHash: h(tokP), tokenTail: tokP.slice(-4), createdAt: 5 },
+  { id: "lo", name: "ListOv", scope: "read", perms: { read: true }, listPerms: { work: { read: false } }, tokenHash: h(tokL), tokenTail: tokL.slice(-4), createdAt: 6 },
+  { id: "dl", name: "Del", scope: "read", perms: { read: true, edit: true, delete: true }, tokenHash: h(tokD), tokenTail: tokD.slice(-4), createdAt: 7 },
+] };
+const disk3 = JSON.parse(fs.readFileSync(storeFile, "utf8"));
+disk3.mlpv4_mcp_grants = JSON.stringify(grants2);
+fs.writeFileSync(storeFile, JSON.stringify(disk3));
+
+const srvP = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--require-token", "--token", tokP], { stdio: ["pipe", "pipe", "inherit"] });
+const tp = client(srvP);
+await tp("initialize", {});
+const tpTools = (await tp("tools/list", {})).result.tools.map((t) => t.name);
+check("perms: create shown, edit/delete hidden", tpTools.includes("create_task") && !tpTools.includes("update_task") && !tpTools.includes("delete_task"));
+check("perms: edit refused", (await call(tp, "update_task", { id: "t1", patch: { title: "y" } })).error?.includes("no edit access"));
+check("perms: create allowed", Boolean((await call(tp, "create_task", { title: "perm task", list: "my_life" })).value?.created));
+srvP.kill();
+
+const srvL = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--require-token", "--token", tokL], { stdio: ["pipe", "pipe", "inherit"] });
+const tl = client(srvL);
+await tl("initialize", {});
+const lTasks = (await call(tl, "list_tasks")).value;
+check("list override: work tasks hidden", lTasks.length >= 1 && lTasks.every((t) => t.list !== "work"));
+check("list override: get work task not_found", (await call(tl, "get_task", { id: "t2" })).error?.includes("not_found"));
+check("list override: work list hidden", (await call(tl, "list_lists")).value.every((f) => f.id !== "work"));
+check("list override: create into work refused", (await call(tl, "create_task", { title: "z", list: "work" })).error?.includes("no create access"));
+srvL.kill();
+
+// delete approval: allow, deny, timeout
+const srvD = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--require-token", "--token", tokD, "--approval-timeout-ms", "2000"], { stdio: ["pipe", "pipe", "inherit"] });
+const td = client(srvD);
+await td("initialize", {});
+const autoDecide = async (decision, durMs) => {
+  const end = Date.now() + durMs;
+  while (Date.now() < end) {
+    try {
+      const d = JSON.parse(fs.readFileSync(storeFile, "utf8"));
+      const pend = JSON.parse(d.mlpv4_mcp_pending || "{}");
+      const appr = JSON.parse(d.mlpv4_mcp_approvals || "{}");
+      let hit = false;
+      for (const id of Object.keys(pend)) { if (!appr[id]) { appr[id] = { decision, at: Date.now() }; hit = true; } }
+      if (hit) { d.mlpv4_approvals_unused = undefined; d.mlpv4_mcp_approvals = JSON.stringify(appr); fs.writeFileSync(storeFile, JSON.stringify(d)); return true; }
+    } catch { /* retry */ }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return false;
+};
+const [allowRes] = await Promise.all([call(td, "delete_task", { ids: ["t4"] }), autoDecide("allow", 4000)]);
+check("approval allow: delete proceeds", Array.isArray(allowRes.value?.trashed) && allowRes.value.trashed.includes("t4"));
+const [denyRes] = await Promise.all([call(td, "delete_task", { ids: ["t1"] }), autoDecide("deny", 4000)]);
+check("approval deny: refused", denyRes.error?.includes("approval_denied"));
+check("approval deny: task untouched", (await call(td, "get_task", { id: "t1" })).value.status !== "trash");
+check("approval timeout: refused", (await call(td, "delete_task", { ids: ["t1"] })).error?.includes("approval_timeout"));
+const act = JSON.parse(JSON.parse(fs.readFileSync(storeFile, "utf8")).mlpv4_mcp_activity || "[]");
+check("activity log written", act.some((e) => e.client === "Del" && e.tool === "delete_task" && e.ok === false) && act.some((e) => e.client === "Del" && e.ok === true));
+check("pending cleaned up", Object.keys(JSON.parse(JSON.parse(fs.readFileSync(storeFile, "utf8")).mlpv4_mcp_pending || "{}")).length === 0);
+srvD.kill();
+
 srv.kill(); srvW.kill();
 console.log(fails === 0 ? "ALL PASS" : fails + " FAILURES");
 process.exit(fails === 0 ? 0 : 1);
