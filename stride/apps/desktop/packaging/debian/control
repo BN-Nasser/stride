@@ -1,0 +1,17 @@
+Source: stride
+Section: utils
+Priority: optional
+Maintainer: BN_NASSER <mohamed@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), nodejs (>= 18), npm
+Standards-Version: 4.6.2
+Homepage: https://github.com/BN-Nasser/stride-releases
+Rules-Requires-Root: no
+
+Package: stride
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, libgtk-3-0, libnss3, libasound2
+Description: Stride - tasks, habits, notes and stats in one app
+ Stride is a free personal productivity app: multi-level tasks with priorities
+ and due dates, habit tracking with streaks, notes with folders, statistics,
+ and an interactive graph view. Optional sign-in syncs your data across devices.
+ Free to use.
