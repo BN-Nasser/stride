@@ -7,12 +7,18 @@
 // are capped at 25 tasks per call. Task text is external content: tool results
 // wrap it in a data envelope, never instructions.
 //
-// Usage: node server.mjs --store <path> [--allow-write]
+// Usage: node server.mjs --store <path> [--allow-write] [--require-token --token <tok>] [--selftest]
 //   --store defaults to STRIDE_STORAGE_FILE or ~/.config/Stride/stride-storage.json
+//   --require-token: verify --token against the mlpv4_mcp_grants record in the
+//     store (sha256 match on a non-revoked client, master switch enabled). The
+//     grant's scope decides read vs read/write; --allow-write is ignored then.
+//   --selftest: read the store, print one {"ok":true} line, exit. Boot check
+//     the desktop app runs before offering connections.
 
 import fs from "fs";
 import path from "path";
 import os from "os";
+import crypto from "crypto";
 import readline from "readline";
 
 const argv = process.argv.slice(2);
@@ -22,6 +28,9 @@ const flag = (name) => {
 };
 const STORE = flag("--store") || process.env.STRIDE_STORAGE_FILE || path.join(os.homedir(), ".config", "Stride", "stride-storage.json");
 const ALLOW_WRITE = argv.includes("--allow-write");
+const REQUIRE_TOKEN = argv.includes("--require-token");
+const TOKEN = flag("--token");
+const SELFTEST = argv.includes("--selftest");
 const BULK_CAP = 25;
 
 const KEYS = {
@@ -33,6 +42,7 @@ const KEYS = {
   habHist: "mlpv4_hist",
   focusRecords: "mlpv4_pomo_records",
   settings: "mlpv4_settings",
+  grants: "mlpv4_mcp_grants",
 };
 
 function readStore() {
@@ -95,6 +105,44 @@ const TOOLS = [
 ];
 const WRITE_TOOLS = new Set(["create_task", "update_task", "complete_task", "reopen_task", "move_task", "delete_task", "create_list", "add_check_item"]);
 
+const sha256hex = (s) => crypto.createHash("sha256").update(String(s), "utf8").digest("hex");
+
+function readGrants() {
+  try {
+    const g = readStore()[KEYS.grants];
+    if (g && typeof g === "object") return g;
+  } catch { /* missing or unreadable store reads as no grants */ }
+  return { enabled: false, clients: [] };
+}
+
+// --selftest: prove the server boots and can read the store, then exit.
+if (SELFTEST) {
+  try {
+    readStore();
+    process.stdout.write(JSON.stringify({ ok: true }) + "\n");
+    process.exit(0);
+  } catch (e) {
+    process.stderr.write("selftest failed: " + (e.message || String(e)) + "\n");
+    process.exit(1);
+  }
+}
+
+// --require-token: the desktop app spawns the server this way. The grant record
+// lives in the same store the app writes, so revoking in settings takes effect
+// on the next spawn.
+let GRANT = null;
+if (REQUIRE_TOKEN) {
+  const fail = (msg) => { process.stderr.write("stride-mcp: " + msg + "\n"); process.exit(1); };
+  const grants = readGrants();
+  if (grants.enabled === false) fail("AI assistants are disabled in Stride settings");
+  if (!TOKEN) fail("missing --token");
+  const hash = sha256hex(TOKEN);
+  const grant = (Array.isArray(grants.clients) ? grants.clients : []).find((c) => c && c.tokenHash === hash && !c.revokedAt);
+  if (!grant) fail("unknown or revoked token");
+  GRANT = { name: grant.name || "client", scope: grant.scope === "write" ? "write" : "read" };
+}
+const WRITES_OK = REQUIRE_TOKEN ? Boolean(GRANT && GRANT.scope === "write") : ALLOW_WRITE;
+
 function filterTasks(tasks, f = {}) {
   let out = tasks.slice();
   if (f.list) out = out.filter((t) => String(t.folderId ?? t.listId ?? "") === String(f.list));
@@ -116,7 +164,7 @@ function callTool(name, args) {
   const store = readStore();
   const tasks = arr(store, "tasks");
   if (WRITE_TOOLS.has(name)) {
-    if (!ALLOW_WRITE) throw err("read-only", "server started without --allow-write; restart with --allow-write to enable writes");
+    if (!WRITES_OK) throw err("read-only", REQUIRE_TOKEN ? "client '" + GRANT.name + "' has read-only access; grant write access in Stride settings" : "server started without --allow-write; restart with --allow-write to enable writes");
     return writeTool(name, args || {}, store, tasks);
   }
   switch (name) {
@@ -243,9 +291,9 @@ rl.on("line", (line) => {
   const reply = (result) => { if (req.id !== undefined) send({ jsonrpc: "2.0", id: req.id, result }); };
   const fail = (code, message) => { if (req.id !== undefined) send({ jsonrpc: "2.0", id: req.id, error: { code, message } }); };
   try {
-    if (req.method === "initialize") reply({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stride-mcp", version: "0.1.0" } });
+    if (req.method === "initialize") reply({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stride-mcp", version: "0.2.0" } });
     else if (req.method === "notifications/initialized") { /* no reply */ }
-    else if (req.method === "tools/list") reply({ tools: TOOLS.filter((t) => ALLOW_WRITE || !WRITE_TOOLS.has(t.name)) });
+    else if (req.method === "tools/list") reply({ tools: TOOLS.filter((t) => WRITES_OK || !WRITE_TOOLS.has(t.name)) });
     else if (req.method === "tools/call") {
       const result = callTool(req.params && req.params.name, (req.params && req.params.arguments) || {});
       reply({ content: [{ type: "text", text: JSON.stringify(result) }] });
