@@ -1,10 +1,12 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { countSubDeep, findNextUndoneDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { MoreIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
 import { DailyFocusOrbit } from "../components/DailyFocusOrbit";
 import { useStorage } from "../hooks/useStorage";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
+import { QUOTE_PREFS_DEFAULTS } from "../utils/stores/quotesPrefsStore";
+import { themeById, backgroundById, clampWidgetHeight, matchQuoteSource, quoteAttribution } from "../utils/stores/quotesWidgetModel";
 import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
 
@@ -49,22 +51,7 @@ export function TodayView({
   const hijri = useHijriSettings();
 
   const [quotesLibrary, setQuotesLibrary] = useStorage("mlpv4_quotes_library", DEFAULT_QUOTES_LIBRARY);
-  const [quotePrefs, setQuotePrefs] = useStorage("mlpv4_quotes_prefs", {
-    enabled: true,
-    mode: "mixed", // mixed | en | ar | islamic | quran
-    categories: { motivational: true, islamic: true, quran: true },
-    animationsEnabled: true,
-    maxShowsPerQuote: 5,
-    cooldownDays: 7,
-    autoFetch: true,
-    autoFetchEveryDays: 3,
-    rotateEveryMinutes: 180,
-    fontFamily: "ui",
-    fontSize: 14,
-    animationStyle: "aurora",
-    animationSpeed: 1,
-    animationOpacity: 1,
-  });
+  const [quotePrefs, setQuotePrefs] = useStorage("mlpv4_quotes_prefs", QUOTE_PREFS_DEFAULTS);
   const [quoteState, setQuoteState] = useStorage("mlpv4_quotes_state", {
     todayKey: "",
     currentId: "",
@@ -118,6 +105,7 @@ export function TodayView({
 
   const matchQuoteMode = (q) => {
     if (!q) return false;
+    if (!matchQuoteSource(q, quotePrefs?.source || "mixed")) return false;
     if (!quotePrefs?.categories?.[q.category]) return false;
     const mode = quotePrefs?.mode || "mixed";
     if (mode === "mixed") return true;
@@ -179,7 +167,7 @@ export function TodayView({
 
   useEffect(() => {
     pickDailyQuote(false);
-  }, [todayFocusDate, quotePrefs?.enabled, quotePrefs?.mode, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, safeQuotesLibrary.length]);
+  }, [todayFocusDate, quotePrefs?.enabled, quotePrefs?.mode, quotePrefs?.source, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, safeQuotesLibrary.length]);
 
   useEffect(() => {
     if (!quotePrefs?.enabled) return;
@@ -189,7 +177,7 @@ export function TodayView({
       pickDailyQuote(true);
     }, minutes * 60 * 1000);
     return () => clearInterval(timer);
-  }, [quotePrefs?.enabled, quotePrefs?.rotateEveryMinutes, quotePrefs?.mode, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, safeQuotesLibrary.length]);
+  }, [quotePrefs?.enabled, quotePrefs?.rotateEveryMinutes, quotePrefs?.mode, quotePrefs?.source, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, safeQuotesLibrary.length]);
 
   const mergeQuotes = (incoming) => {
     if (!Array.isArray(incoming) || !incoming.length) return 0;
@@ -275,7 +263,7 @@ export function TodayView({
     if (current && matchQuoteMode(current) && !blocked.has(String(current.id))) return current;
     const eligible = getEligibleQuotes(quoteState || {}, true);
     return eligible[0] || null;
-  }, [quoteState, quoteMap, safeQuotesLibrary, quotePrefs?.mode, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, todayFocusDate]);
+  }, [quoteState, quoteMap, safeQuotesLibrary, quotePrefs?.mode, quotePrefs?.source, quotePrefs?.categories?.motivational, quotePrefs?.categories?.islamic, quotePrefs?.categories?.quran, quotePrefs?.maxShowsPerQuote, quotePrefs?.cooldownDays, todayFocusDate]);
 
   const displayQuoteText = useMemo(() => {
     const raw = String(activeQuote?.text || "").trim();
@@ -483,6 +471,29 @@ export function TodayView({
     return variants[quoteAnimationStyle] || variants.aurora;
   }, [quoteAnimationStyle, accent, isAr, quoteAnimationSpeed, quoteAnimationOpacity]);
 
+  const quoteWidgetTheme = themeById(quotePrefs?.widgetTheme);
+  const quoteWidgetBackground = backgroundById(quotePrefs?.widgetBackground);
+  const quoteWidgetHeight = clampWidgetHeight(quotePrefs?.widgetHeight);
+  const quoteGripDragRef = useRef(null);
+  const onQuoteGripPointerDown = (e) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = clampWidgetHeight(quotePrefs?.widgetHeight);
+    quoteGripDragRef.current = { startY, startH };
+    const onMove = (ev) => {
+      const d = quoteGripDragRef.current;
+      if (!d) return;
+      setQuotePrefs((p) => ({ ...(p || {}), widgetHeight: clampWidgetHeight(d.startH + (ev.clientY - d.startY)) }));
+    };
+    const onUp = () => {
+      quoteGripDragRef.current = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
   const quoteTextMotion = useMemo(() => {
     const variants = {
       aurora: { name: "aurora", reveal: 0.76, sweep: 4.2, glow: 1, lift: 12, blur: 8, skew: 0 },
@@ -643,11 +654,12 @@ export function TodayView({
       {quotePrefs?.enabled && (
         <div style={{
           marginBottom: 2,
-          background: cs.isLight ? `linear-gradient(135deg, ${accent}14, ${cs.card})` : quoteAnimationConfig.background,
-          border: `1px solid ${accent}30`,
-          borderRadius: 11,
+          background: cs.isLight ? `linear-gradient(135deg, ${accent}14, ${cs.card})` : quoteWidgetBackground.css,
+          border: `1px solid ${quoteWidgetTheme.accent}30`,
+          borderRadius: 16,
           padding: isMobile ? "6px 9px" : "7px 10px",
-          boxShadow: `0 10px 24px ${accent}14`,
+          paddingBottom: isMobile ? 18 : 20,
+          boxShadow: `0 10px 24px ${quoteWidgetTheme.accent}14`,
           position: "relative",
           overflow: "hidden"
         }}>
@@ -658,7 +670,7 @@ export function TodayView({
               left: 0,
               width: "170%",
               height: 2,
-              background: `linear-gradient(90deg, transparent 0%, ${accent}00 16%, ${accent}aa 46%, ${accent}00 78%, transparent 100%)`,
+              background: `linear-gradient(90deg, transparent 0%, ${quoteWidgetTheme.accent}00 16%, ${quoteWidgetTheme.accent}aa 46%, ${quoteWidgetTheme.accent}00 78%, transparent 100%)`,
               animation: "none",
               opacity: 0.24,
               pointerEvents: "none",
@@ -676,17 +688,17 @@ export function TodayView({
             <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.before, animationName: "none", animationIterationCount: "1", opacity: 0.1 }} />
             <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.after, animationName: "none", animationIterationCount: "1", opacity: 0.08 }} />
           </div>
-          <div style={{ position: "absolute", right: -60, top: -60, width: 180, height: 180, borderRadius: "50%", background: `${accent}1a`, filter: "blur(28px)", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", right: -60, top: -60, width: 180, height: 180, borderRadius: "50%", background: `${quoteWidgetTheme.accent}1a`, filter: "blur(28px)", pointerEvents: "none" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 2, position: "relative" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", color: accent }}>{isAr ? "رسالة اليوم" : "Daily Quote"}</span>
+              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", color: quoteWidgetTheme.accent }}>{isAr ? "رسالة اليوم" : "Daily Quote"}</span>
               <span style={{ fontSize: 10, color: cs.muted, border: `1px solid ${cs.border}66`, borderRadius: 999, padding: "2px 8px" }}>{activeQuote?.category || "motivational"}</span>
               <span style={{ fontSize: 10, color: cs.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: isMobile ? 160 : 240 }}>
                 {(activeQuote?.author || (isAr ? "غير معروف" : "Unknown"))} · {isAr ? "المخفي" : "Hidden"}: {(quoteState?.blockedIds || []).length} · {isAr ? "المكتبة" : "Library"}: {safeQuotesLibrary.length}
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button onClick={() => pickDailyQuote(true)} title={isAr ? "التالي" : "Next quote"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="shuffle" size={13} color={accent} /></button>
+              <button onClick={() => pickDailyQuote(true)} title={isAr ? "التالي" : "Next quote"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="shuffle" size={13} color={quoteWidgetTheme.accent} /></button>
               <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء هذا الكوت" : "Hide this quote"} style={{ ...appIconBtnBase, width: 28, height: 28, opacity: activeQuote?.id ? 1 : 0.45, cursor: activeQuote?.id ? "pointer" : "not-allowed" }}><LucideIcon name="eye-off" size={13} color="#f59e0b" /></button>
               <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات الكوتس" : "Quotes settings"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
             </div>
@@ -701,7 +713,7 @@ export function TodayView({
               justifyContent: "center",
               width: "100%",
               gap: 4,
-              minHeight: isMobile ? 36 : 40,
+              minHeight: quoteWidgetHeight,
               position: "relative",
               animation: "none",
               transformOrigin: "50% 100%",
@@ -711,7 +723,7 @@ export function TodayView({
               transform: activeQuote ? "translateY(0)" : "translateY(4px)",
             }}
           >
-            <div style={{ fontSize: quoteFontSize, fontFamily: quoteFontFamily, fontWeight: 700, lineHeight: 1.32, color: cs.text, maxWidth: isMobile ? "96%" : "92%", textShadow: `0 0 14px ${accent}1f`, marginInline: "auto", transform: `translateY(-3px) skewX(${quoteTextMotion.skew}deg)`, position: "relative" }}>
+            <div style={{ fontSize: quoteFontSize, fontFamily: quoteFontFamily, fontWeight: 700, lineHeight: 1.32, color: cs.isLight ? cs.text : quoteWidgetTheme.text, maxWidth: isMobile ? "96%" : "92%", textShadow: `0 0 14px ${quoteWidgetTheme.accent}1f`, marginInline: "auto", transform: `translateY(-3px) skewX(${quoteTextMotion.skew}deg)`, position: "relative" }}>
               <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", position: "relative", display: "inline-flex", alignItems: "baseline", gap: 2, textShadow: `0 0 ${16 * quoteTextMotion.glow}px ${accent}22` }}>
                 <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", display: "inline-block" }}>
                   {displayQuoteText || (isAr ? "..." : "...")}
@@ -732,6 +744,20 @@ export function TodayView({
                 }} />
               </span>
             </div>
+            {quotePrefs?.showSourceLine !== false && activeQuote && (
+              <div data-testid="quote-attribution" style={{ fontSize: 11, color: quoteWidgetTheme.accent, opacity: 0.85, marginTop: 2 }}>
+                - {quoteAttribution(activeQuote, isAr)}
+              </div>
+            )}
+          </div>
+
+          <div
+            data-testid="quote-resize-grip"
+            onPointerDown={onQuoteGripPointerDown}
+            title={isAr ? "اسحب لتغيير السُمك" : "Drag to change the thickness"}
+            style={{ position: "absolute", bottom: 2, left: "50%", transform: "translateX(-50%)", width: 72, height: 14, display: "flex", alignItems: "center", justifyContent: "center", cursor: "ns-resize", touchAction: "none", zIndex: 2 }}
+          >
+            <span style={{ width: 48, height: 5, borderRadius: 3, background: "#aab3c2", opacity: 0.6, pointerEvents: "none" }} />
           </div>
 
           {quotePanelOpen && (
