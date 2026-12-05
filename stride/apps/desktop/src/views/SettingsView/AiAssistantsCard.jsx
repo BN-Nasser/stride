@@ -87,9 +87,23 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       const p = { ...pending }; delete p[id]; setPending(p);
     } catch { /* the server times the request out on its own */ }
   };
-  const connectInstinct = () => {
+  const [freshInstinctLine, setFreshInstinctLine] = useState(null);
+  const connectInstinct = async () => {
     if (clients.some((c) => c.id === "instinct")) return;
-    save({ ...prefs, clients: [...clients, { id: "instinct", name: "Instinct", scope: "read", connectedAt: Date.now() }] });
+    const token = genToken();
+    const tokenHash = await sha256Hex(token);
+    save({ ...prefs, clients: [...clients, { id: "instinct", name: "Instinct", scope: "read", tokenHash, tokenTail: token.slice(-4), connectedAt: Date.now() }] });
+    let line = "stride-mcp connect --name \"Instinct\" --token " + token;
+    if (typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpGetConnectInfo) {
+      try {
+        const info = await window.strideDesktop.mcpGetConnectInfo();
+        if (info && info.serverPath && info.storePath) {
+          line = "ELECTRON_RUN_AS_NODE=1 \"" + info.nodePath + "\" \"" + info.serverPath + "\" --store \"" + info.storePath + "\" --require-token --token " + token;
+        }
+      } catch { /* fall back to the generic line */ }
+    }
+    setFreshInstinctLine(line);
+    try { await navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
   };
   const revoke = (id) => save({ ...prefs, clients: clients.filter((c) => c.id !== id) });
   const copyLine = async (name) => {
@@ -196,13 +210,23 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
           <span style={badge("R")}>R</span>
           <div>
             <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, color: bg.text }}>Instinct</div>
-            <div style={sub}>{t("Built in. One tap, no setup - you just choose what it can do.", "مدمج. ضغطة واحدة دون إعداد - أنت فقط تختار ما يمكنه فعله.")}</div>
+            <div style={sub}>{t("One tap creates a local token for Instinct on this computer. You choose what it can do.", "ضغطة واحدة تنشئ رمزًا محليًا لـ Instinct على هذا الجهاز. أنت تختار ما يمكنه فعله.")}</div>
           </div>
         </div>
         <button data-testid="ai-assistants-instinct-connect" disabled={!prefs.enabled || clients.some((c) => c.id === "instinct")} onClick={connectInstinct} style={{ border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: prefs.enabled && !clients.some((c) => c.id === "instinct") ? "pointer" : "default", opacity: prefs.enabled && !clients.some((c) => c.id === "instinct") ? 1 : 0.5 }}>
           {clients.some((c) => c.id === "instinct") ? t("Connected", "متصل") : t("Connect", "اتصال")}
         </button>
       </div>
+      {freshInstinctLine && (
+        <div style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "10px 12px", marginTop: 8 }}>
+          <code style={{ display: "block", fontSize: 11, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "8px 10px", color: bg.text, marginBottom: 6, direction: "ltr", textAlign: "left", overflowWrap: "anywhere" }}>
+            {freshInstinctLine}
+          </code>
+          <div style={{ ...sub, fontSize: 11 }}>
+            {t("Copied. The full token is shown once; paste it as Instinct's local MCP command on this computer.", "تم النسخ. يظهر الرمز الكامل مرة واحدة؛ الصقه كأمر MCP المحلي لـ Instinct على هذا الجهاز.")}
+          </div>
+        </div>
+      )}
 
       <div style={h}>{t("Or connect another app", "أو اتصل بتطبيق آخر")}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8 }}>
@@ -331,4 +355,4 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       </div>
     </div>
   );
-}
+                }
