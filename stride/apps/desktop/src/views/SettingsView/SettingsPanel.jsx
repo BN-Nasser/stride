@@ -1,6 +1,7 @@
 import { clearSyncBaselines } from "@stride/shared";
 import SyncScopeCard from "./SyncScopeCard";
 import CloudSyncCard from "./CloudSyncCard";
+import AiAssistantsCard from "./AiAssistantsCard";
 import BackupScheduleCard from "./BackupScheduleCard";
 import TaskDefaultsCard from "./TaskDefaultsCard";
 import TagManager from "../../components/tags/TagManager";
@@ -763,6 +764,7 @@ export function SettingsPanel({
               );
             })}
           </div>
+                  <AiAssistantsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التعاون" : "Collaborate"} group="collaborate" icon="collaborate">
@@ -1698,4 +1700,3 @@ export function SettingsPanel({
 // ═══════════════════════════════════════════════════════════════
 // GRAPH VIEW
 // ═══════════════════════════════════════════════════════════════
-
