@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 // Settings > Integrations & Import > AI assistants.
-// Local-first: the master switch and mode are real and persist on this device.
-// Server-dependent actions (Connect, copy line) stay disabled until the local
-// MCP server ships and is verified - per the gate rule that only tested
-// surfaces go live. Online mode is marked as coming later by design.
+// Local-first: the master switch, client grants and tokens persist in the app
+// store (mlpv4_mcp_grants via the desktop storage bridge, localStorage as the
+// web fallback), which is the same store the local MCP server enforces against.
+// Online mode is marked as coming later by design.
 
 const LS_KEY = "stride_ai_assistants_v1";
+const GRANTS_KEY = "mlpv4_mcp_grants";
+const storeBridge = () => (typeof window !== "undefined" && window.storage && window.storage.get && window.storage.set) ? window.storage : null;
 
 function readPrefs() {
   try {
@@ -16,20 +18,45 @@ function readPrefs() {
   return { enabled: false, mode: "local" };
 }
 
+async function sha256Hex(s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
   const ar = lang === "ar";
   const [prefs, setPrefs] = useState(readPrefs);
   const t = (en, arw) => (ar ? arw : en);
-  const [freshToken, setFreshToken] = useState(null);
+  const [freshLine, setFreshLine] = useState(null);
+  const [doctor, setDoctor] = useState(null);
+  // The store file is the source of truth the server enforces: adopt it on mount.
+  useEffect(() => {
+    const sb = storeBridge();
+    if (!sb) return;
+    let live = true;
+    sb.get(GRANTS_KEY).then((r) => {
+      if (!live || !r || !r.value) return;
+      try {
+        const g = JSON.parse(r.value);
+        if (g && typeof g === "object") setPrefs((p) => ({ ...p, enabled: Boolean(g.enabled), clients: Array.isArray(g.clients) ? g.clients : p.clients }));
+      } catch { /* keep localStorage state */ }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const save = (next) => {
     setPrefs(next);
     try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch { /* best effort */ }
+    const sb = storeBridge();
+    if (sb) {
+      const grants = { enabled: Boolean(next.enabled), clients: (Array.isArray(next.clients) ? next.clients : []).map((c) => ({ id: c.id, name: c.name, scope: c.scope, tokenHash: c.tokenHash || null, tokenTail: c.tokenTail || null, createdAt: c.connectedAt || Date.now() })) };
+      sb.set(GRANTS_KEY, JSON.stringify(grants)).catch(() => {});
+    }
   };
   const genToken = () => {
-    const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-    let tail = "";
-    for (let i = 0; i < 8; i++) tail += chars[Math.floor(Math.random() * chars.length)];
-    return "sk-stride-" + tail + Date.now().toString(36);
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return "sk-stride-" + b64;
   };
   const clients = Array.isArray(prefs.clients) ? prefs.clients : [];
   const connectInstinct = () => {
@@ -37,12 +64,31 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
     save({ ...prefs, clients: [...clients, { id: "instinct", name: "Instinct", scope: "read", connectedAt: Date.now() }] });
   };
   const revoke = (id) => save({ ...prefs, clients: clients.filter((c) => c.id !== id) });
-  const copyLine = (name) => {
+  const copyLine = async (name) => {
     const token = genToken();
-    setFreshToken(token);
-    save({ ...prefs, clients: [...clients.filter((c) => c.name !== name), { id: name.toLowerCase(), name, scope: "read", tokenTail: token.slice(-4), connectedAt: Date.now() }] });
-    const line = "stride-mcp connect --name \"" + name + "\" --token " + token;
-    try { navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
+    const tokenHash = await sha256Hex(token);
+    save({ ...prefs, clients: [...clients.filter((c) => c.name !== name), { id: name.toLowerCase(), name, scope: "read", tokenHash, tokenTail: token.slice(-4), connectedAt: Date.now() }] });
+    let line = "stride-mcp connect --name \"" + name + "\" --token " + token;
+    // On the desktop app the line is the real, tested command for this device.
+    if (typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpGetConnectInfo) {
+      try {
+        const info = await window.strideDesktop.mcpGetConnectInfo();
+        if (info && info.serverPath && info.storePath) {
+          line = "ELECTRON_RUN_AS_NODE=1 \"" + info.nodePath + "\" \"" + info.serverPath + "\" --store \"" + info.storePath + "\" --require-token --token " + token;
+        }
+      } catch { /* fall back to the generic line */ }
+    }
+    setFreshLine(line);
+    try { await navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
+  };
+  const toggleEnabled = async (enabled) => {
+    save({ ...prefs, enabled });
+    if (enabled && typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpDoctor) {
+      try {
+        const r = await window.strideDesktop.mcpDoctor();
+        setDoctor(r && r.ok ? "ok" : (r && r.detail) || "failed");
+      } catch (e) { setDoctor(String((e && e.message) || e)); }
+    } else if (!enabled) setDoctor(null);
   };
 
   const card = { background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12, padding: "12px 14px", marginBottom: 12 };
@@ -63,10 +109,15 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
   return (
     <div data-testid="ai-assistants-card" style={card} dir={ar ? "rtl" : "ltr"}>
       <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: isMobile ? "var(--mob-font-lg)" : 13, fontWeight: 700, color: bg.text, cursor: "pointer" }}>
-        <input type="checkbox" role="switch" data-testid="ai-assistants-switch" checked={prefs.enabled} onChange={(e) => save({ ...prefs, enabled: e.target.checked })} />
+        <input type="checkbox" role="switch" data-testid="ai-assistants-switch" checked={prefs.enabled} onChange={(e) => toggleEnabled(e.target.checked)} />
         {t("AI assistants", "المساعدون الأذكياء")}
       </label>
       <div style={sub}>{t("Let an AI app read or change your Stride, only with your permission.", "اسمح لتطبيق ذكاء اصطناعي بقراءة stride أو تغييرها، بإذنك فقط.")}</div>
+      {doctor && (
+        <div data-testid="ai-assistants-doctor" style={{ ...sub, fontSize: 11, marginTop: 4, color: doctor === "ok" ? "#4ade80" : "#f87171" }}>
+          {doctor === "ok" ? t("Local server verified on this device.", "تم التحقق من الخادم المحلي على هذا الجهاز.") : t("Local server check failed: ", "فشل فحص الخادم المحلي: ") + doctor}
+        </div>
+      )}
 
       <div style={h}>{t("Where it runs", "أين يعمل")}</div>
       <div style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "10px 12px", marginBottom: 4 }}>
@@ -117,8 +168,8 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
         <div style={{ ...sub, marginBottom: 8 }}>
           {t("1. Copy this line. 2. Paste it in the app's MCP settings. 3. Come back here to choose what it can do.", "1. انسخ هذا السطر. 2. الصقه في إعدادات MCP في التطبيق. 3. عد هنا لاختيار ما يمكنه فعله.")}
         </div>
-        <code style={{ display: "block", fontSize: 11, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "8px 10px", color: bg.text, marginBottom: 8, direction: "ltr", textAlign: "left" }}>
-          {"stride-mcp connect --name \"Claude\" --token " + (freshToken || "sk-stride-••••••••")}
+        <code style={{ display: "block", fontSize: 11, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "8px 10px", color: bg.text, marginBottom: 8, direction: "ltr", textAlign: "left", overflowWrap: "anywhere" }}>
+          {freshLine || "stride-mcp connect --name \"Claude\" --token sk-stride-••••••••"}
         </code>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button data-testid="ai-assistants-copy" disabled={!prefs.enabled} onClick={() => copyLine("Claude")} style={{ border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: prefs.enabled ? "pointer" : "default", opacity: prefs.enabled ? 1 : 0.5 }}>
