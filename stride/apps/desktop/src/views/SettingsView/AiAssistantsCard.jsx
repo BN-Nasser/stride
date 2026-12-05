@@ -48,7 +48,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
     try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch { /* best effort */ }
     const sb = storeBridge();
     if (sb) {
-      const grants = { enabled: Boolean(next.enabled), clients: (Array.isArray(next.clients) ? next.clients : []).map((c) => ({ id: c.id, name: c.name, scope: c.scope, tokenHash: c.tokenHash || null, tokenTail: c.tokenTail || null, createdAt: c.connectedAt || Date.now() })) };
+      const grants = { enabled: Boolean(next.enabled), clients: (Array.isArray(next.clients) ? next.clients : []).map((c) => ({ id: c.id, name: c.name, scope: c.scope, perms: c.perms || null, listPerms: c.listPerms || null, tokenHash: c.tokenHash || null, tokenTail: c.tokenTail || null, createdAt: c.connectedAt || Date.now() })) };
       sb.set(GRANTS_KEY, JSON.stringify(grants)).catch(() => {});
     }
   };
@@ -59,6 +59,34 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
     return "sk-stride-" + b64;
   };
   const clients = Array.isArray(prefs.clients) ? prefs.clients : [];
+  const effPerms = (c, listId) => {
+    const base = c.perms && typeof c.perms === "object"
+      ? { read: c.perms.read !== false, create: !!c.perms.create, edit: !!c.perms.edit, delete: !!c.perms.delete }
+      : (c.scope === "write" ? { read: true, create: true, edit: true, delete: true } : { read: true, create: false, edit: false, delete: false });
+    if (listId == null) return base;
+    const o = (c.listPerms && (c.listPerms[listId] || c.listPerms.default)) || {};
+    return { ...base, ...o };
+  };
+  const togglePerm = (clientId, listId, col) => {
+    save({ ...prefs, clients: clients.map((c) => {
+      if (c.id !== clientId) return c;
+      if (listId == null) { const cur = effPerms(c, null); return { ...c, perms: { ...cur, [col]: !cur[col] } }; }
+      const cur = effPerms(c, listId);
+      const lp = { ...(c.listPerms || {}) };
+      lp[listId] = { ...(lp[listId] || {}), [col]: !cur[col] };
+      return { ...c, listPerms: lp };
+    }) });
+  };
+  const decide = async (id, decision) => {
+    const sb = storeBridge();
+    if (!sb) return;
+    try {
+      const r = await sb.get("mlpv4_mcp_approvals");
+      const cur = r && r.value ? JSON.parse(r.value) : {};
+      await sb.set("mlpv4_mcp_approvals", JSON.stringify({ ...(cur && typeof cur === "object" && !Array.isArray(cur) ? cur : {}), [id]: { decision, at: Date.now() } }));
+      const p = { ...pending }; delete p[id]; setPending(p);
+    } catch { /* the server times the request out on its own */ }
+  };
   const connectInstinct = () => {
     if (clients.some((c) => c.id === "instinct")) return;
     save({ ...prefs, clients: [...clients, { id: "instinct", name: "Instinct", scope: "read", connectedAt: Date.now() }] });
@@ -81,6 +109,30 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
     setFreshLine(line);
     try { await navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
   };
+  const [expanded, setExpanded] = useState(null);
+  const [lists, setLists] = useState([]);
+  const [pending, setPending] = useState({});
+  const [activity, setActivity] = useState([]);
+  // Poll the store for task lists, pending approval requests and the activity
+  // log so the permissions panel mirrors what the MCP server sees.
+  useEffect(() => {
+    const sb = storeBridge();
+    if (!sb) return;
+    let live = true;
+    const readJson = async (k, dflt) => { try { const r = await sb.get(k); if (r && r.value) { const v = JSON.parse(r.value); return v == null ? dflt : v; } } catch { /* keep default */ } return dflt; };
+    const poll = async () => {
+      const folders = await readJson("mlpv4_folders", []);
+      const pend = await readJson("mlpv4_mcp_pending", {});
+      const act = await readJson("mlpv4_mcp_activity", []);
+      if (!live) return;
+      if (Array.isArray(folders)) setLists(folders.map((f) => ({ id: f.id, name: f.name })).filter((f) => f.id != null));
+      if (pend && typeof pend === "object" && !Array.isArray(pend)) setPending(pend);
+      if (Array.isArray(act)) setActivity(act);
+    };
+    poll();
+    const iv = setInterval(poll, 3000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
   const toggleEnabled = async (enabled) => {
     save({ ...prefs, enabled });
     if (enabled && typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpDoctor) {
@@ -181,21 +233,97 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
         </div>
       </div>
 
+      {(() => {
+        const pendAll = Object.entries(pending).filter(([, v]) => v && v.client);
+        if (pendAll.length === 0) return null;
+        return (
+          <>
+            <div style={h}>{t("Waiting for your approval", "بانتظار موافقتك")}</div>
+            {pendAll.map(([pid, v]) => (
+              <div key={pid} data-testid={"ai-approval-" + pid} style={{ background: bg.card, border: "1px solid #f59e0b", borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: bg.text }}>{v.client} {t("wants to delete", "يريد حذف")} {(v.detail && v.detail.ids && v.detail.ids.length) || 0} {t("tasks", "مهام")}</div>
+                {v.detail && Array.isArray(v.detail.titles) && v.detail.titles.length > 0 && (
+                  <div style={{ ...sub, fontSize: 11, margin: "4px 0" }}>{v.detail.titles.map((x) => "“" + x + "”").join("، ")}</div>
+                )}
+                <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+                  <button data-testid={"ai-approval-allow-" + pid} onClick={() => decide(pid, "allow")} style={{ border: "none", borderRadius: 10, padding: "6px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: "pointer" }}>{t("Allow once", "السماح مرة واحدة")}</button>
+                  <button data-testid={"ai-approval-deny-" + pid} onClick={() => decide(pid, "deny")} style={{ border: "none", borderRadius: 10, padding: "6px 14px", fontWeight: 700, fontSize: 12, background: bg.surface, color: bg.text, cursor: "pointer" }}>{t("Deny", "رفض")}</button>
+                </div>
+              </div>
+            ))}
+          </>
+        );
+      })()}
       {clients.length > 0 && (
         <>
           <div style={h}>{t("Connected", "المتصل")}</div>
-          {clients.map((c) => (
-            <div key={c.id} data-testid={"ai-client-" + c.id} style={{ background: bg.card, border: "1px solid " + bg.border, borderRadius: 10, padding: "10px 12px", marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div>
-                <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, color: bg.text }}>{c.name}</div>
-                <div style={{ ...sub, fontSize: 11 }}>{t("Connected", "متصل")}{c.tokenTail ? " · token ••••" + c.tokenTail : ""} · {c.scope === "read" ? t("Can read all lists", "يمكنه قراءة كل القوائم") : c.scope}</div>
+          {clients.map((c) => {
+            const openRow = expanded === c.id;
+            const rows = [{ id: null, name: t("All lists (default)", "كل القوائم (الافتراضي)") }, ...lists];
+            const acts = activity.filter((a) => a && a.client === c.name).slice(-10).reverse();
+            const cols = [["read", t("Read", "قراءة")], ["create", t("Create", "إنشاء")], ["edit", t("Edit", "تعديل")], ["delete", t("Delete", "حذف")]];
+            const toolWord = (tool) => ({ create_task: t("Created a task", "أنشأ مهمة"), update_task: t("Edited a task", "عدّل مهمة"), complete_task: t("Completed tasks", "أكمل مهام"), reopen_task: t("Reopened tasks", "أعاد فتح مهام"), move_task: t("Moved a task", "نقل مهمة"), delete_task: t("Tried to delete tasks", "حاول حذف مهام"), create_list: t("Created a list", "أنشأ قائمة"), add_check_item: t("Added a check item", "أضاف عنصر تحقق") }[tool]) || t("Read", "قراءة");
+            return (
+              <div key={c.id} data-testid={"ai-client-" + c.id} style={{ background: bg.card, border: "1px solid " + bg.border, borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <div>
+                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, color: bg.text }}>{c.name}</div>
+                    <div style={{ ...sub, fontSize: 11 }}>{t("Connected", "متصل")}{c.tokenTail ? " · token ••••" + c.tokenTail : ""} · {effPerms(c, null).read && !effPerms(c, null).create && !effPerms(c, null).edit && !effPerms(c, null).delete ? t("Can read all lists", "يمكنه قراءة كل القوائم") : t("Custom permissions", "أذونات مخصصة")}</div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "#4ade80" }}>{t("Active", "نشط")}</span>
+                    <button data-testid={"ai-perms-toggle-" + c.id} onClick={() => setExpanded(openRow ? null : c.id)} style={{ padding: "4px 10px", borderRadius: 99, border: "1px solid " + bg.border, background: "transparent", color: bg.text, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("Permissions", "الأذونات")}</button>
+                    <button data-testid={"ai-revoke-" + c.id} onClick={() => revoke(c.id)} style={{ padding: "4px 10px", borderRadius: 99, border: "1px solid " + bg.border, background: "transparent", color: bg.muted, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("Revoke", "إلغاء")}</button>
+                  </div>
+                </div>
+                {openRow && (
+                  <div data-testid={"ai-perms-" + c.id} style={{ marginTop: 10 }}>
+                    <div style={{ ...h, marginTop: 4 }}>{t("What this app can do", "ما يمكن لهذا التطبيق فعله")}</div>
+                    <div style={{ background: bg.surface, border: "1px solid " + bg.border, borderRadius: 10, padding: "8px 12px" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr repeat(4,64px)", gap: 4, alignItems: "center", ...sub, fontSize: 11, fontWeight: 700, textAlign: "center" }}>
+                        <div style={{ textAlign: ar ? "right" : "left" }} />
+                        {cols.map(([col, label]) => <div key={col}>{label}</div>)}
+                      </div>
+                      {rows.map((row) => (
+                        <div key={row.id == null ? "default" : row.id} style={{ display: "grid", gridTemplateColumns: "1fr repeat(4,64px)", gap: 4, alignItems: "center", padding: "6px 0", borderTop: "1px solid " + bg.border }}>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: bg.text }}>{row.name}</div>
+                          {cols.map(([col]) => {
+                            const on = !!effPerms(c, row.id)[col];
+                            return (
+                              <div key={col} style={{ textAlign: "center" }}>
+                                <button data-testid={"ai-perm-" + (row.id == null ? "default" : row.id) + "-" + col} onClick={() => togglePerm(c.id, row.id, col)} style={{ width: 20, height: 20, borderRadius: 6, border: "1px solid " + (on ? accent : bg.border), background: on ? accent : "transparent", color: "#fff", cursor: "pointer", fontSize: 12, lineHeight: 1 }}>{on ? "✓" : ""}</button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ ...h, marginTop: 12 }}>{t("Safety", "الأمان")}</div>
+                    <div style={{ background: bg.surface, border: "1px solid " + bg.border, borderRadius: 10, padding: "8px 12px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", fontSize: 12, color: bg.text }}>
+                        <span>{t("Ask me before any delete", "اسألني قبل أي حذف")}</span>
+                        <span style={{ ...sub, fontSize: 11 }}>{t("Always on", "دائمًا")}</span>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderTop: "1px solid " + bg.border, fontSize: 12, color: bg.text }}>
+                        <span>{t("Changes over 25 tasks are refused", "التغييرات فوق 25 مهمة تُرفض")}</span>
+                        <span style={{ ...sub, fontSize: 11 }}>{t("Always on", "دائمًا")}</span>
+                      </div>
+                    </div>
+                    <div style={{ ...h, marginTop: 12 }}>{t("Activity", "النشاط")}</div>
+                    <div style={{ background: bg.surface, border: "1px solid " + bg.border, borderRadius: 10, padding: "8px 12px" }}>
+                      {acts.length === 0 && <div style={{ ...sub, fontSize: 11 }}>{t("Nothing yet.", "لا شيء بعد.")}</div>}
+                      {acts.map((a, i) => (
+                        <div key={i} data-testid={"ai-activity-" + c.id + "-" + i} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderTop: i === 0 ? "none" : "1px solid " + bg.border, fontSize: 12, color: bg.text }}>
+                          <span><span style={{ ...sub, fontSize: 11, marginInlineEnd: 8 }}>{new Date(a.ts).toTimeString().slice(0, 5)}</span>{toolWord(a.tool)}</span>
+                          <span style={{ ...sub, fontSize: 11, color: a.ok ? "#4ade80" : "#f59e0b" }}>{a.ok ? t("Done", "تم") : a.detail === "approval_denied" || a.detail === "approval_timeout" ? t("Refused", "رُفض") : a.detail || t("Failed", "فشل")}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#4ade80" }}>{t("Active", "نشط")}</span>
-                <button data-testid={"ai-revoke-" + c.id} onClick={() => revoke(c.id)} style={{ padding: "4px 10px", borderRadius: 99, border: "1px solid " + bg.border, background: "transparent", color: bg.muted, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("Revoke", "إلغاء")}</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </>
       )}
       <div style={{ ...sub, marginTop: 10, fontSize: 11 }}>
