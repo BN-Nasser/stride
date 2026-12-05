@@ -1,0 +1,45 @@
+# Stride snap — remote-build fallback (Launchpad/snapcraft remote-build).
+# Primary build path is electron-builder's snap target (package.json -> build.linux.target includes "snap").
+# This file is for building the snap on Launchpad builders where electron-builder cannot run.
+# Status: DRAFT, not yet built. Validate with `snapcraft remote-build` at publish time.
+name: stride
+version: "1.2.0"
+summary: Stride - tasks, habits, notes and stats in one app
+description: |
+  Stride is a free personal productivity app: multi-level tasks with priorities
+  and due dates, habit tracking with streaks, notes with folders, statistics,
+  and an interactive graph view. Optional sign-in syncs your data across devices.
+  Free to use.
+base: core22
+confinement: strict
+grade: stable
+icon: electron/assets/icon_512.png
+
+apps:
+  stride:
+    command: stride
+    extensions: [gnome]
+    plugs:
+      - home
+      - network
+      - network-status
+      - removable-media
+      - xdg-documents
+
+parts:
+  stride:
+    plugin: nil
+    source: .
+    # Build the web app and pack the Electron bundle, then stage linux-unpacked.
+    override-build: |
+      set -eux
+      npm ci --workspaces --include-workspace-root=false || npm ci
+      (cd apps/desktop && npm run build && npx electron-builder --linux dir)
+      mkdir -p $SNAPCRAFT_PART_INSTALL/
+      cp -r apps/desktop/dist_electron/linux-unpacked/* $SNAPCRAFT_PART_INSTALL/
+    build-snaps:
+      - node/20/stable
+    stage-packages:
+      - libgtk-3-0
+      - libnss3
+      - libasound2
