@@ -175,3 +175,66 @@ html[dir="rtl"] .stride-note-quill .ql-editor.ql-blank::before { right: 15px; le
   html { scroll-behavior: auto; }
   .mesh-blob, .aurora { animation: none !important; }
 }
+
+/* ===== Light theme (landing + auth pages) =====
+   The theme toggle sets class="light" on <html> (next-themes, attribute="class"),
+   but the landing used hard-coded dark colours, so the toggle visibly did nothing.
+   These overrides mirror the .stride-app light block above. */
+html.light .stride-landing,
+html.light .stride-auth { color-scheme: light; color: #0f172a; }
+html.light .stride-landing { background-color: #f4f5fa; }
+html.light .stride-landing .bg-\[\#08080f\],
+html.light .stride-auth .bg-\[\#08080f\] { background-color: #f4f5fa; }
+html.light .stride-landing .bg-\[\#08080f\]\/80,
+html.light .stride-landing .bg-\[\#08080f\]\/90,
+html.light .stride-landing .bg-\[\#08080f\]\/95,
+html.light .stride-auth .bg-\[\#08080f\]\/95 { background-color: #ffffff; }
+html.light .stride-landing .bg-\[\#0f0f1a\],
+html.light .stride-landing .bg-\[\#0f0f1a\]\/90,
+html.light .stride-landing .bg-\[\#0f0f1a\]\/95 { background-color: #ffffff; }
+html.light .stride-landing .bg-\[\#05050a\] { background-color: #ffffff; }
+html.light .stride-landing .bg-black\/20 { background-color: rgba(255, 255, 255, 0.6); }
+html.light .stride-landing .bg-black\/40 { background-color: rgba(255, 255, 255, 0.85); }
+html.light .stride-landing .bg-black\/30,
+html.light .stride-auth .bg-black\/30 { background-color: #ffffff; }
+html.light .stride-landing .bg-white\/5,
+html.light .stride-landing .bg-white\/\[0\.03\],
+html.light .stride-landing .bg-white\/\[0\.04\],
+html.light .stride-landing .bg-white\/10,
+html.light .stride-auth .bg-white\/\[0\.04\] { background-color: #ffffff; }
+html.light .stride-landing .hover\:bg-white\/5:hover,
+html.light .stride-landing .hover\:bg-white\/10:hover { background-color: rgba(15, 23, 42, 0.06); }
+html.light .stride-landing .border-white\/5,
+html.light .stride-landing .border-white\/10,
+html.light .stride-landing .border-white\/20,
+html.light .stride-auth .border-white\/10 { border-color: rgba(15, 23, 42, 0.14); }
+html.light .stride-landing .text-white:not(.btn-solid),
+html.light .stride-auth .text-white:not(.btn-solid) { color: #0f172a; }
+html.light .stride-landing .text-slate-100,
+html.light .stride-landing .text-slate-200 { color: #1e293b; }
+html.light .stride-landing .text-slate-300,
+html.light .stride-landing .text-slate-400 { color: #475569; }
+html.light .stride-landing .text-slate-500 { color: #64748b; }
+html.light .stride-landing .text-slate-600 { color: #94a3b8; }
+html.light .stride-landing .text-indigo-200 { color: #3730a3; }
+html.light .stride-landing .text-indigo-300,
+html.light .stride-auth .text-indigo-300 { color: #4f46e5; }
+html.light .stride-landing .text-indigo-400 { color: #4338ca; }
+html.light .stride-landing .text-emerald-300,
+html.light .stride-landing .text-emerald-400 { color: #047857; }
+html.light .stride-landing .text-red-400 { color: #b91c1c; }
+html.light .stride-landing .hover\:text-white:hover,
+html.light .stride-auth .hover\:text-white:hover { color: #0f172a; }
+html.light .stride-landing .hover\:text-indigo-200:hover { color: #4338ca; }
+html.light .stride-landing .hover\:text-indigo-300:hover { color: #4f46e5; }
+html.light .stride-landing input,
+html.light .stride-landing textarea { color: #0f172a; }
+html.light .stride-landing input::placeholder { color: #94a3b8; }
+/* Gradient headline / logo text: light indigo stops are unreadable on a light page. */
+html.light .stride-landing .from-indigo-300 { --tw-gradient-from: #4f46e5; }
+html.light .stride-landing .via-violet-300 { --tw-gradient-via: #7c3aed; }
+html.light .stride-landing .to-emerald-300 { --tw-gradient-to: #059669; }
+html.light .stride-landing .to-violet-300 { --tw-gradient-to: #7c3aed; }
+/* Hero backdrop: softer on light so the text stays readable. */
+html.light .stride-landing .aurora { opacity: 0.15; }
+html.light .stride-landing .mesh-blob { opacity: 0.45; }

@@ -22,11 +22,11 @@ export function FinalCTA() {
         `}</style>
         <div className="rounded-[22px] bg-[#08080f]/95 px-8 py-16 text-center backdrop-blur-xl">
           <h2 className="text-3xl font-bold text-white md:text-4xl">Start building better habits today.</h2>
-          <p className="mt-3 text-slate-300">Try the web app in your browser, no download needed.</p>
-          <Link href="/app" className="mt-8 inline-block">
+          <p className="mt-3 text-slate-300">Try the demo in your browser — no download, no account needed.</p>
+          <Link href="/demo" className="mt-8 inline-block">
             <motion.span whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} className="inline-block">
               <Button size="lg" className="px-10">
-                Open the web app →
+                Try the demo →
               </Button>
             </motion.span>
           </Link>

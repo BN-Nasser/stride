@@ -6,6 +6,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import { exitDemo, isDemoMode } from "@/lib/demo";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
@@ -39,6 +40,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  // Demo mode (no account, local-only): read the flag synchronously on first render so the
+  // sign-in redirect below never flashes for a demo visitor.
+  const [isDemo, setIsDemo] = useState<boolean>(() => isDemoMode());
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
@@ -61,8 +65,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     if (!auth) return;
-    if (!user) router.replace("/login");
-  }, [ready, user, router]);
+    // Demo visitors have no account on purpose — they stay in the app, local-only.
+    if (!user && !isDemo) router.replace("/login");
+  }, [ready, user, isDemo, router]);
 
   if (!ready) {
     return (
@@ -72,7 +77,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (auth && !user) {
+  if (auth && !user && !isDemo) {
     return (
       <div className="stride-app flex min-h-screen items-center justify-center bg-[#08080f] text-slate-400">
         {t("redirecting")}
@@ -120,6 +125,26 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           <SyncStatus />
           {user && <div className="mt-2 truncate text-xs text-slate-500">{user.email}</div>}
           {!isFirebaseConfigured && <div className="mt-2 text-xs text-amber-400">{t("demo")}</div>}
+          {isDemo && !user && (
+            <div className="mt-2 rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-3">
+              <div className="text-xs font-semibold text-indigo-200">Demo mode</div>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                Sample data, stored in this browser only. Sign in to sync your own data.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-2 w-full justify-center gap-2 text-xs"
+                type="button"
+                onClick={() => {
+                  exitDemo();
+                  setIsDemo(false);
+                  router.replace("/login");
+                }}
+              >
+                Exit demo — sign in
+              </Button>
+            </div>
+          )}
           {auth && user && (
             <Button
               variant="ghost"

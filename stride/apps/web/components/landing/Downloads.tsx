@@ -7,42 +7,41 @@ import { Button } from "@/components/ui/button";
 
 const RELEASES_URL = `${STRIDE_DEVELOPER.githubRepo}/releases`;
 
+// Honest availability. No disabled buttons: a card either links somewhere real or states
+// plainly that nothing is published yet. The releases repo has no releases at the time of
+// writing, so the Windows/Linux cards link to the releases page with that stated upfront.
 const ITEMS = [
   {
     title: "Stride for Windows",
     sub: "Windows desktop app · installer via GitHub Releases",
     href: RELEASES_URL,
-    label: "Get the installer →",
-    soon: "First release in preparation",
-    available: false,
-    internal: false,
+    label: "Check GitHub Releases →",
+    note: "First release in preparation — no installer published yet",
+    kind: "link" as const,
   },
   {
     title: "Stride for Linux",
     sub: "Ubuntu / Debian · Snap and APT via GitHub Releases",
     href: RELEASES_URL,
-    label: "Get the package →",
-    soon: "First release in preparation",
-    available: false,
-    internal: false,
+    label: "Check GitHub Releases →",
+    note: "First release in preparation — no package published yet",
+    kind: "link" as const,
   },
   {
     title: "Stride for Android",
     sub: "Planned · desktop and web come first",
     href: "",
     label: "Not available yet",
-    soon: "",
-    available: false,
-    internal: false,
+    note: "",
+    kind: "status" as const,
   },
   {
     title: "Stride for Web",
-    sub: "Runs in the browser · no install needed",
-    href: "/app",
-    label: "Open Web App →",
-    soon: "",
-    available: true,
-    internal: true,
+    sub: "Runs in the browser · no install, no account needed",
+    href: "/demo",
+    label: "Try the demo →",
+    note: "Sample data, stored in this browser only",
+    kind: "demo" as const,
   },
 ];
 
@@ -66,25 +65,26 @@ export function Downloads() {
             >
               <h3 className="text-lg font-semibold text-white">{x.title}</h3>
               <p className="mt-1 text-sm text-slate-500">{x.sub}</p>
-              {x.available && x.internal ? (
-                <Link href={x.href} className="mt-4 inline-block">
-                  <Button variant="outline" className="w-full sm:w-auto">
-                    {x.label}
-                  </Button>
-                </Link>
-              ) : x.available && x.href ? (
-                <a href={x.href} target="_blank" rel="noreferrer" className="mt-4 inline-block">
-                  <Button variant="outline" className="w-full sm:w-auto">
-                    {x.label}
-                  </Button>
-                </a>
-              ) : (
+              {x.kind === "demo" ? (
                 <div className="mt-4">
-                  <Button variant="outline" className="w-full sm:w-auto" disabled aria-disabled="true">
-                    {x.label}
-                  </Button>
-                  {x.soon ? <p className="mt-2 text-xs text-slate-500">{x.soon}</p> : null}
+                  <Link href={x.href} className="inline-block">
+                    <Button variant="outline" className="w-full sm:w-auto">
+                      {x.label}
+                    </Button>
+                  </Link>
+                  {x.note ? <p className="mt-2 text-xs text-slate-500">{x.note}</p> : null}
                 </div>
+              ) : x.kind === "link" ? (
+                <div className="mt-4">
+                  <a href={x.href} target="_blank" rel="noreferrer" className="inline-block">
+                    <Button variant="outline" className="w-full sm:w-auto">
+                      {x.label}
+                    </Button>
+                  </a>
+                  {x.note ? <p className="mt-2 text-xs text-slate-500">{x.note}</p> : null}
+                </div>
+              ) : (
+                <p className="mt-4 text-sm font-medium text-slate-400">{x.label}</p>
               )}
             </motion.div>
           ))}

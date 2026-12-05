@@ -13,7 +13,7 @@ import { LenisRoot } from "@/components/landing/lenis-root";
 export default function HomePage() {
   return (
     <LenisRoot>
-      <main className="min-h-screen bg-[#08080f] text-slate-100">
+      <main className="stride-landing min-h-screen bg-[#08080f] text-slate-100">
         <Navbar />
         <Hero />
         <FeaturesScroll />

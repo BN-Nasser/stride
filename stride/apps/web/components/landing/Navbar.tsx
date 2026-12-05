@@ -45,6 +45,9 @@ export function Navbar() {
             <a href="#contact" className="hover:text-white">
               Contact
             </a>
+            <Link href="/demo" className="text-indigo-300 hover:text-indigo-200">
+              Try demo
+            </Link>
           </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="icon" type="button" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
@@ -78,6 +81,9 @@ export function Navbar() {
             <a href="#contact" className="text-lg" onClick={() => setOpen(false)}>
               Contact
             </a>
+            <Link href="/demo" onClick={() => setOpen(false)} className="text-lg text-indigo-300">
+              Try demo
+            </Link>
             <Link href="/app" onClick={() => setOpen(false)}>
               <Button className="w-full">Open App</Button>
             </Link>

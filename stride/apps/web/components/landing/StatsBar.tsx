@@ -11,21 +11,23 @@ const FACTS = [
   { title: "Local storage first", body: "Your data lives on your device" },
 ];
 
-const NUMBERS = [
-  { value: 4, suffix: "", label: "Platforms" },
-  { value: 2, suffix: "", label: "Languages" },
-  { value: 7, suffix: "+", label: "Views in one app" },
-  { value: 0, suffix: "", label: "Cost. Free to use" },
+// Numbers that are true about the product. "Free" is text, not a counter — a counter
+// counting up to 0 reads like a bug.
+const NUMBERS: { display: string; count: number | null; suffix: string; label: string }[] = [
+  { display: "7+", count: 7, suffix: "+", label: "Views in one app" },
+  { display: "2", count: 2, suffix: "", label: "Languages" },
+  { display: "5", count: 5, suffix: "", label: "Tools in one place" },
+  { display: "Free", count: null, suffix: "", label: "Cost. Free to use" },
 ];
 
-function Counter({ value, suffix }: { value: number; suffix: string }) {
+function Counter({ value, suffix, display }: { value: number | null; suffix: string; display: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-10%" });
   const reduce = useReducedMotion();
   const [n, setN] = useState(0);
 
   useEffect(() => {
-    if (!inView) return;
+    if (value === null || !inView) return;
     if (reduce) {
       setN(value);
       return;
@@ -40,8 +42,7 @@ function Counter({ value, suffix }: { value: number; suffix: string }) {
 
   return (
     <span ref={ref} className="bg-gradient-to-r from-indigo-300 to-violet-300 bg-clip-text text-4xl font-black text-transparent md:text-5xl">
-      {n}
-      {suffix}
+      {value === null ? display : `${n}${suffix}`}
     </span>
   );
 }
@@ -58,7 +59,7 @@ export function StatsBar() {
         >
           {NUMBERS.map((x) => (
             <div key={x.label} className="text-center">
-              <Counter value={x.value} suffix={x.suffix} />
+              <Counter value={x.count} suffix={x.suffix} display={x.display} />
               <div className="mt-2 text-xs text-slate-500 md:text-sm">{x.label}</div>
             </div>
           ))}

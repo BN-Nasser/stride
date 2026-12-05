@@ -42,12 +42,23 @@ export function Footer() {
         </div>
         <div>
           <div className="text-sm font-semibold text-white">Legal</div>
-          <p className="mt-3 text-xs text-slate-600">Use of this app is subject to applicable laws and platform terms.</p>
+          <ul className="mt-3 space-y-2 text-sm text-slate-500">
+            <li>
+              <Link href="/privacy" className="hover:text-white">
+                Privacy
+              </Link>
+            </li>
+            <li>
+              <Link href="/terms" className="hover:text-white">
+                Terms
+              </Link>
+            </li>
+          </ul>
         </div>
       </div>
       <div className="mx-auto mt-12 flex max-w-6xl flex-col items-center justify-between gap-4 border-t border-white/5 pt-8 text-sm text-slate-500 md:flex-row">
         <p>
-          © 2025 {STRIDE_DEVELOPER.name} · {STRIDE_COPYRIGHT_SUFFIX}
+          © {new Date().getFullYear()} {STRIDE_DEVELOPER.name} · {STRIDE_COPYRIGHT_SUFFIX}
         </p>
         <div className="flex items-center gap-4">
           <a href={`mailto:${STRIDE_DEVELOPER.email}`} className="flex items-center gap-1 hover:text-indigo-300">
