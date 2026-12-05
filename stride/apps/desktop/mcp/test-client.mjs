@@ -1,6 +1,7 @@
 // Simulated MCP client for apps/desktop/mcp/server.mjs. Drives the server over
 // stdio against a temp store. Usage: node test-client.mjs
 import { spawn } from "child_process";
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -92,6 +93,56 @@ check("add_check_item", (await call(rw, "add_check_item", { id: "t1", text: "sub
 // read-back persisted on disk
 const onDisk = JSON.parse(JSON.parse(fs.readFileSync(storeFile, "utf8")).mlpv4_tasks);
 check("disk has created task", onDisk.some((t) => t.id === id));
+
+// --- token enforcement (--require-token) ---
+const tokR = "sk-stride-readtoken00000000001";
+const tokW = "sk-stride-writetoken0000000002";
+const tokX = "sk-stride-revokedtoken00000003";
+const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
+const grantsRec = { enabled: true, clients: [
+  { id: "reader", name: "Reader", scope: "read", tokenHash: hash(tokR), tokenTail: tokR.slice(-4), createdAt: 1 },
+  { id: "writer", name: "Writer", scope: "write", tokenHash: hash(tokW), tokenTail: tokW.slice(-4), createdAt: 2 },
+  { id: "old", name: "Old", scope: "write", tokenHash: hash(tokX), tokenTail: tokX.slice(-4), createdAt: 3, revokedAt: 4 },
+] };
+const disk2 = JSON.parse(fs.readFileSync(storeFile, "utf8"));
+disk2.mlpv4_mcp_grants = JSON.stringify(grantsRec);
+fs.writeFileSync(storeFile, JSON.stringify(disk2));
+
+const expectRefuse = (args, why) => new Promise((res) => {
+  const p = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--require-token", ...args], { stdio: ["pipe", "pipe", "pipe"] });
+  let errS = "";
+  p.stderr.on("data", (d) => { errS += d; });
+  p.on("close", (code) => res(code !== 0 && errS.includes(why)));
+});
+check("token: missing --token refused", await expectRefuse([], "missing --token"));
+check("token: unknown token refused", await expectRefuse(["--token", "sk-stride-nope"], "unknown or revoked"));
+check("token: revoked token refused", await expectRefuse(["--token", tokX], "unknown or revoked"));
+
+const srvTR = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--require-token", "--token", tokR], { stdio: ["pipe", "pipe", "inherit"] });
+const srvTW = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--require-token", "--token", tokW], { stdio: ["pipe", "pipe", "inherit"] });
+const tr = client(srvTR);
+const tw = client(srvTW);
+await tr("initialize", {});
+await tw("initialize", {});
+const trTools = (await tr("tools/list", {})).result.tools.map((t) => t.name);
+check("token read scope hides write tools", !trTools.includes("create_task") && trTools.includes("list_tasks"));
+check("token read scope refuses write", (await call(tr, "create_task", { title: "x" })).error?.includes("read-only"));
+check("token read scope reads", (await call(tr, "list_tasks")).value.length >= 1);
+check("token write scope writes", Boolean((await call(tw, "create_task", { title: "tok write" })).value?.created));
+srvTR.kill(); srvTW.kill();
+
+// master switch off in the store refuses even a valid token
+disk2.mlpv4_mcp_grants = JSON.stringify({ ...grantsRec, enabled: false });
+fs.writeFileSync(storeFile, JSON.stringify(disk2));
+check("token: master switch off refuses", await expectRefuse(["--token", tokW], "disabled"));
+
+// --selftest boots and exits 0 on a readable store
+check("selftest ok", await new Promise((res) => {
+  const p = spawn(process.execPath, [path.join(here, "server.mjs"), "--store", storeFile, "--selftest"], { stdio: ["pipe", "pipe", "pipe"] });
+  let out = "";
+  p.stdout.on("data", (d) => { out += d; });
+  p.on("close", (code) => res(code === 0 && out.includes('"ok":true')));
+}));
 
 srv.kill(); srvW.kill();
 console.log(fails === 0 ? "ALL PASS" : fails + " FAILURES");
