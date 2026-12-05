@@ -1,6 +1,7 @@
 import React from "react";
 import { LucideIcon } from "./icons/Icons";
 import { DailyFocusOrbit } from "./DailyFocusOrbit";
+import { AuroraCard } from "./common/AuroraCard";
 import { toDateKey } from "../utils/helpers";
 
 export function QuickPanel({
@@ -74,28 +75,20 @@ export function QuickPanel({
 
         {/* Max-Scaled Top Stats Row */}
         <div style={{ display: "flex", gap: 14 }}>
-          <div style={{
-            background: "var(--bg-card)", borderRadius: 18,
-            padding: "32px 12px 32px 14px", flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 14,
-            boxShadow: "0 4px 16px rgba(0,0,0,0.12)", border: "1px solid var(--border)", borderLeft: "6px solid #4F8EF7"
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700 }}>
+          <AuroraCard a1="#4F8EF7" a2="#7C6FF7" isLight={!!cs?.isLight} isAr={isAr} pad="32px 12px 32px 14px" style={{ flex: "1 1 0", minWidth: 0 }}>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700, marginBottom: 14 }}>
               <LucideIcon name="list-todo" size={16} color="#4F8EF7" />
               {isAr ? "المهام المفتوحة" : "Open Tasks"}
             </div>
-            <div style={{ fontSize: ({5:24,4:30,3:40})[Math.min(String(openTasksCount).length,5)] || (String(openTasksCount).length > 5 ? 20 : 52), whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "#4F8EF7", lineHeight: 1 }}>{openTasksCount}</div>
-          </div>
-          <div style={{
-            background: "var(--bg-card)", borderRadius: 18,
-            padding: "32px 12px 32px 14px", flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", gap: 14,
-            boxShadow: "0 4px 16px rgba(0,0,0,0.12)", border: "1px solid var(--border)", borderLeft: "6px solid #7C6FF7"
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700 }}>
+            <div style={{ position: "relative", fontSize: ({5:24,4:30,3:40})[Math.min(String(openTasksCount).length,5)] || (String(openTasksCount).length > 5 ? 20 : 52), whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "#4F8EF7", lineHeight: 1, textShadow: "0 0 26px #4F8EF755" }}>{openTasksCount}</div>
+          </AuroraCard>
+          <AuroraCard a1="#7C6FF7" a2="#4F8EF7" isLight={!!cs?.isLight} isAr={isAr} pad="32px 12px 32px 14px" style={{ flex: "1 1 0", minWidth: 0 }}>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700, marginBottom: 14 }}>
               <LucideIcon name="calendar" size={16} color="#7C6FF7" />
               {isAr ? "اليوم" : "Today"}
             </div>
-            <div style={{ fontSize: ({5:24,4:30,3:40})[Math.min(String(todayTasksCount).length,5)] || (String(todayTasksCount).length > 5 ? 20 : 52), whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "#7C6FF7", lineHeight: 1 }}>{todayTasksCount}</div>
-          </div>
+            <div style={{ position: "relative", fontSize: ({5:24,4:30,3:40})[Math.min(String(todayTasksCount).length,5)] || (String(todayTasksCount).length > 5 ? 20 : 52), whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "#7C6FF7", lineHeight: 1, textShadow: "0 0 26px #7C6FF755" }}>{todayTasksCount}</div>
+          </AuroraCard>
         </div>
 
         {/* Daily Focus Orbit - Width set to 100% implicitly by flex item */}
@@ -106,6 +99,7 @@ export function QuickPanel({
             progress={progress || {}}
             accent={accent}
             isAr={isAr}
+            isLight={!!cs?.isLight}
             t={t}
           />
         </div>
@@ -123,11 +117,8 @@ export function QuickPanel({
           const circumference = 2 * Math.PI * radius;
 
           return (
-            <div className="glass-panel" style={{
-              padding: "24px 20px", display: "flex", flexDirection: "column",
-              alignItems: "center", gap: 14, position: "relative", overflow: "hidden",
-              width: "100%" // Ensure it takes full width of container
-            }}>
+            <AuroraCard a1="#10b981" a2="#4F8EF7" isLight={!!cs?.isLight} isAr={isAr} pad="24px 20px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}
+              style={{ width: "100%" }}>
               <div style={{ position: "absolute", bottom: "-20%", left: "-15%", width: "45%", height: "45%", background: "#10b9810a", filter: "blur(50px)", borderRadius: "50%" }} />
 
               <div style={{ position: "relative", width: size, height: size }}>
@@ -152,7 +143,7 @@ export function QuickPanel({
                 <LucideIcon name="target" size={14} />
                 <span style={{ fontSize: 15, fontWeight: 800 }}>{doneHabits}/{totalHabits}</span>
               </div>
-            </div>
+            </AuroraCard>
           );
         })()}
       </div>
