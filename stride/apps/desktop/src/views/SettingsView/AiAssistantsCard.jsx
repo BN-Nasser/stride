@@ -355,4 +355,4 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       </div>
     </div>
   );
-                }
+}
