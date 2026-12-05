@@ -4,8 +4,8 @@ export const STRIDE_DEVELOPER = {
   title: "AI & Software Engineer",
   region: "Egypt",
   email: "mohamed@users.noreply.github.com",
-  github: "https://github.com/MO-NASSER9",
-  githubRepo: "https://github.com/MO-NASSER9/stride",
+  github: "https://github.com/BN-Nasser",
+  githubRepo: "https://github.com/BN-Nasser/stride-releases",
   linkedin: "https://linkedin.com/in/mohamed-nasser-7857702b2/",
 } as const;
 
