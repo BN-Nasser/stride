@@ -483,7 +483,7 @@ export function TaskBoard({
         title={title} setTitle={setTitle} addTask={addTask} folderId={folderId} setFolderId={setFolderId} folders={folders}
         priority={priority} setPriority={setPriority} taskType={taskType} setTaskType={setTaskType}
         startDate={startDate} setStartDate={setStartDate} dueDate={dueDate} setDueDate={setDueDate} dueTime={dueTime} setDueTime={setDueTime}
-        repeat={repeat} setRepeat={setRepeat} reminder={reminder} setReminder={setReminder} reminder2={reminder2} setReminder2={setReminder2}
+        repeat={repeat} setRepeat={setRepeat} repeatRule={repeatRule} setRepeatRule={setRepeatRule} reminder={reminder} setReminder={setReminder} reminder2={reminder2} setReminder2={setReminder2}
         reminderChannel={reminderChannel} setReminderChannel={setReminderChannel} reminderSound={reminderSound} setReminderSound={setReminderSound}
         constantReminder={constantReminder} setConstantReminder={setConstantReminder} estimateMin={estimateMin} setEstimateMin={setEstimateMin}
         tagsInput={tagsInput} setTagsInput={setTagsInput} subtaskInput={subtaskInput} setSubtaskInput={setSubtaskInput}
