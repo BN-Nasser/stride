@@ -2,6 +2,7 @@
 
 import Lenis from "lenis";
 import { useEffect } from "react";
+import { MotionConfig } from "framer-motion";
 
 /** Smooth scroll on the marketing homepage — isolated client boundary */
 export function LenisRoot({ children }: { children: React.ReactNode }) {
@@ -23,5 +24,5 @@ export function LenisRoot({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <>{children}</>;
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }
