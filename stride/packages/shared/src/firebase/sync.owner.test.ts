@@ -1,3 +1,4 @@
+// @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
 // Regression tests for the device owner marker. Reproduced on the deployed web app on 2026-12-20: a device that had
 // already taken the cloud copy ended its sync cycle with no owner marker and reported "Could not record that this
 // device now belongs to this account. Nothing was uploaded.", because the marker was written only after the larger
