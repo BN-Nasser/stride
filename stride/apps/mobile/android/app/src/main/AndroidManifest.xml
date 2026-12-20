@@ -39,5 +39,8 @@
       </intent-filter>
     </activity>
     <activity android:name="com.facebook.react.devsupport.DevSettingsActivity" android:exported="false"/>
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="com.stride.mobile.fileprovider" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/stride_file_paths"/>
+    </provider>
   </application>
 </manifest>
