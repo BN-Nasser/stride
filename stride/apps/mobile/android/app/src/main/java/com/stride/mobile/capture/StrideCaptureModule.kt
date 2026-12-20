@@ -107,4 +107,19 @@ class StrideCaptureModule(private val ctx: ReactApplicationContext) : ReactConte
       promise.reject("E_INSTALL", e.message ?: "install failed")
     }
   }
+
+  /** Stores the small snapshot the home screen widget renders, then refreshes every widget instance. */
+  @ReactMethod
+  fun setWidgetData(json: String?, promise: Promise) {
+    try {
+      ctx.getSharedPreferences(com.stride.mobile.widget.StrideWidgetProvider.PREFS, android.content.Context.MODE_PRIVATE)
+        .edit()
+        .putString(com.stride.mobile.widget.StrideWidgetProvider.KEY, json ?: "{}")
+        .apply()
+      com.stride.mobile.widget.StrideWidgetProvider.refresh(ctx)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("E_WIDGET_DATA", "setWidgetData failed")
+    }
+  }
 }
