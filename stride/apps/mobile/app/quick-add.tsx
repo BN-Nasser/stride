@@ -8,7 +8,7 @@ import { useNotesStore } from "@stride/shared";
  * capture a thought in a couple of seconds and get out. The note lands in the notes root and syncs like any other.
  */
 export default function QuickAddScreen() {
-  const createNote = useNotesStore((s) => s.createNote);
+  const { createNote } = useNotesStore();
   const [text, setText] = useState("");
   const [saved, setSaved] = useState(false);
 
