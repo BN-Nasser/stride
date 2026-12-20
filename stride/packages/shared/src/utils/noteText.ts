@@ -10,6 +10,17 @@ export function htmlToText(html: string): string {
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(+n, 0x10ffff)))
     .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+/**
+ * One-line preview for a note row in a list. Notes written on mobile and desktop usually carry only html, so a raw
+ * html fallback leaked markup into the list ("promet engineering 1 <h1 class=..."). Use the stored plain text when it
+ * exists, otherwise reduce the html to text first, so every platform previews a note the same way.
+ */
+export function noteRowPreview(note: { body?: string | null; html?: string | null } | null | undefined, max = 80): string {
+  const body = String(note?.body || "").trim();
+  const text = (body || htmlToText(String(note?.html || ""))).replace(/\s+/g, " ").trim();
+  return text.length <= max ? text : `${text.slice(0, max)}\u2026`;
+}
+
 export interface NoteStats { words: number; chars: number; lines: number; minutes: number }
 /** Words: runs of letters/digits in any script (Arabic included). Reading time at 200 wpm, min 1 when words > 0. */
 export function noteStats(html: string): NoteStats {
