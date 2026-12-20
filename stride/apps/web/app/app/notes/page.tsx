@@ -3,7 +3,7 @@
 import {
   getNotes,
   getNotesFolderList,
-  notePreview,
+  noteRowPreview,
   NOTES_ROOT_FOLDER_ID,
   useNotesStore,
 } from "@stride/shared";
@@ -191,7 +191,7 @@ export default function NotesPage() {
                   {n.title || t("untitled")}
                 </div>
                 <div className="truncate text-xs text-slate-600">
-                  {notePreview(n.body || n.html || "", 80)}
+                  {noteRowPreview(n, 80)}
                 </div>
               </button>
               <button
