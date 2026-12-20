@@ -1,6 +1,6 @@
 // @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
 import test from "node:test"; import assert from "node:assert/strict";
-import { htmlToText, noteStats, noteOutline, findInNote } from "./noteText";
+import { htmlToText, noteStats, noteOutline, findInNote, noteRowPreview } from "./noteText";
 test("text + stats incl Arabic", () => {
   const h = "<h1>عنوان</h1><p>Hello &amp; world <b>again</b></p><ul><li>one</li><li>two</li></ul>";
   assert.equal(htmlToText(h), "عنوان\nHello & world again\none\ntwo");
@@ -13,4 +13,21 @@ test("find: case, whole word, arabic marks", () => {
   assert.equal(findInNote("<p>Cat cat</p>", "cat", { caseSensitive: true }).length, 1);
   assert.equal(findInNote("<p>مُحَمَّد محمد</p>", "محمد").length, 2);
   assert.equal(findInNote("<p>x</p>", "  ").length, 0);
+});
+test("note row preview: an html-only note shows text, never markup", () => {
+  const p = noteRowPreview({ body: "", html: '<h1 class="ql-direction-rtl">promet engineering</h1><p>Tokens and Cost</p>' }, 80);
+  assert.equal(p.includes("<"), false);
+  assert.match(p, /promet engineering/);
+});
+test("note row preview: a stored body wins over the html", () => {
+  assert.equal(noteRowPreview({ body: "hello  world", html: "<p>ignored</p>" }, 80), "hello world");
+});
+test("note row preview: truncates with an ellipsis", () => {
+  const p = noteRowPreview({ body: "a".repeat(200) }, 10);
+  assert.equal(p.length, 11);
+  assert.ok(p.endsWith("\u2026"));
+});
+test("note row preview: an empty note previews empty, not markup", () => {
+  assert.equal(noteRowPreview({ body: "", html: "<p><br></p>" }, 80), "");
+  assert.equal(noteRowPreview(null, 80), "");
 });
