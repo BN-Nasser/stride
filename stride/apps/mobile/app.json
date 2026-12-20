@@ -2,10 +2,10 @@
   "expo": {
     "name": "Stride",
     "slug": "stride",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
+    "scheme": "stride",
     "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/images/splash.png",
@@ -21,7 +21,8 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#252839"
       },
-      "package": "com.stride.mobile"
+      "package": "com.stride.mobile",
+      "versionCode": 4
     },
     "web": {
       "bundler": "metro",
@@ -33,12 +34,30 @@
       [
         "expo-notifications",
         {
-          "color": "#8b5cf6"
+          "color": "#8b5cf6",
+          "sounds": [
+            "./assets/sounds/tick.mp3",
+            "./assets/sounds/soft.mp3",
+            "./assets/sounds/focus.mp3",
+            "./assets/sounds/urgent.mp3"
+          ]
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "runtimeVersion": "1.2.1",
+    "updates": {
+      "url": "https://u.expo.dev/664e0763-0126-47cc-86a4-060ac14e8a06",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "extra": {
+      "eas": {
+        "projectId": "664e0763-0126-47cc-86a4-060ac14e8a06"
+      }
     }
   }
 }
