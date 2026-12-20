@@ -24,6 +24,7 @@ import { NotificationSync } from "@/components/NotificationSync";
 import { useT } from "@/lib/prefs";
 import { followSharedTheme } from "@/lib/theme-follow";
 import { useCaptureDrain } from "@/lib/useCaptureDrain";
+import { useWidgetData } from "@/lib/useWidgetData";
 
 export { ErrorBoundary } from "expo-router";
 
@@ -32,6 +33,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   useEffect(() => followSharedTheme(), []);
   useCaptureDrain();
+  useWidgetData();
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -92,5 +94,6 @@ function RootLayoutNav() { useTheme();
     </ThemeProvider>
   );
 }
+
 
 
