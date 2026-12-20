@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { NativeModules } from "react-native";
-import { useNotesStore } from "@stride/shared";
+import { useNotesStore, useStrideStore } from "@stride/shared";
 
 type NativeCapture = {
   pending?: () => Promise<string>;
@@ -39,7 +39,7 @@ function titleOf(text: string): string {
  * finds the note already there and only re-acks. Nothing leaves the device until the normal sync runs.
  */
 export function useCaptureDrain() {
-  const createNote = useNotesStore((s) => s.createNote);
+  const { createNote } = useNotesStore();
   const running = useRef(false);
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export function useCaptureDrain() {
           }
           const noteId = "cap_" + id;
           const text = htmlToPlain(html);
-          const existing = useNotesStore.getState().notes as any[];
+          const existing = (useStrideStore.getState().notes ?? []) as any[];
           if (!existing.some((n) => n?.id === noteId)) {
             const now = Date.now();
             createNote({
