@@ -393,13 +393,31 @@ function readOwnerEmail(): string {
   }
 }
 
-function writeBaseline(uid: string, local: string, remote: string, email: string = ""): void {
+/**
+ * Write the device owner marker and read it back. The marker is what keeps another account's data hidden, so a
+ * failed write must be visible to the caller instead of being swallowed. Exported with an explicit store so the
+ * owner-marker tests can drive it with a store that refuses writes.
+ */
+export function ensureOwnerMarker(kv: SyncKeyValueStore | null, uid: string, email = ""): boolean {
+  if (!kv) return false;
   try {
-    const kv = kvStore();
-    if (!kv) return;
-    kv.setItem(BASELINE_KEY_PREFIX + uid, JSON.stringify({ local, remote }));
     kv.setItem(OWNER_KEY, uid);
-    kv.setItem(OWNER_EMAIL_KEY, email);
+    if (email) kv.setItem(OWNER_EMAIL_KEY, email);
+    return kv.getItem(OWNER_KEY) === uid;
+  } catch {
+    return false;
+  }
+}
+
+export function writeBaseline(uid: string, local: string, remote: string, email: string = "", kv: SyncKeyValueStore | null = kvStore()): void {
+  try {
+    if (!kv) return;
+    // The owner marker is written FIRST, on its own: it is a few bytes, while the baseline carries both payload
+    // hashes and can be refused by a nearly full store. Writing the baseline first left a device that had already
+    // taken the cloud copy with no owner marker at all, which the adopt-cloud path then reported as "Could not
+    // record that this device now belongs to this account" (reproduced on the deployed web app, 2026-12-20).
+    ensureOwnerMarker(kv, uid, email);
+    kv.setItem(BASELINE_KEY_PREFIX + uid, JSON.stringify({ local, remote }));
   } catch {
     /* best effort */
   }
@@ -1158,7 +1176,17 @@ export function useStrideCloudSync({
           }
             { const bl = { uid, local: c.hash, remote: c.hash }; if (!(await commitBaseAck(bl))) { cancelIdle(); return; } }
             // The owner marker is what keeps another account's data hidden: only report success when it durably names this account.
-            if (readOwner() !== uid) { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setError("Could not record that this device now belongs to this account. Nothing was uploaded."); setStatus("error"); return; }
+            if (readOwner() !== uid) {
+              if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; }
+              // The baseline write above may have been refused by a full store after the cloud copy had already
+              // replaced this device's data. The marker alone is a few bytes, so retry it before declaring the
+              // device unusable: failing here leaves this account's data on a device with no owner marker.
+              if (!ensureOwnerMarker(kvStore(), uid, user?.email || "")) {
+                setError("Could not record that this device now belongs to this account. Nothing was uploaded.");
+                setStatus("error");
+                return;
+              }
+            }
             { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
             setLastSync(new Date().toISOString());
             return;
