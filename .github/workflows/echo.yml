@@ -1,0 +1,12 @@
+name: echo
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/notes-sync-and-rebuild
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: say ok
+        run: echo ok
