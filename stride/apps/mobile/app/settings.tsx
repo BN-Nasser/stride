@@ -22,6 +22,7 @@ import { resetExtras } from "@/lib/extrasMirror";
 import { useSyncUi } from "@/lib/sync-ui";
 import { ThemeSection } from "@/components/ThemeSection";
 import { BackupSection } from "@/components/BackupSection";
+import { UpdateSection } from "@/components/UpdateSection";
 import { SyncScopeSection } from "@/components/SyncScopeSection";
 import {colors, fontFamily, radius, lazySheet, useTheme, accentStrongFor, accentTextOn, ensureContrast, screenBg } from "@/constants/theme";
 import { BackgroundPickerSection } from "@/components/backgrounds/BackgroundPickerSection";
@@ -142,6 +143,7 @@ export default function SettingsScreen() { useTheme();
       {accountEmail ? <AutoSyncRow ar={lang === "ar"} /> : null}
       {accountEmail ? <SyncScopeSection ar={lang === "ar"} /> : null}
       <BackupSection ar={lang === "ar"} />
+      <UpdateSection />
 
       <View style={styles.links}>
         <Pressable style={styles.linkBtn} onPress={() => openUrl(`mailto:${STRIDE_DEVELOPER.email}`)}>
@@ -378,4 +380,5 @@ const styles = lazySheet(() => ({
   hint: { marginTop: 10, color: colors.muted, fontSize: 12, fontFamily: fontFamily.regular },
   switchLbl: { fontFamily: fontFamily.regular, color: colors.text, fontSize: 14 },
 }));
+
 
