@@ -105,6 +105,8 @@ export default defineConfig({
     })
   ],
   build: {
+    // Single stylesheet: chunk CSS was breaking startup when its preload failed.
+    cssCodeSplit: false,
     reportCompressedSize: false,
     sourcemap: false,
     chunkSizeWarningLimit: 900,
