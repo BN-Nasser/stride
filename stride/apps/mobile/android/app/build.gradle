@@ -103,6 +103,16 @@ def enableProguardInReleaseBuilds = (findProperty('android.enableProguardInRelea
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
 
+// Release signing: values come from android/signing.properties when that file exists.
+// It is gitignored; signing.properties.example shows the shape. Without it the release build
+// falls back to the debug keystore so a local build still produces something installable.
+def strideSigningFile = rootProject.file('signing.properties')
+def strideSigning = new Properties()
+if (strideSigningFile.exists()) {
+    strideSigningFile.withInputStream { strideSigning.load(it) }
+}
+def strideHasReleaseSigning = strideSigning.getProperty('storeFile') != null
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -114,10 +124,18 @@ android {
         applicationId 'com.stride.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.2.0"
+        versionCode 4
+        versionName "1.2.1"
     }
     signingConfigs {
+        if (strideHasReleaseSigning) {
+            release {
+                storeFile file(strideSigning.getProperty('storeFile'))
+                storePassword strideSigning.getProperty('storePassword')
+                keyAlias strideSigning.getProperty('keyAlias')
+                keyPassword strideSigning.getProperty('keyPassword')
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -132,7 +150,7 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig strideHasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
@@ -199,3 +217,4 @@ if (rnVersion < versionToNumber(0, 75, 0)) {
     apply from: new File(["node", "--print", "require.resolve('@react-native-community/cli-platform-android/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim(), "../native_modules.gradle");
     applyNativeModulesAppBuildGradle(project)
 }
+
