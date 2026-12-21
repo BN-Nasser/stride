@@ -105,6 +105,50 @@ jobs:
             echo "electron-builder (deb + AppImage) failed; retrying once"
             npx electron-builder --linux deb AppImage --publish never
           fi
+      - name: Smoke (built AppImage boots and serves every asset it references)
+        working-directory: stride/apps/desktop
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgtk-3-0 libnss3 libasound2t64
+          img=$(ls dist_electron/*.AppImage | head -1)
+          echo "AppImage: $img ($(du -h "$img" | cut -f1))"
+          chmod +x "$img"
+          ./"$img" --appimage-extract > /dev/null
+          test -x squashfs-root/AppRun
+          ( APPDIR="$PWD/squashfs-root" xvfb-run -a ./squashfs-root/AppRun --no-sandbox --disable-gpu > /tmp/stride-smoke.log 2>&1 ) &
+          APP_PID=$!
+          ok=""
+          for i in $(seq 1 45); do
+            if curl -sf -o /dev/null http://127.0.0.1:49174/; then ok=1; break; fi
+            sleep 1
+          done
+          if [ -z "$ok" ]; then echo "SMOKE FAIL: local server never answered on 49174"; tail -50 /tmp/stride-smoke.log; kill $APP_PID 2>/dev/null || true; exit 1; fi
+          curl -s -D /tmp/smoke-headers.txt -o /tmp/smoke-index.html http://127.0.0.1:49174/
+          grep -qi 'x-stride-app: 1' /tmp/smoke-headers.txt || { echo "SMOKE FAIL: 49174 is not Stride's own server"; exit 1; }
+          refs=$(grep -oE '(src|href)="[^"]+\.(js|css)"' /tmp/smoke-index.html | sed -E 's/.*="//; s/"$//' || true)
+          if [ -z "$refs" ]; then echo "SMOKE FAIL: index.html references no js/css assets"; exit 1; fi
+          echo "Assets referenced by index.html:"; echo "$refs"
+          for ref in $refs; do
+            case "$ref" in http*|//*) continue ;; esac
+            url="http://127.0.0.1:49174/${ref#./}"
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url")
+            ctype=$(curl -s -o /dev/null -w '%{content_type}' "$url")
+            echo "  $code  $ctype  $ref"
+            if [ "$code" != "200" ]; then echo "SMOKE FAIL: $ref not served ($code)"; kill $APP_PID 2>/dev/null || true; exit 1; fi
+            case "$ref" in
+              *.css) case "$ctype" in text/css*) ;; *) echo "SMOKE FAIL: $ref served as $ctype - the SPA fallback answered with HTML, which is the startup-crash class"; kill $APP_PID 2>/dev/null || true; exit 1 ;; esac ;;
+              *.js)  case "$ctype" in *javascript*) ;; *) echo "SMOKE FAIL: $ref served as $ctype"; kill $APP_PID 2>/dev/null || true; exit 1 ;; esac ;;
+            esac
+          done
+          if grep -qiE 'Fatal startup error|Unable to preload CSS' /tmp/stride-smoke.log; then
+            echo "SMOKE FAIL: renderer reported a startup error"
+            grep -iE 'Fatal startup error|Unable to preload CSS' /tmp/stride-smoke.log || true
+            kill $APP_PID 2>/dev/null || true
+            exit 1
+          fi
+          kill $APP_PID 2>/dev/null || true
+          echo "SMOKE OK: AppImage booted, served index.html and every referenced asset with the right content type, no startup error in the log"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-desktop
