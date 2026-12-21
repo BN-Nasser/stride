@@ -14,3 +14,7 @@ local.properties
 
 # Bundle artifacts
 *.jsbundle
+
+
+# Local release signing (keystore paths + passwords)
+signing.properties
