@@ -86,7 +86,7 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
-      - run: pnpm exec turbo run build --filter=desktop
+      - run: pnpm exec turbo run build --filter=stride
       - name: Get electron-builder version
         id: electron-builder-version
         working-directory: stride/apps/desktop
@@ -174,7 +174,7 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
-      - run: pnpm exec turbo run build --filter=desktop
+      - run: pnpm exec turbo run build --filter=stride
       - name: electron-builder (nsis)
         working-directory: stride/apps/desktop
         run: npx electron-builder --win nsis --publish never
