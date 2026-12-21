@@ -61,6 +61,7 @@ export const RailNav = React.memo(({
       tasks: { a: "#6366f1", b: "#3b82f6", glow: "rgba(99,102,241,0.30)" },
       calendar: { a: "#14b8a6", b: "#22c55e", glow: "rgba(20,184,166,0.30)" },
       next7: { a: "#f59e0b", b: "#ef4444", glow: "rgba(245,158,11,0.30)" },
+      courses: { a: "#22d3ee", b: "#6366f1", glow: "rgba(34,211,238,0.28)" },
       notes: { a: "#a855f7", b: "#ec4899", glow: "rgba(168,85,247,0.30)" },
       pomodoro: { a: "#8b5cf6", b: "#ec4899", glow: "rgba(139,92,246,0.30)" },
       matrix: { a: "#ef4444", b: "#3b82f6", glow: "rgba(239,68,68,0.28)" },
@@ -120,13 +121,14 @@ export const RailNav = React.memo(({
         )}
       </button>
       {(desktopRailTabs || []).map(item => {
-        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "matrix" && tab === "matrix") || (item.id === "settings" && tab === "settings");
+        const active = (item.id === "tasks" && tab === "tasks") || (item.id === "today" && tab === "today") || (item.id === "calendar" && tab === "calendar") || (item.id === "next7" && taskBoardPreset?.key === "next7") || (item.id === "courses" && tab === "courses") || (item.id === "notes" && tab === "notes") || (item.id === "pomodoro" && tab === "pomodoro") || (item.id === "matrix" && tab === "matrix") || (item.id === "settings" && tab === "settings");
         const action = () => {
           setSidebarSelection({ type: null, id: null });
           if (item.action === "tasks") setTab("tasks");
           if (item.action === "today") applyTaskPreset("today");
           if (item.action === "calendar") applyTaskPreset("calendar");
           if (item.action === "next7") applyTaskPreset("next7");
+          if (item.action === "courses") setTab("courses");
           if (item.action === "notes") setTab("notes");
           if (item.action === "settings") setTab("settings");
           if (item.action === "pomodoro") setTab("pomodoro");

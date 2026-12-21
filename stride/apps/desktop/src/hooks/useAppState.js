@@ -54,10 +54,10 @@ export function useAppState({
     sideNavPosition: "left",
     bottomNavOrder: ["today", "tasks", "habits", "settings", "more", "notes", "stats", "graph"],
     bottomNavVisible: ["today", "tasks", "habits", "settings", "more"],
-    sideNavOrder: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
-    sideNavVisible: ["today", "tasks", "habits", "notes", "stats", "graph", "settings"],
-    railOrder: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"],
-    railVisible: ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"],
+    sideNavOrder: ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings"],
+    sideNavVisible: ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings"],
+    railOrder: ["tasks", "today", "calendar", "next7", "courses", "notes", "pomodoro", "matrix", "settings"],
+    railVisible: ["tasks", "today", "calendar", "next7", "courses", "notes", "pomodoro", "matrix", "settings"],
     profileDisplayName: "",
     profileAvatarUrl: "",
     profileGender: "",
@@ -78,6 +78,29 @@ export function useAppState({
     autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
   }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+  // The Courses icon joined the rail after some devices had already saved a rail layout. Put it in once, right
+  // before Settings, so an existing install reaches Courses from the rail exactly like a fresh one (the user can
+  // still switch it off in Settings > Navigation afterwards).
+  useEffect(() => {
+    if (!sL) return;
+    if (localStorage.getItem("rail_courses_v1")) return;
+    localStorage.setItem("rail_courses_v1", "true");
+    setSettings(prev => {
+      const withCourses = (list) => {
+        const base = Array.isArray(list) ? list.filter(id => id !== "courses") : [];
+        if (!base.length) return list;
+        const at = base.indexOf("settings");
+        if (at === -1) base.push("courses"); else base.splice(at, 0, "courses");
+        return base;
+      };
+      const nextOrder = withCourses(prev.railOrder);
+      const nextVisible = withCourses(prev.railVisible);
+      const sameOrder = Array.isArray(prev.railOrder) && prev.railOrder.join("|") === (nextOrder || []).join("|");
+      const sameVisible = Array.isArray(prev.railVisible) && prev.railVisible.join("|") === (nextVisible || []).join("|");
+      if (sameOrder && sameVisible) return prev;
+      return { ...prev, railOrder: nextOrder, railVisible: nextVisible };
+    });
+  }, [sL, setSettings]);
   const [icons, setIcons, iL, iF, iP] = useStorage("mlpv5_icons", DEFAULT_ICONS, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [iconLibrary, setIconLibrary, ilL, ilF, ilP] = useStorage("mlpv6_icon_library", [], (v) => Array.isArray(v));
   const [courseDefs, setCourseDefs, cdL, cdF, cdP] = useStorage("mlpv5_course_defs", COURSES_BASE, (v) => Array.isArray(v));
@@ -592,8 +615,10 @@ export function useAppState({
     { id: "today", label: t.today, ik: "tab_today" },
     { id: "tasks", label: t.tasks, ik: "tab_tasks" },
     { id: "habits", label: t.habits, ik: "tab_habits" },
+    { id: "courses", label: t.courses, ik: "tab_courses" },
     { id: "notes", label: t.notes, ik: "tab_notes" },
     { id: "stats", label: t.stats, ik: "tab_stats" },
+    { id: "graph", label: t.graph, ik: "tab_graph" },
     { id: "settings", label: t.settings, ik: "tab_settings" },
     { id: "more", label: settings.lang === "ar" ? "المزيد" : "More", ik: "tab_graph" },
   ].filter(x => navAllowed(moduleConfig, x.id));
@@ -607,8 +632,8 @@ export function useAppState({
     return finalOrder;
   };
 
-  const bottomFallback = ["today", "tasks", "habits", "settings", "more", "notes", "stats"];
-  const sideFallback = ["today", "tasks", "habits", "notes", "stats", "settings", "more"];
+  const bottomFallback = ["today", "tasks", "habits", "settings", "more", "courses", "notes", "stats", "graph"];
+  const sideFallback = ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings", "more"];
   const bottomNavOrder = normalizeOrder(settings.bottomNavOrder, bottomFallback);
   const sideNavOrder = normalizeOrder(settings.sideNavOrder, sideFallback);
   const normalizeVisible = (visible, order, fallback) => {
@@ -618,7 +643,7 @@ export function useAppState({
     return fallback.filter(id => order.includes(id));
   };
   const bottomNavVisible = normalizeVisible(settings.bottomNavVisible, bottomNavOrder, ["today", "tasks", "habits", "settings", "more"]);
-  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "notes", "stats", "settings"]);
+  const sideNavVisible = normalizeVisible(settings.sideNavVisible, sideNavOrder, ["today", "tasks", "habits", "courses", "notes", "stats", "graph", "settings"]);
   const sideNavPosition = settings.sideNavPosition === "right" ? "right" : "left";
 
   const RAIL_CATALOG = [
@@ -626,14 +651,15 @@ export function useAppState({
     { id: "today", label: t.today, icon: "today", action: "today" },
     { id: "calendar", label: settings.lang === "ar" ? "التقويم" : "Calendar", icon: "calendar", action: "calendar" },
     { id: "next7", label: settings.lang === "ar" ? "7 أيام" : "Next 7", icon: "smartlist", action: "next7" },
+    { id: "courses", label: t.courses, icon: "courses", action: "courses" },
     { id: "notes", label: t.notes, icon: "notes", action: "notes" },
     { id: "pomodoro", label: t.pomodoroTitle, icon: "datetime", action: "pomodoro" },
     { id: "matrix", label: settings.lang === "ar" ? "مصفوفة أيزنهاور" : "Eisenhower matrix", icon: "matrix", action: "matrix" },
     { id: "settings", label: t.settings, icon: "settings", action: "settings" },
   ].filter(x => navAllowed(moduleConfig, x.id));
   const RAIL_IDS = RAIL_CATALOG.map(x => x.id);
-  const railOrder = normalizeRailOrder(settings.railOrder, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
-  const railVisible = normalizeRailVisible(settings.railVisible, RAIL_IDS, ["tasks", "today", "calendar", "next7", "notes", "pomodoro", "matrix", "settings"]);
+  const railOrder = normalizeRailOrder(settings.railOrder, RAIL_IDS, ["tasks", "today", "calendar", "next7", "courses", "notes", "pomodoro", "matrix", "settings"]);
+  const railVisible = normalizeRailVisible(settings.railVisible, RAIL_IDS, ["tasks", "today", "calendar", "next7", "courses", "notes", "pomodoro", "matrix", "settings"]);
   const desktopRailTabs = railOrder.filter(id => railVisible.includes(id)).map(id => RAIL_CATALOG.find(x => x.id === id)).filter(Boolean);
 
   const APP_ORDERED_BOTTOM = (bottomNavOrder || []).map(id => NAV_CATALOG.find(x => x.id === id)).filter(Boolean);

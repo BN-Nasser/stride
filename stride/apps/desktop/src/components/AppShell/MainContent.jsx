@@ -336,6 +336,8 @@ export const MainContent = React.memo((P) => {
               const isAr = settings.lang === "ar";
               const map = {
                 notes: isAr ? "ملاحظات وأفكار" : "Notes and ideas",
+                courses: isAr ? "جلسات وخطة التعلم" : "Sessions and learning flow",
+                graph: isAr ? "نظرة بصرية شاملة" : "Visual progress map",
                 stats: isAr ? "تحليلات الأداء" : "Performance analytics",
                 today: isAr ? "نظرة سريعة لليوم" : "Quick daily overview",
                 tasks: isAr ? "إدارة المهام" : "Task management",
