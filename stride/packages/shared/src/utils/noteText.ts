@@ -5,6 +5,11 @@ export function htmlToText(html: string): string {
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
     .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr|blockquote|pre)>/gi, "\n")
     .replace(/<\/(td|th)>/gi, "\t")
+    // Quill 2 keeps the list kind on the item itself. Without these markers a checklist reads as plain lines and a
+    // done item looks exactly like an open one in a preview, in search results and in copied text.
+    .replace(/<li[^>]*\bdata-list="unchecked"[^>]*>/gi, "\u2610 ")
+    .replace(/<li[^>]*\bdata-list="checked"[^>]*>/gi, "\u2611 ")
+    .replace(/<li[^>]*\bdata-list="(?:ordered|bullet)"[^>]*>/gi, "\u2022 ")
     .replace(/<[^>]+>/g, "")
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENT[m] ?? m)
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(+n, 0x10ffff)))

@@ -49,3 +49,12 @@ test("a note preview never cuts an emoji in half", () => {
   assert.equal(p, "🌱🌱🌱…");
   assert.equal(Array.from(p).length, 4);
 });
+
+test("plain text keeps which checklist items are done", () => {
+  const html = '<ul><li data-list="checked">milk</li><li data-list="unchecked">bread</li></ul>';
+  assert.equal(htmlToText(html), "\u2611 milk\n\u2610 bread");
+  assert.equal(htmlToText('<ol><li data-list="ordered">first</li></ol>'), "\u2022 first");
+  // a list item with no Quill kind stays a bare line, so older notes read as before
+  assert.equal(htmlToText("<ul><li>one</li></ul>"), "one");
+  assert.equal(noteStats(html).words, 2);
+});
