@@ -1,5 +1,5 @@
 import { toDateKey } from "./helpers";
-import { nextOccurrence, isRepeating } from "@stride/shared";
+import { nextOccurrence, isRepeating, nextLegacyRepeatDate } from "@stride/shared";
 
 export const getTaskStatus = (task) => task?.status || (task?.done ? "done" : "open");
 export const isTaskDone = (task) => getTaskStatus(task) === "done";
@@ -8,20 +8,7 @@ export const isToday = (d) => d === toDateKey();
 export const isUpcoming = (d) => d > toDateKey();
 export const isOverdue = (d) => (d || "") < toDateKey();
 
-export const nextDateFromRepeat = (dateStr, repeatRule) => {
-  if (!dateStr || repeatRule === "none") return dateStr;
-  const d = new Date(dateStr + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return dateStr;
-  if (repeatRule === "daily") d.setDate(d.getDate() + 1);
-  if (repeatRule === "weekdays") {
-    d.setDate(d.getDate() + 1);
-    while (d.getDay() === 5) d.setDate(d.getDate() + 1); // weekend is Friday only; work week Sat-Thu
-  }
-  if (repeatRule === "weekly") d.setDate(d.getDate() + 7);
-  if (repeatRule === "monthly") d.setMonth(d.getMonth() + 1);
-  return toDateKey(d);
-};
-
+export const nextDateFromRepeat = (dateStr, repeatRule) => nextLegacyRepeatDate(dateStr, repeatRule);
 // Stage 7b Batch 2 (T08/T09): next occurrence for a repeating task. Tasks
 // with a rich `repeatRule` go through the shared occurrence engine
 // (yearly, completion-based, every-N, weekday sets, end by date/count);
