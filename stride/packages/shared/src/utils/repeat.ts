@@ -125,6 +125,25 @@ export function normalizeRule(input: unknown): RepeatRule | null {
   return out;
 }
 
+/**
+ * Next date for a legacy repeat string ("daily" | "weekdays" | "weekly" | "monthly"). Anything else returns the date
+ * unchanged, the same contract the old desktop helper had. "weekdays" skips Friday only: the work week here runs
+ * Saturday to Thursday. Month arithmetic clamps, so 31 January + 1 month is 28 February, not 3 March. Pure.
+ */
+export function nextLegacyRepeatDate(dateKey: string, repeat: unknown): string {
+  if (!isDateKey(dateKey)) return dateKey;
+  if (repeat === "daily") return addDays(dateKey, 1);
+  if (repeat === "weekly") return addDays(dateKey, 7);
+  if (repeat === "monthly") return addMonthsClamped(dateKey, 1);
+  if (repeat === "weekdays") {
+    let next = addDays(dateKey, 1);
+    let guard = 0;
+    while (weekdayOf(next) === 5 && guard++ < 7) next = addDays(next, 1);
+    return next;
+  }
+  return dateKey;
+}
+
 /** Legacy string to rule. "none", unknown and non-string values give null. */
 export function legacyToRule(repeat: unknown): RepeatRule | null {
   switch (repeat) {
