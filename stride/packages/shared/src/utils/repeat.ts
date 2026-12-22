@@ -177,6 +177,32 @@ export function toTaskRepeatFields(rule: RepeatRule | null): { repeat: string; r
   return legacy ? { repeat: legacy } : { repeat: "none", repeatRule: r };
 }
 
+/**
+ * A monthly rule that names no day keeps the day of the date it started on. That only matters for the 29th to the 31st,
+ * where a short month would otherwise move the series for good (31 January gives 28 February, and the next month would
+ * then be the 28th). Pinning the day at creation keeps the series on the day the user chose. Pure.
+ */
+export function pinRuleToDueDate(rule: RepeatRule, dueDate?: string): RepeatRule {
+  const r = normalizeRule(rule);
+  if (!r) return rule;
+  if (r.freq !== "monthly" || r.byMonthDay !== undefined || r.byNthWeekday) return r;
+  if (!isDateKey(dueDate)) return r;
+  const day = parseKey(dueDate).d;
+  if (day <= 28) return r;
+  return { ...r, byMonthDay: day };
+}
+
+/** The repeat fields to store on a task created with this legacy string or rule and this due date. Pure. */
+export function repeatFieldsForDate(
+  repeatIn: unknown,
+  ruleIn: unknown,
+  dueDate?: string,
+): { repeat: string; repeatRule?: RepeatRule } {
+  const rule = normalizeRule(ruleIn) || legacyToRule(repeatIn);
+  if (!rule) return { repeat: "none" };
+  return toTaskRepeatFields(pinRuleToDueDate(rule, dueDate));
+}
+
 /** The effective rule of a task: repeatRule when valid, else the legacy string, else null. */
 export function readTaskRepeat(task: { repeat?: unknown; repeatRule?: unknown } | null | undefined): RepeatRule | null {
   if (!task) return null;

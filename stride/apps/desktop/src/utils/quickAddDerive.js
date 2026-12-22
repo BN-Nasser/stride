@@ -3,7 +3,7 @@
 // without React. Cancelling a phrase is kind-level by design (shared
 // disableKind): the caller re-parses with the kind disabled and the phrase
 // stays in the title, so no cancel state reaches this module.
-import { highlightSegments, toTaskRepeatFields } from "@stride/shared";
+import { highlightSegments, toTaskRepeatFields, repeatFieldsForDate } from "@stride/shared";
 
 // parse: AddBarParse from shared parseAddBar (or null when the gate is off or
 // the input is empty). input: the raw add-bar text (for highlight offsets).
@@ -46,4 +46,10 @@ export function resolveQuickDisplay(parsed, manual, touched) {
 export function repeatFieldsFor(rule) {
   if (!rule) return { repeat: "none" };
   return toTaskRepeatFields(rule);
+}
+
+// Repeat fields for a task being created on `dueDate`. A monthly choice that names no day is pinned to that date's day,
+// so a task started on the 31st keeps the 31st instead of sliding to the 28th after February.
+export function repeatFieldsForTask(repeat, rule, dueDate) {
+  return repeatFieldsForDate(repeat, rule, dueDate);
 }
