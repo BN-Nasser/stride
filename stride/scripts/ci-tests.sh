@@ -28,7 +28,7 @@ run_file() {
   if [ "$fl" != "0" ] || [ "$has_pass" = "0" ]; then
     failed_files="$failed_files $f"
     echo "FAIL $f"
-    printf '%s\n' "$out" | tail -25
+    printf "%s\n" "$out" | tail -60
   fi
   total_pass=$((total_pass+p))
   total_fail=$((total_fail+fl))

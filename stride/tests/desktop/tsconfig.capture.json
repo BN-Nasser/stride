@@ -1,1 +1,1 @@
-{ "compilerOptions": { "baseUrl": ".", "paths": { "@stride/shared": ["../../packages/shared/src/index.ts"] }, "allowJs": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022" } }
+{ "compilerOptions": { "baseUrl": ".", "paths": { "@stride/shared": ["../../packages/shared/src/index.ts"], "react": ["../../apps/desktop/node_modules/react"], "react-dom": ["../../apps/desktop/node_modules/react-dom"] }, "allowJs": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022" } }
