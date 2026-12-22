@@ -50,9 +50,20 @@ jobs:
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
-          set -e
-          grep -rqF "$VITE_FIREBASE_API_KEY" apps/desktop/dist || { echo 'FIREBASE MISSING: apiKey not in the built bundle'; exit 1; }
-          grep -rqF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist || { echo 'FIREBASE MISSING: authDomain not in the built bundle'; exit 1; }
+          echo "::notice::pwd=$(pwd)"
+          echo "::notice::env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
+          echo "::notice::dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l)"
+          echo "::notice::key_len=${#VITE_FIREBASE_API_KEY} domain=${VITE_FIREBASE_AUTH_DOMAIN}"
+          if ! grep -rqF "$VITE_FIREBASE_API_KEY" apps/desktop/dist; then
+            echo "::error::FIREBASE MISSING: apiKey not in apps/desktop/dist (dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l))"
+            grep -rl "firebaseapp.com" apps/desktop/dist 2>/dev/null | head -3
+            exit 1
+          fi
+          echo "::notice::FIREBASE OK: apiKey found in the built bundle"
+          if ! grep -rqF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist; then
+            echo "::error::FIREBASE MISSING: authDomain not in the built bundle"
+            exit 1
+          fi
           echo 'FIREBASE OK: apiKey and authDomain are baked into the built desktop bundle'
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
       - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
@@ -127,9 +138,20 @@ jobs:
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
-          set -e
-          grep -rqF "$VITE_FIREBASE_API_KEY" apps/desktop/dist || { echo 'FIREBASE MISSING: apiKey not in the built bundle'; exit 1; }
-          grep -rqF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist || { echo 'FIREBASE MISSING: authDomain not in the built bundle'; exit 1; }
+          echo "::notice::pwd=$(pwd)"
+          echo "::notice::env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
+          echo "::notice::dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l)"
+          echo "::notice::key_len=${#VITE_FIREBASE_API_KEY} domain=${VITE_FIREBASE_AUTH_DOMAIN}"
+          if ! grep -rqF "$VITE_FIREBASE_API_KEY" apps/desktop/dist; then
+            echo "::error::FIREBASE MISSING: apiKey not in apps/desktop/dist (dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l))"
+            grep -rl "firebaseapp.com" apps/desktop/dist 2>/dev/null | head -3
+            exit 1
+          fi
+          echo "::notice::FIREBASE OK: apiKey found in the built bundle"
+          if ! grep -rqF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist; then
+            echo "::error::FIREBASE MISSING: authDomain not in the built bundle"
+            exit 1
+          fi
           echo 'FIREBASE OK: apiKey and authDomain are baked into the built desktop bundle'
       - name: Install smoke dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
