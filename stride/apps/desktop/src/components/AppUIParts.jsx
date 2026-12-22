@@ -194,7 +194,7 @@ export const AppMovePickerOrchestrator = ({ ctx }) => {
     } else if (targetType === "course") {
       if (selection.newCourseName) {
         if (mode === "move") ctx.moveSessionToNewCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.folderId, selection.pageId, selection.newCourseName);
-        // Note: For simplicity, copySessionToNewCourse is not implemented currently, fallback to doing nothing or implement it later.
+        else ctx.copySessionToNewCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.folderId, selection.pageId, selection.newCourseName);
       } else {
         if (mode === "move") ctx.moveSessionToCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.courseId);
         else ctx.copySessionToCourse?.(sourceData.courseId, sourceData.sessionIndex, selection.courseId);
@@ -202,7 +202,7 @@ export const AppMovePickerOrchestrator = ({ ctx }) => {
     } else if (targetType === "section") {
       if (selection.newCourseName) {
         if (mode === "move") ctx.moveTaskToNewCourse?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.folderId, selection.pageId, selection.newCourseName);
-        // Note: copyTaskToNewCourse is not implemented
+        else ctx.copyTaskToNewCourse?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.folderId, selection.pageId, selection.newCourseName);
       } else {
         if (mode === "move") ctx.moveTaskToSession?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.courseId, selection.sessionIndex, selection.newSectionName);
         else ctx.copyTaskToSession?.(sourceData.courseCid, sourceData.si, sourceData.subId, selection.courseId, selection.sessionIndex, selection.newSectionName);
