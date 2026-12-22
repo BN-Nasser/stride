@@ -2,7 +2,7 @@
  * Modules the user can switch on or off, and how they map to the app's navigation entries.
  * Built on moduleConfig.ts (stored per device). Tasks and Settings can never be turned off.
  */
-import { defaultModuleConfig, isModuleOn, normalizeModuleConfig, toggleModule, type ModuleConfig, type ModuleId } from "./moduleConfig";
+import { LOCKED_MODULES, defaultModuleConfig, isModuleOn, normalizeModuleConfig, toggleModule, type ModuleConfig, type ModuleId } from "./moduleConfig";
 
 /** The modules that really gate something in the desktop app today, in the order Settings lists them. */
 export const WIRED_MODULES: readonly ModuleId[] = ["tasks", "calendar", "habits", "focus", "matrix", "notes", "settings"];
@@ -25,7 +25,26 @@ export function appDefaultModules(): ModuleConfig {
 /** Stored value (anything, or nothing) to a usable config. Nothing stored means the app default. */
 export function modulesFromStored(raw: unknown): ModuleConfig {
   if (raw === undefined || raw === null) return appDefaultModules();
-  return normalizeModuleConfig(raw);
+  const base = normalizeModuleConfig(raw);
+  // A module added after this device saved its config has to arrive the way a fresh install gets it.
+  // normalizeModuleConfig appends unknown-at-the-time ids as off, which leaves every existing install
+  // without a way into a new screen (that is how Courses and Graph went missing).
+  const given = new Set<string>();
+  const o = raw as { entries?: unknown };
+  if (Array.isArray(o.entries)) {
+    for (const e of o.entries) {
+      const id = e && typeof e === "object" ? (e as { id?: unknown }).id : undefined;
+      if (typeof id === "string") given.add(id);
+    }
+  }
+  const defaults = appDefaultModules();
+  const defaultOn = new Map(defaults.entries.map((e) => [e.id, e.on] as const));
+  return {
+    ...base,
+    entries: base.entries.map((e) =>
+      given.has(e.id) ? e : { id: e.id, on: LOCKED_MODULES.includes(e.id) ? true : (defaultOn.get(e.id) ?? e.on) },
+    ),
+  };
 }
 
 export function navAllowed(c: ModuleConfig, navId: string): boolean {
