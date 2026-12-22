@@ -18,7 +18,9 @@ export function htmlToText(html: string): string {
 export function noteRowPreview(note: { body?: string | null; html?: string | null } | null | undefined, max = 80): string {
   const body = String(note?.body || "").trim();
   const text = (body || htmlToText(String(note?.html || ""))).replace(/\s+/g, " ").trim();
-  return text.length <= max ? text : `${text.slice(0, max)}\u2026`;
+  // Count characters, not UTF-16 units: a cut in the middle of an emoji leaves a broken symbol in the list.
+  const chars = Array.from(text);
+  return chars.length <= max ? text : `${chars.slice(0, max).join("")}\u2026`;
 }
 
 export interface NoteStats { words: number; chars: number; lines: number; minutes: number }
@@ -37,15 +39,32 @@ export function noteOutline(html: string): OutlineItem[] {
 export interface FindOptions { caseSensitive?: boolean; wholeWord?: boolean }
 /** Match offsets in htmlToText(html). Arabic diacritics (tashkeel) and tatweel are ignored when matching. */
 export function foldArabic(s: string): string { return s.replace(/[\u064B-\u065F\u0670\u0640]/g, ""); }
+/** Folded text plus, for each folded character, the index it came from in the original text. */
+function foldWithMap(s: string): { text: string; map: number[] } {
+  const chars: string[] = []; const map: number[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (/[\u064B-\u065F\u0670\u0640]/.test(ch)) continue;
+    chars.push(ch); map.push(i);
+  }
+  return { text: chars.join(""), map };
+}
+function escapeRegExp(s: string): string { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+/**
+ * Match offsets in htmlToText(html). Arabic diacritics (tashkeel) and tatweel are ignored when matching, but the
+ * offsets come back in the original text, so a highlight lands on the words the reader sees rather than a few
+ * characters early.
+ */
 export function findInNote(html: string, query: string, o: FindOptions = {}): { start: number; end: number }[] {
   const q0 = foldArabic(query || ""); if (!q0.trim()) return [];
-  let text = foldArabic(htmlToText(html)); // note: folding removes marks, offsets are in the folded text
-  const hay = o.caseSensitive ? text : text.toLowerCase(); const q = o.caseSensitive ? q0 : q0.toLowerCase();
-  const res: { start: number; end: number }[] = []; let i = 0;
-  while ((i = hay.indexOf(q, i)) !== -1) {
-    const e = i + q.length;
-    if (!o.wholeWord || (!/[\p{L}\p{N}]/u.test(hay[i - 1] || " ") && !/[\p{L}\p{N}]/u.test(hay[e] || " "))) res.push({ start: i, end: e });
-    i = e;
+  const { text, map } = foldWithMap(htmlToText(html));
+  const re = new RegExp(escapeRegExp(q0), o.caseSensitive ? "gu" : "giu");
+  const res: { start: number; end: number }[] = [];
+  for (const m of text.matchAll(re)) {
+    const at = m.index ?? 0;
+    const last = at + m[0].length - 1;
+    if (o.wholeWord && (/[\p{L}\p{N}]/u.test(text[at - 1] || " ") || /[\p{L}\p{N}]/u.test(text[last + 1] || " "))) continue;
+    res.push({ start: map[at], end: map[last] + 1 });
   }
   return res;
 }

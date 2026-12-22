@@ -1,6 +1,6 @@
 // @ts-nocheck (test file: run with tsx; node:test types are not installed in this package)
 import test from "node:test"; import assert from "node:assert/strict";
-import { htmlToText, noteStats, noteOutline, findInNote, noteRowPreview } from "./noteText";
+import { htmlToText, noteStats, noteOutline, findInNote, noteRowPreview, foldArabic } from "./noteText";
 test("text + stats incl Arabic", () => {
   const h = "<h1>عنوان</h1><p>Hello &amp; world <b>again</b></p><ul><li>one</li><li>two</li></ul>";
   assert.equal(htmlToText(h), "عنوان\nHello & world again\none\ntwo");
@@ -30,4 +30,22 @@ test("note row preview: truncates with an ellipsis", () => {
 test("note row preview: an empty note previews empty, not markup", () => {
   assert.equal(noteRowPreview({ body: "", html: "<p><br></p>" }, 80), "");
   assert.equal(noteRowPreview(null, 80), "");
+});
+
+test("find returns offsets in the text the reader sees, even with Arabic diacritics", () => {
+  const html = "<p>مُحَمَّد قال: محمد</p>";
+  const plain = htmlToText(html);
+  const hits = findInNote(html, "محمد");
+  assert.equal(hits.length, 2);
+  // the span covers the visible word, marks included, and folds back to the query
+  for (const h of hits) assert.equal(foldArabic(plain.slice(h.start, h.end)), "محمد");
+  const ascii = htmlToText("<p>Cat cat concat</p>");
+  const cat = findInNote("<p>Cat cat concat</p>", "cat", { wholeWord: true });
+  assert.deepEqual(cat.map(h => ascii.slice(h.start, h.end)), ["Cat", "cat"]);
+});
+
+test("a note preview never cuts an emoji in half", () => {
+  const p = noteRowPreview({ body: "🌱🌱🌱🌱🌱", html: "" }, 3);
+  assert.equal(p, "🌱🌱🌱…");
+  assert.equal(Array.from(p).length, 4);
 });
