@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjection, habitValueDone } from "@stride/shared";
-import { normalizeRailVisible, normalizeRailOrder, ensureNavEntries } from "@stride/shared";
+import { normalizeRailVisible, normalizeRailOrder, ensureNavEntries, repairNavLayout } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -87,8 +87,9 @@ export function useAppState({
     if (!sL) return;
     if (localStorage.getItem(RAIL_COURSES_ONCE_KEY)) return;
     setSettings(prev => {
-      const res = ensureNavEntries({ order: prev.railOrder, visible: prev.railVisible }, ["courses"], "settings");
-      if (!res.changed) return prev;
+      const repaired = repairNavLayout({ order: prev.railOrder, visible: prev.railVisible });
+      const res = ensureNavEntries(repaired.layout, ["courses"], "settings");
+      if (!res.changed && !repaired.changed) return prev;
       return { ...prev, railOrder: res.layout.order, railVisible: res.layout.visible };
     });
   }, [sL, setSettings]);
@@ -201,19 +202,22 @@ export function useAppState({
     // v24: Independent progress migration (number -> array)
     const importFlagV24 = "independent_progress_v24";
     if (!localStorage.getItem(importFlagV24)) {
-      setProgress(prev => {
-        const next = { ...prev };
-        Object.keys(next).forEach(cid => {
-          if (typeof next[cid] === "number") {
-            const val = next[cid];
-            next[cid] = Array.from({ length: val }, (_, i) => i);
-          }
+      const hasNumber = !!progress && typeof progress === "object" && Object.values(progress).some(v => typeof v === "number");
+      if (hasNumber) {
+        setProgress(prev => {
+          const next = { ...prev };
+          Object.keys(next).forEach(cid => {
+            if (typeof next[cid] === "number") {
+              const val = next[cid];
+              next[cid] = Array.from({ length: val }, (_, i) => i);
+            }
+          });
+          return next;
         });
-        return next;
-      });
-      localStorage.setItem(importFlagV24, "true");
+        localStorage.setItem(importFlagV24, "true");
+      }
     }
-  }, [folders, fdL, cdL, hdL, fpL, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, setProgress]);
+  }, [folders, fdL, cdL, hdL, fpL, progress, setFolderPages, setCourseDefs, setHabitDefs, ROOT_MY_LIFE_ID, ROOT_MY_LIFE_NAME, setProgress]);
   const [folderPageItems, setFolderPageItems, fpiL, fpiF, fpiP] = useStorage("mlpv4_folder_page_items", {}, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [folderPageNotebooks, setFolderPageNotebooks] = useStorage("mlpv4_folder_page_notebooks", {});
   const [recStart, setRecStart, rL, rF, rP] = useStorage("mlpv4_rec", TODAY, (v) => typeof v === "string");
