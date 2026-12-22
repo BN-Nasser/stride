@@ -13,12 +13,19 @@ on:
     paths:
       - ".github/workflows/stride-build-checks.yml"
   workflow_dispatch:
+    inputs:
+      build_android:
+        description: "Also build the android APK (off by default)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   android:
+    # Off unless asked for: a normal run builds the desktop apps, web and tests only.
+    if: ${{ inputs.build_android == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     continue-on-error: true
@@ -32,16 +39,16 @@ jobs:
           df -h /
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: "pnpm"
           cache-dependency-path: stride/pnpm-lock.yaml
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -63,7 +70,7 @@ jobs:
       - name: Release APK (unsigned check)
         working-directory: stride/apps/mobile/android
         run: ./gradlew :app:assembleRelease --console=plain -Dorg.gradle.java.home="$JAVA_HOME" -x lintVitalRelease -x lintVitalAnalyzeRelease -x generateReleaseLintModel
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: android-apk
           path: stride/apps/mobile/android/app/build/outputs/apk/**/*.apk
@@ -76,11 +83,11 @@ jobs:
       run:
         working-directory: stride
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: "pnpm"
@@ -92,7 +99,7 @@ jobs:
         working-directory: stride/apps/desktop
         run: echo "version=$(node --print "require('electron-builder/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache electron-builder binaries
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cache/electron
@@ -149,7 +156,7 @@ jobs:
           fi
           kill $APP_PID 2>/dev/null || true
           echo "SMOKE OK: AppImage booted, served index.html and every referenced asset with the right content type, no startup error in the log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux-desktop
           path: |
@@ -164,11 +171,11 @@ jobs:
       run:
         working-directory: stride
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: "pnpm"
@@ -178,7 +185,7 @@ jobs:
       - name: electron-builder (nsis)
         working-directory: stride/apps/desktop
         run: npx electron-builder --win nsis --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-nsis
           path: stride/apps/desktop/dist_electron/*.exe
@@ -191,11 +198,11 @@ jobs:
       run:
         working-directory: stride
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: "pnpm"
@@ -210,13 +217,13 @@ jobs:
       run:
         working-directory: stride
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "pnpm"
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install

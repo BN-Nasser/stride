@@ -29,11 +29,11 @@ jobs:
       run:
         working-directory: stride
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: "pnpm"
@@ -82,7 +82,7 @@ jobs:
           }
           if (-not $match) { Write-Error 'SMOKE FAIL: no Start shortcut with AppUserModelID com.monasser.stride after 3 reads'; exit 1 }
           Write-Host 'SMOKE OK: Start shortcut AppUserModelID is com.monasser.stride'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: STRIDE-Setup
@@ -102,11 +102,11 @@ jobs:
       run:
         working-directory: stride
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           package_json_file: stride/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "20"
           cache: "pnpm"
@@ -153,7 +153,7 @@ jobs:
           fi
           echo "SMOKE OK: tray fallback materialized $tray"
           kill $APP_PID 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: STRIDE-AppImage
