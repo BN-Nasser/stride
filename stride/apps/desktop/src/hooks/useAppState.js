@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useStorage, applyBatch, beginApplyCtx, persistKey, userSeqOf, userSeqNow, registerObligation, writesDurableSince, isStorageFrozenForReset, RESET_FROZEN_EVENT } from "./useStorage";
 import { useGoogleAuth } from "../auth/useGoogleAuth";
 import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjection, habitValueDone } from "@stride/shared";
-import { normalizeRailVisible, normalizeRailOrder } from "@stride/shared";
+import { normalizeRailVisible, normalizeRailOrder, ensureNavEntries } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
 import { toDateKey, reorderByIds } from "../utils/helpers";
@@ -14,6 +14,8 @@ import { startBackupScheduler } from "../views/SettingsView/backupState";
 import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from "../utils/stores/listPrefsStore";
 import { useModuleConfig } from "../utils/stores/modulesStore";
 import { navAllowed, tabAllowed } from "@stride/shared";
+
+const RAIL_COURSES_ONCE_KEY = "rail_courses_v1";
 
 export function useAppState({
   ROOT_MY_LIFE_ID,
@@ -83,24 +85,22 @@ export function useAppState({
   // still switch it off in Settings > Navigation afterwards).
   useEffect(() => {
     if (!sL) return;
-    if (localStorage.getItem("rail_courses_v1")) return;
-    localStorage.setItem("rail_courses_v1", "true");
+    if (localStorage.getItem(RAIL_COURSES_ONCE_KEY)) return;
     setSettings(prev => {
-      const withCourses = (list) => {
-        const base = Array.isArray(list) ? list.filter(id => id !== "courses") : [];
-        if (!base.length) return list;
-        const at = base.indexOf("settings");
-        if (at === -1) base.push("courses"); else base.splice(at, 0, "courses");
-        return base;
-      };
-      const nextOrder = withCourses(prev.railOrder);
-      const nextVisible = withCourses(prev.railVisible);
-      const sameOrder = Array.isArray(prev.railOrder) && prev.railOrder.join("|") === (nextOrder || []).join("|");
-      const sameVisible = Array.isArray(prev.railVisible) && prev.railVisible.join("|") === (nextVisible || []).join("|");
-      if (sameOrder && sameVisible) return prev;
-      return { ...prev, railOrder: nextOrder, railVisible: nextVisible };
+      const res = ensureNavEntries({ order: prev.railOrder, visible: prev.railVisible }, ["courses"], "settings");
+      if (!res.changed) return prev;
+      return { ...prev, railOrder: res.layout.order, railVisible: res.layout.visible };
     });
   }, [sL, setSettings]);
+  // Mark the migration done only once the entry is really in the saved rail. The old code wrote the flag before
+  // saving anything, so a launch where settings had not loaded yet used up the one attempt and Courses never
+  // appeared. Now a launch that changes nothing simply tries again next time.
+  useEffect(() => {
+    if (!sL) return;
+    if (localStorage.getItem(RAIL_COURSES_ONCE_KEY)) return;
+    if (!Array.isArray(settings.railVisible) || !settings.railVisible.includes("courses")) return;
+    localStorage.setItem(RAIL_COURSES_ONCE_KEY, "true");
+  }, [sL, settings.railVisible]);
   const [icons, setIcons, iL, iF, iP] = useStorage("mlpv5_icons", DEFAULT_ICONS, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   const [iconLibrary, setIconLibrary, ilL, ilF, ilP] = useStorage("mlpv6_icon_library", [], (v) => Array.isArray(v));
   const [courseDefs, setCourseDefs, cdL, cdF, cdP] = useStorage("mlpv5_course_defs", COURSES_BASE, (v) => Array.isArray(v));
