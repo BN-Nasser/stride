@@ -1,6 +1,7 @@
 # Copy this file to signing.properties and fill in your own values.
 # signing.properties is gitignored: it must never be committed.
 # storeFile takes an absolute path to the .jks downloaded from the Expo credentials page.
+# keyAlias is the alias shown next to that keystore on the same page.
 storeFile=/home/YOURNAME/stride-release.jks
 storePassword=CHANGE_ME
 keyAlias=YOUR_KEY_ALIAS
