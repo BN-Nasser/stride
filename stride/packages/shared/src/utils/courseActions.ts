@@ -139,6 +139,26 @@ export function moveTaskToNewCourse(st: CourseState, srcId: string, si: number, 
   return moveTask(withNew, srcId, si, taskId, id, 0, null, false, env);
 }
 
+/** Copy one session into a brand-new course, leaving the source course untouched. */
+export function copySessionToNewCourse(st: CourseState, srcId: string, si: number, folderId: string | undefined, pageId: string | null, name: string, env: Env): CourseResult {
+  const a = find(st, srcId); const s = a?.sessions?.[si]; if (!a || !s) return { ok: false, error: 'not-found' };
+  const nm = name.trim(); if (!nm) return { ok: false, error: 'invalid' };
+  const id = `course_${env.newId()}`;
+  const c: CourseDefinition = { id, name: nm, folderId, pageId, color: a.color, iconKey: a.iconKey, locked: false, sessions: [] } as any;
+  const session = { ...clone(s), subs: undefined, subtasks: cloneIds(tree(s), env.newId) } as any;
+  return ok(giveSession({ ...st, courseDefs: [...st.courseDefs, c], progress: { ...st.progress, [id]: [] } }, id, session, env), { newCourseId: id });
+}
+/** Copy one task into a brand-new course, leaving the source course untouched. */
+export function copyTaskToNewCourse(st: CourseState, srcId: string, si: number, taskId: string, folderId: string | undefined, pageId: string | null, name: string, env: Env): CourseResult {
+  const a = find(st, srcId); const s = a?.sessions?.[si]; if (!a || !s) return { ok: false, error: 'not-found' };
+  const nm = name.trim(); if (!nm) return { ok: false, error: 'invalid' };
+  const task = tree(s).find((x) => x.id === taskId); if (!task) return { ok: false, error: 'not-found' };
+  const id = `course_${env.newId()}`;
+  const c: CourseDefinition = { id, name: nm, folderId, pageId, color: a.color, iconKey: a.iconKey, locked: false, sessions: [{ name: 'Session 1', subtasks: [] } as any] } as any;
+  const withNew: CourseState = { ...st, courseDefs: [...st.courseDefs, c], progress: { ...st.progress, [id]: [] } };
+  return moveTask(withNew, srcId, si, taskId, id, 0, null, true, env);
+}
+
 /* ---------- export / convert to standalone tasks ---------- */
 export interface StandaloneTaskSeed { id: string; title: string; folderId?: string; priority: string; dueDate?: string; note: string; tags: string[]; subtasks: SubtaskNode[]; createdAt: number }
 const seed = (sub: SubtaskNode, c: CourseDefinition, sessionName: string | null, env: Env): StandaloneTaskSeed => ({

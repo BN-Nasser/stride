@@ -68,3 +68,29 @@ test('reset progress', () => {
   assert.ok(s.courseDefs[0].sessions.every((q) => q.subtasks.every((t) => !t.done))); assert.equal(s.courseDefs[0].sessions.length, 3);
   assert.equal(A.resetCourseProgress(mk(), 'c').error, 'locked');
 });
+
+test('copy a session or a task into a brand-new course leaves the source intact', () => {
+  const s = get(A.copySessionToNewCourse(mk(), 'a', 1, 'f2', null, 'Algebra copy', env()));
+  const src = s.courseDefs.find((c) => c.id === 'a');
+  const made = s.courseDefs.at(-1);
+  assert.equal(src.sessions.length, 3);
+  assert.equal(made.name, 'Algebra copy');
+  assert.equal(made.sessions[0].name, 'S2');
+  assert.notEqual(made.sessions[0].subtasks[0].id, 't3');
+  assert.deepEqual(s.progress[made.id], []);
+  assert.equal(A.copySessionToNewCourse(mk(), 'a', 9, undefined, null, 'x', env()).error, 'not-found');
+  assert.equal(A.copySessionToNewCourse(mk(), 'a', 1, undefined, null, '  ', env()).error, 'invalid');
+  // copying out of a locked course is allowed: the locked course is not modified
+  assert.equal(A.copySessionToNewCourse(mk(), 'c', 0, undefined, null, 'From locked', env()).ok, true);
+
+  const t = get(A.copyTaskToNewCourse(mk(), 'a', 1, 't3', 'f1', null, 'Solo copy', env()));
+  const srcT = t.courseDefs.find((c) => c.id === 'a');
+  const madeT = t.courseDefs.at(-1);
+  assert.equal(srcT.sessions[1].subtasks.length, 1);
+  assert.equal(madeT.name, 'Solo copy');
+  assert.equal(madeT.sessions[0].subtasks[0].title, 'three');
+  assert.notEqual(madeT.sessions[0].subtasks[0].id, 't3');
+  assert.deepEqual(t.progress[madeT.id], []);
+  assert.equal(A.copyTaskToNewCourse(mk(), 'a', 1, 'nope', 'f1', null, 'x', env()).error, 'not-found');
+  assert.equal(A.copyTaskToNewCourse(mk(), 'a', 1, 't3', 'f1', null, '', env()).error, 'invalid');
+});
