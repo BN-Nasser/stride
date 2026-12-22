@@ -2,8 +2,8 @@ name: Stride test build + smoke (windows installer, linux AppImage)
 
 # Runs only when THIS file changes on rafiq/stride-main-line, or when started by hand.
 # No tag trigger, no release step, no secrets, no reusable workflows, unsigned packages,
-# --publish never. No Firebase values are passed, so the apps launch with a fresh local
-# profile only (synthetic data). Installer artifacts upload on every run (14-day retention)
+# --publish never. Firebase web config comes from repo secrets (VITE_FIREBASE_*), so the built
+# app has sign-in and sync. Installer artifacts upload on every run (14-day retention)
 # so the built installer and AppImage can be downloaded and tried; smoke evidence is the
 # job-log assertion lines.
 on:
@@ -20,6 +20,11 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 35
+    env:
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
     defaults:
       run:
         working-directory: stride
@@ -35,6 +40,12 @@ jobs:
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=stride
+      - name: Verify Firebase config baked into the desktop bundle
+        run: |
+          set -e
+          grep -rqF "$VITE_FIREBASE_API_KEY" apps/desktop/dist || { echo 'FIREBASE MISSING: apiKey not in the built bundle'; exit 1; }
+          grep -rqF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist || { echo 'FIREBASE MISSING: authDomain not in the built bundle'; exit 1; }
+          echo 'FIREBASE OK: apiKey and authDomain are baked into the built desktop bundle'
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
       - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
         working-directory: stride/apps/desktop
@@ -78,6 +89,11 @@ jobs:
   linux-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
     defaults:
       run:
         working-directory: stride
@@ -93,6 +109,12 @@ jobs:
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=stride
+      - name: Verify Firebase config baked into the desktop bundle
+        run: |
+          set -e
+          grep -rqF "$VITE_FIREBASE_API_KEY" apps/desktop/dist || { echo 'FIREBASE MISSING: apiKey not in the built bundle'; exit 1; }
+          grep -rqF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist || { echo 'FIREBASE MISSING: authDomain not in the built bundle'; exit 1; }
+          echo 'FIREBASE OK: apiKey and authDomain are baked into the built desktop bundle'
       - name: Install smoke dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
       - name: electron-builder (AppImage)
