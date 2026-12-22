@@ -50,7 +50,7 @@ jobs:
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
-          diag="$GITHUB_WORKSPACE/diag.txt"
+          diag="$PWD/diag.txt"
           {
             echo "pwd=$(pwd)"
             echo "env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
@@ -83,7 +83,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firebase-diag
-          path: diag.txt
+          path: stride/diag.txt
           retention-days: 1
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
       - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
@@ -158,7 +158,7 @@ jobs:
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
-          diag="$GITHUB_WORKSPACE/diag.txt"
+          diag="$PWD/diag.txt"
           {
             echo "pwd=$(pwd)"
             echo "env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
@@ -191,7 +191,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firebase-diag-linux
-          path: diag.txt
+          path: stride/diag.txt
           retention-days: 1
       - name: Install smoke dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
