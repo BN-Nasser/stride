@@ -9,8 +9,10 @@ import assert from "node:assert/strict";
 
 const { HABIT_WEEKDAY_LETTERS_EN, HABIT_WEEKDAY_LETTERS_AR } = await import("../../apps/desktop/src/views/HabitsView.jsx");
 const { DURATION_OPTION_AR } = await import("../../apps/desktop/src/components/HabitEditorModal.jsx");
-const React = (await import("react")).default;
-const { renderToStaticMarkup } = await import("react-dom/server");
+// react and react-dom are installed for the desktop app, not for this test folder, so import them from
+// the app's own node_modules. The assertions below are unchanged.
+const React = (await import("../../apps/desktop/node_modules/react/index.js")).default;
+const { renderToStaticMarkup } = await import("../../apps/desktop/node_modules/react-dom/server.js");
 const { FOCUS_WEEKDAY_LABELS_EN, FOCUS_WEEKDAY_LABELS_AR } = await import("../../apps/desktop/src/features/pomodoro/FocusStatistics.jsx");
 const { weekStartFromSetting, weekColumn } = await import("@stride/shared");
 

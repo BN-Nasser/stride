@@ -47,7 +47,7 @@ done
 # links (root package.json does not depend on it). Map the specifier to source, exactly as
 # the capture tests document: TSX_TSCONFIG_PATH=tests/desktop/tsconfig.capture.json.
 for f in tests/desktop/*.test.mjs; do
-  [ -e "$f" ] && TSX_TSCONFIG_PATH="$PWD/tests/desktop/tsconfig.capture.json" run_file apps/desktop "../../$f"
+  [ -e "$f" ] && TSX_TSCONFIG_PATH="$PWD/tests/desktop/tsconfig.capture.json" run_file . "$f"
 done
 for f in apps/web/lib/*.test.ts; do
   [ -e "$f" ] && run_file . "$f" --tsconfig apps/web/tsconfig.json
