@@ -42,15 +42,11 @@ jobs:
       - name: Write Firebase env for the desktop build
         shell: bash
         run: |
-          printf 'VITE_FIREBASE_API_KEY=%s\n' "${{ secrets.VITE_FIREBASE_API_KEY }}" > .env
-          printf 'VITE_FIREBASE_AUTH_DOMAIN=%s\n' "${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}" >> .env
-          printf 'VITE_FIREBASE_PROJECT_ID=%s\n' "${{ secrets.VITE_FIREBASE_PROJECT_ID }}" >> .env
-          printf 'VITE_FIREBASE_APP_ID=%s\n' "${{ secrets.VITE_FIREBASE_APP_ID }}" >> .env
-          echo 'wrote stride/.env for the Vite build'
+          node -e "const fs=require('fs');const e=process.env;fs.writeFileSync('.env',['VITE_FIREBASE_API_KEY='+e.VITE_FIREBASE_API_KEY,'VITE_FIREBASE_AUTH_DOMAIN='+e.VITE_FIREBASE_AUTH_DOMAIN,'VITE_FIREBASE_PROJECT_ID='+e.VITE_FIREBASE_PROJECT_ID,'VITE_FIREBASE_APP_ID='+e.VITE_FIREBASE_APP_ID].join('\n')+'\n');console.log('wrote stride/.env ('+fs.statSync('.env').size+' bytes)')"
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
-          diag="$PWD/diag.txt"
+          diag="$GITHUB_WORKSPACE/diag.txt"
           {
             echo "pwd=$(pwd)"
             echo "env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
@@ -83,7 +79,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firebase-diag
-          path: stride/diag.txt
+          path: diag.txt
           retention-days: 1
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
       - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
@@ -150,15 +146,11 @@ jobs:
       - name: Write Firebase env for the desktop build
         shell: bash
         run: |
-          printf 'VITE_FIREBASE_API_KEY=%s\n' "${{ secrets.VITE_FIREBASE_API_KEY }}" > .env
-          printf 'VITE_FIREBASE_AUTH_DOMAIN=%s\n' "${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}" >> .env
-          printf 'VITE_FIREBASE_PROJECT_ID=%s\n' "${{ secrets.VITE_FIREBASE_PROJECT_ID }}" >> .env
-          printf 'VITE_FIREBASE_APP_ID=%s\n' "${{ secrets.VITE_FIREBASE_APP_ID }}" >> .env
-          echo 'wrote stride/.env for the Vite build'
+          node -e "const fs=require('fs');const e=process.env;fs.writeFileSync('.env',['VITE_FIREBASE_API_KEY='+e.VITE_FIREBASE_API_KEY,'VITE_FIREBASE_AUTH_DOMAIN='+e.VITE_FIREBASE_AUTH_DOMAIN,'VITE_FIREBASE_PROJECT_ID='+e.VITE_FIREBASE_PROJECT_ID,'VITE_FIREBASE_APP_ID='+e.VITE_FIREBASE_APP_ID].join('\n')+'\n');console.log('wrote stride/.env ('+fs.statSync('.env').size+' bytes)')"
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
-          diag="$PWD/diag.txt"
+          diag="$GITHUB_WORKSPACE/diag.txt"
           {
             echo "pwd=$(pwd)"
             echo "env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
@@ -191,7 +183,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firebase-diag-linux
-          path: stride/diag.txt
+          path: diag.txt
           retention-days: 1
       - name: Install smoke dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
