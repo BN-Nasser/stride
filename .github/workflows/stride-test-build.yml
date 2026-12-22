@@ -50,6 +50,19 @@ jobs:
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
+          diag="$GITHUB_WORKSPACE/diag.txt"
+          {
+            echo "pwd=$(pwd)"
+            echo "env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
+            echo "env_first=$(cut -d= -f1 .env 2>/dev/null | tr '\n' ' ')"
+            echo "dist_exists=$(test -d apps/desktop/dist && echo yes || echo no)"
+            echo "dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l)"
+            echo "dist_list=$(find apps/desktop/dist -type f 2>/dev/null | head -8 | tr '\n' ' ')"
+            echo "key_len=${#VITE_FIREBASE_API_KEY} domain=${VITE_FIREBASE_AUTH_DOMAIN}"
+            echo "key_hits=$(grep -rlF "$VITE_FIREBASE_API_KEY" apps/desktop/dist 2>/dev/null | head -3 | tr '\n' ' ')"
+            echo "domain_hits=$(grep -rlF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist 2>/dev/null | head -3 | tr '\n' ' ')"
+          } > "$diag" 2>&1
+          cat "$diag"
           echo "::notice::pwd=$(pwd)"
           echo "::notice::env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
           echo "::notice::dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l)"
@@ -65,6 +78,13 @@ jobs:
             exit 1
           fi
           echo 'FIREBASE OK: apiKey and authDomain are baked into the built desktop bundle'
+      - name: Upload Firebase diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-diag
+          path: diag.txt
+          retention-days: 1
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
       - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
         working-directory: stride/apps/desktop
@@ -138,6 +158,19 @@ jobs:
       - run: pnpm exec turbo run build --filter=stride
       - name: Verify Firebase config baked into the desktop bundle
         run: |
+          diag="$GITHUB_WORKSPACE/diag.txt"
+          {
+            echo "pwd=$(pwd)"
+            echo "env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
+            echo "env_first=$(cut -d= -f1 .env 2>/dev/null | tr '\n' ' ')"
+            echo "dist_exists=$(test -d apps/desktop/dist && echo yes || echo no)"
+            echo "dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l)"
+            echo "dist_list=$(find apps/desktop/dist -type f 2>/dev/null | head -8 | tr '\n' ' ')"
+            echo "key_len=${#VITE_FIREBASE_API_KEY} domain=${VITE_FIREBASE_AUTH_DOMAIN}"
+            echo "key_hits=$(grep -rlF "$VITE_FIREBASE_API_KEY" apps/desktop/dist 2>/dev/null | head -3 | tr '\n' ' ')"
+            echo "domain_hits=$(grep -rlF "$VITE_FIREBASE_AUTH_DOMAIN" apps/desktop/dist 2>/dev/null | head -3 | tr '\n' ' ')"
+          } > "$diag" 2>&1
+          cat "$diag"
           echo "::notice::pwd=$(pwd)"
           echo "::notice::env_exists=$(test -f .env && echo yes || echo no) env_lines=$(wc -l < .env 2>/dev/null || echo 0)"
           echo "::notice::dist_files=$(find apps/desktop/dist -type f 2>/dev/null | wc -l)"
@@ -153,6 +186,13 @@ jobs:
             exit 1
           fi
           echo 'FIREBASE OK: apiKey and authDomain are baked into the built desktop bundle'
+      - name: Upload Firebase diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-diag-linux
+          path: diag.txt
+          retention-days: 1
       - name: Install smoke dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
       - name: electron-builder (AppImage)
