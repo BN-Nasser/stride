@@ -607,6 +607,41 @@ export function useCourseActions(S) {
     });
   };
 
+  const copySessionToNewCourse = (sourceCourseId, sessionIndex, targetFolderId, targetPageId, newCourseName) => {
+    const src = (courseDefs || []).find(c => c.id === sourceCourseId);
+    const sess = src?.sessions?.[sessionIndex];
+    if (!sess) return;
+    const newId = `course_${Date.now()}`;
+    const allIcons = Object.values(ICON_POOL).flat();
+    const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || newId;
+    const copy = { ...sess, subtasks: deepCloneWithNewIds(sess.subtasks || sess.subs || []) };
+    setCourseDefs(prev => [...(prev || []), {
+      id: newId,
+      name: newCourseName, nameEn: newCourseName, nameAr: newCourseName,
+      iconKey: randomIcon, color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
+      folderId: targetFolderId, pageId: targetPageId, locked: false,
+      sessions: [copy],
+    }]);
+  };
+
+  const copyTaskToNewCourse = (sourceCid, sourceSi, taskSubId, targetFolderId, targetPageId, newCourseName) => {
+    const src = (courseDefs || []).find(c => c.id === sourceCid);
+    const sess = src?.sessions?.[sourceSi];
+    const orig = (sess?.subtasks || sess?.subs || []).find(t => t.id === taskSubId);
+    if (!orig) return;
+    const newId = `course_${Date.now()}`;
+    const allIcons = Object.values(ICON_POOL).flat();
+    const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || newId;
+    const copy = deepCloneSingleTask(orig);
+    setCourseDefs(prev => [...(prev || []), {
+      id: newId,
+      name: newCourseName, nameEn: newCourseName, nameAr: newCourseName,
+      iconKey: randomIcon, color: ACCENTS[Math.floor(Math.random() * ACCENTS.length)].color,
+      folderId: targetFolderId, pageId: targetPageId, locked: false,
+      sessions: [{ name: "Session 1", subtasks: [copy] }],
+    }]);
+  };
+
   const copyTaskToSession = (sourceCid, sourceSi, taskSubId, targetCid, targetSi, newSectionName) => {
     const src = (courseDefs || []).find(c => c.id === sourceCid);
     if (!src) return;
@@ -711,6 +746,7 @@ export function useCourseActions(S) {
     moveCourseToFolder, duplicateCourseToFolder,
     moveSessionToCourse, copySessionToCourse,
     moveSessionToNewCourse, moveTaskToNewCourse,
+    copySessionToNewCourse, copyTaskToNewCourse,
     moveTaskToSession, copyTaskToSession,
     convertCourseTaskToStandalone, exportCourseAsStandaloneTasks,
   };
