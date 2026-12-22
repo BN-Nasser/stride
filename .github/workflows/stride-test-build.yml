@@ -1,10 +1,11 @@
-name: Stride test build + smoke (windows installer, linux AppImage, private artifacts on failure only)
+name: Stride test build + smoke (windows installer, linux AppImage)
 
 # Runs only when THIS file changes on rafiq/stride-main-line, or when started by hand.
 # No tag trigger, no release step, no secrets, no reusable workflows, unsigned packages,
 # --publish never. No Firebase values are passed, so the apps launch with a fresh local
-# profile only (synthetic data). Installer artifacts upload only on failure (private repo,
-# 3-day retention) for debugging; smoke evidence is the job-log assertion lines.
+# profile only (synthetic data). Installer artifacts upload on every run (14-day retention)
+# so the built installer and AppImage can be downloaded and tried; smoke evidence is the
+# job-log assertion lines.
 on:
   push:
     branches: [rafiq/stride-main-line]
@@ -33,7 +34,7 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
-      - run: pnpm exec turbo run build --filter=desktop
+      - run: pnpm exec turbo run build --filter=stride
       - run: cd apps/desktop && npx electron-builder --win nsis --publish never
       - name: "Smoke: silent install + launch (unsigned, synthetic profile)"
         working-directory: stride/apps/desktop
@@ -67,11 +68,11 @@ jobs:
           if (-not $match) { Write-Error 'SMOKE FAIL: no Start shortcut with AppUserModelID com.monasser.stride after 3 reads'; exit 1 }
           Write-Host 'SMOKE OK: Start shortcut AppUserModelID is com.monasser.stride'
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
-          name: STRIDE-Setup-test
+          name: STRIDE-Setup
           path: stride/apps/desktop/dist_electron/*.exe
-          retention-days: 3
+          retention-days: 14
           if-no-files-found: error
 
   linux-smoke:
@@ -91,7 +92,7 @@ jobs:
           cache: "pnpm"
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
-      - run: pnpm exec turbo run build --filter=desktop
+      - run: pnpm exec turbo run build --filter=stride
       - name: Install smoke dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2t64
       - name: electron-builder (AppImage)
@@ -122,3 +123,10 @@ jobs:
           fi
           echo "SMOKE OK: tray fallback materialized $tray"
           kill $APP_PID 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: STRIDE-AppImage
+          path: stride/apps/desktop/dist_electron/*.AppImage
+          retention-days: 14
+          if-no-files-found: error
