@@ -1,4 +1,4 @@
-// Runs with: npx tsx --test packages/shared/src/utils/navLayout.test.ts
+// Runs with: npx tsx --test packages/shared/src/utils/railVisible.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ensureNavEntry, ensureNavEntries, repairNavLayout } from "./railVisible";
