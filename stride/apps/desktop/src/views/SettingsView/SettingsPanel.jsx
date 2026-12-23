@@ -814,7 +814,12 @@ export function SettingsPanel({
             ))}
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          {/* Desktop uses the one labelled side navigation, so the bottom-bar
+              and thin-rail editors below no longer change anything there and
+              are shown only in the mobile layout, where the bottom bar is
+              still used. The settings themselves are kept as they are. */}
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "1fr", gap: 10 }}>
+            {isMobile && (
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط السفلي" : "Bottom bar"}</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
@@ -844,6 +849,7 @@ export function SettingsPanel({
                 })}
               </div>
             </div>
+            )}
 
             <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط الجانبي" : "Side bar"}</div>
@@ -876,6 +882,7 @@ export function SettingsPanel({
             </div>
           </div>
 
+          {isMobile && (
           <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10 }}>
             <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, color: bg.text, marginBottom: 8 }}>{settings.lang === "ar" ? "الشريط الرفيع" : "Thin sidebar"}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, touchAction: "none" }}>
@@ -907,6 +914,7 @@ export function SettingsPanel({
             </div>
             <div style={{ fontSize: 10, color: bg.muted, marginTop: 8 }}>{settings.lang === "ar" ? "يمكن إعادة ترتيب الأيقونات بالسحب والإفلات." : "You can reorder components using drag and drop handles."}</div>
           </div>
+          )}
         </Section>
 
         {/* Theme */}
