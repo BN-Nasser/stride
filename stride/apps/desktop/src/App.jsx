@@ -172,6 +172,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [ctx.isDirty, ctx.manualSync]);
 
+  // Document direction/language follow the saved language (Arabic = RTL).
+  React.useEffect(() => {
+    const lang = settings.lang === "ar" ? "ar" : "en";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [settings.lang]);
+
   // Notice auto-hide
   React.useEffect(() => {
     if (!ctx.gentleTaskNotice) return;
@@ -386,6 +393,7 @@ export default function App() {
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
         <SketchBackdrop bg={cs} tab={tab} folderPageType={currentFolderPage && currentFolderPage.pageType} />
 
+      {!(tab === "settings" && !isMobile) && (
       <RailNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setSettingsPreferredTab={ctx.setSettingsPreferredTab}
         setTab={setTab} setSidebarSelection={setSidebarSelection} settings={settings} tab={tab}
@@ -401,6 +409,7 @@ export default function App() {
         isDirty={ctx.isDirty}
         manualSync={ctx.manualSync}
       />
+      )}
 
       <NotificationPanel
         notificationCenterOpen={notificationCenterOpen} sideNavPosition={sideNavPosition} cs={cs} settings={settings}

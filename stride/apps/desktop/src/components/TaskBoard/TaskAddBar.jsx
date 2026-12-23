@@ -190,8 +190,8 @@ export default function TaskAddBar({
     display: "inline-flex",
     alignItems: "center",
     gap: 8,
-    borderRadius: 999,
-    padding: "8px 12px",
+    borderRadius: 8,
+    padding: "5px 9px",
     fontSize: 12,
     fontWeight: 700,
     letterSpacing: 0.2,
@@ -209,13 +209,13 @@ export default function TaskAddBar({
         position: "relative",
         background: shellBg,
         border: shellBorder,
-        borderRadius: 20,
-        padding: "14px 14px 12px",
-        marginBottom: 10,
-        boxShadow: innerGlow,
+        borderRadius: 12,
+        padding: "8px 10px",
+        marginBottom: 8,
+        boxShadow: "none",
         overflow: "hidden",
       }}>
-        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
+        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
               <div style={{ width: 10, height: 10, borderRadius: 999, background: accent, boxShadow: `0 0 0 4px ${accent}18` }} />
@@ -223,10 +223,6 @@ export default function TaskAddBar({
             </div>
           </div>
           <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <span style={{ ...metaChipBase, background: bg.surface + "cc", color: bg.muted, border: `1px solid ${bg.border}66` }}>
-              <LucideIcon name="sparkles" size={14} color={accent} />
-              <span>{isRTL ? "بلس" : "Plus"}</span>
-            </span>
             <button onClick={() => setAdvancedOpen(v => !v)} title={advancedOpen ? t.hideOptions : t.moreOptions} style={{ ...metaChipBase, background: advancedOpen ? accent + "18" : bg.surface, border: `1px solid ${advancedOpen ? accent + "55" : bg.border}66`, color: advancedOpen ? accent : bg.text }}>
               <LucideIcon name="settings-2" size={14} color={advancedOpen ? accent : bg.muted} />
               <span>{advancedOpen ? (isRTL ? "إخفاء" : "Hide") : (isRTL ? "تفاصيل" : "Details")}</span>

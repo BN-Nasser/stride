@@ -12,7 +12,7 @@ const size = (bytes) => {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export default function BackupTab({ lang, bg, accent, isMobile, user, onBuildBackupText, onParseBackup, onApplyBackup }) {
+export default function BackupTab({ lang, bg, accent, isMobile, user, dataCounts = [], onBuildBackupText, onParseBackup, onApplyBackup }) {
   const ar = lang === "ar";
   const ownerId = user?.uid || "local-device";
   const [cfg, setCfg] = useState(() => readBackupConfig(ownerId));
@@ -71,9 +71,19 @@ export default function BackupTab({ lang, bg, accent, isMobile, user, onBuildBac
 
   return (
     <div data-testid="backup-tab" dir={ar ? "rtl" : "ltr"} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ fontSize: 12, color: bg.muted }}>
-        {ar ? "نسخة كاملة من بيانات هذا الجهاز في ملف، مستقلة عن المزامنة. الاستعادة تكتب نسخة أمان أولاً ثم تستبدل الفئات الموجودة في الملف فقط."
-            : "A full copy of this device's data, kept apart from sync. A restore writes a safety copy first, then replaces only the categories inside the file."}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+        {[
+          { label: ar ? "النسخ" : "Copies", value: `${snaps.length} / ${cfg.keepLast}` },
+          { label: ar ? "آخر نسخة" : "Last backup", value: snaps.length ? new Date(Math.max(...snaps.map(s => s.createdAt || 0))).toLocaleDateString(ar ? "ar-EG" : "en-US") : (ar ? "لا نسخ" : "None") },
+          { label: ar ? "الحجم الكلي" : "Total size", value: size(snaps.reduce((n, s) => n + (Number(s.bytes) || 0), 0)) },
+          { label: ar ? "الجدولة" : "Schedule", value: cfg.frequency === "off" ? (ar ? "متوقفة" : "Off") : `${cfg.frequency === "daily" ? (ar ? "يومي" : "Daily") : (ar ? "أسبوعي" : "Weekly")} · ${cfg.timeOfDay}` },
+          { label: ar ? "الحساب" : "Account", value: user?.email || user?.displayName || (ar ? "محلي" : "Local") },
+        ].map(item => (
+          <div key={item.label} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 11px", minWidth: 0 }}>
+            <div style={{ fontSize: 10, color: bg.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>{item.label}</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: bg.text, fontVariantNumeric: "tabular-nums", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.value}</div>
+          </div>
+        ))}
       </div>
 
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -127,6 +137,19 @@ export default function BackupTab({ lang, bg, accent, isMobile, user, onBuildBac
           </div>
         ))}
       </div>
+      {dataCounts.length > 0 && (
+        <div style={{ borderTop: `1px solid ${bg.border}`, paddingTop: 10 }}>
+          <div style={{ fontSize: 11, color: bg.muted, marginBottom: 6 }}>{ar ? "بيانات هذا الجهاز" : "Data on this device"}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8 }}>
+            {dataCounts.map(item => (
+              <div key={item.label} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 11px" }}>
+                <div style={{ fontSize: 10, color: bg.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>{item.label}</div>
+                <div style={{ fontSize: 19, fontWeight: 900, color: accent, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>{item.value}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {msg && <div data-testid="backup-msg" style={{ fontSize: 11.5, color: bg.muted }}>{msg}</div>}
     </div>
   );

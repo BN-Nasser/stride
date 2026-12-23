@@ -160,6 +160,11 @@ export function useCourseActions(S) {
   };
 
   const addCourse = (name, folderId = ROOT_CONTENT_FOLDER_ID, pageId = null) => {
+    // Ids must be plain strings: a click handler wired as onClick={addInlineCourse}
+    // passes the MouseEvent as pageId, which made the course object circular,
+    // JSON.stringify threw in persist(), and the course never reached disk.
+    if (typeof folderId !== "string" || !folderId) folderId = ROOT_CONTENT_FOLDER_ID;
+    if (typeof pageId !== "string" || !pageId) pageId = null;
     const id = `course_${Date.now()}`;
     const allIcons = Object.values(ICON_POOL).flat();
     const randomIcon = allIcons[Math.floor(Math.random() * allIcons.length)] || id;
@@ -179,6 +184,8 @@ export function useCourseActions(S) {
   };
 
   const addInlineCourse = (pageId = null, overrideFolderId = undefined) => {
+    if (typeof pageId !== "string" || !pageId) pageId = null;
+    if (overrideFolderId !== undefined && overrideFolderId !== null && typeof overrideFolderId !== "string") overrideFolderId = undefined;
     const v = (newCourseInlineName || "").trim();
     if (!v) return;
     addCourse(v, overrideFolderId !== undefined ? overrideFolderId : (activeFolderId || ROOT_MY_LIFE_ID), pageId);

@@ -29,11 +29,10 @@ export function MatrixView({ cs, accent, isMobile, settings, tasks, setSidebarSe
   const urgentLabel = (d) => (d === 0 ? (isAr ? "اليوم أو متأخرة" : "Today or overdue") : isAr ? (d === 1 ? "خلال يوم" : d === 2 ? "خلال يومين" : `خلال ${num(d)} أيام`) : `Within ${d} day${d === 1 ? "" : "s"}`);
 
   return (
-    <div dir={isAr ? "rtl" : "ltr"} data-testid="matrix-view" style={{ display: "flex", flexDirection: "column", gap: 16, padding: isMobile ? 0 : "8px 4px" }}>
+    <div dir={isAr ? "rtl" : "ltr"} data-testid="matrix-view" style={{ display: "flex", flexDirection: "column", gap: 10, padding: isMobile ? 0 : "4px 2px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: cs.text }}>{isAr ? "مصفوفة أيزنهاور" : "Eisenhower matrix"}</div>
-          <div style={{ fontSize: 12, color: cs.muted, marginTop: 2 }}>{isAr ? "مهامك المفتوحة مرتبة حسب الأهمية والاستعجال. للعرض فقط، لا تغيّر أي مهمة." : "Your open tasks sorted by importance and urgency. View only, it never changes a task."}</div>
+          <div style={{ fontSize: 17, fontWeight: 800, color: cs.text }}>{isAr ? "مصفوفة أيزنهاور" : "Eisenhower matrix"} <span style={{ fontSize: 12, color: cs.muted, fontVariantNumeric: "tabular-nums" }}>{num(open.length)} / {num((tasks || []).length)}</span></div>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: cs.muted, fontWeight: 700 }}>
@@ -51,18 +50,17 @@ export function MatrixView({ cs, accent, isMobile, settings, tasks, setSidebarSe
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 10, alignItems: "start" }}>
         {[1, 2, 3, 4].map((n) => {
           const ids = q[n];
           const meta = QUADRANTS[n];
           return (
-            <section key={n} data-testid={`matrix-q${n}`} aria-label={isAr ? meta.ar : meta.en} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderTop: `3px solid ${TONE[n]}`, borderRadius: 16, padding: 16, minHeight: 190, display: "flex", flexDirection: "column", gap: 10 }}>
+            <section key={n} data-testid={`matrix-q${n}`} aria-label={isAr ? meta.ar : meta.en} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderTop: `3px solid ${TONE[n]}`, borderRadius: 10, padding: 12, minHeight: 96, display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: cs.text }}>{isAr ? meta.ar : meta.en}</div>
-                  <div style={{ fontSize: 11, color: cs.muted }}>{isAr ? meta.hintAr : meta.hintEn}</div>
                 </div>
-                <div style={{ fontSize: 20, fontWeight: 900, color: cs.text }}>{num(ids.length)}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: cs.text, fontVariantNumeric: "tabular-nums" }}>{num(ids.length)} / {num(open.length)}</div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", maxHeight: 280 }}>
                 {ids.length === 0 && <div style={{ fontSize: 12, color: cs.muted, padding: "10px 0" }}>{isAr ? "لا توجد مهام هنا." : "No tasks here."}</div>}
@@ -72,7 +70,7 @@ export function MatrixView({ cs, accent, isMobile, settings, tasks, setSidebarSe
                   const p = ["low", "medium", "high", "urgent"].includes(t.priority) ? t.priority : "low";
                   return (
                     <button key={id} type="button" onClick={() => setSidebarSelection && setSidebarSelection({ type: "task", id })}
-                      style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "start", background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, padding: "8px 10px", color: cs.text, cursor: "pointer", fontSize: 13 }}>
+                      style={{ display: "flex", alignItems: "center", gap: 8, textAlign: "start", background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, padding: "6px 9px", minHeight: 36, color: cs.text, cursor: "pointer", fontSize: 13 }}>
                       <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 99, background: PRIO_DOT[p], flexShrink: 0 }} />
                       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>{t.title || (isAr ? "بدون عنوان" : "Untitled")}</span>
                       {t.dueDate && <span dir="ltr" style={{ fontSize: 11, color: t.dueDate < today ? overdueColor(cs.surface) : cs.muted, flexShrink: 0 }}>{t.dueDate}</span>}

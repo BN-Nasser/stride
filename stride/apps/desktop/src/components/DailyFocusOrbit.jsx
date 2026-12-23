@@ -1,3 +1,4 @@
+import React from "react";
 import { toDateKey } from "../utils/helpers";
 import { LucideIcon } from "./icons/Icons";
 import { calculateProgressDeep } from "../utils/subtasks";
@@ -57,7 +58,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
     ? Math.round(((doneTasks * 100) + sessProgressSum) / totalWeight) 
     : 0;
 
-  const size = 200;
+  const size = 104;
   const center = size / 2;
   const strokeWidth = 10;
   const radius = (size - strokeWidth * 4) / 2;
@@ -66,7 +67,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
   const innerCircumference = 2 * Math.PI * innerRadius;
 
   return (
-    <AuroraCard a1={accent} isLight={!!isLight} pad="14px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+    <AuroraCard a1={accent} isLight={!!isLight} pad="10px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
 
       <div style={{ position: "relative", width: size, height: size }}>
         <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
@@ -84,7 +85,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
           />
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-          <div style={{ fontSize: 38, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{overallPct}%</div>
+          <div style={{ fontSize: 26, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{overallPct}%</div>
           <div style={{ fontSize: 9, fontWeight: 800, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.12em", marginTop: -2 }}>
             {isAr ? "التركيز اليومي" : "Daily Focus"}
           </div>

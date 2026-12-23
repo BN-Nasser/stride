@@ -16,37 +16,12 @@ export function QuickPanel({
   // progress[cid] is a number[] of done session indexes (legacy: a count). A comparison against the array itself is NaN for 0 or 2+ entries.
   const isSessDone = (cid, idx) => { const p = (progress || {})[cid]; return Array.isArray(p) ? p.includes(idx) : (p || 0) > idx; };
   
-  // Combine standalone tasks and current course sessions
-  let openTasksCount = (tasks || []).filter(x => !x.done).length;
-  let todayTasksCount = (tasks || []).filter(x => !x.done && x.dueDate === todayDateKey).length;
-
-  (visibleCoursesForFolder || []).forEach(c => {
-    if (!c || c.locked) return;
-    const sessions = (c.sessions || []).filter(Boolean);
-    
-    // Total open sessions for "Open Tasks"
-    const openSess = sessions.filter((_, idx) => !isSessDone(c.id, idx)).length;
-    openTasksCount += openSess;
-
-    // Sessions for today
-    sessions.forEach((s, idx) => {
-      if (!s) return;
-      if (isSessDone(c.id, idx)) return;
-      
-      const sessDue = s.dueDate === todayDateKey;
-      const subDue = (s?.subtasks || s?.subs || []).some(sub => sub && sub.dueDate === todayDateKey);
-      const courseDue = c.dueDate === todayDateKey;
-      
-      const hasAnyDates = !!c.dueDate || sessions.some(ss => ss && !!ss.dueDate);
-      
-      // If the course or any session is explicitly for today, OR if the course has no dates and it's active
-      const isCourseForToday = courseDue || sessDue || subDue || !hasAnyDates;
-      
-      if (isCourseForToday) todayTasksCount++;
-    });
-  });
-
-  const totalCount = (tasks || []).length + (visibleCoursesForFolder || []).filter(c => c && !c.locked).reduce((n, c) => n + (c.sessions || []).filter(Boolean).length, 0);
+  // One definition everywhere: "Open Tasks" = open tasks (the sidebar All
+  // count), "Today" = open tasks due today (the header count). Course
+  // sessions are counted in the Daily Focus ring below, never as tasks.
+  const openTasksCount = (tasks || []).filter(x => !x.done).length;
+  const todayTasksCount = (tasks || []).filter(x => !x.done && x.dueDate === todayDateKey).length;
+  const totalCount = (tasks || []).length;
   const todayDoneCount = (tasks || []).filter(x => x.done && x.dueDate === todayDateKey).length;
   const todayTotalCount = todayTasksCount + todayDoneCount;
   const todayHabits = habitDefs || [];
@@ -72,25 +47,25 @@ export function QuickPanel({
   return (
     <div className="quick-view-panel-wrapper" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - var(--bottom-nav-height, 60px))", overflow: "hidden" }}>
       <div className="quick-view-panel" style={{
-        flex: 1, display: "flex", flexDirection: "column", gap: 14,
-        overflow: "hidden", padding: "16px 16px 10px",
+        flex: 1, display: "flex", flexDirection: "column", gap: 10,
+        overflowY: "auto", padding: "10px 12px 8px",
       }}>
 
         {/* Max-Scaled Top Stats Row */}
-        <div style={{ display: "flex", gap: 14 }}>
-          <AuroraCard a1={accent} isLight={!!cs?.isLight} pad="16px 14px" style={{ flex: "1 1 0", minWidth: 0 }}>
-            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700, marginBottom: 8 }}>
+        <div style={{ display: "flex", gap: 10 }}>
+          <AuroraCard a1={accent} isLight={!!cs?.isLight} pad="10px 12px" style={{ flex: "1 1 0", minWidth: 0 }}>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>
               <LucideIcon name="list-todo" size={16} color={accent} />
               {isAr ? "المهام المفتوحة" : "Open Tasks"}
             </div>
-            <div style={{ position: "relative", fontSize: 34, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{openTasksCount}<span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {totalCount}</span></div>
+            <div style={{ position: "relative", fontSize: 26, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{openTasksCount}<span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {totalCount}</span></div>
           </AuroraCard>
-          <AuroraCard a1="#16a34a" isLight={!!cs?.isLight} pad="16px 14px" style={{ flex: "1 1 0", minWidth: 0 }}>
-            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, color: "var(--text-secondary)", fontSize: 14, fontWeight: 700, marginBottom: 8 }}>
+          <AuroraCard a1="#16a34a" isLight={!!cs?.isLight} pad="10px 12px" style={{ flex: "1 1 0", minWidth: 0 }}>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>
               <LucideIcon name="calendar" size={16} color="#16a34a" />
               {isAr ? "اليوم" : "Today"}
             </div>
-            <div style={{ position: "relative", fontSize: 34, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{todayTasksCount}<span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {todayTotalCount}</span></div>
+            <div style={{ position: "relative", fontSize: 26, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{todayTasksCount}<span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {todayTotalCount}</span></div>
           </AuroraCard>
         </div>
 
@@ -113,14 +88,14 @@ export function QuickPanel({
           const doneHabits = todayHabits.filter(h => todayH && todayH[h.id]).length;
           const pct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
 
-          const size = 180;
+          const size = 104;
           const center = size / 2;
           const strokeWidth = 10;
           const radius = (size - strokeWidth * 4) / 2;
           const circumference = 2 * Math.PI * radius;
 
           return (
-            <AuroraCard a1="#16a34a" isLight={!!cs?.isLight} pad="16px 20px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}
+            <AuroraCard a1="#16a34a" isLight={!!cs?.isLight} pad="10px 12px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
               style={{ width: "100%" }}>
               
               <div style={{ position: "relative", width: size, height: size }}>
@@ -134,31 +109,54 @@ export function QuickPanel({
                   />
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-                  <div style={{ fontSize: 40, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
+                  <div style={{ fontSize: 26, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
                   <div style={{ fontSize: 10, fontWeight: 800, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.12em", marginTop: -2 }}>
                     {isAr ? "العادات اليومية" : "Daily Habits"}
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#16a34a", borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 12, width: "100%", justifyContent: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#16a34a", borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 6, width: "100%", justifyContent: "center" }}>
                 <LucideIcon name="target" size={14} />
                 <span style={{ fontSize: 15, fontWeight: 800 }}>{doneHabits}/{totalHabits}</span>
               </div>
             </AuroraCard>
           );
         })()}
+        {/* Today's habits + focus, in the height the smaller rings freed */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 2px 4px" }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)" }}>{isAr ? "عادات اليوم" : "Today's habits"}</span>
+            <span style={{ fontSize: 12, color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{todayHabits.filter(h => todayH && todayH[h.id]).length} / {todayHabits.length}</span>
+          </div>
+          {todayHabits.slice(0, 6).map(h => {
+            const done = !!(todayH && todayH[h.id]);
+            return (
+              <div key={h.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "6px 10px", border: `1px solid ${cs.border}`, borderRadius: 8, background: cs.card }}>
+                <LucideIcon name={done ? "check-circle" : "circle"} size={15} color={done ? "#16a34a" : cs.muted} />
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: 600, color: cs.text }}>{isAr ? (h.nameAr || h.name || h.nameEn) : (h.nameEn || h.name || h.nameAr)}</span>
+              </div>
+            );
+          })}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "6px 10px", border: `1px solid ${cs.border}`, borderRadius: 8, background: cs.card }}>
+            <LucideIcon name="timer" size={15} color={accent} />
+            <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: cs.text }}>{isAr ? "تركيز اليوم" : "Focus today"}</span>
+            <span style={{ fontSize: 12, color: cs.muted, fontVariantNumeric: "tabular-nums" }}>
+              {(pomodoroCore?.todayPomo || 0)} {isAr ? "جلسة" : "sessions"} · {Math.floor((pomodoroCore?.todayFocusSecs || 0) / 60)}m
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* Footer */}
-      <div className="quick-view-footer" style={{ padding: "12px 24px 30px" }}>
+      <div className="quick-view-footer" style={{ padding: "8px 12px 12px" }}>
         <button
           onClick={handleStartFocus}
           style={{
             width: "100%",
             background: accent,
             border: "none", borderRadius: 10,
-            padding: "13px", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer",
+            padding: "10px", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer",
             display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
             transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
             boxShadow: "none"

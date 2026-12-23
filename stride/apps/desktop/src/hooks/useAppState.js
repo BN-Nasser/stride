@@ -1143,11 +1143,17 @@ export function useAppState({
   const otherFailed = sF || iF || ilF || cdF || hdF || fdF || tkF || gsF || pF || spF || hF || cfpF || fpF || fpiF || rF;
   const anyReadFailed = !!(hhF || nsF || otherFailed);
   const anyWritesPaused = !!(hhP || nsP || sP || iP || ilP || cdP || hdP || fdP || tkP || gsP || pP || spP || hP || cfpP || fpP || fpiP || rP);
-  const [writeFailed, setWriteFailed] = useState(false);
+  // Keys whose latest write failed. A later acknowledged write of the SAME key
+  // clears it, so the banner disappears once the data really reached disk;
+  // a success on another key does not hide a still-unsaved key.
+  const [writeFailedKeys, setWriteFailedKeys] = useState(() => new Set());
+  const writeFailed = writeFailedKeys.size > 0;
   useEffect(() => {
-    const onFail = () => setWriteFailed(true);
+    const onFail = (e) => { const k = e?.detail?.key; if (!k) return; setWriteFailedKeys(prev => prev.has(k) ? prev : new Set(prev).add(k)); };
+    const onOk = (e) => { const k = e?.detail?.key; if (!k) return; setWriteFailedKeys(prev => { if (!prev.has(k)) return prev; const next = new Set(prev); next.delete(k); return next; }); };
     window.addEventListener("mlpv4-storage-write-failed", onFail);
-    return () => window.removeEventListener("mlpv4-storage-write-failed", onFail);
+    window.addEventListener("mlpv4-storage-write-succeeded", onOk);
+    return () => { window.removeEventListener("mlpv4-storage-write-failed", onFail); window.removeEventListener("mlpv4-storage-write-succeeded", onOk); };
   }, []);
   const [storageHealth, setStorageHealth] = useState(() => (typeof window !== "undefined" && window.storage && typeof window.storage.status === "function") ? { checked: false, blocked: false, backupDegraded: false } : { checked: true, blocked: false, backupDegraded: false });
   useEffect(() => {

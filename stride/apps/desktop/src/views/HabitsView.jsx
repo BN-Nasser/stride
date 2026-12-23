@@ -1,7 +1,7 @@
 import React from "react";
 import { MoreIcon, EditIcon, TrashIcon, LucideIcon } from "../components/icons/Icons";
 import { toDateKey } from "../utils/helpers";
-import { weekStartFromSetting, orderedWeekdays, weekColumn, habitValueDone } from "@stride/shared";
+import { weekStartFromSetting, orderedWeekdays, weekColumn, habitValueDone, HABIT_PRESETS, habitPresetLabel } from "@stride/shared";
 
 export const HABIT_WEEKDAY_LETTERS_EN = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 export const HABIT_WEEKDAY_LETTERS_AR = ["أح", "اث", "ثل", "أر", "خم", "جم", "سب"];
@@ -63,8 +63,8 @@ export function HabitsView({
           <div key={habit.id} style={{
             background: cs.card,
             border: `1px solid ${isDoneToday ? habit.color + "55" : cs.border}`,
-            borderRadius: 18,
-            marginBottom: 12,
+            borderRadius: 12,
+            marginBottom: 8,
             overflow: "hidden",
             cursor: "pointer",
             transition: "all 0.2s",
@@ -74,11 +74,11 @@ export function HabitsView({
             {/* Header */}
             <div style={{
               display: "flex", alignItems: "center",
-              gap: 12, padding: "14px 16px 10px"
+              gap: 10, padding: "10px 12px 8px"
             }}>
               {/* أيقونة */}
               <div onClick={(e) => { e.stopPropagation(); toggleHab(habit.id, toDateKey()); }} style={{
-                width: 50, height: 50, borderRadius: 14,
+                width: 42, height: 42, borderRadius: 10,
                 background: isDoneToday ? habit.color : habit.color + "22",
                 border: `2px solid ${habit.color}55`,
                 display: "flex", alignItems: "center",
@@ -164,7 +164,7 @@ export function HabitsView({
             {/* Week strip */}
             <div style={{
               display: "flex", alignItems: "center",
-              gap: 8, padding: "10px 16px 6px"
+              gap: 8, padding: "8px 12px 6px"
             }}>
               {/* Streak */}
               <div style={{
@@ -277,7 +277,24 @@ export function HabitsView({
           </div>
         );
       })}
-      {visibleHabitsForFolder.length === 0 && <div style={{ textAlign: "center", padding: "24px 0", color: cs.muted, fontSize: isMobile ? "var(--mob-font-lg)" : 14 }}>{settings.lang === "ar" ? "لا توجد عادات" : "No habits yet"}</div>}
+      {visibleHabitsForFolder.length === 0 && (
+        <div data-testid="habits-empty">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "8px 12px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, marginBottom: 8 }}>
+            <LucideIcon name="repeat" size={18} color={accent} />
+            <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: cs.text }}>{settings.lang === "ar" ? "لا توجد عادات" : "No habits yet"}</span>
+            <span style={{ fontSize: 12, color: cs.muted, fontVariantNumeric: "tabular-nums" }}>0 / {(archivedHabitsForFolder || []).length}</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+            {HABIT_PRESETS.map(p => (
+              <button key={p.id} type="button" onClick={() => setNewHabitInlineName(habitPresetLabel(p, settings.lang === "ar" ? "ar" : "en"))}
+                style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, padding: "8px 10px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 9, color: cs.text, fontSize: 13, fontWeight: 600, cursor: "pointer", textAlign: "start", fontFamily: "inherit" }}>
+                <LucideIcon name="plus" size={14} color={accent} />
+                <span>{habitPresetLabel(p, settings.lang === "ar" ? "ar" : "en")}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Stage 7b Batch 2 (H06): archived habits, with unarchive. */}
       {(archivedHabitsForFolder || []).length > 0 && (
