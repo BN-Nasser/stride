@@ -37,9 +37,9 @@ import ReviewNudgeRow from "./ReviewNudgeRow";
 export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
   if (settingsTab !== group) return null;
   return (
-    <section className="section-card" aria-label={title} style={{ background: `linear-gradient(180deg, ${bg.card}, ${bg.surface}ee)`, border: `1px solid ${bg.border}aa`, borderRadius: 20, padding: isMobile ? "18px" : "22px 24px", marginBottom: 18, boxShadow: "0 1px 0 rgba(255,255,255,0.04) inset, 0 12px 32px rgba(0,0,0,0.22)" }}>
+    <section className="section-card" aria-label={title} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12, padding: isMobile ? "16px" : "18px 20px", marginBottom: 14 }}>
       <header style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${bg.border}66` }}>
-        <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}55`, background: `linear-gradient(145deg, ${accent}30, ${accent}10)`, color: accent }}>
+        <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}55`, background: accent + "18", color: accent }}>
           <SettingsGlyph icon={icon} size={16} color={accent} />
         </span>
         <h3 style={{ margin: 0, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 16, color: bg.text, letterSpacing: 0.2 }}>{title}</h3>
@@ -382,18 +382,19 @@ export function SettingsPanel({
 
 
   const settingsTabs = [
-    { id: "account", icon: "account", label: settings.lang === "ar" ? "الحساب" : "Account", desc: settings.lang === "ar" ? "الهوية والمزامنة" : "Identity and sync" },
-    { id: "features", icon: "features", label: settings.lang === "ar" ? "الميزات" : "Features", desc: settings.lang === "ar" ? "القوائم والمهام" : "Lists and task capacity" },
-    { id: "smartlist", icon: "smartlist", label: settings.lang === "ar" ? "القوائم الذكية" : "Smart List", desc: settings.lang === "ar" ? "فلاتر وعرض ذكي" : "Filters and smart views" },
-    { id: "notifications", icon: "notifications", label: settings.lang === "ar" ? "الإشعارات" : "Notifications", desc: settings.lang === "ar" ? "تذكيرات متعددة" : "Reminder behavior" },
-    { id: "datetime", icon: "datetime", label: settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time", desc: settings.lang === "ar" ? "منطقة زمنية وبدء الأسبوع" : "Timezone and calendar rules" },
-    { id: "appearance", icon: "appearance", label: settings.lang === "ar" ? "المظهر" : "Appearance", desc: settings.lang === "ar" ? "السمة والخلفيات" : "Theme and backgrounds" },
-    { id: "more", icon: "more", label: settings.lang === "ar" ? "المزيد" : "More", desc: settings.lang === "ar" ? "إعدادات متقدمة" : "Advanced and danger zone" },
-    { id: "backup", icon: "cloud", label: settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup", desc: settings.lang === "ar" ? "نسخة محلية واستعادة" : "Local copy and restore" },
-    { id: "integrations", icon: "integrations", label: settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import", desc: settings.lang === "ar" ? "Calendar و APIs" : "Calendar providers" },
-    { id: "collaborate", icon: "collaborate", label: settings.lang === "ar" ? "التعاون" : "Collaborate", desc: settings.lang === "ar" ? "مشاركة القوائم" : "Sharing members" },
-    { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts", desc: settings.lang === "ar" ? "أوامر سريعة" : "Keyboard commands" },
-    { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About", desc: settings.lang === "ar" ? "النُسخة والحالة" : "Version and status" },
+    { id: "account", icon: "account", label: settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync" },
+    { id: "notifications", icon: "notifications", label: settings.lang === "ar" ? "الإشعارات" : "Notifications" },
+    { id: "focus", icon: "datetime", label: settings.lang === "ar" ? "التركيز والأصوات" : "Focus & Sounds" },
+    { id: "appearance", icon: "appearance", label: settings.lang === "ar" ? "المظهر" : "Appearance" },
+    { id: "datetime", icon: "datetime", label: settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time" },
+    { id: "features", icon: "features", label: settings.lang === "ar" ? "المهام والقوائم" : "Tasks & Lists" },
+    { id: "smartlist", icon: "smartlist", label: settings.lang === "ar" ? "القوائم الذكية" : "Smart Lists" },
+    { id: "backup", icon: "cloud", label: settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup" },
+    { id: "integrations", icon: "integrations", label: settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import" },
+    { id: "collaborate", icon: "collaborate", label: settings.lang === "ar" ? "التعاون" : "Collaborate" },
+    { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts" },
+    { id: "more", icon: "more", label: settings.lang === "ar" ? "المزيد" : "More" },
+    { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About" },
   ];
   const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
   const plusFeatureList = [
@@ -446,20 +447,6 @@ export function SettingsPanel({
   return (
     <div className="settings-plus-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
       <style>{`
-        .settings-plus-root .section-card {
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          position: relative;
-          overflow: hidden;
-        }
-        .settings-plus-root .section-card::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-          background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
-          opacity: 0.5;
-        }
         .settings-plus-root button {
           transition: all 180ms ease;
         }
@@ -479,7 +466,7 @@ export function SettingsPanel({
       {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
-      <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, alignSelf: "start", background: `linear-gradient(180deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderRight: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 16 : "16px 0 0 16px", padding: 12, boxShadow: "0 10px 30px rgba(0,0,0,0.24)", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
+      <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, alignSelf: "start", background: bg.surface, border: `1px solid ${bg.border}`, borderRight: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 12 : "12px 0 0 12px", padding: 12, minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
         <div style={{ fontSize: 11, color: bg.muted, marginBottom: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "9px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 12 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
@@ -494,14 +481,13 @@ export function SettingsPanel({
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (
-              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "11px 14px", borderRadius: 12, minHeight: 48, border: `1px solid ${active ? accent : bg.border}`, background: active ? `linear-gradient(135deg, ${accent}35, ${accent}16)` : "transparent", color: active ? accent : bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700, boxShadow: active ? `0 10px 22px ${accent}24, inset 0 0 0 1px ${accent}55` : "none" }}>
+              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "11px 14px", borderRadius: 12, minHeight: 48, border: `1px solid ${active ? accent : bg.border}`, background: active ? accent + "1c" : "transparent", color: bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "24" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
                     <SettingsGlyph icon={tab.icon} size={12} color={active ? accent : bg.muted} />
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700 }}>{tab.label}</div>
-                    <div style={{ fontSize: 11, color: active ? accent : bg.muted, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tab.desc}</div>
                   </div>
                 </div>
               </button>
@@ -510,32 +496,9 @@ export function SettingsPanel({
         </div>
       </div>
 
-      <div style={{ background: `linear-gradient(180deg, ${bg.card}f0, ${bg.surface}f0)`, border: `1px solid ${bg.border}cc`, borderLeft: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 16 : "0 16px 16px 0", padding: compactSettingsLayout ? "10px" : "12px 14px", boxShadow: "0 10px 30px rgba(0,0,0,0.22)", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
+      <div style={{ background: bg.bg, border: `1px solid ${bg.border}`, borderLeft: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 12 : "0 12px 12px 0", padding: compactSettingsLayout ? "10px" : "12px 14px", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
 
-        <div style={{ background: `linear-gradient(135deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderTop: `1px solid ${accent}66`, borderRadius: 16, padding: "14px 16px", marginBottom: 14, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", boxShadow: "0 10px 30px rgba(0,0,0,0.22)" }}>
-          <div>
-            <div style={{ fontSize: 11, color: accent, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 18, fontWeight: 800, color: bg.text }}>{tabMeta ? `${tabMeta.label} · ${tabMeta.desc}` : ""}</div>
-          </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "الوضع" : "Mode"}: {THEMES[settings.theme]?.name || settings.theme}</span>
-            <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${accent}`, background: `${accent}22`, color: accent }}>{settings.lang === "ar" ? "التمييز" : "Accent"}</span>
-          </div>
-        </div>
-
-        {settingsTab === "appearance" && (
-          <div style={{ background: `linear-gradient(155deg, ${bg.card}, ${bg.surface})`, border: `1px solid ${bg.border}cc`, borderRadius: 16, padding: "12px 14px", marginBottom: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", boxShadow: "0 8px 24px rgba(0,0,0,0.2)" }}>
-            <div>
-              <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "لوحة المظهر" : "Appearance Studio"}</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "اختر نمطك البصري" : "Tune your visual identity"}</div>
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "السمة" : "Theme"}: {THEMES[settings.theme]?.name || settings.theme}</span>
-              <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.muted }}>{settings.lang === "ar" ? "التمييز" : "Accent"}: {ACCENTS.find(a => a.id === settings.accent)?.name || settings.accent}</span>
-              <span style={{ fontSize: 10, padding: "4px 8px", borderRadius: 999, border: `1px solid ${accent}`, background: accent + "22", color: accent }}>{settings.lang === "ar" ? "الخلفية" : "Background"}: {(settings.lang === "ar" ? activeBgStyle?.labelAr : activeBgStyle?.label) || activeBgStyle?.id || settings.bgStyle}</span>
-            </div>
-          </div>
-        )}
+        <div style={{ fontSize: 20, fontWeight: 800, color: bg.text, margin: "2px 2px 14px" }}>{tabMeta ? tabMeta.label : ""}</div>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" icon="smartlist">
           <div style={{ display: "grid", gap: 10 }}>
@@ -1097,17 +1060,6 @@ export function SettingsPanel({
 
           {/* Stage 7 Batch A: task defaults + tag manager cards. Both store
               device-local only via their single adapter modules. */}
-          <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
-          <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
-
-          {/* Stage 7 Batch B: import (on-device, no network), focus presets and
-              calendar color rules. All device-local via their adapters. */}
-          <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
-          <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
-          <AmbientSoundsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} settings={settings} setSettings={setSettings} />
-          <QuotesSettingsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
-          <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
-          <ModulesCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
 
           {/* Stage 7 Batch C: account deletion plan preview. No delete call is
               wired anywhere; the card is clearly labeled as not executing. */}
@@ -1434,6 +1386,29 @@ export function SettingsPanel({
               {authError && <div style={{ fontSize: 11, color: "#fca5a5", background: "#7f1d1d22", border: "1px solid #7f1d1d44", borderRadius: 10, padding: "10px 14px" }}>{authError}</div>}
             </div>
           )}
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التركيز والأصوات" : "Focus & Sounds"} group="focus" icon="datetime">
+          <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <AmbientSoundsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} settings={settings} setSettings={setSettings} />
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المقولات" : "Quotes"} group="appearance" icon="appearance">
+          <QuotesSettingsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المهام والقوائم" : "Tasks & Lists"} group="features" icon="features">
+          <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
+          <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
+          <ModulesCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاستيراد" : "Import"} group="integrations" icon="integrations">
+          <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "ألوان التقويم" : "Calendar colours"} group="datetime" icon="datetime">
+          <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الملف الشخصي" : "Profile"} group="account" icon="account">

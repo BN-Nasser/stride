@@ -576,15 +576,11 @@ export function LeftSidebar({
           margin: "8px 10px"
         }} />
 
-        {/* Completed & Trash */}
+        {/* Completed. Won't Do and Trash stay hidden until they work for real. */}
         {[
           { icon: "check-circle", label: "Completed",
             count: (tasks || []).filter(t => statusOf(t) === "done").length,
             action: () => applyTaskPreset("completed") },
-          { icon: "ban", label: "Won't Do", count: 0,
-            action: () => {} },
-          { icon: "trash-2", label: "Trash", count: 0,
-            action: () => {} }
         ].map((item, i) => (
           <button key={i} onClick={item.action} className="sidebar-nav-item" style={{
             display: "flex", alignItems: "center", gap: 9,

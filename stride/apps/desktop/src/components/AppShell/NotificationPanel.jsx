@@ -5,7 +5,7 @@ const TYPE_META = {
   overdue: { icon: "alert-circle", color: "#f97316", title: "Overdue" },
   reminder: { icon: "bell", color: "#38bdf8", title: "Reminder" },
   habit: { icon: "flame", color: "#22c55e", title: "Habit" },
-  sync: { icon: "refresh-cw", color: "#a855f7", title: "Sync" },
+  sync: { icon: "refresh-cw", color: "#64748b", title: "Sync" },
   summary: { icon: "bar-chart-3", color: "#f59e0b", title: "Summary" },
 };
 
@@ -26,8 +26,8 @@ export const NotificationPanel = React.memo(({
   markNotificationsRead,
   markNotificationRead,
 }) => {
-  if (!notificationCenterOpen) return null;
   const [activeTab, setActiveTab] = React.useState("notifications");
+  if (!notificationCenterOpen) return null;
 
   const unreadCount = (notificationLog || []).filter(item => !(item?.readAt || item?.read)).length;
   const toTimeAgo = (value) => {
@@ -62,7 +62,7 @@ export const NotificationPanel = React.memo(({
     .slice(0, 20);
 
   return (
-    <div style={{ position: "fixed", bottom: 92, [sideNavPosition === "left" ? "left" : "right"]: 72, width: "min(430px, calc(100vw - 140px))", maxHeight: "calc(100vh - 140px)", overflow: "auto", background: `linear-gradient(165deg, ${cs.card}, ${cs.surface})`, border: `1px solid ${cs.border}`, borderRadius: 14, zIndex: 170, padding: 12, boxShadow: "0 24px 46px rgba(0,0,0,0.5)" }}>
+    <div style={{ position: "fixed", bottom: isMobile ? 84 : 12, [sideNavPosition === "left" ? "left" : "right"]: isMobile ? 12 : 220, width: "min(420px, calc(100vw - 24px))", maxHeight: "calc(100vh - 120px)", overflow: "auto", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, zIndex: 170, padding: 14, boxShadow: "0 12px 32px rgba(0,0,0,0.35)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
         <div>
           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 800, color: cs.text }}>{settings?.lang === "ar" ? "مركز الإشعارات" : "Notifications Center"}</div>
@@ -79,7 +79,7 @@ export const NotificationPanel = React.memo(({
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 4, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 999, padding: 4, marginBottom: 12 }}>
+      <div style={{ display: "flex", gap: 4, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 10, padding: 4, marginBottom: 12 }}>
         {[
           { id: "notifications", label: settings?.lang === "ar" ? "الإشعارات" : "Notifications" },
           { id: "activities", label: settings?.lang === "ar" ? "النشاط" : "Activities" },
