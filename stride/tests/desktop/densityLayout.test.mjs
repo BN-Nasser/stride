@@ -5,8 +5,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+// react-dom lives in the desktop app, not at the workspace root, so resolve it
+// through that app exactly as the app itself does.
+const desktopRequire = createRequire(new URL("../../apps/desktop/package.json", import.meta.url));
+const { renderToStaticMarkup } = desktopRequire("react-dom/server");
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const cs = { card: "#111", surface: "#181818", bg: "#0a0a0a", border: "#333", text: "#eee", muted: "#999" };
