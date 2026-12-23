@@ -3,7 +3,6 @@ import SyncScopeCard from "./SyncScopeCard";
 import CloudSyncCard from "./CloudSyncCard";
 import AiAssistantsCard from "./AiAssistantsCard";
 import BackupTab from "./BackupTab";
-import DriveSection from "./DriveSection";
 import TaskDefaultsCard from "./TaskDefaultsCard";
 import TagManager from "../../components/tags/TagManager";
 import ImportCard from "./ImportCard";
@@ -1410,10 +1409,6 @@ export function SettingsPanel({
           <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
           <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
           <ModulesCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
-        </Section>
-
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "ملفات المهام (Google Drive)" : "Task files (Google Drive)"} group="integrations" icon="cloud">
-          <DriveSection settings={settings} setSettings={setSettings} bg={bg} accent={accent} isMobile={isMobile} lang={settings.lang} tasks={tasks} />
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاستيراد" : "Import"} group="integrations" icon="integrations">
