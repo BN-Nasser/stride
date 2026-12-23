@@ -27,6 +27,9 @@ function notifyWriteFailed(key) {
   lastWriteFailureAt = Date.now();
   try { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mlpv4-storage-write-failed", { detail: { key } })); } catch {}
 }
+function notifyWriteSucceeded(key) {
+  try { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mlpv4-storage-write-succeeded", { detail: { key } })); } catch {}
+}
 
 function useStorage(key, init, validate) {
   const [val, setValState] = useState(init);
@@ -152,7 +155,7 @@ function useStorage(key, init, validate) {
     latestDirect.set(key, str);
     const finish = (ok) => {
       // Only the NEWEST write of this key (hook or direct, one counter per key) may clear or set its obligation.
-      if (isNewest(key, gen)) { if (ok) clearObligation(key); else { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); } }
+      if (isNewest(key, gen)) { if (ok) { clearObligation(key); notifyWriteSucceeded(key); } else { notifyWriteFailed(key); registerObligation(key, () => persist(valRef.current)); } }
       else if (!ok) registerObligation(key, () => persist(valRef.current));
       return ok;
     };
@@ -222,7 +225,7 @@ async function persistKey(key, str, opts) {
   latestDirect.set(key, str);
   if (resetFrozen) { registerObligation(key, () => Promise.resolve(false)); return false; }
   const ok = await withTimeout(serialWrite(key, str));
-  if (isNewest(key, gen)) { if (ok) clearObligation(key); else registerObligation(key, () => persistKey(key, latestDirect.get(key))); }
+  if (isNewest(key, gen)) { if (ok) { clearObligation(key); notifyWriteSucceeded(key); } else { notifyWriteFailed(key); registerObligation(key, () => persistKey(key, latestDirect.get(key))); } }
   return ok;
 }
 // Per-key persistence obligations. A key enters when a write for it fails, is refused or is skipped; it leaves only when a

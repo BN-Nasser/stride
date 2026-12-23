@@ -241,9 +241,19 @@ export function Sidebar({
         })()}
       </div>
 
-      {/* Filters Section */}
-      <div style={{ height: 1, background: "var(--border)", opacity: 0.3, margin: "12px 12px 8px" }} />
-      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px" }}>
+      {/* Filters Section: heading only once a filter exists or is being added */}
+      {((customFilters || []).length === 0 && !addingFilter && (customTags || []).length === 0 && !(topTaskTags || []).length && !addingTag) && (
+        <div style={{ display: "flex", gap: 6, margin: "10px 10px 4px" }}>
+          <button type="button" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, minHeight: 32, border: `1px solid var(--border)`, borderRadius: 8, background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+            <LucideIcon name="plus" size={13} />{isAr ? "فلتر" : "Filter"}
+          </button>
+          <button type="button" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, minHeight: 32, border: `1px solid var(--border)`, borderRadius: 8, background: "transparent", color: cs.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+            <LucideIcon name="plus" size={13} />{isAr ? "وسم" : "Tag"}
+          </button>
+        </div>
+      )}
+      <div style={{ display: ((customFilters || []).length || addingFilter) ? "block" : "none", height: 1, background: "var(--border)", opacity: 0.3, margin: "12px 12px 8px" }} />
+      <div className="sidebar-section" style={{ display: ((customFilters || []).length || addingFilter) ? "flex" : "none", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px" }}>
         <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "الفلاتر" : "Filters"}</div>
         <button className="sidebar-section-btn" onClick={() => { setAddingFilter(true); setNewFilterName(""); setNewFilterPreset("daily_focus"); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
           <LucideIcon name="plus" size={14} />
@@ -294,9 +304,9 @@ export function Sidebar({
         })}
       </div>
 
-      {/* Tags Section */}
-      <div style={{ height: 1, background: "var(--border)", opacity: 0.3, margin: "12px 12px 8px" }} />
-      <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px" }}>
+      {/* Tags Section: heading only once a tag exists or is being added */}
+      <div style={{ display: ((customTags || []).length || (topTaskTags || []).length || addingTag) ? "block" : "none", height: 1, background: "var(--border)", opacity: 0.3, margin: "12px 12px 8px" }} />
+      <div className="sidebar-section" style={{ display: ((customTags || []).length || (topTaskTags || []).length || addingTag) ? "flex" : "none", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px" }}>
         <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "الوسوم" : "Tags"}</div>
         <button className="sidebar-section-btn" onClick={() => { setAddingTag(true); setNewTagName(""); }} style={{ width: 20, height: 20, borderRadius: 6, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
           <LucideIcon name="plus" size={14} />

@@ -172,7 +172,7 @@ export default function TaskListView({
       )}
 
       {!filtered.length && !filteredCourses.length && (
-        <div style={{ background: bg.card, border: `1px dashed ${bg.border}`, borderRadius: 14, padding: "24px 16px", textAlign: "center", color: bg.muted }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, background: bg.card, border: `1px dashed ${bg.border}`, borderRadius: 10, padding: "10px 12px", color: bg.muted, fontSize: 13 }}>
           <div style={{ ...emptyArtStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
             <LucideIcon name="leaf" size={48} color={bg.muted} strokeWidth={1} />
           </div>
@@ -208,7 +208,7 @@ export default function TaskListView({
               onPointerUp={() => { endListPress(); setListDragTaskId(null); }}
               onPointerCancel={() => { endListPress(); setListDragTaskId(null); }}
               onPointerEnter={() => { if (listDragTaskId && listDragTaskId !== task.id) reorderListTasks(listDragTaskId, task.id); }}
-              style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", cursor: listDragTaskId === task.id ? "grabbing" : "pointer", background: listDragTaskId === task.id ? accent + "18" : "transparent" }}
+              style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 52, boxSizing: "border-box", padding: "7px 12px", cursor: listDragTaskId === task.id ? "grabbing" : "pointer", background: listDragTaskId === task.id ? accent + "18" : "transparent" }}
             >
               <button onClick={() => toggleTask(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 {done && <LucideIcon name="check" size={14} color="#fff" strokeWidth={3} />}

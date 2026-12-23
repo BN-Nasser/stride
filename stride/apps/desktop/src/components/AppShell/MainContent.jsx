@@ -5,6 +5,7 @@ import { CoursesView } from "../../views/CoursesView";
 import { HabitsView } from "../../views/HabitsView";
 import { FolderView } from "../../views/FolderView";
 import { GraphView } from "../GraphView";
+import { buildGraphNodes } from "../../utils/graphNodes";
 import ProfessionalNotes from "../ProfessionalNotes";
 import { Pomodoro } from "../../features/pomodoro";
 import { StatsView } from "../../views/StatsView";
@@ -101,7 +102,7 @@ export const MainContent = React.memo((P) => {
       maxWidth: (tab === "notes" || isSettings) ? "none" : "100%", 
       margin: (tab === "notes" || isSettings) ? 0 : "0 auto", 
       padding: isMobile ? "6px" : 0, 
-      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 208 : undefined, 
+      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: (!isMobile && !isSettings) ? 208 : undefined,
       position: "relative", zIndex: 1, width: "100%" 
     }} className="tc">
       <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
@@ -332,26 +333,107 @@ export const MainContent = React.memo((P) => {
           {tab === "more" && (() => {
             const ar = settings.lang === "ar";
             const hubItems = [
-              { id: "courses", label: t.courses, run: () => setTab("courses") },
-              { id: "calendar", label: ar ? "التقويم" : "Calendar", run: () => applyTaskPreset("calendar") },
-              { id: "next7", label: ar ? "الأيام السبعة القادمة" : "Next 7 days", run: () => applyTaskPreset("next7") },
-              { id: "matrix", label: ar ? "مصفوفة أيزنهاور" : "Eisenhower matrix", run: () => setTab("matrix") },
-              { id: "stats", label: t.stats, run: () => setTab("stats") },
-              { id: "graph", label: t.graph, run: () => setTab("graph") },
+              { id: "courses", label: t.courses, count: (visibleCoursesForFolder || []).length, run: () => setTab("courses") },
+              { id: "calendar", label: ar ? "التقويم" : "Calendar", count: todayOpenCount, run: () => applyTaskPreset("calendar") },
+              { id: "next7", label: ar ? "الأيام السبعة القادمة" : "Next 7 days", count: next7OpenCount, run: () => applyTaskPreset("next7") },
+              { id: "matrix", label: ar ? "مصفوفة أيزنهاور" : "Eisenhower matrix", count: (allOpenTasks || []).length, run: () => setTab("matrix") },
+              { id: "stats", label: t.stats, count: summaryCount, run: () => setTab("stats") },
+              { id: "graph", label: t.graph, count: buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts.total, run: () => setTab("graph") },
             ];
             return (
-              <div style={{ maxWidth: 560, margin: "8px auto", width: "100%" }}>
-                <div style={{ fontSize: 20, fontWeight: 800, color: cs.text, margin: "4px 4px 12px" }}>{ar ? "المزيد" : "More"}</div>
-                <div style={{ border: `1px solid ${cs.border}`, borderRadius: 12, overflow: "hidden", background: cs.card }}>
-                  {hubItems.map((item, i) => (
+              <div style={{ width: "100%", padding: "4px 2px" }}>
+                <div style={{ fontSize: 17, fontWeight: 800, color: cs.text, margin: "2px 2px 10px" }}>{ar ? "المزيد" : "More"}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
+                  {hubItems.map((item) => (
                     <button key={item.id} type="button" onClick={() => { setSidebarSelection({ type: null, id: null }); item.run(); }}
-                      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "14px 16px", background: "transparent", border: "none", borderTop: i ? `1px solid ${cs.border}` : "none", cursor: "pointer", color: cs.text, fontSize: 15, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
-                      <span style={{ color: accent, display: "flex" }}><TabIcon id={item.id} size={20} icons={icons} /></span>
-                      <span style={{ flex: 1 }}>{item.label}</span>
+                      style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "10px 12px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, cursor: "pointer", color: cs.text, fontSize: 14, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
+                      <span style={{ color: accent, display: "flex" }}><TabIcon id={item.id} size={19} icons={icons} /></span>
+                      <span style={{ flex: 1, minWidth: 0 }}>{item.label}</span>
+                      <span style={{ color: cs.muted, fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{item.count}</span>
                       <span aria-hidden="true" style={{ color: cs.muted }}>{ar ? "‹" : "›"}</span>
                     </button>
                   ))}
                 </div>
+                {(() => {
+                  const ar2 = ar;
+                  const openToday = (allOpenTasks || []).filter(x => x.dueDate === todayDateKey);
+                  const noteList = Array.isArray(notes) ? notes : (notes?.notes || []);
+                  const panels = [
+                    { id: "today", title: ar2 ? "مهام اليوم" : "Today's tasks", count: openToday.length, empty: ar2 ? "لا مهام اليوم" : "No tasks today", rows: openToday.slice(0, 8).map(x => ({ key: x.id, label: x.title, run: () => { setSidebarSelection({ type: "task", id: x.id }); setTab("tasks"); } })) },
+                    { id: "habits", title: ar2 ? "عادات اليوم" : "Today's habits", count: (visibleHabitsForFolder || []).length, empty: ar2 ? "لا عادات بعد" : "No habits yet", rows: (visibleHabitsForFolder || []).slice(0, 8).map(h => ({ key: h.id, label: h.name, done: !!(todayH && todayH[h.id]), run: () => setTab("habits") })) },
+                    { id: "courses", title: t.courses, count: (visibleCoursesForFolder || []).length, empty: ar2 ? "لا كورسات بعد" : "No courses yet", rows: (visibleCoursesForFolder || []).slice(0, 8).map(c => ({ key: c.id, label: c.name, meta: `${(c.sessions || []).length}`, run: () => setTab("courses") })) },
+                    { id: "notes", title: t.notes, count: noteList.length, empty: ar2 ? "لا ملاحظات بعد" : "No notes yet", rows: noteList.slice(0, 8).map(n => ({ key: n.id, label: n.title || (ar2 ? "بدون عنوان" : "Untitled"), run: () => setTab("notes") })) },
+                  ];
+                  const upcoming = (allOpenTasks || []).filter(x => x.dueDate && x.dueDate > todayDateKey).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+                  const panels2 = [
+                    { id: "upcoming", title: ar2 ? "القادمة" : "Upcoming", count: upcoming.length, empty: ar2 ? "لا مهام قادمة" : "No upcoming tasks", rows: upcoming.slice(0, 8).map(x => ({ key: x.id, label: x.title, meta: x.dueDate, run: () => { setSidebarSelection({ type: "task", id: x.id }); setTab("tasks"); } })) },
+                    { id: "done", title: ar2 ? "أُنجزت اليوم" : "Completed today", count: (todayCompletedTasks || []).length, empty: ar2 ? "لا شيء بعد" : "Nothing yet", rows: (todayCompletedTasks || []).slice(0, 8).map(x => ({ key: x.id, label: x.title, done: true, run: () => setTab("tasks") })) },
+                  ];
+                  const tiles = [
+                    { label: ar2 ? "مهام مفتوحة" : "Open tasks", value: (allOpenTasks || []).length },
+                    { label: ar2 ? "عادات اليوم" : "Habits today", value: `${habDone} / ${(visibleTodayHabits || []).length}` },
+                    { label: ar2 ? "جلسات كورسات" : "Course sessions", value: `${donS} / ${totS}` },
+                    { label: ar2 ? "ملاحظات" : "Notes", value: noteCount },
+                    { label: ar2 ? "كل المهام" : "All tasks", value: summaryCount },
+                    { label: ar2 ? "كورسات" : "Courses", value: (visibleCoursesForFolder || []).length },
+                  ];
+                  const renderPanel = (panel) => (
+                    <div key={panel.id} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: "10px 12px" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: cs.text }}>{panel.title}</span>
+                        <span style={{ fontSize: 12, color: cs.muted, fontVariantNumeric: "tabular-nums" }}>{panel.count}</span>
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        {panel.rows.length === 0 && <div style={{ display: "flex", alignItems: "center", minHeight: 38, fontSize: 13, color: cs.muted }}>{panel.empty}</div>}
+                        {panel.rows.map(row => (
+                          <button key={row.key} type="button" onClick={row.run} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 38, padding: "7px 10px", background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, cursor: "pointer", color: cs.text, fontSize: 13, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
+                            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: row.done ? "line-through" : "none" }}>{row.label}</span>
+                            {row.meta && <span style={{ color: cs.muted, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{row.meta}</span>}
+                            {row.done && <span style={{ color: "#16a34a", fontSize: 12, fontWeight: 800 }}>✓</span>}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                  return (
+                    <>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 10, marginTop: 10, alignItems: "start" }}>
+                      {panels.map(panel => (
+                        <div key={panel.id} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: "10px 12px" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                            <span style={{ fontSize: 13, fontWeight: 800, color: cs.text }}>{panel.title}</span>
+                            <span style={{ fontSize: 12, color: cs.muted, fontVariantNumeric: "tabular-nums" }}>{panel.count}</span>
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                            {panel.rows.length === 0 && <div style={{ display: "flex", alignItems: "center", minHeight: 38, fontSize: 13, color: cs.muted }}>{panel.empty}</div>}
+                            {panel.rows.map(row => (
+                              <button key={row.key} type="button" onClick={row.run} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 38, padding: "7px 10px", background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, cursor: "pointer", color: cs.text, fontSize: 13, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
+                                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: row.done ? "line-through" : "none" }}>{row.label}</span>
+                                {row.meta && <span style={{ color: cs.muted, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>{row.meta}</span>}
+                                {row.done && <span style={{ color: "#16a34a", fontSize: 12, fontWeight: 800 }}>✓</span>}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 10, marginTop: 10, alignItems: "start" }}>
+                      {panels2.map(renderPanel)}
+                      <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: "10px 12px" }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: cs.text, marginBottom: 8 }}>{ar2 ? "ملخص" : "Summary"}</div>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
+                          {tiles.map(item => (
+                            <div key={item.label} style={{ background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 8, padding: "8px 10px" }}>
+                              <div style={{ fontSize: 10, color: cs.muted, textTransform: "uppercase", letterSpacing: 0.5 }}>{item.label}</div>
+                              <div style={{ fontSize: 17, fontWeight: 900, color: accent, fontVariantNumeric: "tabular-nums" }}>{item.value}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    </>
+                  );
+                })()}
               </div>
             );
           })()}
@@ -411,10 +493,10 @@ export const MainContent = React.memo((P) => {
 
           {tab === "graph" && (
             <>
-              <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "10px 12px", marginBottom: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                  <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, color: cs.muted }}>{settings.lang === "ar" ? "تحكم كامل في عرض الجراف" : "Professional graph controls"}</div>
-                  <div style={{ fontSize: 11, color: cs.muted }}>{settings.lang === "ar" ? "بدون تداخل خطوط" : "No line overlaps"}</div>
+              <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, padding: "8px 10px", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: cs.text }}>{t.graph}</div>
+                  {(() => { const gc = buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts; const ar = settings.lang === "ar"; return <div style={{ fontSize: 11, color: cs.muted, fontVariantNumeric: "tabular-nums" }}>{gc.total} {ar ? "عقدة" : "nodes"} · {gc.task} {ar ? "مهمة" : "tasks"} · {gc.course} {ar ? "كورس" : "courses"} · {gc.session} {ar ? "جلسة" : "sessions"} · {gc.habit} {ar ? "عادة" : "habits"}{gc.subtask ? ` · ${gc.subtask} ${ar ? "فرعية" : "subtasks"}` : ""}</div>; })()}
                 </div>
                 <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
                   {[
@@ -423,16 +505,25 @@ export const MainContent = React.memo((P) => {
                     { key: "showTaskStages", label: settings.lang === "ar" ? "مراحل المهام" : "Task stages" },
                     { key: "showCompletionPanel", label: settings.lang === "ar" ? "ملخص الإنجاز" : "Completion panel" },
                   ].map(opt => (
-                    <button key={opt.key} onClick={() => setGraphSettings(p => ({ ...p, [opt.key]: !({ ...GRAPH_SETTINGS_DEFAULT, ...(p || {}) }[opt.key]) }))} style={{ padding: "6px 10px", borderRadius: 999, border: `1px solid ${graphPrefs[opt.key] ? accent : cs.border}`, background: graphPrefs[opt.key] ? accent + "22" : "transparent", color: graphPrefs[opt.key] ? accent : cs.muted, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{opt.label}</button>
+                    <button key={opt.key} onClick={() => setGraphSettings(p => ({ ...p, [opt.key]: !({ ...GRAPH_SETTINGS_DEFAULT, ...(p || {}) }[opt.key]) }))} style={{ padding: "5px 9px", borderRadius: 8, border: `1px solid ${graphPrefs[opt.key] ? accent : cs.border}`, background: graphPrefs[opt.key] ? accent + "22" : "transparent", color: graphPrefs[opt.key] ? accent : cs.muted, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>{opt.label}</button>
                   ))}
                 </div>
               </div>
+              {buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts.total === 0 ? (
+                <div data-testid="graph-empty" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "10px 12px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, marginBottom: 8 }}>
+                  <span style={{ color: accent, display: "flex" }}><TabIcon id="graph" size={18} icons={icons} /></span>
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: cs.text }}>{settings.lang === "ar" ? "لا توجد عقد بعد" : "No nodes yet"}</span>
+                  <button type="button" onClick={() => setTab("habits")} style={{ padding: "6px 10px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{settings.lang === "ar" ? "أضف عادة" : "Add habit"}</button>
+                  <button type="button" onClick={() => setTab("courses")} style={{ padding: "6px 10px", borderRadius: 8, border: `1px solid ${cs.border}`, background: "transparent", color: cs.text, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{settings.lang === "ar" ? "أضف كورس" : "Add course"}</button>
+                </div>
+              ) : (
               <GraphView
                 progress={progress} icons={icons} bg={cs} accent={accent} iconMode={iconMode} courses={visibleCoursesForFolder} habits={visibleHabitsForFolder} todayHabits={todayH} tasks={selectedFolderTasks} graphSettings={graphSettings} t={t} isRTL={isRTL} coursesLabel={settings.lang === "ar" ? (coreFolderPages?.courses?.nameAr || "الكورسات") : (coreFolderPages?.courses?.nameEn || "Courses")} habitsLabel={settings.lang === "ar" ? (coreFolderPages?.habits?.nameAr || "العادات") : (coreFolderPages?.habits?.nameEn || "Habits")}
               />
-              <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(120px,1fr))", gap: 7 }}>
-                {[{ l: "Hub", c: "#fff" }, { l: "Category", c: "#8b5cf6" }, { l: "Course", c: accent }, { l: "Session", c: "#f59e0b" }, { l: "Locked", c: cs.muted }].map(x => (
-                  <div key={x.l} style={{ display: "flex", alignItems: "center", gap: 7, background: cs.card, borderRadius: 9, padding: "7px 11px", border: `1px solid ${cs.border}` }}>
+              )}
+              <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {(() => { const gc = buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts; const ar = settings.lang === "ar"; return [{ l: `${ar ? "مهمة" : "Task"} ${gc.task}`, c: "#22c55e" }, { l: `${ar ? "كورس" : "Course"} ${gc.course}`, c: "#3b82f6" }, { l: `${ar ? "جلسة" : "Session"} ${gc.session}`, c: "#f59e0b" }, { l: `${ar ? "عادة" : "Habit"} ${gc.habit}`, c: "#a855f7" }, { l: `${ar ? "منجز" : "Done"} ${gc.done}/${gc.total}`, c: "#16a34a" }]; })().map(x => (
+                  <div key={x.l} style={{ display: "flex", alignItems: "center", gap: 6, background: cs.card, borderRadius: 8, padding: "5px 9px", border: `1px solid ${cs.border}` }}>
                     <div style={{ width: 9, height: 9, borderRadius: "50%", background: x.c, flexShrink: 0, boxShadow: `0 0 4px ${x.c}` }} />
                     <span style={{ fontSize: 11, color: cs.muted }}>{x.l}</span>
                   </div>
@@ -468,8 +559,8 @@ export const MainContent = React.memo((P) => {
           )}
 
           {tab === "settings" && (
-            <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: isMobile ? "0" : "12px 0 8px" }}>
-              <SettingsPanel notes={notes} tasks={tasks} setTasks={setTasks} onExportBackup={handleExportBackup} onParseBackup={parseBackupFile} onApplyBackup={applyBackup} onBuildBackupText={buildBackupText} isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onEmailAuth={emailAuth} onResetPassword={resetPassword} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} />
+            <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: isMobile ? "0" : "8px 10px" }}>
+              <SettingsPanel notes={notes} tasks={tasks} setTasks={setTasks} onExportBackup={handleExportBackup} onParseBackup={parseBackupFile} onApplyBackup={applyBackup} onBuildBackupText={buildBackupText} isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onEmailAuth={emailAuth} onResetPassword={resetPassword} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} sideNavPosition={sideNavPosition} onExitSettings={() => { setSidebarSelection({ type: null, id: null }); setTab("today"); }} />
             </div>
           )}
 

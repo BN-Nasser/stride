@@ -34,20 +34,58 @@ import ReviewNudgeRow from "./ReviewNudgeRow";
 // SETTINGS PANEL
 // ═══════════════════════════════════════════════════════════════
 
-export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile }) => {
+// One title per tab: the tab header names the tab, so a section that repeats
+// that same name renders no second header.
+const PRIMARY_SECTION_TITLES = {
+  smartlist: ["Smart List", "القوائم الذكية"],
+  backup: ["Backup", "النسخ الاحتياطي"],
+  notifications: ["Notifications", "الإشعارات"],
+  datetime: ["Date & Time", "التاريخ والوقت"],
+  integrations: ["Integrations & Import", "الدمج والاستيراد"],
+  collaborate: ["Collaborate", "التعاون"],
+  shortcuts: ["Shortcuts", "الاختصارات"],
+  about: ["About", "حول"],
+  account: ["Account & Sync", "الحساب والمزامنة"],
+  focus: ["Focus & Sounds", "التركيز والأصوات"],
+  features: ["Tasks & Lists", "المهام والقوائم"],
+};
+
+export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile, wide = false }) => {
   if (settingsTab !== group) return null;
+  const hideHeader = (PRIMARY_SECTION_TITLES[group] || []).includes(title);
   return (
-    <section className="section-card" aria-label={title} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 12, padding: isMobile ? "16px" : "18px 20px", marginBottom: 14 }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, paddingBottom: 14, borderBottom: `1px solid ${bg.border}66` }}>
-        <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", border: `1px solid ${accent}55`, background: accent + "18", color: accent }}>
-          <SettingsGlyph icon={icon} size={16} color={accent} />
-        </span>
-        <h3 style={{ margin: 0, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 16, color: bg.text, letterSpacing: 0.2 }}>{title}</h3>
-      </header>
+    <section className="section-card" aria-label={title} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "12px" : "14px", minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
+      {!hideHeader && (
+        <header style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: accent }}>
+            <SettingsGlyph icon={icon} size={15} color={accent} />
+          </span>
+          <h3 style={{ margin: 0, fontWeight: 700, fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.text }}>{title}</h3>
+        </header>
+      )}
       {children}
     </section>
   );
 };
+
+// Compact label/value row + stat tiles used to fill low-content tabs with
+// real counts and status (no explanatory sentences).
+const InfoRow = ({ label, value, bg, accent }) => (
+  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 38, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px" }}>
+    <span style={{ fontSize: 13, color: bg.text, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+    <span style={{ fontSize: 13, fontWeight: 800, color: accent || bg.text, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{value}</span>
+  </div>
+);
+const StatTiles = ({ items, bg, accent, cols = 4 }) => (
+  <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit,minmax(120px,1fr))`, gap: 8 }}>
+    {items.map(item => (
+      <div key={item.label} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 11px" }}>
+        <div style={{ fontSize: 10, color: bg.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>{item.label}</div>
+        <div style={{ fontSize: 19, fontWeight: 900, color: accent, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>{item.value}</div>
+      </div>
+    ))}
+  </div>
+);
 
 const MiniAppPreview = ({ th }) => {
   return (
@@ -121,6 +159,7 @@ export function SettingsPanel({
   onClearNotificationLog,
   onOpenNotificationCenter,
   preferredTab,
+  onExitSettings,
   iconTarget,
   setIconTarget,
   GRAPH_SETTINGS_DEFAULT,
@@ -397,6 +436,31 @@ export function SettingsPanel({
     { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About" },
   ];
   const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
+  // Rail counts = the named setting groups rendered in each tab below.
+  const tabGroups = {
+    account: ["cloud-sync", "sign-in", "sync-scope", "capture-shortcut", "profile", "account-deletion"],
+    notifications: ["quiet-hours", "review-nudge", "alerts", "times", "channels", "sound-library"],
+    focus: ["presets", "ambient-sounds"],
+    appearance: ["language", "navigation", "theme", "accent", "background", "font", "quotes"],
+    datetime: ["date-time", "hijri", "preview", "calendar-colours"],
+    features: ["task-defaults", "tags", "modules", "icon-mode", "icon-style", "task-behaviour", "folders", "icon-library", "custom-icons"],
+    smartlist: ["today", "next-7-days", "due-soon", "high-priority", "pinned", "repeating", "smart-quick-add"],
+    backup: ["backup", "copies", "data"],
+    integrations: ["calendar-providers", "google-calendar-link", "integrate-providers", "ai-assistants", "import"],
+    collaborate: ["account", "sharing-members", "activities-history", "lists", "activity"],
+    shortcuts: ["palette", "undo", "sync", "quick-add", "capture", "redo", "print", "move-subtask", "enter", "escape"],
+    more: ["graph-settings", "data-summary", "danger-zone"],
+    about: ["product", "version", "status", "data", "links", "licences", "offline-emoji"],
+  };
+  const tabCount = (id) => (tabGroups[id] || []).length;
+  const isAr = settings.lang === "ar";
+  const syncText = !user
+    ? (isAr ? "محلي على هذا الجهاز" : "Local on this device")
+    : cloudSync?.status === "saving" ? (isAr ? "جارٍ المزامنة…" : "Syncing…")
+    : cloudSync?.status === "error" ? (isAr ? "لم تتم المزامنة" : "Not synced")
+    : cloudSync?.status === "conflict" ? (isAr ? "المزامنة متوقفة" : "Sync paused")
+    : (isAr ? "متزامن" : "Synced");
+  const syncColor = !user ? bg.muted : cloudSync?.status === "error" ? "#dc2626" : cloudSync?.status === "conflict" ? "#d97706" : "#16a34a";
   const plusFeatureList = [
     "Subscribe Calendar",
     "Calendar",
@@ -444,8 +508,33 @@ export function SettingsPanel({
     return { ...group, entries };
   }).filter(group => group.entries.length > 0);
 
+  // Real data for the low-content tabs (counts equal the rows behind them).
+  const noteList = Array.isArray(notes) ? notes : (notes?.notes || []);
+  const openTasksList = (tasks || []).filter(x => !x.done);
+  const dataCounts = [
+    { label: isAr ? "مهام" : "Tasks", value: (tasks || []).length },
+    { label: isAr ? "مفتوحة" : "Open", value: openTasksList.length },
+    { label: isAr ? "كورسات" : "Courses", value: (courses || []).length },
+    { label: isAr ? "عادات" : "Habits", value: (habits || []).length },
+    { label: isAr ? "ملاحظات" : "Notes", value: noteList.length },
+    { label: isAr ? "قوائم" : "Lists", value: (folders || []).length },
+    { label: isAr ? "إشعارات" : "Notices", value: (notificationLog || []).length },
+    { label: isAr ? "أيقونات" : "Icons", value: (iconLibrary || []).length },
+  ];
+  const [globalShortcuts, setGlobalShortcuts] = useState({ capture: null, quickAdd: null });
+  useEffect(() => {
+    let on = true;
+    const read = async (api) => { try { return api?.getStatus ? await api.getStatus() : null; } catch { return null; } };
+    (async () => {
+      const capture = await read(typeof window !== "undefined" ? window.strideCapture : null);
+      const quickAdd = await read(typeof window !== "undefined" ? window.strideQuickAdd : null);
+      if (on) setGlobalShortcuts({ capture, quickAdd });
+    })();
+    return () => { on = false; };
+  }, [settingsTab]);
+
   return (
-    <div className="settings-plus-root" style={{ paddingBottom: 110, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (extraWideSettingsLayout ? "minmax(260px,300px) minmax(0,1fr)" : "minmax(240px,280px) minmax(0,1fr)"), gap: compactSettingsLayout ? 12 : 0, alignItems: "stretch", width: "100%" }}>
+    <div className="settings-plus-root" style={{ paddingBottom: 12, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (sideNavPosition === "right" ? "minmax(0,1fr) 212px" : "212px minmax(0,1fr)"), gap: 12, alignItems: "start", width: "100%" }}>
       <style>{`
         .settings-plus-root button {
           transition: all 180ms ease;
@@ -466,9 +555,16 @@ export function SettingsPanel({
       {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
-      <div style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, alignSelf: "start", background: bg.surface, border: `1px solid ${bg.border}`, borderRight: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 12 : "12px 0 0 12px", padding: 12, minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
-        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, padding: "9px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 12 }}>
+      <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10, height: compactSettingsLayout ? "auto" : "calc(100vh - 96px)", overflowY: "auto" }}>
+        <button type="button" data-testid="settings-exit" onClick={() => onExitSettings && onExitSettings()}
+          aria-label={isAr ? "عودة إلى الرئيسية" : "Back to Home"}
+          style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "7px 9px", marginBottom: 8, borderRadius: 8, border: `1px solid ${bg.border}`, background: "transparent", color: bg.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit", textAlign: "start" }}>
+          <LucideIcon name={isAr ? "arrow-right" : "arrow-left"} size={16} color={accent} />
+          <LucideIcon name="home" size={16} color={accent} />
+          <span>{isAr ? "الرئيسية" : "Home"}</span>
+        </button>
+        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, padding: "7px 8px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 9 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
             {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
           </div>
@@ -477,59 +573,101 @@ export function SettingsPanel({
             <div style={{ fontSize: 9, color: bg.muted }}>{settings.lang === "ar" ? "تخصيص سريع" : "Quick profile"}</div>
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (
-              <button key={`settab_${tab.id}`} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "left", padding: isMobile ? "12px 14px" : "11px 14px", borderRadius: 12, minHeight: 48, border: `1px solid ${active ? accent : bg.border}`, background: active ? accent + "1c" : "transparent", color: bg.text, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>
+              <button key={`settab_${tab.id}`} type="button" aria-current={active ? "page" : undefined} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "start", padding: "6px 9px", borderRadius: 8, minHeight: 34, border: "none", background: active ? accent + "1c" : "transparent", color: active ? bg.text : bg.muted, cursor: "pointer", fontFamily: "inherit" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: active ? accent + "24" : bg.surface, color: active ? accent : bg.muted, flexShrink: 0 }}>
-                    <SettingsGlyph icon={tab.icon} size={12} color={active ? accent : bg.muted} />
+                  <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? accent : bg.muted, flexShrink: 0 }}>
+                    <SettingsGlyph icon={tab.icon} size={15} color={active ? accent : bg.muted} />
                   </span>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700 }}>{tab.label}</div>
-                  </div>
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: active ? 700 : 500 }}>{tab.label}</span>
+                  <span style={{ fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{tabCount(tab.id)}</span>
                 </div>
               </button>
             );
           })}
         </div>
-      </div>
+        <div style={{ marginTop: "auto", borderTop: `1px solid ${bg.border}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
+          <button type="button" onClick={() => setSettingsTab("account")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
+            <span style={{ width: 8, height: 8, borderRadius: "50%", background: syncColor, flexShrink: 0, marginInlineStart: 3 }} />
+            <span>{syncText}</span>
+          </button>
+          <button type="button" onClick={onOpenNotificationCenter} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
+            <LucideIcon name="bell" size={15} />
+            <span style={{ flex: 1 }}>{isAr ? "الإشعارات" : "Notifications"}</span>
+            <span style={{ fontVariantNumeric: "tabular-nums" }}>{(notificationLog || []).length}</span>
+          </button>
+          <button type="button" onClick={() => setSettingsTab("about")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: settingsTab === "about" ? accent + "1c" : "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
+            <LucideIcon name="info" size={15} />
+            <span>{isAr ? "حول Stride" : "About Stride"}</span>
+          </button>
+        </div>
+      </nav>
 
-      <div style={{ background: bg.bg, border: `1px solid ${bg.border}`, borderLeft: compactSettingsLayout ? `1px solid ${bg.border}cc` : "none", borderRadius: compactSettingsLayout ? 12 : "0 12px 12px 0", padding: compactSettingsLayout ? "10px" : "12px 14px", minHeight: compactSettingsLayout ? "auto" : "calc(100vh - 170px)" }}>
+      <div style={{ gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 1 : 2), display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 12, alignItems: "start", background: bg.bg, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 14 }}>
 
-        <div style={{ fontSize: 20, fontWeight: 800, color: bg.text, margin: "2px 2px 14px" }}>{tabMeta ? tabMeta.label : ""}</div>
+        <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "baseline", gap: 8 }}>
+          <span style={{ fontSize: 17, fontWeight: 800, color: bg.text }}>{tabMeta ? tabMeta.label : ""}</span>
+          <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{tabCount(settingsTab)}</span>
+        </div>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" icon="smartlist">
-          <div style={{ display: "grid", gap: 10 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8 }}>
-              {["Today", "Next 7 days", "Due soon", "High priority", "Pinned", "Repeating"].map(key => (
-                <label key={`smart_${key}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>
-                  <span>{key}</span>
-                  <input type="checkbox" checked={Boolean((settings.smartListConfig || {})[key])} onChange={e => setSettings(p => ({ ...p, smartListConfig: { ...(p.smartListConfig || {}), [key]: e.target.checked } }))} />
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" wide icon="smartlist">
+          {(() => {
+            const dayKey = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+            const todayKey = dayKey(0);
+            const lists = [
+              { key: "Today", label: isAr ? "اليوم" : "Today", rows: openTasksList.filter(x => x.dueDate === todayKey) },
+              { key: "Next 7 days", label: isAr ? "الأيام السبعة القادمة" : "Next 7 days", rows: openTasksList.filter(x => x.dueDate && x.dueDate >= todayKey && x.dueDate <= dayKey(7)) },
+              { key: "Due soon", label: isAr ? "قريبًا" : "Due soon", rows: openTasksList.filter(x => x.dueDate && x.dueDate > todayKey && x.dueDate <= dayKey(3)) },
+              { key: "High priority", label: isAr ? "أولوية عالية" : "High priority", rows: openTasksList.filter(x => x.priority === "high") },
+              { key: "Pinned", label: isAr ? "مثبتة" : "Pinned", rows: openTasksList.filter(x => x.pinned) },
+              { key: "Repeating", label: isAr ? "متكررة" : "Repeating", rows: openTasksList.filter(x => x.repeat && x.repeat !== "none") },
+            ];
+            return (
+              <div style={{ display: "grid", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(3,minmax(0,1fr))" : "repeat(auto-fit,minmax(220px,1fr))", gap: 8, alignItems: "start" }}>
+                  {lists.map(list => (
+                    <div key={list.key} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px 10px" }}>
+                      <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: "pointer", minHeight: 30 }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: bg.text }}>{list.label}</span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: accent, fontVariantNumeric: "tabular-nums" }}>{list.rows.length}</span>
+                          <input type="checkbox" checked={Boolean((settings.smartListConfig || {})[list.key])} onChange={e => setSettings(p => ({ ...p, smartListConfig: { ...(p.smartListConfig || {}), [list.key]: e.target.checked } }))} />
+                        </span>
+                      </label>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 4 }}>
+                        {list.rows.length === 0 && <div style={{ fontSize: 12, color: bg.muted, minHeight: 28, display: "flex", alignItems: "center" }}>{isAr ? "لا مهام" : "No tasks"}</div>}
+                        {list.rows.slice(0, 5).map(task => (
+                          <div key={task.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 30, padding: "4px 8px", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 7 }}>
+                            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: bg.text }}>{task.title}</span>
+                            {task.dueDate && <span style={{ fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{task.dueDate}</span>}
+                          </div>
+                        ))}
+                        {list.rows.length > 5 && <div style={{ fontSize: 12, color: bg.muted, padding: "2px 8px", fontVariantNumeric: "tabular-nums" }}>+{list.rows.length - 5}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>
+                  <span style={{ color: bg.text }}>{settings.lang === "ar" ? "إضافة سريعة ذكية" : "Smart quick add"}</span>
+                  <input type="checkbox" checked={Boolean(settings.smartQuickAdd)} onChange={e => setSettings(p => ({ ...p, smartQuickAdd: e.target.checked }))} />
                 </label>
-              ))}
-            </div>
-            <div style={{ fontSize: 11, color: bg.muted }}>Enable filters to manage tasks based on your need and create fast smart views.</div>
-            {/* Stage 7b Batch 2 (T02): smart quick add gate. Parses dates,
-                times, repeats, priorities and #tags out of the quick-add
-                title (en + ar); off by default. */}
-            <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 9px", fontSize: isMobile ? "var(--mob-font-base)" : 12, cursor: "pointer" }}>
-              <span style={{ color: bg.text }}>{settings.lang === "ar" ? "إضافة سريعة ذكية (تفهم التاريخ والأولوية والوسوم في العنوان)" : "Smart quick add (reads dates, priorities and #tags in the title)"}</span>
-              <input type="checkbox" checked={Boolean(settings.smartQuickAdd)} onChange={e => setSettings(p => ({ ...p, smartQuickAdd: e.target.checked }))} />
-            </label>
-          </div>
+              </div>
+            );
+          })()}
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup"} group="backup" icon="cloud">
-          <BackupTab lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup"} group="backup" wide icon="cloud">
+          <BackupTab lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} dataCounts={dataCounts} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" icon="notifications">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" wide icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
             <ReminderQuietRow bg={bg} isRTL={settings.lang === "ar"} settings={settings} setSettings={setSettings} />
             <ReviewNudgeRow bg={bg} accent={accent} isRTL={settings.lang === "ar"} settings={settings} setSettings={setSettings} isMobile={isMobile} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(3,minmax(0,1fr))" : "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
               {[
                 { id: "enableOsNotifications", label: settings.lang === "ar" ? "تفعيل إشعارات النظام" : "Enable OS notifications" },
                 { id: "overdueTaskAlerts", label: settings.lang === "ar" ? "تنبيهات المهام المتأخرة" : "Overdue task alerts" },
@@ -538,7 +676,7 @@ export function SettingsPanel({
                 { id: "habitReminderEnabled", label: settings.lang === "ar" ? "تذكير العادات المسائي" : "Habit evening reminder" },
                 { id: "dailySummaryEnabled", label: settings.lang === "ar" ? "الملخص اليومي" : "Daily summary" },
               ].map(item => (
-                <label key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer" }}>
+                <label key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, minHeight: 38, boxSizing: "border-box", padding: "7px 10px", fontSize: isMobile ? "var(--mob-font-lg)" : 13, cursor: "pointer" }}>
                   <span>{item.label}</span>
                   <input type="checkbox" checked={Boolean(settings[item.id])} onChange={e => setSettings(p => ({ ...p, [item.id]: e.target.checked }))} />
                 </label>
@@ -581,14 +719,14 @@ export function SettingsPanel({
               <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, color: bg.muted, padding: "7px 2px" }}>{settings.lang === "ar" ? `إجمالي السجل: ${(notificationLog || []).length}` : `Log entries: ${(notificationLog || []).length}`}</span>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(3,minmax(0,1fr))" : "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
               {[
                 { id: "notifyCheckItems", label: "Reminder for check items" },
                 { id: "multiReminder", label: "Multiple reminders (up to 5)" },
                 { id: "pushDesktop", label: "Desktop push reminders" },
                 { id: "mobileStyle", label: "Mobile-style compact alerts" },
               ].map(item => (
-                <label key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "10px 12px", fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer" }}>
+                <label key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, minHeight: 38, boxSizing: "border-box", padding: "7px 10px", fontSize: isMobile ? "var(--mob-font-lg)" : 13, cursor: "pointer" }}>
                   <span>{item.label}</span>
                   <input type="checkbox" checked={Boolean(settings[item.id])} onChange={e => setSettings(p => ({ ...p, [item.id]: e.target.checked }))} />
                 </label>
@@ -675,7 +813,6 @@ export function SettingsPanel({
           <div data-testid="hijri-card" style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
             <div>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, color: bg.text }}>{settings.lang === "ar" ? "التاريخ الهجري" : "Hijri date"}</div>
-              <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "تاريخ محسوب على الجهاز" : "Calculated on-device; shown next to Gregorian dates"}</div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {hijri.enabled && (
@@ -688,15 +825,62 @@ export function SettingsPanel({
               <button data-testid="hijri-toggle" onClick={() => setHijriSettings({ enabled: !hijri.enabled })} style={{ padding: "7px 14px", borderRadius: 99, border: `1px solid ${hijri.enabled ? accent : bg.border}`, background: hijri.enabled ? accent + "22" : "transparent", color: hijri.enabled ? accent : bg.muted, fontWeight: 800, cursor: "pointer", fontSize: 12 }}>{hijri.enabled ? (settings.lang === "ar" ? "مفعّل" : "On") : (settings.lang === "ar" ? "متوقف" : "Off")}</button>
             </div>
           </div>
+          {(() => {
+            const now = new Date();
+            const locale = isAr ? "ar-EG" : "en-US";
+            const hijriDate = new Date(now); hijriDate.setDate(hijriDate.getDate() + (hijri.adjust || 0));
+            let hijriText = "";
+            try { hijriText = new Intl.DateTimeFormat(isAr ? "ar-SA-u-ca-islamic" : "en-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" }).format(hijriDate); } catch { hijriText = ""; }
+            const weekStartDay = settings.weekStart === "monday" ? 1 : settings.weekStart === "sunday" ? 0 : 6;
+            const start = new Date(now); start.setDate(now.getDate() - ((now.getDay() - weekStartDay + 7) % 7));
+            const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            const dueCount = (d) => openTasksList.filter(x => x.dueDate === keyOf(d)).length;
+            const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+            const next14 = Array.from({ length: 14 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() + i); return d; });
+            return (
+              <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
+                  {[
+                    { label: isAr ? "اليوم" : "Today", value: now.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) },
+                    { label: isAr ? "الهجري" : "Hijri", value: hijriText },
+                    { label: isAr ? "الوقت الآن" : "Time now", value: now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: settings.timeFormat === "12h" }) },
+                    { label: isAr ? "مهام اليوم" : "Due today", value: dueCount(now) },
+                  ].map(item => (
+                    <div key={item.label} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 11px", minWidth: 0 }}>
+                      <div style={{ fontSize: 10, color: bg.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>{item.label}</div>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: accent, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 6 }}>
+                  {week.map(d => (
+                    <div key={keyOf(d)} style={{ background: keyOf(d) === keyOf(now) ? accent + "22" : bg.surface, border: `1px solid ${keyOf(d) === keyOf(now) ? accent : bg.border}`, borderRadius: 9, padding: "8px 4px", textAlign: "center" }}>
+                      <div style={{ fontSize: 10, color: bg.muted }}>{d.toLocaleDateString(locale, { weekday: "short" })}</div>
+                      <div style={{ fontSize: 16, fontWeight: 900, color: bg.text, fontVariantNumeric: "tabular-nums" }}>{d.getDate()}</div>
+                      <div style={{ fontSize: 11, color: accent, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{dueCount(d)}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", gap: 6 }}>
+                  {next14.map(d => (
+                    <div key={keyOf(d)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px" }}>
+                      <span style={{ fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{d.toLocaleDateString(locale, { day: "numeric", month: "short" })}</span>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: accent, fontVariantNumeric: "tabular-nums" }}>{dueCount(d)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import"} group="integrations" icon="integrations">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import"} group="integrations" wide icon="integrations">
           <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 800, marginBottom: 8 }}>Calendar</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8, marginBottom: 12 }}>
             {calendarProviders.map(item => {
               const connected = Boolean(connectedServices[item.id]);
               return (
-                <button key={item.id} onClick={() => setSettings(p => ({ ...p, connectedServices: { ...(p.connectedServices || {}), [item.id]: !connected } }))} style={{ textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${connected ? accent : bg.border}`, borderRadius: 10, padding: "10px", cursor: "pointer", color: bg.text }}>
+                <button key={item.id} onClick={() => setSettings(p => ({ ...p, connectedServices: { ...(p.connectedServices || {}), [item.id]: !connected } }))} style={{ textAlign: "start", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${connected ? accent : bg.border}`, borderRadius: 10, padding: "10px", cursor: "pointer", color: bg.text }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${connected ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: connected ? accent + "22" : bg.card, color: connected ? accent : bg.muted }}><SettingsGlyph icon={item.icon} size={12} color={connected ? accent : bg.muted} /></span>
                     <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{item.name}</span>
@@ -726,7 +910,7 @@ export function SettingsPanel({
             {integrateProviders.map(item => {
               const connected = Boolean(connectedServices[item.id]);
               return (
-                <button key={item.id} onClick={() => setSettings(p => ({ ...p, connectedServices: { ...(p.connectedServices || {}), [item.id]: !connected } }))} style={{ textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${connected ? accent : bg.border}`, borderRadius: 10, padding: "10px", cursor: "pointer", color: bg.text }}>
+                <button key={item.id} onClick={() => setSettings(p => ({ ...p, connectedServices: { ...(p.connectedServices || {}), [item.id]: !connected } }))} style={{ textAlign: "start", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: bg.surface, border: `1px solid ${connected ? accent : bg.border}`, borderRadius: 10, padding: "10px", cursor: "pointer", color: bg.text }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ width: 24, height: 24, borderRadius: 8, border: `1px solid ${connected ? accent : bg.border}`, display: "inline-flex", alignItems: "center", justifyContent: "center", background: connected ? accent + "22" : bg.card, color: connected ? accent : bg.muted }}><SettingsGlyph icon={item.icon} size={12} color={connected ? accent : bg.muted} /></span>
                     <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{item.name}</span>
@@ -739,36 +923,92 @@ export function SettingsPanel({
                   <AiAssistantsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التعاون" : "Collaborate"} group="collaborate" icon="collaborate">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
-            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
-              <div style={{ fontSize: 11, color: bg.muted }}>Max sharing members</div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: accent }}>29</div>
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التعاون" : "Collaborate"} group="collaborate" wide icon="collaborate">
+          <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 8 }}>
+              <InfoRow bg={bg} accent={accent} label={isAr ? "الحساب" : "Account"} value={user?.email || user?.displayName || (isAr ? "محلي على هذا الجهاز" : "Local on this device")} />
+              <InfoRow bg={bg} accent={accent} label={isAr ? "أعضاء المشاركة" : "Sharing members"} value="0 / 29" />
+              <InfoRow bg={bg} accent={accent} label={isAr ? "سجل الأنشطة" : "Activities history"} value={isAr ? "مفعّل" : "Enabled"} />
+              <InfoRow bg={bg} accent={accent} label={isAr ? "حالة المزامنة" : "Sync status"} value={syncText} />
             </div>
-            <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "14px 16px" : "9px 10px" }}>
-              <div style={{ fontSize: 11, color: bg.muted }}>Activities history</div>
-              <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>Enabled</div>
-            </div>
-          </div>
-        </Section>
-
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاختصارات" : "Shortcuts"} group="shortcuts" icon="shortcuts">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 8 }}>
-            {[
-              { k: "A", d: "Quick add task" },
-              { k: "F", d: "Focus search" },
-              { k: "C", d: "Open calendar" },
-              { k: "S", d: "Open settings" },
-            ].map(item => (
-              <div key={item.k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px" }}>
-                <span style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12 }}>{item.d}</span>
-                <kbd style={{ fontSize: 11, padding: "2px 7px", border: `1px solid ${bg.border}`, borderRadius: 6, background: bg.card }}>{item.k}</kbd>
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: bg.text }}>{isAr ? "قوائمك" : "Your lists"}</span>
+                <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{(folders || []).length}</span>
               </div>
-            ))}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 8 }}>
+                {(folders || []).map(folder => {
+                  const inFolder = (list) => (list || []).filter(x => (x.folderId || "my_life") === folder.id).length;
+                  return (
+                    <div key={folder.id} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 11px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                        <span style={{ width: 10, height: 10, borderRadius: 3, background: folder.color || accent, flexShrink: 0 }} />
+                        <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: 700, color: bg.text }}>{folder.name}</span>
+                      </div>
+                      <div style={{ display: "flex", gap: 12, fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>
+                        <span>{isAr ? "مهام" : "Tasks"} {inFolder(tasks)}</span>
+                        <span>{isAr ? "كورسات" : "Courses"} {inFolder(courses)}</span>
+                        <span>{isAr ? "عادات" : "Habits"} {inFolder(habits)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: bg.text }}>{isAr ? "النشاط الأخير" : "Recent activity"}</span>
+                <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{(notificationLog || []).length}</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {(notificationLog || []).length === 0 && <div style={{ display: "flex", alignItems: "center", minHeight: 38, padding: "7px 10px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, fontSize: 13, color: bg.muted }}>{isAr ? "لا نشاط بعد" : "No activity yet"}</div>}
+                {(notificationLog || []).slice(0, 8).map(n => (
+                  <div key={n.id} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 38, padding: "7px 10px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9 }}>
+                    <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, color: bg.text }}>{n.title}</span>
+                    <span style={{ fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{new Date(n.timestamp || n.createdAt || Date.now()).toLocaleDateString(isAr ? "ar-EG" : "en-US")}</span>
+                  </div>
+                ))}
+                {(notificationLog || []).length > 8 && <div style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>+{(notificationLog || []).length - 8}</div>}
+              </div>
+            </div>
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "حول" : "About"} group="about" icon="about">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاختصارات" : "Shortcuts"} group="shortcuts" wide icon="shortcuts">
+          {(() => {
+            const acc = (st, fallback) => st?.registered && st?.accelerator ? st.accelerator.replace(/Control/g, "Ctrl").replace(/Command/g, "Cmd") : fallback;
+            const rows = [
+              { k: "Ctrl + K", d: isAr ? "لوحة الأوامر والبحث" : "Command palette and search" },
+              { k: "Ctrl + Z", d: isAr ? "تراجع" : "Undo" },
+              { k: "Ctrl + S", d: isAr ? "المزامنة الآن" : "Sync now" },
+              { k: acc(globalShortcuts.quickAdd, "Ctrl + Alt + A"), d: isAr ? "إضافة سريعة (عام)" : "Quick add (global)" },
+              { k: acc(globalShortcuts.capture, "Ctrl + Alt + N"), d: isAr ? "التقاط سريع (عام)" : "Quick capture (global)" },
+              { k: "Ctrl + M", d: isAr ? "إعادة في الملاحظات" : "Redo in notes" },
+              { k: "Ctrl + P", d: isAr ? "طباعة الملاحظة PDF" : "Print note as PDF" },
+              { k: "Ctrl + ↑ / ↓", d: isAr ? "نقل مهمة فرعية" : "Move subtask" },
+              { k: "Enter", d: isAr ? "إضافة / تأكيد" : "Add / confirm" },
+              { k: "Esc", d: isAr ? "إغلاق" : "Close" },
+            ];
+            return (
+              <div style={{ display: "grid", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: viewportW > 900 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 8 }}>
+                  {rows.map(item => (
+                    <div key={item.d} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 42, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px" }}>
+                      <span style={{ fontSize: 13, color: bg.text }}>{item.d}</span>
+                      <kbd style={{ fontSize: 11, fontWeight: 700, padding: "3px 8px", border: `1px solid ${bg.border}`, borderRadius: 6, background: bg.card, color: bg.text, whiteSpace: "nowrap" }}>{item.k}</kbd>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: viewportW > 900 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 8 }}>
+                  <InfoRow bg={bg} accent={accent} label={isAr ? "اختصار الإضافة السريعة" : "Quick add shortcut"} value={globalShortcuts.quickAdd?.registered ? acc(globalShortcuts.quickAdd, "") : (isAr ? "غير مسجل" : "Not registered")} />
+                  <InfoRow bg={bg} accent={accent} label={isAr ? "اختصار الالتقاط السريع" : "Quick capture shortcut"} value={globalShortcuts.capture?.registered ? acc(globalShortcuts.capture, "") : (isAr ? "غير مسجل" : "Not registered")} />
+                </div>
+              </div>
+            );
+          })()}
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "حول" : "About"} group="about" wide icon="about">
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
             <img src="./icon.svg" alt="" width={48} height={48} style={{ borderRadius: 11 }} />
             <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 14, fontWeight: 800 }}>Stride</div>
@@ -782,6 +1022,26 @@ export function SettingsPanel({
               <div style={{ fontSize: 10, color: bg.muted }}>Version</div>
               <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{appVersion}</div>
             </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 8, marginTop: 10 }}>
+            <InfoRow bg={bg} accent={accent} label={isAr ? "الحساب" : "Account"} value={user?.email || user?.displayName || (isAr ? "محلي على هذا الجهاز" : "Local on this device")} />
+            <InfoRow bg={bg} accent={accent} label={isAr ? "حالة المزامنة" : "Sync status"} value={syncText} />
+            <InfoRow bg={bg} accent={accent} label={isAr ? "اللغة" : "Language"} value={isAr ? "العربية" : "English"} />
+            <InfoRow bg={bg} accent={accent} label={isAr ? "المنطقة الزمنية" : "Timezone"} value={settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} />
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <StatTiles items={dataCounts} bg={bg} accent={accent} />
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 8, marginTop: 10 }}>
+            {[
+              { label: "GitHub", href: "https://github.com/BN-Nasser/stride" },
+              { label: isAr ? "الإصدارات" : "Releases", href: "https://github.com/BN-Nasser/stride-releases" },
+            ].map(link => (
+              <a key={link.href} href={link.href} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 42, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px", color: bg.text, textDecoration: "none" }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{link.label}</span>
+                <span style={{ fontSize: 12, color: accent, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{link.href.replace("https://", "")}</span>
+              </a>
+            ))}
           </div>
           <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", fontSize: isMobile ? "var(--mob-font-base)" : 11, color: bg.muted, lineHeight: 1.6 }}>
             <div style={{ fontSize: 10, marginBottom: 2 }}>{settings.lang === "ar" ? "تراخيص الأطراف الثالثة" : "Third-party licences"}</div>
@@ -918,7 +1178,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Theme */}
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.theme} group="appearance" icon="appearance">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.theme} group="appearance" wide icon="appearance">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 14, padding: "8px 0" }}>
             {Object.entries(THEMES).map(([id, th]) => {
               const isActive = settings.theme === id;
@@ -982,7 +1242,7 @@ export function SettingsPanel({
         </Section>
 
         {/* Background */}
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.background} group="appearance" icon="appearance">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.background} group="appearance" wide icon="appearance">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
             <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "مكتبة الخلفيات" : "Background gallery"}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -998,7 +1258,6 @@ export function SettingsPanel({
               />
             </div>
           </div>
-          <div style={{ fontSize: 10, color: bg.muted, marginBottom: 8 }}>{settings.lang === "ar" ? "يمكن سحب خلفياتك المرفوعة لإعادة ترتيبها." : "Drag your uploaded backgrounds to reorder them."}</div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: 420, overflowY: "auto", paddingRight: 2 }}>
             {filteredBackgroundGroups.map(group => (
@@ -1016,7 +1275,7 @@ export function SettingsPanel({
                         onDragOver={e => { if (s.isCustom && bgDragId) { e.preventDefault(); } }}
                         onDrop={e => { e.preventDefault(); if (s.isCustom && bgDragId) moveCustomBackground(bgDragId, s.id); setBgDragId(null); }}
                         onDragEnd={() => setBgDragId(null)}
-                        style={{ textAlign: "left", padding: 5, borderRadius: 10, cursor: "pointer", background: active ? accent + "22" : "transparent", border: `1px solid ${active ? accent : bg.border}`, color: bg.text, transition: "all 0.2s" }}
+                        style={{ textAlign: "start", padding: 5, borderRadius: 10, cursor: "pointer", background: active ? accent + "22" : "transparent", border: `1px solid ${active ? accent : bg.border}`, color: bg.text, transition: "all 0.2s" }}
                       >
                         <div style={{ height: 52, borderRadius: 8, border: `1px solid ${bg.border}`, ...getBackgroundPreviewStyle(s.id, bg, customBackgroundMap), position: "relative", overflow: "hidden" }}>
                           {active && <div style={{ position: "absolute", top: 5, right: 5, fontSize: 10, background: accent, color: "#fff", borderRadius: 999, padding: "1px 6px", fontWeight: 800, display: "inline-flex", alignItems: "center" }}><Glyph name="check" size={10} /></div>}
@@ -1056,7 +1315,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" icon="account">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" wide icon="account">
           {/* Stage 2: cloud switch + auto-sync status chip replace the legacy Auto Sync
               checkbox. The legacy checkbox maps to DEFAULT_AUTO_SYNC.enabled=false and
               auto sync stays OFF until the real-host sync gate closes. */}
@@ -1077,15 +1336,12 @@ export function SettingsPanel({
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {/* Welcome Banner */}
-              <div style={{ background: `linear-gradient(135deg, ${accent}18, ${accent}08)`, border: `1px solid ${accent}33`, borderRadius: 16, padding: "24px 20px", textAlign: "center" }}>
-                <div style={{ width: 64, height: 64, borderRadius: 20, background: `linear-gradient(135deg, ${accent}33, ${accent}11)`, border: `2px solid ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: 28 }}>
+              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "14px", textAlign: "center" }}>
+                <div style={{ width: 44, height: 44, borderRadius: 12, background: accent + "18", border: `1px solid ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 8px" }}>
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 </div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: bg.text, marginBottom: 6, letterSpacing: "-0.02em" }}>
+                <div style={{ fontSize: 15, fontWeight: 800, color: bg.text }}>
                   {settings.lang === "ar" ? "مرحبًا بك في Stride" : "Welcome to Stride"}
-                </div>
-                <div style={{ fontSize: 12, color: bg.muted, lineHeight: 1.6, maxWidth: 320, margin: "0 auto" }}>
-                  {settings.lang === "ar" ? "سجّل الدخول لمزامنة بياناتك عبر جميع أجهزتك بأمان" : "Sign in to sync your data securely across all your devices"}
                 </div>
               </div>
 
@@ -1095,9 +1351,9 @@ export function SettingsPanel({
                 <button
                   onClick={() => { if (configured) onSignIn?.(); else setShowSetupHint(true); }}
                   style={{
-                    display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 14,
+                    display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 10,
                     background: bg.surface, border: `1px solid ${bg.border}`,
-                    cursor: "pointer", transition: "all 0.2s", position: "relative", overflow: "hidden", textAlign: "left"
+                    cursor: "pointer", transition: "all 0.2s", position: "relative", overflow: "hidden", textAlign: "start"
                   }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor = "#4285f4"; e.currentTarget.style.boxShadow = "0 4px 20px rgba(66,133,244,0.15)"; }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = bg.border; e.currentTarget.style.boxShadow = "none"; }}
@@ -1126,7 +1382,7 @@ export function SettingsPanel({
                   type="button"
                   onClick={() => { if (configured) setEmailOpen((v) => !v); else setShowSetupHint(true); }}
                   style={{
-                    display: "flex", alignItems: "center", gap: 14, padding: "16px 18px", borderRadius: 14,
+                    display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 10,
                     background: bg.surface, border: `1px solid ${emailOpen ? accent : bg.border}`,
                     cursor: "pointer", transition: "all 0.2s", textAlign: "start"
                   }}
@@ -1330,7 +1586,7 @@ export function SettingsPanel({
             /* ─── SIGNED IN: User Profile + Sync Status ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {/* User Card */}
-              <div style={{ background: `linear-gradient(135deg, ${accent}12, ${accent}06)`, border: `1px solid ${accent}33`, borderRadius: 16, padding: "20px", display: "flex", alignItems: "center", gap: 16 }}>
+              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "12px", display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ width: 56, height: 56, borderRadius: 16, overflow: "hidden", border: `2px solid ${accent}55`, flexShrink: 0, background: bg.surface, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 4px 16px ${accent}22` }}>
                   {user?.photoURL
                     ? <img src={user.photoURL} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -1352,7 +1608,7 @@ export function SettingsPanel({
               </div>
 
               {/* Sync Status Card */}
-              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: "16px 18px" }}>
+              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "12px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
                   <div style={{ width: 36, height: 36, borderRadius: 10, background: cloudSync?.status === "error" ? "#7f1d1d22" : `${accent}15`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {cloudSync?.status === "saving" ? <Glyph name="sync" size={16} /> : cloudSync?.status === "pulling" ? <Glyph name="cloud" size={16} /> : cloudSync?.status === "error" ? <Glyph name="warn" size={16} /> : <Glyph name="checkCircle" size={16} />}
@@ -1396,7 +1652,7 @@ export function SettingsPanel({
           )}
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التركيز والأصوات" : "Focus & Sounds"} group="focus" icon="datetime">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التركيز والأصوات" : "Focus & Sounds"} group="focus" wide icon="datetime">
           <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
           <AmbientSoundsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} settings={settings} setSettings={setSettings} />
         </Section>
@@ -1570,7 +1826,7 @@ export function SettingsPanel({
           </div>
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "مكتبة الأيقونات" : "Icon Library"} group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "مكتبة الأيقونات" : "Icon Library"} group="features" wide icon="features">
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
             <input value={newIcon} onChange={e => setNewIcon(e.target.value)} placeholder="Add icon name or emoji" style={{ flex: 1, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px 9px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }} />
             <button onClick={() => {
@@ -1638,6 +1894,14 @@ export function SettingsPanel({
                 <span style={{ fontSize: 9, color: bg.muted }}>{k.replace("_", " ")}</span>
               </div>
             ))}
+          </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={isAr ? "بياناتك" : "Your data"} group="more" icon="more">
+          <StatTiles items={dataCounts} bg={bg} accent={accent} />
+          <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+            <InfoRow bg={bg} accent={accent} label={isAr ? "حالة المزامنة" : "Sync status"} value={syncText} />
+            <InfoRow bg={bg} accent={accent} label={isAr ? "الإصدار" : "Version"} value={appVersion} />
           </div>
         </Section>
 

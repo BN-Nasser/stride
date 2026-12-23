@@ -36,7 +36,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   // Keep ref synchronized immediately to avoid races with delayed onChange callbacks.
   activeRef.current = active;
   const editorSessionRef = useRef(0);
-  const [activeFolderId, setActiveFolderId] = useState(null);
+  const [activeFolderId, setActiveFolderId] = useState(ROOT_NOTES_FOLDER_ID);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [search, setSearch] = useState("");
 
@@ -1083,6 +1083,9 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           handleEditorChange={handleEditorChange} updateStore={updateStore}
           editorSession={editorSessionRef.current}
           tasks={tasks}
+          recentNotes={(notesList || []).slice(0, 8)}
+          onCreateNote={createNote}
+          onOpenNote={openNote}
         />
         </div>
         

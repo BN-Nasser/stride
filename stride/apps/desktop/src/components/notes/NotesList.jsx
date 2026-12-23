@@ -10,7 +10,7 @@ export default function NotesList({
   isAr, accent, bg, activeFolderId
 }) {
   return (
-    <GlassPanel style={{ width: 280, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
+    <GlassPanel style={{ width: 280, flexShrink: 0, display: "flex", flexDirection: "column", padding: 10, height: "100%", overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
         {isSidebarCollapsed && <button onClick={() => setIsSidebarCollapsed(false)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <LucideIcon name="chevron-right" size={18} />
@@ -36,9 +36,16 @@ export default function NotesList({
 
       <div className="custom-scrollbar notes-list-scroll" style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
         {activeFolderId === null ? (
-          <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "اختر مجلداً لعرض الملاحظات" : "Select a folder to view notes"}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 10px", color: bg.muted, fontSize: 13 }}>
+            <LucideIcon name="folder" size={16} />
+            <span>{isAr ? "اختر مجلداً لعرض الملاحظات" : "Select a folder to view notes"}</span>
+          </div>
         ) : filtered.length === 0 ? (
-          <div style={{ textAlign: "center", marginTop: 40, color: bg.muted, fontSize: 13 }}>{isAr ? "لا توجد ملاحظات" : "No notes found"}</div>
+          <div data-testid="notes-empty" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 10px", color: bg.muted, fontSize: 13 }}>
+            <LucideIcon name="file-text" size={16} />
+            <span style={{ flex: 1 }}>{isAr ? "لا توجد ملاحظات" : "No notes found"}</span>
+            <button type="button" onClick={createNote} style={{ padding: "5px 9px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{isAr ? "ملاحظة جديدة" : "New note"}</button>
+          </div>
         ) : null}
         {filtered.map(n => {
           const isSelected = active === n.id;
@@ -57,7 +64,7 @@ export default function NotesList({
                 e.currentTarget.style.opacity = '1';
               }}
               style={{ 
-                padding: 12, borderRadius: 12, cursor: "pointer", position: "relative",
+                padding: 9, borderRadius: 9, cursor: "pointer", position: "relative",
                 background: isSelected ? "rgba(255,255,255,0.06)" : "transparent",
                 border: `1px solid ${isSelected ? `${accent}44` : "rgba(255,255,255,0.04)"}`,
                 boxShadow: isSelected ? `0 4px 20px rgba(0,0,0,0.2)` : "none",

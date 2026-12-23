@@ -110,7 +110,8 @@ export default function EditorArea({
   setShowRecordingMenu, folders, active, editorRef,
   isAr, bg, accent, settings, ROOT_NOTES_FOLDER_ID,
   patchNote, stopRecording, startRecording, exportToPDF, exportToPDFDirect, exportToPDFPreview, exportToWord,
-  deleteAttachment, handleEditorChange, updateStore, editorSession, tasks = [], summaryMenuDefaultOpen = false
+  deleteAttachment, handleEditorChange, updateStore, editorSession, tasks = [], summaryMenuDefaultOpen = false,
+  recentNotes = [], onCreateNote, onOpenNote
 }) {
 
   const PROFESSIONAL_COLORS = [
@@ -1346,11 +1347,47 @@ export default function EditorArea({
 
   if (!activeNote) {
     return (
-      <GlassPanel style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.15 }}>
-          <LucideIcon name="file-text" size={80} />
-          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 16 }}>{isAr ? "اختر ملاحظة للبدء" : "Select a note to begin"}</div>
+      <GlassPanel style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", height: "100%", padding: 12 }}>
+        <div data-testid="notes-editor-empty" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "8px 10px", border: `1px solid ${bg.border}`, borderRadius: 10, marginBottom: 10 }}>
+          <LucideIcon name="file-text" size={18} color={accent} />
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: bg.text }}>{isAr ? "اختر ملاحظة للبدء" : "Select a note to begin"}</span>
+          <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{(recentNotes || []).length} / {(recentNotes || []).length}</span>
+          {onCreateNote && <button type="button" onClick={onCreateNote} style={{ padding: "6px 10px", borderRadius: 8, border: "none", background: accent, color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>{isAr ? "ملاحظة جديدة" : "New note"}</button>}
         </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 8, alignContent: "start" }}>
+          {(recentNotes || []).map(n => (
+            <button key={n.id} type="button" onClick={() => onOpenNote && onOpenNote(n.id)}
+              style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 10px", background: "transparent", border: `1px solid ${bg.border}`, borderRadius: 9, color: bg.text, cursor: "pointer", textAlign: "start", fontFamily: "inherit" }}>
+              <LucideIcon name={n.icon || "file-text"} size={15} color={accent} />
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: 600 }}>{n.title || (isAr ? "بدون عنوان" : "Untitled")}</span>
+              <span style={{ fontSize: 11, color: bg.muted }}>{n.created || ""}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginTop: 10 }}>
+          {[
+            { label: isAr ? "ملاحظات" : "Notes", value: (recentNotes || []).length },
+            { label: isAr ? "مجلدات" : "Folders", value: (folders || []).length },
+            { label: isAr ? "مهام" : "Tasks", value: (tasks || []).length },
+            { label: isAr ? "مهام مفتوحة" : "Open tasks", value: (tasks || []).filter(x => !x.done).length },
+          ].map(item => (
+            <div key={item.label} style={{ background: "transparent", border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 11px" }}>
+              <div style={{ fontSize: 10, color: bg.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>{item.label}</div>
+              <div style={{ fontSize: 19, fontWeight: 900, color: accent, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 }}>{item.value}</div>
+            </div>
+          ))}
+        </div>
+        {(folders || []).length > 0 && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 8, marginTop: 10, alignContent: "start" }}>
+            {(folders || []).map(folder => (
+              <div key={folder.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 42, padding: "8px 10px", border: `1px solid ${bg.border}`, borderRadius: 9 }}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: folder.color || accent, flexShrink: 0 }} />
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: 600, color: bg.text }}>{folder.name}</span>
+                <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{(recentNotes || []).filter(n => (n.folderId || ROOT_NOTES_FOLDER_ID) === folder.id).length}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </GlassPanel>
     );
   }

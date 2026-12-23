@@ -73,7 +73,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
 
   const elapsed = Math.max(0, currentTargetSecs - remainingSecs);
   const progress = currentTargetSecs > 0 ? Math.min(1, elapsed / currentTargetSecs) : 0;
-  const timerDiameter = isMobile ? 380 : 500;
+  const timerDiameter = isMobile ? 280 : 320;
   const R = Math.floor(timerDiameter / 2);
   const sw = viewMode === "stopwatch" ? 6 : 5;
   const r = R - sw - (viewMode === "stopwatch" ? 10 : 6);
@@ -627,7 +627,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Start/Stop Buttons (Context-Aware Visibility) ── */}
-        <div style={{ display:"flex", flexDirection: "column", alignItems: "center", justifyContent:"center", padding:"0 16px 45px", gap: 12, flexShrink: 0, marginTop: -15 }}>
+        <div style={{ display:"flex", flexDirection: "column", alignItems: "center", justifyContent:"center", padding:"0 16px 12px", gap: 10, flexShrink: 0, marginTop: -15 }}>
           {isRunning ? (
             <button 
               onClick={() => { setIsRunning(false); stopAlert(); }} 
@@ -662,30 +662,90 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
             </button>
           )}
         </div>
+
+        {/* Presets + sound, under the timer */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap", padding: "0 12px 14px", flexShrink: 0 }}>
+          {[[25,5],[50,10],[90,15]].map(([w,b]) => {
+            const active = workMinutes === w && breakMinutes === b;
+            return (
+              <button key={`${w}/${b}`} type="button" disabled={isRunning}
+                onClick={() => { setWorkMinutes(w); setWorkSeconds(0); setBreakMinutes(b); setBreakSeconds(0); setShortBreak(b); if (sessionMode === "work") setRemainingSecs(w * 60); }}
+                style={{ minHeight: 34, padding: "6px 11px", borderRadius: 8, border: `1px solid ${active ? accent : bg.border}`, background: active ? accent + "1c" : "transparent", color: active ? accent : bg.muted, fontSize: 12, fontWeight: 700, cursor: isRunning ? "default" : "pointer", fontFamily: "inherit", fontVariantNumeric: "tabular-nums" }}>
+                {w} / {b}
+              </button>
+            );
+          })}
+          <select aria-label={isAr ? "صوت التنبيه" : "Alert sound"} value={pomoSoundId || ""} onChange={e => { setPomoSoundId(e.target.value); playTone && playTone(e.target.value); }}
+            style={{ minHeight: 34, padding: "6px 8px", borderRadius: 8, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.text, fontSize: 12, fontWeight: 600, fontFamily: "inherit" }}>
+            {(DEFAULT_SOUNDS || []).map(s => <option key={s.id} value={s.id}>{isAr && s.labelAr ? s.labelAr : s.label}</option>)}
+          </select>
+        </div>
+
+        {/* Today's real tasks/habits, selectable as the focus target */}
+        {(() => {
+          const localTodayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+          const todayOpen = (tasks || []).filter(x => !x.done && x.dueDate === localTodayKey);
+          const openAll = (tasks || []).filter(x => !x.done);
+          const rows = (todayOpen.length ? todayOpen : openAll).slice(0, 6);
+          return (
+            <div style={{ padding: "0 14px 14px", flexShrink: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: bg.text }}>{isAr ? "مهام اليوم" : "Today's tasks"}</span>
+                <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{todayOpen.length} / {openAll.length}</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2,minmax(0,1fr))", gap: 6 }}>
+                {rows.length === 0 && <div style={{ display: "flex", alignItems: "center", minHeight: 38, padding: "7px 10px", border: `1px solid ${bg.border}`, borderRadius: 8, fontSize: 13, color: bg.muted }}>{isAr ? "لا مهام مفتوحة" : "No open tasks"}</div>}
+                {rows.map(task => {
+                  const sel = selectedItem?.id === task.id;
+                  return (
+                    <button key={task.id} type="button" onClick={() => setSelectedItem(sel ? null : { type: "task", id: task.id, label: task.title, icon: "check-circle" })}
+                      style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 38, padding: "7px 10px", background: sel ? accent + "1c" : bg.surface, border: `1px solid ${sel ? accent : bg.border}`, borderRadius: 8, cursor: "pointer", color: bg.text, fontSize: 13, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
+                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.title}</span>
+                      {task.dueDate && <span style={{ fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{task.dueDate}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {(habitDefs || []).length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                  {(habitDefs || []).slice(0, 8).map(h => {
+                    const done = Boolean((habits || {})[localTodayKey]?.[h.id]);
+                    return (
+                      <span key={h.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, padding: "5px 9px", border: `1px solid ${done ? "#16a34a" : bg.border}`, borderRadius: 8, fontSize: 12, fontWeight: 600, color: bg.text }}>
+                        <span style={{ width: 8, height: 8, borderRadius: "50%", background: done ? "#16a34a" : bg.muted }} />
+                        {isAr ? (h.nameAr || h.nameEn || h.name) : (h.nameEn || h.nameAr || h.name)}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* ═══ Resize ═══ */}
       {!isMobile && <div onMouseDown={onResizeStart} style={{ width:6, cursor:"col-resize", display:"flex", alignItems:"center", justifyContent:"center", userSelect:"none", zIndex:2 }}><div style={{ width:3, height:36, borderRadius:3, background:bg.border }} /></div>}
 
       {/* ═══════════ RIGHT PANEL ═══════════ */}
-      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:20, padding:isMobile?"var(--mob-p)":"24px", display:"flex", flexDirection:"column", height:"100%", gap: 24, boxShadow: "0 8px 32px rgba(0,0,0,0.2)", overflow: "hidden" }}>
+      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:12, padding:isMobile?"var(--mob-p)":"14px", display:"flex", flexDirection:"column", height:"100%", gap: 12, boxShadow: "0 8px 32px rgba(0,0,0,0.2)", overflow: "hidden" }}>
         <div style={{ flexShrink: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-            <div style={{ fontSize:20, fontWeight:900, letterSpacing:"-0.5px", color: bg.text }}>{isAr? "نظرة عامة" : "Overview"}</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <div style={{ fontSize:16, fontWeight:900, letterSpacing:"-0.5px", color: bg.text }}>{isAr? "نظرة عامة" : "Overview"}</div>
             <div style={{ padding: 8, background: accent + "15", borderRadius: 12 }}>
               <LucideIcon name="bar-chart-3" size={18} color={accent} />
             </div>
           </div>
 
           {/* Stats Grid */}
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(4,minmax(0,1fr))", gap:8 }}>
             {[
               { l:isAr?"بومو اليوم":"Today's Pomo", v:String(todayPomo), icon: "flame", color: "#f59e0b", bg: "rgba(245, 158, 11, 0.05)" },
               { l:isAr?"التركيز":"Focus", v:fmtF(todayFocusSecs), icon: "timer", color: accent, bg: accent + "08" },
               { l:isAr?"الإجمالي":"Total Count", v:String(totalPomo), icon: "zap", color: "#8b5cf6", bg: "rgba(139, 92, 246, 0.05)" },
               { l:isAr?"إجمالي التركيز":"Total Focus", v:fmtF(totalFocusSecs), icon: "award", color: "#ec4899", bg: "rgba(236, 72, 153, 0.05)" },
             ].map(c => (
-              <div key={c.l} style={{ background:c.bg, border:`1px solid ${c.color}22`, borderRadius:20, padding:"18px", display: "flex", flexDirection: "column", gap: 6, position: "relative", overflow: "hidden", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={e => e.currentTarget.style.transform = "none"}>
+              <div key={c.l} style={{ background:c.bg, border:`1px solid ${c.color}22`, borderRadius:10, padding:"10px", display: "flex", flexDirection: "column", gap: 4, position: "relative", overflow: "hidden", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={e => e.currentTarget.style.transform = "none"}>
                 <div style={{ position: "absolute", top: -10, right: -10, opacity: 0.05 }}>
                   <LucideIcon name={c.icon} size={60} color={c.color} />
                 </div>
@@ -693,7 +753,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                   <LucideIcon name={c.icon} size={13} color={c.color} />
                   <span style={{ fontSize:10, fontWeight:800, textTransform: "uppercase", letterSpacing: "0.05em", color: bg.muted }}>{c.l}</span>
                 </div>
-                <div style={{ fontSize:24, fontWeight:900, color: c.color, letterSpacing: "-0.5px" }}>{c.v}</div>
+                <div style={{ fontSize:18, fontWeight:900, color: c.color, letterSpacing: "-0.5px" }}>{c.v}</div>
               </div>
             ))}
           </div>
@@ -788,15 +848,42 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
               </div>
             ))}
             {!filteredRecords.length && (
-              <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:60, color:bg.muted, opacity: 0.6 }}>
-                  <div style={{ width: 80, height: 80, borderRadius: "50%", background: "rgba(255,255,255,0.02)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
-                  <LucideIcon name="coffee" size={40} strokeWidth={1} />
-                </div>
-                <div style={{ fontSize:15, fontWeight:800, color: bg.text }}>{isAr?"لا توجد سجلات لهذا الفلتر":"No records for this filter"}</div>
-                <div style={{ fontSize:12, marginTop:6, fontWeight:500, textAlign: "center" }}>{isAr?"غيّر التاريخ أو ابدأ جلسة جديدة":"Try another date or start a new session"}</div>
+              <div style={{ display:"flex", alignItems:"center", gap:8, minHeight:44, padding:"8px 10px", color:bg.muted, border:`1px solid ${bg.border}`, borderRadius:9 }}>
+                <LucideIcon name="coffee" size={16} color={accent} />
+                <span style={{ fontSize:13, fontWeight:700, color: bg.text }}>{isAr?"لا توجد سجلات لهذا الفلتر":"No records for this filter"}</span>
+                <span style={{ fontSize:12, fontVariantNumeric:"tabular-nums" }}>0 / {(records || []).length}</span>
               </div>
             )}
           </div>
+          {(() => {
+            const days = Array.from({ length: 7 }, (_, i) => {
+              const d = new Date(); d.setDate(d.getDate() - (6 - i));
+              const key = dateKey(d.getTime());
+              const secs = (records || []).filter(r => dateKey(r.startedAt) === key).reduce((n, r) => n + (Number(r.durationSec) || 0), 0);
+              const count = (records || []).filter(r => dateKey(r.startedAt) === key).length;
+              return { key, d, secs, count };
+            });
+            const max = Math.max(60, ...days.map(x => x.secs));
+            return (
+              <div style={{ flexShrink: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: bg.text }}>{isAr ? "آخر ٧ أيام" : "Last 7 days"}</span>
+                  <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{fmtF(days.reduce((n, x) => n + x.secs, 0))}</span>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  {days.map(x => (
+                    <div key={x.key} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 30 }}>
+                      <span style={{ width: 64, fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{x.d.toLocaleDateString(isAr ? "ar-EG" : "en-US", { weekday: "short", day: "numeric" })}</span>
+                      <span style={{ flex: 1, height: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 5, overflow: "hidden" }}>
+                        <span style={{ display: "block", height: "100%", width: `${Math.round((x.secs / max) * 100)}%`, background: accent }} />
+                      </span>
+                      <span style={{ width: 70, textAlign: "end", fontSize: 11, fontWeight: 700, color: bg.text, fontVariantNumeric: "tabular-nums" }}>{x.count} · {fmtF(x.secs)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 

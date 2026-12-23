@@ -672,7 +672,7 @@ export function TodayView({
                 <button type="button" onClick={() => setSidebarSelection({ type: "task", id: next.id })} style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${cs.border}`, background: "transparent", color: cs.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
                   {isAr ? "افتح" : "Open"}
                 </button>
-                <button type="button" onClick={() => toggleTaskDone(next)} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
+                <button type="button" onClick={() => toggleTaskDone(next.id)} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
                   {isAr ? "خلصتها" : "Done"}
                 </button>
               </>
