@@ -4,8 +4,7 @@
 // is open after that time on an allowed day it shows once; if the app was closed
 // at that time nothing is lost, it shows on the next open.
 import React from "react";
-import { normalizeReviewReminder } from "@stride/shared";
-import { fmtClock } from "../../utils/timeDisplay";
+import { DEFAULT_REVIEW_NUDGE, normalizeReviewReminder } from "@stride/shared";
 
 const DAYS = [
   { d: 6, en: "Sat", ar: "سبت" },
@@ -27,9 +26,9 @@ const fromHHMM = (value, fallback) => {
 export default function ReviewNudgeRow({ bg, accent, isRTL, settings, setSettings, isMobile }) {
   const ar = isRTL === true || (settings && settings.lang) === "ar";
   // synced with the account, so the same nudge follows him to every device
-  const cfg = normalizeReviewReminder(settings?.reviewNudge);
+  const cfg = normalizeReviewReminder(settings?.reviewNudge ?? DEFAULT_REVIEW_NUDGE);
   const setCfg = (next) => setSettings?.((prev) => {
-    const base = normalizeReviewReminder((prev || {}).reviewNudge);
+    const base = normalizeReviewReminder((prev || {}).reviewNudge ?? DEFAULT_REVIEW_NUDGE);
     return { ...(prev || {}), reviewNudge: normalizeReviewReminder(typeof next === "function" ? next(base) : next) };
   });
 
@@ -65,6 +64,7 @@ export default function ReviewNudgeRow({ bg, accent, isRTL, settings, setSetting
           type="checkbox"
           checked={cfg.enabled}
           onChange={(e) => setCfg((c) => ({ ...c, enabled: e.target.checked }))}
+          style={{ accentColor: accent, width: 16, height: 16 }}
         />
       </label>
 
@@ -77,7 +77,6 @@ export default function ReviewNudgeRow({ bg, accent, isRTL, settings, setSetting
           onChange={(e) => setCfg((c) => ({ ...c, timeMin: fromHHMM(e.target.value, c.timeMin) }))}
           style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "6px 8px", color: bg.text, fontSize: 12.5 }}
         />
-        <bdi dir="ltr" style={{ color: bg.text, fontWeight: 700 }}>{fmtClock(cfg.timeMin, settings)}</bdi>
       </div>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", opacity: cfg.enabled ? 1 : 0.55 }}>{DAYS.map(chip)}</div>
