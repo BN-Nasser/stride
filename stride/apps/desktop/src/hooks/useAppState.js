@@ -97,10 +97,6 @@ export function useAppState({
     syncNotificationsEnabled: true,
     autoSyncEnabled: true,
     autoSyncIntervalMs: 60000,
-    // Google Drive for task attachments: the client id and the linked accounts
-    // follow the account; the access tokens never do.
-    driveClientId: "",
-    driveAccounts: [],
     rightPanelOpen: false,
   }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   // The Courses icon joined the rail after some devices had already saved a rail layout. Put it in once, right
