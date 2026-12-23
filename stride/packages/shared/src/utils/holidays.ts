@@ -1,7 +1,7 @@
 /** X4: occasions and holidays, computed on device. Islamic occasions come from the calculated Hijri date
  *  (sighting-dependent ones are marked "expected"). Fixed Egyptian dates are a bundled list (manual yearly review). Pure. */
 
-import { hijriDate, type HijriAdjust } from './hijri';
+import { hijriDate, utcCalendarDayMs, type HijriAdjust } from './hijri';
 
 export interface Holiday { id: string; en: string; ar: string; kind: 'islamic' | 'national'; expected: boolean }
 
@@ -35,11 +35,14 @@ const EGYPT_FIXED: { m: number; d: number; id: string; en: string; ar: string }[
 
 /** Holidays on a Gregorian date. Islamic occasions follow the calculated Hijri date with the user's sighting adjustment. */
 export function holidaysOn(gregorian: Date | number, adjust: HijriAdjust = 0): Holiday[] {
-  const d = typeof gregorian === 'number' ? new Date(gregorian) : gregorian;
+  // Same calendar-day resolution as hijriDate, so fixed and Islamic occasions
+  // land on the same day in every time zone.
+  const dayMs = utcCalendarDayMs(gregorian);
+  const d = new Date(dayMs);
   const out: Holiday[] = [];
-  const m = d.getMonth() + 1, day = d.getDate();
+  const m = d.getUTCMonth() + 1, day = d.getUTCDate();
   for (const f of EGYPT_FIXED) if (f.m === m && f.d === day) out.push({ id: f.id, en: f.en, ar: f.ar, kind: 'national', expected: false });
-  const h = hijriDate(d, adjust, 'en');
+  const h = hijriDate(dayMs, adjust, 'en');
   if (h) for (const i of ISLAMIC) if (i.m === h.month && i.d === h.day) out.push({ id: i.id, en: i.en, ar: i.ar, kind: 'islamic', expected: i.expected });
   return out;
 }

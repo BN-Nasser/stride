@@ -1,9 +1,9 @@
 // AuroraCard tests. REAL: node:test SSR renderToStaticMarkup of the actual
-// component (gradient edge, aurora mesh, grain + sheen layers, glow dots,
-// light/dark bases, RTL corner flip, children passthrough, radius/padding
-// passthrough). NOT RUN: real DOM interaction (no DOM library in the repo,
-// same constraint as reminderPopup tests).
-// Run: /usr/bin/tsx --test apps/desktop/src/components/common/auroraCard.test.mjs
+// component. The card is a flat shell by design: one surface, one hairline
+// accent-tinted border, no gradient, mesh, grain, sheen or glow layers.
+// NOT RUN: real DOM interaction (no DOM library in the repo, same constraint
+// as reminderPopup tests).
+// Run: tsx --test apps/desktop/src/components/common/auroraCard.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -14,38 +14,41 @@ function render(props = {}) {
   return renderToStaticMarkup(React.createElement(AuroraCard, props, React.createElement("span", { "data-testid": "kid" }, "hello")));
 }
 
-test("renders tinted border + mesh + overlays + children", () => {
+test("renders a flat surface with a hairline tinted border and children", () => {
   const html = render();
-  assert.match(html, /border:1px solid #4F8EF738/);
-  assert.match(html, /radial-gradient\(120% 90%/);
-  assert.match(html, /feTurbulence/);
+  assert.match(html, /border:1px solid #4F8EF745/);
+  assert.match(html, /background:var\(--bg-card\)/);
   assert.match(html, /data-testid="kid">hello/);
-  assert.match(html, /blur\(38px\)/);
   assert.match(html, /height:100%/);
 });
 
-test("light theme uses a light base and softer shadow", () => {
-  const html = render({ isLight: true });
-  assert.match(html, /linear-gradient\(160deg, #ffffff, #f4f6fd/);
-  assert.match(html, /rgba\(0,0,0,0.16\)/);
-});
-
-test("dark default base", () => {
+test("no gradient, glow, blur or grain layers", () => {
   const html = render();
-  assert.match(html, /linear-gradient\(160deg, #111a2e, #0d1526 60%, #0c1322\)/);
+  assert.doesNotMatch(html, /gradient/);
+  assert.doesNotMatch(html, /blur\(/);
+  assert.doesNotMatch(html, /feTurbulence/);
+  assert.doesNotMatch(html, /box-shadow/);
 });
 
-test("accent colors and radius passthrough", () => {
+test("light and dark use the same flat surface token", () => {
+  const light = render({ isLight: true });
+  const dark = render({ isLight: false });
+  assert.match(light, /background:var\(--bg-card\)/);
+  assert.equal(light, dark);
+});
+
+test("accent, radius and padding pass through; a second accent adds no glow", () => {
   const html = render({ a1: "#10b981", a2: "#ec4899", radius: 18, pad: "10px" });
-  assert.match(html, /border:1px solid #10b98138/);
-  assert.match(html, /#ec48991f/);
+  assert.match(html, /border:1px solid #10b98145/);
+  assert.doesNotMatch(html, /#ec4899/);
   assert.match(html, /border-radius:18px/);
   assert.match(html, /padding:10px/);
 });
 
-test("RTL flips the corner glow dots", () => {
+test("defaults: radius 12 and roomy padding; RTL changes nothing", () => {
   const rtl = render({ isAr: true });
   const ltr = render({ isAr: false });
-  assert.match(rtl, /top:-70px;left:-60px/);
-  assert.match(ltr, /top:-70px;right:-60px/);
+  assert.match(ltr, /border-radius:12px/);
+  assert.match(ltr, /padding:24px 20px/);
+  assert.equal(rtl, ltr);
 });
