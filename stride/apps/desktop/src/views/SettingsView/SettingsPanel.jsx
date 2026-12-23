@@ -7,6 +7,7 @@ import TaskDefaultsCard from "./TaskDefaultsCard";
 import TagManager from "../../components/tags/TagManager";
 import ImportCard from "./ImportCard";
 import FocusPresetsCard from "./FocusPresetsCard";
+import AmbientSoundsCard from "./AmbientSoundsCard";
 import QuotesSettingsCard from "./QuotesSettingsCard";
 import CalendarColorsCard from "./CalendarColorsCard";
 import ModulesCard from "./ModulesCard";
@@ -1097,6 +1098,7 @@ export function SettingsPanel({
               calendar color rules. All device-local via their adapters. */}
           <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
           <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <AmbientSoundsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
           <QuotesSettingsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
           <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
           <ModulesCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />

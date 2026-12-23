@@ -146,3 +146,5 @@ export * from "./utils/statsSummary";
 export * from "./utils/moduleNav";
 export * from "./utils/matrixPrefs";
 export * from "./utils/edgeColor";
+
+export * from "./utils/ambient";
