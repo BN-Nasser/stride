@@ -4,6 +4,7 @@ import { fmtClock, fmtDateTime } from "../utils/timeDisplay";
 import { calculateProductivityScore, longestStreakFromDates, habitValueDone } from "@stride/shared";
 import CountdownPanel from "../components/stats/CountdownPanel";
 import { FocusRecordsPanel } from "../components/stats/FocusRecordsPanel";
+import AchievementsPanel from "../components/stats/AchievementsPanel";
 import { habitDoneDaysAll, focusYearGrid } from "../utils/statsInsights";
 
 export function StatsView({
@@ -275,6 +276,7 @@ export function StatsView({
       <div style={{ width: "100%" }}>
         {tab === "overview" && (
           <>
+            <AchievementsPanel cs={bg} accent={accent} isMobile={isMobile} isAr={isAr} tasks={tasks} noteCount={noteCount} totalFocusSecs={totalFocusSecs} habHist={habHist} habitDefs={habitDefs} />
             <div style={{ ...metricCard, marginBottom: 24, display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.1fr 1fr", gap: 18 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ fontSize: 12, color: bg.muted, fontWeight: 700 }}>{isAr ? "مستوى الحساب" : "Account Level"}</div>

@@ -148,3 +148,5 @@ export * from "./utils/matrixPrefs";
 export * from "./utils/edgeColor";
 
 export * from "./utils/ambient";
+
+export * from "./utils/achievements";
