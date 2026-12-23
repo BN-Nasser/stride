@@ -40,7 +40,8 @@ for f in packages/shared/src/utils/*.test.ts packages/shared/src/utils/*.test.mt
   [ -e "$f" ] && run_file . "$f"
 done
 # Desktop popup model + SSR markup tests (no DOM library; react/react-dom resolve from apps/desktop).
-for f in apps/desktop/src/components/TaskBoard/reminderPopup.test.mjs; do
+for f in apps/desktop/src/components/TaskBoard/reminderPopup.test.mjs \
+         apps/desktop/src/components/common/auroraCard.test.mjs; do
   [ -e "$f" ] && run_file . "$f"
 done
 # tests/desktop imports "@stride/shared", which no workspace package on its resolution path
