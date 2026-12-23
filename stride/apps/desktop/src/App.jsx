@@ -308,7 +308,7 @@ export default function App() {
     HABITS: ctx.HABITS, getCourseIcon: ctx.getCourseIcon, last7: ctx.last7,
     donS: ctx.donS, totS: ctx.totS, recDays: ctx.recDays, noteCount: ctx.noteCount,
     cloudSync, isDemoMode, handleExportBackup: ctx.handleExportBackup,
-    handleImportBackup: ctx.handleImportBackup, parseBackupFile: ctx.parseBackupFile, applyBackup: ctx.applyBackup, setSettings, iconLibrary: ctx.iconLibrary,
+    handleImportBackup: ctx.handleImportBackup, parseBackupFile: ctx.parseBackupFile, applyBackup: ctx.applyBackup, buildBackupText: ctx.buildBackupText, setSettings, iconLibrary: ctx.iconLibrary,
     setIconLibrary: ctx.setIconLibrary, renameFolder: ctx.renameFolder, user: ctx.user,
     configured: ctx.configured, authError: ctx.authError, signIn: ctx.signIn, emailAuth: ctx.emailAuth, resetPassword: ctx.resetPassword, logout,
     NAV_CATALOG: ctx.NAV_CATALOG, bottomNavOrder: ctx.bottomNavOrder,

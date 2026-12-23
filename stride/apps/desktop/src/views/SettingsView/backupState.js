@@ -143,7 +143,12 @@ export function nextBackupRunAt(cfg, ownerId, now) {
 }
 
 export function listVisibleSnapshots(ownerId) {
-  return visibleSnapshots(metaCache.get(ownerId) || readSnapshotsMeta(ownerId), ownerId, readOwnerMarker(ownerId));
+  // The main-process list is already scoped to this owner's folder on disk, so it
+  // is the source of the rows. The sync owner marker must not blank the list: a
+  // restore replaces the local store (marker included), and the copies that are
+  // still on disk have to stay visible afterwards. The marker still gates the
+  // restore itself (planSnapshotRestore below).
+  return visibleSnapshots(metaCache.get(ownerId) || readSnapshotsMeta(ownerId), ownerId, null);
 }
 
 export function planSnapshotRestore(ownerId, snapshotId) {
@@ -209,9 +214,24 @@ export async function writeSafetySnapshot(ownerId, text, keepLast = 2) {
 export async function executeSnapshotRestore(ownerId, snapshotId, { buildText, parseText, apply, keepLast = 2 } = {}) {
   const prep = await readSnapshotForRestore(ownerId, snapshotId);
   if (!prep.ok) return prep;
-  if (typeof buildText !== "function" || typeof parseText !== "function" || typeof apply !== "function") return { ok: false, reason: "no-import-path" };
+  // The safety copy's text normally comes from the app state (buildText prop).
+  // When that prop does not reach a restore card, fall back to the main process,
+  // which builds the same payload from the store allowlist (backup:buildText).
+  // Both restore paths (Backup tab and the Account card) get this fallback here,
+  // so a missing prop can no longer report no-import-path on its own.
+  let build = buildText;
+  if (typeof build !== "function") {
+    const api = deviceBackupApi();
+    if (api && typeof api.buildText === "function") {
+      build = async () => {
+        const built = await api.buildText();
+        return built && built.ok ? built.text : null;
+      };
+    }
+  }
+  if (typeof build !== "function" || typeof parseText !== "function" || typeof apply !== "function") return { ok: false, reason: "no-import-path" };
   let before;
-  try { before = await buildText(); } catch { before = null; }
+  try { before = await build(); } catch { before = null; }
   const safety = await writeSafetySnapshot(ownerId, before, keepLast);
   if (!safety.ok) return { ok: false, reason: "safety-failed", detail: safety.reason || "" };
   let parsed;

@@ -47,9 +47,13 @@ export default function BackupScheduleCard({ lang, bg, accent, isMobile, user, o
         apply: (parsed) => onApplyBackup?.(parsed),
         keepLast: cfg.keepLast,
       });
+      // Re-read the owner's folder from the main process either way: a restore
+      // (or a failed one) leaves a safety copy behind, and the cached list
+      // from before it would not show that copy.
+      await refreshSnapshotsMeta(ownerId);
+      setSnaps(listVisibleSnapshots(ownerId));
       if (r.ok) {
         setPlanMsg((ar ? "تمت الاستعادة: " : "Restored: ") + (r.restored || []).join(", ") + (ar ? "، احتُفظ بنسخة أمان" : " - safety copy kept"));
-        setSnaps(listVisibleSnapshots(ownerId));
       } else {
         const friendly = { "foreign-account-marker": ar ? "الملف يخص حساباً آخر" : "File belongs to another account", "safety-failed": ar ? "تعذّر إنشاء نسخة الأمان؛ لم يتغير شيء" : "Could not create the safety copy; nothing changed", "bad-payload": ar ? "الملف غير صالح" : "Invalid backup file", "apply-failed": ar ? "فشل التطبيق؛ لم يكتمل التغيير" : "Apply failed; change not completed", "no-store": ar ? "مخزن النسخ غير متاح هنا" : "Snapshot store unavailable here" };
         setPlanMsg((friendly[r.reason] || (ar ? "لا يمكن الاستعادة الآن" : "Restore not possible")) + (r.reason ? " (" + r.reason + ")" : ""));

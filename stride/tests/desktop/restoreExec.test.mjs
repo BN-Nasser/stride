@@ -37,6 +37,8 @@ globalThis.window = {
       snaps.set(id, { text, meta });
       return { ok: true, id };
     },
+    // Main-process fallback (backup:buildText): builds from the store allowlist.
+    buildText: async () => ({ ok: true, text: JSON.stringify({ format: "stride-backup", version: 2, data: { tasks: [{ id: "t1", title: "from main process" }] }, extras: {} }) }),
   },
 };
 
@@ -138,4 +140,38 @@ test("restore reports bad payloads and apply failures without touching data", as
   imp2.apply = async () => ({ ok: false, error: "boom" });
   const r2 = await executeSnapshotRestore(OWNER, target.id, { buildText: imp2.buildText, parseText: imp2.parseText, apply: imp2.apply });
   assert.equal(r2.reason, "apply-failed");
+});
+
+test("restore without a buildText prop falls back to the main-process builder", async () => {
+  seed();
+  await window.deviceBackup.writeSnapshot(OWNER, { text: backupDoc("older state"), kind: "manual" });
+  await refreshSnapshotsMeta(OWNER);
+  const target = listVisibleSnapshots(OWNER)[0];
+  const imp = fakeImportPath();
+  // buildText omitted entirely, like the Account card path that reported no-import-path.
+  const r = await executeSnapshotRestore(OWNER, target.id, { parseText: imp.parseText, apply: imp.apply, keepLast: 2 });
+  assert.equal(r.ok, true);
+  assert.equal(imp.applied[0].data.tasks[0].title, "older state");
+  const safety = [...snaps.values()].find((v) => v.meta.kind === "safety");
+  assert.ok(safety, "safety copy written from the fallback text");
+  assert.equal(JSON.parse(safety.text).data.tasks[0].title, "from main process");
+});
+
+test("the copy list survives a restore that rewrites the owner marker", async () => {
+  seed();
+  await window.deviceBackup.writeSnapshot(OWNER, { text: backupDoc("older state"), kind: "manual" });
+  await refreshSnapshotsMeta(OWNER);
+  const target = listVisibleSnapshots(OWNER)[0];
+  const imp = fakeImportPath();
+  const applyAndRewriteMarker = async (parsed) => {
+    const r = await imp.apply(parsed);
+    store.setItem("stride_sync_owner", "pending:someone-else");
+    return r;
+  };
+  const r = await executeSnapshotRestore(OWNER, target.id, { buildText: imp.buildText, parseText: imp.parseText, apply: applyAndRewriteMarker, keepLast: 2 });
+  assert.equal(r.ok, true);
+  assert.equal(r.verified, true, "safety copy verified even with a pending-other marker");
+  const rows = listVisibleSnapshots(OWNER);
+  assert.equal(rows.length, 2, "manual + safety rows still listed after the restore");
+  assert.ok(rows.some((m) => m.kind === "safety"));
 });

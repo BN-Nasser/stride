@@ -90,7 +90,7 @@ test("startup overdue via isBackupOverdue: only with a stored last run", () => {
   assert.equal(backupChip(cfg, "u1", now, "en"), "Backup overdue");
 });
 
-test("restore: visibleSnapshots filters by owner, pending-other marker blocks, planRestore plans only", () => {
+test("restore: list filters by owner folder, pending-other marker blocks restore but not the list, planRestore plans only", () => {
   store.clear();
   const snaps = [
     { id: "s1", createdAt: 1000, ownerId: "u1", bytes: 10, format: "json" },
@@ -104,7 +104,9 @@ test("restore: visibleSnapshots filters by owner, pending-other marker blocks, p
   assert.deepEqual(plan.steps, ["safety-copy", "restore", "verify"]);
   assert.equal(planSnapshotRestore("u1", "s3").ok, false); // another account's snapshot
   store.setItem("stride_sync_owner", "pending:other-uid");
-  assert.deepEqual(listVisibleSnapshots("u1"), []);
+  // The rows come from this owner's folder on disk, so the marker cannot blank
+  // the list (a restore rewrites the marker); it still blocks restoring.
+  assert.deepEqual(listVisibleSnapshots("u1").map((s) => s.id), ["s2", "s1"]);
   assert.equal(planSnapshotRestore("u1", "s1").ok, false);
 });
 
