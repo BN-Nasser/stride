@@ -74,3 +74,34 @@ test("labels and the upload gate follow the account list", () => {
   assert.equal(hasDriveAccount(null), false);
   assert.equal(hasDriveAccount([{ id: "1", email: "a@b.co", name: "", connectedOn: "" }]), true);
 });
+
+test("upload, download and folder urls never carry a token or a wrong scope", async () => {
+  const { driveDownloadUrl, driveUploadUrl, driveCreateUrl, driveFolderQuery, driveFolderChildrenQuery, DRIVE_FILE_FIELDS } = await import("./googleDrive");
+  assert.equal(driveDownloadUrl("abc123"), "https://www.googleapis.com/drive/v3/files/abc123?alt=media");
+  assert.equal(driveDownloadUrl(""), "");
+  assert.match(driveUploadUrl(), /uploadType=media/);
+  assert.match(driveUploadUrl(), /fields=/);
+  assert.match(driveCreateUrl(), /^https:\/\/www\.googleapis\.com\/drive\/v3\/files\?fields=/);
+  assert.equal(DRIVE_FILE_FIELDS, "id,name,size,mimeType,parents");
+  assert.equal(driveFolderQuery("Stride attachments"), "mimeType = 'application/vnd.google-apps.folder' and name = 'Stride attachments' and trashed = false");
+  assert.equal(driveFolderQuery("it's mine"), "mimeType = 'application/vnd.google-apps.folder' and name = 'it\\'s mine' and trashed = false");
+  assert.equal(driveFolderChildrenQuery("f1"), "'f1' in parents and trashed = false");
+  assert.equal(driveFolderChildrenQuery(""), "");
+});
+
+test("a Drive response becomes a pointer, and a bad one becomes nothing", async () => {
+  const { parseDriveFile, attachmentFromDriveFile } = await import("./googleDrive");
+  const file = parseDriveFile({ id: "1AbC", name: "lease.pdf", size: "2048", mimeType: "application/pdf" });
+  assert.deepEqual(file, { id: "1AbC", name: "lease.pdf", size: 2048, mime: "application/pdf" });
+  assert.equal(parseDriveFile({ name: "no id" }), null);
+  assert.equal(parseDriveFile(null), null);
+  const p = attachmentFromDriveFile(file, "1188", "2026-12-23");
+  assert.equal(p?.source, "drive");
+  assert.equal(p?.accountId, "1188");
+  assert.equal(p?.fileId, "1AbC");
+  assert.equal(p?.size, 2048);
+  assert.equal(p?.addedOn, "2026-12-23");
+  // no account means no Drive pointer: the file has to stay local
+  assert.equal(attachmentFromDriveFile(file, ""), null);
+  assert.equal(attachmentFromDriveFile(null, "1188"), null);
+});

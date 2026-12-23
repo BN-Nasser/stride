@@ -1413,7 +1413,7 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "ملفات المهام (Google Drive)" : "Task files (Google Drive)"} group="integrations" icon="cloud">
-          <DriveSection settings={settings} setSettings={setSettings} bg={bg} accent={accent} isMobile={isMobile} lang={settings.lang} />
+          <DriveSection settings={settings} setSettings={setSettings} bg={bg} accent={accent} isMobile={isMobile} lang={settings.lang} tasks={tasks} />
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الاستيراد" : "Import"} group="integrations" icon="integrations">

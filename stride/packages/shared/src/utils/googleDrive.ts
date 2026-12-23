@@ -4,6 +4,8 @@
  * rules - which accounts are linked, whether a token is still usable, and what
  * the app is allowed to ask Google for. It never calls Google itself.
  */
+import { normalizeAttachment, type AttachmentPointer } from "./attachments";
+
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 /** drive.file plus the identity scopes needed to know which account just connected. */
 export const DRIVE_SCOPES = `openid email profile ${DRIVE_SCOPE}`;
@@ -90,3 +92,72 @@ export function accountLabel(a: DriveAccount | null | undefined): string {
 /** True when at least one account can receive uploads. */
 export const hasDriveAccount = (accounts: DriveAccount[] | null | undefined): boolean =>
   Array.isArray(accounts) && accounts.length > 0;
+
+/* ---------------------------------------------------------------- Drive REST */
+
+export const DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
+export const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
+
+/** Only the fields the pointer needs, so a listing cannot pull file bytes or extra metadata. */
+export const DRIVE_FILE_FIELDS = "id,name,size,mimeType,parents";
+
+/** A file's bytes, straight from Drive. */
+export const driveDownloadUrl = (fileId: unknown): string => {
+  const id = clean(fileId, 300);
+  return id ? `${DRIVE_FILES_URL}/${encodeURIComponent(id)}?alt=media` : "";
+};
+
+/** Simple upload: one request, body = the bytes. Above 5 MB the caller must use the resumable path. */
+export const driveUploadUrl = (): string => `${DRIVE_UPLOAD_URL}?uploadType=media&fields=${encodeURIComponent(DRIVE_FILE_FIELDS)}`;
+
+/** Metadata-only create, used for the folder the app owns. */
+export const driveCreateUrl = (): string => `${DRIVE_FILES_URL}?fields=${encodeURIComponent(DRIVE_FILE_FIELDS)}`;
+
+/** The query for "the app's folder, if it already exists". */
+export const driveFolderQuery = (name: string = DRIVE_FOLDER_NAME): string => {
+  const safe = String(name).replace(/['\\]/g, "\\$&");
+  return `mimeType = 'application/vnd.google-apps.folder' and name = '${safe}' and trashed = false`;
+};
+
+/** Files inside a folder, newest first, for the folder's own listing. */
+export const driveFolderChildrenQuery = (folderId: unknown): string => {
+  const id = clean(folderId, 300);
+  return id ? `'${id}' in parents and trashed = false` : "";
+};
+
+export interface DriveFile {
+  id: string;
+  name: string;
+  size: number;
+  mime: string;
+}
+
+/** A Drive file from an API response, or null when the response is not a usable file. */
+export function parseDriveFile(raw: unknown): DriveFile | null {
+  const o = (raw && typeof raw === "object" ? raw : null) as Record<string, unknown> | null;
+  if (!o) return null;
+  const id = clean(o.id, 300);
+  if (!id) return null;
+  const size = Number(o.size);
+  return {
+    id,
+    name: clean(o.name, 200) || id,
+    size: Number.isFinite(size) && size > 0 ? Math.round(size) : 0,
+    mime: clean(o.mimeType, 120) || "application/octet-stream",
+  };
+}
+
+/** The pointer to store after an upload: Drive owns the bytes, the pointer owns the facts. */
+export function attachmentFromDriveFile(file: DriveFile | null, accountId: string, addedOn = ""): AttachmentPointer | null {
+  if (!file || !file.id || !accountId) return null;
+  return normalizeAttachment({
+    id: `att_${file.id.slice(0, 12)}`,
+    name: file.name,
+    size: file.size,
+    mime: file.mime,
+    source: "drive",
+    accountId,
+    fileId: file.id,
+    addedOn,
+  }, addedOn);
+}

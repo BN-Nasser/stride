@@ -13,6 +13,7 @@ import {
   MAX_DRIVE_ACCOUNTS,
 } from "@stride/shared";
 import { rememberToken, forgetToken, hasToken } from "../../utils/driveTokens";
+import { formatBytes, normalizeAttachments, usageByAccount } from "@stride/shared";
 
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 let gisLoading = null;
@@ -54,12 +55,18 @@ async function whoIs(token) {
   return res.json();
 }
 
-export default function DriveSection({ settings, setSettings, bg, accent, isMobile, lang }) {
+export default function DriveSection({ settings, setSettings, bg, accent, isMobile, lang, tasks = [] }) {
   const ar = lang === "ar";
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const clientId = normalizeClientId(settings.driveClientId);
   const accounts = normalizeDriveAccounts(settings.driveAccounts);
+  // What is already stored per account, from the pointers on the tasks themselves.
+  const usage = (Array.isArray(tasks) ? tasks : []).reduce((acc, t) => {
+    const byAccount = usageByAccount(normalizeAttachments(t && t.attachments));
+    for (const [key, bytes] of Object.entries(byAccount)) acc[key] = (acc[key] || 0) + bytes;
+    return acc;
+  }, {});
   const inputStyle = { width: "100%", marginTop: 4, background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "9px 10px", color: bg.text, fontSize: isMobile ? "var(--mob-font-base)" : 12 };
   const btn = (extra = {}) => ({ padding: "7px 12px", borderRadius: 8, border: `1px solid ${bg.border}`, background: "transparent", color: bg.text, fontWeight: 700, cursor: "pointer", fontSize: 11, ...extra });
 
@@ -142,6 +149,7 @@ export default function DriveSection({ settings, setSettings, bg, accent, isMobi
                 <div style={{ fontSize: 10, color: bg.muted }}>
                   {(hasToken(a.id) ? (ar ? "متصل الآن" : "Connected now") : (ar ? "يحتاج إعادة اتصال" : "Needs reconnecting"))}
                   {a.connectedOn ? ` · ${a.connectedOn}` : ""}
+                  {` · ${ar ? "المخزّن" : "stored"} ${formatBytes(usage[a.id] || 0, ar)}`}
                 </div>
               </div>
               <button data-testid={`drive-remove-${a.email}`} onClick={() => remove(a)} style={btn({ padding: "5px 10px", color: bg.muted })}>{ar ? "إزالة" : "Remove"}</button>
