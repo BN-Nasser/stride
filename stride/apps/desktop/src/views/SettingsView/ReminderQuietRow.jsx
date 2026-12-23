@@ -1,21 +1,23 @@
-import React, { useState } from "react";
-import { readReminderPrefs, writeReminderPrefs, setQuietHoursInPrefs } from "../../utils/stores/reminderPrefsStore";
+import React from "react";
+import { normalizeReminderQuietHours, DEFAULT_REMINDER_QUIET_HOURS } from "@stride/shared";
+import { readReminderPrefs } from "../../utils/stores/reminderPrefsStore";
 
-// Item 1 (T10/T11/Y12): device-local quiet hours for the constant reminder nag.
-// Stored under stride_local_ so it never syncs; defaults to 22:00 to 08:00.
+// Item 1 (T10/T11/Y12): quiet hours for the constant reminder nag. Synced with the account
+// (settings.quietHours); a device that has never saved them falls back to the old local
+// value once, so nobody loses the window they already set. Defaults to 22:00 to 08:00.
 const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 const fromHHMM = (v, fb) => {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(v || ""));
   return m ? Number(m[1]) * 60 + Number(m[2]) : fb;
 };
 
-export default function ReminderQuietRow({ bg, isRTL }) {
-  const [prefs, setPrefs] = useState(() => readReminderPrefs());
-  const q = prefs.quiet;
-  const update = (patch) => {
-    const next = writeReminderPrefs(setQuietHoursInPrefs(prefs, { ...q, ...patch }));
-    setPrefs(next);
-  };
+export default function ReminderQuietRow({ bg, isRTL, settings, setSettings }) {
+  const stored = settings?.quietHours ?? readReminderPrefs().quiet ?? DEFAULT_REMINDER_QUIET_HOURS;
+  const q = normalizeReminderQuietHours(stored);
+  const update = (patch) => setSettings?.((prev) => ({
+    ...(prev || {}),
+    quietHours: normalizeReminderQuietHours({ ...normalizeReminderQuietHours((prev || {}).quietHours ?? stored), ...patch }),
+  }));
   const inputStyle = {
     background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "5px 7px",
     color: bg.text, fontSize: 12, colorScheme: "auto",

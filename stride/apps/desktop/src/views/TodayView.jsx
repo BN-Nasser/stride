@@ -579,7 +579,7 @@ export function TodayView({
 
   return (
     <div style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
-      <DailyReviewSection tasks={tasks} day={todayDateKey} cs={cs} accent={accent} isMobile={isMobile} lang={settings?.lang} />
+      <DailyReviewSection tasks={tasks} day={todayDateKey} cs={cs} accent={accent} isMobile={isMobile} lang={settings?.lang} settings={settings} />
       <style>{`
         @keyframes quoteFlowLine {
           0% { transform: translateX(-40%); }

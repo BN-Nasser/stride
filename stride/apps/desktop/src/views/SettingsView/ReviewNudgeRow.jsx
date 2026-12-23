@@ -4,7 +4,7 @@
 // is open after that time on an allowed day it shows once; if the app was closed
 // at that time nothing is lost, it shows on the next open.
 import React from "react";
-import { useReviewNudgeConfig } from "../../utils/stores/reviewNudgeStore";
+import { normalizeReviewReminder } from "@stride/shared";
 import { fmtClock } from "../../utils/timeDisplay";
 
 const DAYS = [
@@ -24,9 +24,14 @@ const fromHHMM = (value, fallback) => {
   return Math.max(0, Math.min(1439, Number(m[1]) * 60 + Number(m[2])));
 };
 
-export default function ReviewNudgeRow({ bg, accent, isRTL, settings, isMobile }) {
+export default function ReviewNudgeRow({ bg, accent, isRTL, settings, setSettings, isMobile }) {
   const ar = isRTL === true || (settings && settings.lang) === "ar";
-  const [cfg, setCfg] = useReviewNudgeConfig();
+  // synced with the account, so the same nudge follows him to every device
+  const cfg = normalizeReviewReminder(settings?.reviewNudge);
+  const setCfg = (next) => setSettings?.((prev) => {
+    const base = normalizeReviewReminder((prev || {}).reviewNudge);
+    return { ...(prev || {}), reviewNudge: normalizeReviewReminder(typeof next === "function" ? next(base) : next) };
+  });
 
   const toggleDay = (d) => setCfg((c) => {
     const on = c.weekdays.includes(d);

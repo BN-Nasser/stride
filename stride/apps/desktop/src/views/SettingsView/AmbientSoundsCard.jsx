@@ -2,13 +2,17 @@
 // The sound is generated on this machine by useAmbient, so the app ships no audio
 // files and plays nothing from the network. The choice is device-local.
 import React, { useEffect } from "react";
-import { AMBIENT_SOUNDS, formatSleepTimer, nextSleepTimer } from "@stride/shared";
+import { AMBIENT_SOUNDS, formatSleepTimer, nextSleepTimer, normalizeAmbientPrefs } from "@stride/shared";
 import { useAmbient } from "../../hooks/useAmbient";
-import { useAmbientPrefs } from "../../utils/stores/ambientPrefsStore";
 
-export default function AmbientSoundsCard({ lang, bg, accent, isMobile }) {
+export default function AmbientSoundsCard({ lang, bg, accent, isMobile, settings, setSettings }) {
   const ar = lang === "ar";
-  const [prefs, setPrefs] = useAmbientPrefs();
+  // synced with the account, like the rest of the settings: the sound follows him to any device
+  const prefs = normalizeAmbientPrefs(settings?.ambient);
+  const setPrefs = (next) => setSettings?.((prev) => {
+    const base = normalizeAmbientPrefs((prev || {}).ambient);
+    return { ...(prev || {}), ambient: normalizeAmbientPrefs(typeof next === "function" ? next(base) : next) };
+  });
   const { playing, play, stop, volume, setVolume } = useAmbient(prefs.volume);
 
   // the stored level arrives after the first render; keep the engine in step with it

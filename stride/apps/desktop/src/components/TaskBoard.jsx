@@ -194,7 +194,7 @@ export function TaskBoard({
   }, [folders, folderFilter]);
 
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
-  useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent, snoozeMap: reminderPrefs.snooze, quietHours: reminderPrefs.quiet, onReminderAction: setReminderAlert });
+  useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent, snoozeMap: reminderPrefs.snooze, quietHours: settings?.quietHours ?? reminderPrefs.quiet, onReminderAction: setReminderAlert });
   const { filtered, grouped, kanbanColumns, timelineItems, smartBase } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
   // Stage 7b Batch 1 (O04): smart-list visibility modes (device-local) and
   // per-chip counts over smartBase, so badges never hide a chip's own matches.

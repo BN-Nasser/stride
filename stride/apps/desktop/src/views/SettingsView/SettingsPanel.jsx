@@ -559,8 +559,8 @@ export function SettingsPanel({
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" icon="notifications">
           <div style={{ display: "grid", gap: 10 }}>
-            <ReminderQuietRow bg={bg} isRTL={settings.lang === "ar"} />
-            <ReviewNudgeRow bg={bg} accent={accent} isRTL={settings.lang === "ar"} settings={settings} isMobile={isMobile} />
+            <ReminderQuietRow bg={bg} isRTL={settings.lang === "ar"} settings={settings} setSettings={setSettings} />
+            <ReviewNudgeRow bg={bg} accent={accent} isRTL={settings.lang === "ar"} settings={settings} setSettings={setSettings} isMobile={isMobile} />
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
               {[
                 { id: "enableOsNotifications", label: settings.lang === "ar" ? "تفعيل إشعارات النظام" : "Enable OS notifications" },
@@ -1100,7 +1100,7 @@ export function SettingsPanel({
               calendar color rules. All device-local via their adapters. */}
           <ImportCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} tasks={tasks} setTasks={setTasks} />
           <FocusPresetsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
-          <AmbientSoundsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <AmbientSoundsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} settings={settings} setSettings={setSettings} />
           <QuotesSettingsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
           <CalendarColorsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
           <ModulesCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
