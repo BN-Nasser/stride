@@ -251,7 +251,7 @@ export default function App() {
     renderFolderTree: (p, d) => <AppFolderTree ctx={ctx} parentId={p} depth={d} />,
     renderQuickOrSelectionPanel: () => <AppSelectionPanel ctx={ctx} />,
     onResizeLeftStart: ctx.onResizeLeftStart, gentleTaskNotice: ctx.gentleTaskNotice,
-    setGentleTaskNotice: ctx.setGentleTaskNotice, t, isRTL,
+    t, isRTL,
     visibleTodayHabits: ctx.visibleTodayHabits, focusDayHabits: ctx.focusDayHabits,
     todayH: ctx.todayH, todayPendingTasks: ctx.todayPendingTasks,
     todayCompletedTasks: ctx.todayCompletedTasks, setTasks: ctx.setTasks,
