@@ -652,150 +652,67 @@ export function TodayView({
         }
       `}</style>
 
-      {/* Daily Quote */}
-      {quotePrefs?.enabled && (
-        <div style={{
-          marginBottom: 2,
-          background: cs.isLight ? `linear-gradient(135deg, ${accent}14, ${cs.card})` : quoteWidgetBackground.css,
-          border: `1px solid ${quoteWidgetTheme.accent}30`,
-          borderRadius: 16,
-          padding: isMobile ? "6px 9px" : "7px 10px",
-          paddingBottom: isMobile ? 18 : 20,
-          boxShadow: `0 10px 24px ${quoteWidgetTheme.accent}14`,
-          position: "relative",
-          overflow: "hidden"
-        }}>
-          <div
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "170%",
-              height: 2,
-              background: `linear-gradient(90deg, transparent 0%, ${quoteWidgetTheme.accent}00 16%, ${quoteWidgetTheme.accent}aa 46%, ${quoteWidgetTheme.accent}00 78%, transparent 100%)`,
-              animation: "none",
-              opacity: 0.24,
-              pointerEvents: "none",
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              borderRadius: 11,
-              pointerEvents: "none",
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.before, animationName: "none", animationIterationCount: "1", opacity: 0.1 }} />
-            <div style={{ position: "absolute", inset: 0, borderRadius: 11, ...quoteAnimationConfig.after, animationName: "none", animationIterationCount: "1", opacity: 0.08 }} />
-          </div>
-          <div style={{ position: "absolute", right: -60, top: -60, width: 180, height: 180, borderRadius: "50%", background: `${quoteWidgetTheme.accent}1a`, filter: "blur(28px)", pointerEvents: "none" }} />
-          <div style={{ position: "absolute", inset: 0, opacity: 0.05, pointerEvents: "none", backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E")` }} />
-          <div style={{ position: "absolute", left: -50, bottom: -60, width: 150, height: 150, borderRadius: "50%", background: "#ec48991c", filter: "blur(32px)", pointerEvents: "none" }} />
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 2, position: "relative" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", color: quoteWidgetTheme.accent }}>{isAr ? "رسالة اليوم" : "Daily Quote"}</span>
-              <span style={{ fontSize: 10, color: cs.muted, border: `1px solid ${cs.border}66`, borderRadius: 999, padding: "2px 8px" }}>{activeQuote?.category || "motivational"}</span>
-              <span style={{ fontSize: 10, color: cs.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: isMobile ? 160 : 240 }}>
-                {(activeQuote?.author || (isAr ? "غير معروف" : "Unknown"))} · {isAr ? "المخفي" : "Hidden"}: {(quoteState?.blockedIds || []).length} · {isAr ? "المكتبة" : "Library"}: {safeQuotesLibrary.length}
-              </span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <button onClick={() => pickDailyQuote(true)} title={isAr ? "التالي" : "Next quote"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="shuffle" size={13} color={quoteWidgetTheme.accent} /></button>
-              <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء هذا الكوت" : "Hide this quote"} style={{ ...appIconBtnBase, width: 28, height: 28, opacity: activeQuote?.id ? 1 : 0.45, cursor: activeQuote?.id ? "pointer" : "not-allowed" }}><LucideIcon name="eye-off" size={13} color="#f59e0b" /></button>
-              <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات الكوتس" : "Quotes settings"} style={{ ...appIconBtnBase, width: 28, height: 28 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
-            </div>
-          </div>
-          <div
-            key={activeQuote?.id || activeQuote?.text || "quote-shell"}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              textAlign: "center",
-              justifyContent: "center",
-              width: "100%",
-              gap: 4,
-              minHeight: quoteWidgetHeight,
-              position: "relative",
-              animation: "none",
-              transformOrigin: "50% 100%",
-              marginTop: -4,
-              transition: "opacity 220ms ease, transform 220ms ease",
-              opacity: activeQuote ? 1 : 0.65,
-              transform: activeQuote ? "translateY(0)" : "translateY(4px)",
-            }}
-          >
-            <div style={{ fontSize: quoteFontSize, fontFamily: quoteFontFamily, fontWeight: 700, lineHeight: 1.32, color: cs.isLight ? cs.text : quoteWidgetTheme.text, maxWidth: isMobile ? "96%" : "92%", textShadow: `0 0 14px ${quoteWidgetTheme.accent}1f`, marginInline: "auto", transform: `translateY(-3px) skewX(${quoteTextMotion.skew}deg)`, position: "relative" }}>
-              <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", position: "relative", display: "inline-flex", alignItems: "baseline", gap: 2, textShadow: `0 0 ${16 * quoteTextMotion.glow}px ${accent}22` }}>
-                <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", display: "inline-block" }}>
-                  {displayQuoteText || (isAr ? "..." : "...")}
-                </span>
-              </span>
-              <span style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden", borderRadius: 8 }}>
-                <span style={{
-                  position: "absolute",
-                  top: 0,
-                  left: "-40%",
-                  width: "38%",
-                  height: "100%",
-                  background: `linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.16) 24%, ${accent}22 50%, rgba(255,255,255,0.16) 76%, transparent 100%)`,
-                  filter: "blur(1px)",
-                  mixBlendMode: "screen",
-                  animation: "none",
-                  opacity: 0,
-                }} />
-              </span>
-            </div>
-            {quotePrefs?.showSourceLine !== false && activeQuote && (
-              <div data-testid="quote-attribution" style={{ fontSize: 11, color: quoteWidgetTheme.accent, opacity: 0.85, marginTop: 2 }}>
-                - {quoteAttribution(activeQuote, isAr)}
+      {/* Next stride: the one thing to do next, first on the page */}
+      {(() => {
+        const next = (todayPendingTasks || [])[0] || continueTaskSuggestion?.nextTask || null;
+        const doneCount = (todayCompletedTasks || []).length;
+        const totalToday = doneCount + (todayPendingTasks || []).length;
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 10, border: `1px solid ${cs.border}`, borderRadius: 12, background: cs.card }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: accent }}>
+                {isAr ? "الخطوة الجاية" : "Next stride"}{totalToday > 0 ? ` · ${doneCount}/${totalToday}` : ""}
               </div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: cs.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 2 }}>
+                {next ? next.title : (isAr ? "مفيش مهام لليوم — ضيف أول مهمة من المهام" : "Nothing due today — add your first task in Tasks")}
+              </div>
+            </div>
+            {next && (
+              <>
+                <button type="button" onClick={() => setSidebarSelection({ type: "task", id: next.id })} style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${cs.border}`, background: "transparent", color: cs.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
+                  {isAr ? "افتح" : "Open"}
+                </button>
+                <button type="button" onClick={() => toggleTaskDone(next)} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
+                  {isAr ? "خلصتها" : "Done"}
+                </button>
+              </>
             )}
           </div>
+        );
+      })()}
 
-          <div
-            data-testid="quote-resize-grip"
-            onPointerDown={onQuoteGripPointerDown}
-            title={isAr ? "اسحب لتغيير السُمك" : "Drag to change the thickness"}
-            style={{ position: "absolute", bottom: 2, left: "50%", transform: "translateX(-50%)", width: 72, height: 14, display: "flex", alignItems: "center", justifyContent: "center", cursor: "ns-resize", touchAction: "none", zIndex: 2 }}
-          >
-            <span style={{ width: 48, height: 5, borderRadius: 3, background: "#aab3c2", opacity: 0.6, pointerEvents: "none" }} />
+      {/* Daily quote: one quiet line */}
+      {quotePrefs?.enabled && displayQuoteText && (
+        <div style={{ marginBottom: 10, padding: "2px 4px" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: 13, color: cs.muted, lineHeight: 1.5, flex: 1, minWidth: 0 }}>
+              {displayQuoteText}
+              {quotePrefs?.showSourceLine !== false && activeQuote && (
+                <span data-testid="quote-attribution" style={{ color: cs.muted, opacity: 0.75 }}> — {quoteAttribution(activeQuote, isAr)}</span>
+              )}
+            </span>
+            <button onClick={() => pickDailyQuote(true)} title={isAr ? "مقولة تانية" : "Another quote"} aria-label={isAr ? "مقولة تانية" : "Another quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="shuffle" size={13} color={cs.muted} /></button>
+            <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء المقولة دي" : "Hide this quote"} aria-label={isAr ? "إخفاء المقولة دي" : "Hide this quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0, opacity: activeQuote?.id ? 1 : 0.45 }}><LucideIcon name="eye-off" size={13} color={cs.muted} /></button>
+            <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات المقولات" : "Quote settings"} aria-label={isAr ? "إعدادات المقولات" : "Quote settings"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
           </div>
-
           {quotePanelOpen && (
-            <Suspense
-              fallback={
-                <div style={{ marginTop: 12, borderTop: `1px solid ${cs.border}55`, paddingTop: 12, color: cs.muted, fontSize: 12 }}>
-                  {isAr ? "جار تحميل إعدادات الكوتس..." : "Loading quote settings..."}
-                </div>
-              }
-            >
+            <Suspense fallback={<div style={{ marginTop: 10, color: cs.muted, fontSize: 12 }}>{isAr ? "جار تحميل إعدادات المقولات..." : "Loading quote settings..."}</div>}>
               <LazyQuoteSettingsPanel
-                isAr={isAr}
-                isMobile={isMobile}
-                cs={cs}
-                accent={accent}
-                quotePrefs={quotePrefs}
-                setQuotePrefs={setQuotePrefs}
+                isAr={isAr} isMobile={isMobile} cs={cs} accent={accent}
+                quotePrefs={quotePrefs} setQuotePrefs={setQuotePrefs}
                 quoteAnimationConfig={quoteAnimationConfig}
                 quoteAnimationSpeed={quoteAnimationSpeed}
                 quoteAnimationOpacity={quoteAnimationOpacity}
                 quoteFontSize={quoteFontSize}
-                quoteLoading={quoteLoading}
-                setQuoteLoading={setQuoteLoading}
-                fetchExternalQuotes={fetchExternalQuotes}
-                setQuoteState={setQuoteState}
-                manualQuoteDraft={manualQuoteDraft}
-                setManualQuoteDraft={setManualQuoteDraft}
+                quoteLoading={quoteLoading} setQuoteLoading={setQuoteLoading}
+                fetchExternalQuotes={fetchExternalQuotes} setQuoteState={setQuoteState}
+                manualQuoteDraft={manualQuoteDraft} setManualQuoteDraft={setManualQuoteDraft}
                 addManualQuote={addManualQuote}
               />
             </Suspense>
           )}
         </div>
       )}
-
 
       {/* PENDING TASKS SECTION */}
       <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
@@ -818,7 +735,7 @@ export function TodayView({
               <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
               {hijri.enabled && todayFocusDate && (() => { const h = hijriDate(new Date(todayFocusDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <div data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</div> : null; })()}
             </div>
-            <button onClick={() => { setTodayFocusDate(todayDateKey); setDayCenterTick(v => v + 1); }} style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 13, padding: "7px 16px", borderRadius: 99, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 700, boxShadow: `0 4px 10px ${accent}44` }}>{isRTL ? "اليوم" : "Today"}</button>
+            <button onClick={() => { setTodayFocusDate(todayDateKey); setDayCenterTick(v => v + 1); }} style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 13, padding: "7px 16px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 700, boxShadow: "none" }}>{isRTL ? "اليوم" : "Today"}</button>
           </div>
           <div
             ref={dayStripRef}
@@ -846,7 +763,7 @@ export function TodayView({
                     fontSize: 22, fontWeight: 800, 
                     display: "flex", alignItems: "center", justifyContent: "center",
                     margin: "0 auto", width: 40, height: 40, borderRadius: "50%",
-                    background: d.isTodayDay ? "linear-gradient(135deg, #4F8EF7, #7C6FF7)" : "transparent",
+                    background: d.isTodayDay ? accent : "transparent",
                     color: d.isTodayDay ? "white" : (isSelected ? "var(--accent-blue)" : "var(--text-primary)"),
                     border: "none"
                   }}>{d.day}</div>
@@ -1085,14 +1002,14 @@ export function TodayView({
         <button 
           onClick={() => setTodayOpen(p => ({ ...p, habits: !p.habits }))} 
           className="classic-strip"
-          style={getHeaderStyle("#7C6FF7", "124, 111, 247")}
+          style={getHeaderStyle("#16a34a", "22, 163, 74")}
         >
-          <div className="strip-title" style={{ color: "#7C6FF7" }}>
+          <div className="strip-title" style={{ color: "#16a34a" }}>
             <span>{t.todayHabits}</span>
           </div>
           <div className="strip-count" style={{ color: habDone === visibleTodayHabits.length ? "var(--accent-green)" : "var(--text-muted)", display: "flex", alignItems: "center", gap: 8 }}>
             <span>{habDone}/{visibleTodayHabits.length}</span>
-            <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.habits ? "open" : ""}`} color="#7C6FF7" />
+            <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.habits ? "open" : ""}`} color="#16a34a" />
           </div>
         </button>
         {todayOpen.habits && <div style={{ padding: "14px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>
