@@ -58,3 +58,14 @@ test("plain text keeps which checklist items are done", () => {
   assert.equal(htmlToText("<ul><li>one</li></ul>"), "one");
   assert.equal(noteStats(html).words, 2);
 });
+
+test("search still finds words in a checklist note, with the boxes in the text", () => {
+  const html = '<ul><li data-list="unchecked">buy milk</li><li data-list="checked">call the bank</li></ul>';
+  const plain = htmlToText(html);
+  assert.equal(plain, "\u2610 buy milk\n\u2611 call the bank");
+  const hits = findInNote(html, "bank");
+  assert.equal(hits.length, 1);
+  assert.equal(plain.slice(hits[0].start, hits[0].end), "bank");
+  // and the box marker is not treated as part of the word
+  assert.equal(findInNote(html, "buy", { wholeWord: true }).length, 1);
+});
