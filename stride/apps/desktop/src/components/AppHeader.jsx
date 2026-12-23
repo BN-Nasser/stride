@@ -84,7 +84,7 @@ export const AppHeader = React.memo(({
   const currentMotionDir = settings?.lang === "ar" ? "rtl" : "ltr";
 
   return (
-    <div style={{ background: "var(--header-bg)", padding: isMobile ? "6px 14px" : "6px 12px", borderBottom: `1px solid ${cs.border}22`, transition: "background 0.2s", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 70 : undefined }}>
+    <div style={{ background: "var(--header-bg)", padding: isMobile ? "6px 14px" : "6px 12px", borderBottom: `1px solid ${cs.border}22`, transition: "background 0.2s", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 220 : undefined }}>
       <div style={{ maxWidth: "100%", margin: "0 auto", paddingInline: isMobile ? 0 : 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: isMobile ? "2px 0" : "3px 0", minHeight: isMobile ? 24 : 26, position: "relative", flexWrap: isMobile ? "wrap" : "nowrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, position: "relative", zIndex: 2 }}>
@@ -97,7 +97,7 @@ export const AppHeader = React.memo(({
               <span style={{ fontSize: "var(--font-size-lg)", fontWeight: "var(--font-weight-bold)", letterSpacing: "-0.02em", whiteSpace: "nowrap", color: "var(--text-primary)" }}>
                 {dateLabel}
               </span>
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--text-secondary)", fontWeight: "var(--font-weight-medium)", border: `1px solid ${cs.border}44`, borderRadius: 999, padding: "2px 10px", background: "transparent" }}>{tasksToday} {t.tasks}</span>
+              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--text-secondary)", fontWeight: "var(--font-weight-medium)", border: `1px solid ${cs.border}44`, borderRadius: 8, padding: "2px 10px", background: "transparent" }}>{tasksToday} {t.tasks}</span>
             </div>
           </div>
           {activeQuote && tab !== "today" && (

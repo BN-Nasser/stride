@@ -5,6 +5,8 @@ export const BottomNav = React.memo(({
   isMobile, sideNavPosition, cs, accent, PRIMARY_TABS, tab, setTab, setSidebarSelection, icons,
   handleStartNavPress, handleEndNavPress
 }) => {
+  // Desktop uses the one labelled side navigation; this bar is mobile only.
+  if (!isMobile) return null;
   return (
     <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : "linear-gradient(180deg, rgba(8,10,16,0.98), rgba(6,8,12,1))", borderTop: `1px solid ${cs.border}55`, display: "flex", zIndex: 100, backdropFilter: "none", WebkitBackdropFilter: "none", transition: "background 0.3s", minHeight: isMobile ? 64 : 60, boxShadow: "0 -1px 0 rgba(255,255,255,0.03) inset", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, paddingBottom: 0 }}>
       {(PRIMARY_TABS || []).map(tb => {

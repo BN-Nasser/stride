@@ -89,7 +89,7 @@ export const MainContent = React.memo((P) => {
   const hasRightSidebar = (!isMobile && showMainSidebar && !isSettings && (settings.rightPanelOpen || !!sidebarSelection));
   const bottomNavReserve = isMobile
     ? "calc(78px + env(safe-area-inset-bottom, 0px))"
-    : "72px";
+    : "12px";
   const isTaskOrFolder = tab === "tasks" || tab === "folder";
   
   const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
@@ -101,7 +101,7 @@ export const MainContent = React.memo((P) => {
       maxWidth: (tab === "notes" || isSettings) ? "none" : "100%", 
       margin: (tab === "notes" || isSettings) ? 0 : "0 auto", 
       padding: isMobile ? "6px" : 0, 
-      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, 
+      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 208 : undefined, 
       position: "relative", zIndex: 1, width: "100%" 
     }} className="tc">
       <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
@@ -330,38 +330,28 @@ export const MainContent = React.memo((P) => {
           )}
 
           {tab === "more" && (() => {
-            const activeNavIds = bottomNavVisible; // Bottom bar is the global primary navigation on all platforms
-            const hubItems = (NAV_CATALOG || []).filter(item => item.id !== "more" && !activeNavIds.includes(item.id));
-            const getHubDesc = (id) => {
-              const isAr = settings.lang === "ar";
-              const map = {
-                notes: isAr ? "ملاحظات وأفكار" : "Notes and ideas",
-                courses: isAr ? "جلسات وخطة التعلم" : "Sessions and learning flow",
-                graph: isAr ? "نظرة بصرية شاملة" : "Visual progress map",
-                stats: isAr ? "تحليلات الأداء" : "Performance analytics",
-                today: isAr ? "نظرة سريعة لليوم" : "Quick daily overview",
-                tasks: isAr ? "إدارة المهام" : "Task management",
-                habits: isAr ? "تتبع العادات" : "Habit tracking",
-                settings: isAr ? "إعدادات التطبيق" : "App preferences",
-              };
-              return map[id] || "";
-            };
+            const ar = settings.lang === "ar";
+            const hubItems = [
+              { id: "courses", label: t.courses, run: () => setTab("courses") },
+              { id: "calendar", label: ar ? "التقويم" : "Calendar", run: () => applyTaskPreset("calendar") },
+              { id: "next7", label: ar ? "الأيام السبعة القادمة" : "Next 7 days", run: () => applyTaskPreset("next7") },
+              { id: "matrix", label: ar ? "مصفوفة أيزنهاور" : "Eisenhower matrix", run: () => setTab("matrix") },
+              { id: "stats", label: t.stats, run: () => setTab("stats") },
+              { id: "graph", label: t.graph, run: () => setTab("graph") },
+            ];
             return (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
-                {hubItems.map(item => (
-                  <button key={item.id} onClick={() => { setTab(item.id); setSidebarSelection({ type: null, id: null }); }} style={{ textAlign: "left", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 14, padding: "14px 12px", cursor: "pointer", color: cs.text, display: "flex", flexDirection: "column", gap: 8 }}>
-                    <div style={{ color: accent, display: "flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 10, background: accent + "18", border: `1px solid ${accent}44` }}>
-                      {(settings.iconStyle || "modern") === "modern" ? <TabIcon id={item.id} size={20} icons={icons} /> : (icons[item.ik] || "link")}
-                    </div>
-                    <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 700 }}>{item.label}</div>
-                    <div style={{ fontSize: 11, color: cs.muted }}>{getHubDesc(item.id)}</div>
-                  </button>
-                ))}
-                {hubItems.length === 0 && (
-                  <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 40, color: cs.muted }}>
-                    {settings.lang === "ar" ? "كل الأيقونات معروضة في الشريط الحالي" : "All items are pinned to the navigation bar"}
-                  </div>
-                )}
+              <div style={{ maxWidth: 560, margin: "8px auto", width: "100%" }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: cs.text, margin: "4px 4px 12px" }}>{ar ? "المزيد" : "More"}</div>
+                <div style={{ border: `1px solid ${cs.border}`, borderRadius: 12, overflow: "hidden", background: cs.card }}>
+                  {hubItems.map((item, i) => (
+                    <button key={item.id} type="button" onClick={() => { setSidebarSelection({ type: null, id: null }); item.run(); }}
+                      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "14px 16px", background: "transparent", border: "none", borderTop: i ? `1px solid ${cs.border}` : "none", cursor: "pointer", color: cs.text, fontSize: 15, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
+                      <span style={{ color: accent, display: "flex" }}><TabIcon id={item.id} size={20} icons={icons} /></span>
+                      <span style={{ flex: 1 }}>{item.label}</span>
+                      <span aria-hidden="true" style={{ color: cs.muted }}>{ar ? "‹" : "›"}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             );
           })()}

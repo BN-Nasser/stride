@@ -67,7 +67,13 @@ export default function App() {
       { id: "nav:tasks", label: t.tasks, keywords: ["المهام", "todo"], group: goTo },
       { id: "nav:habits", label: t.habits, keywords: ["العادات"], group: goTo },
       { id: "nav:notes", label: t.notes, keywords: ["الملاحظات", "ملاحظات"], group: goTo },
+      { id: "nav:pomodoro", label: t.pomodoroTitle || "Focus", keywords: ["التركيز", "focus", "pomodoro"], group: goTo },
+      { id: "nav:courses", label: t.courses, keywords: ["الكورسات", "courses"], group: goTo },
+      { id: "nav:calendar", label: "Calendar", keywords: ["التقويم", "calendar"], group: goTo },
+      { id: "nav:matrix", label: "Eisenhower matrix", keywords: ["المصفوفة", "matrix"], group: goTo },
       { id: "nav:stats", label: t.stats, keywords: ["الاحصائيات"], group: goTo },
+      { id: "nav:graph", label: t.graph, keywords: ["الرسم", "graph"], group: goTo },
+      { id: "nav:more", label: "More", keywords: ["المزيد", "more"], group: goTo },
       { id: "nav:settings", label: t.settings, keywords: ["الاعدادات", "preferences"], group: goTo },
     ];
     const cmds = [];
@@ -96,6 +102,7 @@ export default function App() {
   };
   const runPaletteAction = (id, query) => {
     if (id === "__create") { createTaskFromPalette(query); return; }
+    if (id === "nav:calendar") { ctx.applyTaskPreset?.("calendar"); return; }
     if (id.startsWith("nav:")) { setTab(id.slice(4)); return; }
     if (id === "cmd:capture") { try { window.strideCapture?.open?.(); } catch { /* bridge gone */ } }
   };
