@@ -204,7 +204,7 @@ export function StatsView({
   );
 
   const metricCard = {
-    background: "linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
+    background: "var(--bg-card)",
     borderRadius: 22,
     border: `1px solid ${bg.border}33`,
     padding: 20,
@@ -222,7 +222,7 @@ export function StatsView({
               flex: 1,
               height: `${Math.max(8, Math.round((v / max) * 100))}%`,
               borderRadius: 2,
-              background: `linear-gradient(180deg, ${color}, ${color}77)`,
+              background: color,
             }}
           />
         ))}
@@ -285,7 +285,7 @@ export function StatsView({
                   <div style={{ color: bg.muted, fontSize: 12 }}>{isAr ? "نقاط الخبرة" : "Experience"}: {xp}</div>
                 </div>
                 <div style={{ height: 10, borderRadius: 999, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
-                  <div style={{ width: `${xpPct}%`, height: "100%", borderRadius: 999, background: `linear-gradient(90deg, ${accent}, #22d3ee)` }} />
+                  <div style={{ width: `${xpPct}%`, height: "100%", borderRadius: 999, background: accent }} />
                 </div>
                 <div style={{ fontSize: 11, color: bg.muted }}>
                   {isAr ? `${500 - xpInLevel} نقطة للمستوى التالي` : `${500 - xpInLevel} XP to next level`}
@@ -415,7 +415,7 @@ export function StatsView({
                   <div key={date} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
                        <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: "-0.01em" }}>{displayDate}</div>
-                       <div style={{ height: 1, flex: 1, background: `linear-gradient(to right, ${bg.border}44, transparent)` }} />
+                       <div style={{ height: 1, flex: 1, background: bg.border }} />
                        <div style={{ fontSize: 12, fontWeight: 800, color: bg.muted, padding: "4px 12px", background: "rgba(255,255,255,0.03)", borderRadius: 8 }}>{items.length} {isAr ? "إنجاز" : "items"}</div>
                     </div>
 

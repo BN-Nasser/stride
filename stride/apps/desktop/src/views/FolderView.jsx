@@ -587,7 +587,7 @@ export function FolderView({
                         </div>
                       </div>
                       <div style={{ height: 10, background: "var(--border)", borderRadius: 10, overflow: 'hidden', opacity: 0.6 }}>
-                        <div style={{ height: '100%', width: `${cp.pct}%`, background: `linear-gradient(90deg, var(--accent-blue), var(--accent-purple))`, borderRadius: 10, transition: 'width 0.8s' }} />
+                        <div style={{ height: '100%', width: `${cp.pct}%`, background: accent, borderRadius: 10, transition: 'width 0.8s' }} />
                       </div>
                     </div>
                   )}
@@ -646,7 +646,7 @@ export function FolderView({
                         </div>
                       </div>
                       <div style={{ height: 10, background: cs.border + '44', borderRadius: 10, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${tasksPct}%`, background: `linear-gradient(90deg, ${taskGradColor}bb, ${taskGradColor})`, borderRadius: 10, transition: 'width 0.5s ease' }} />
+                        <div style={{ height: '100%', width: `${tasksPct}%`, background: taskGradColor, borderRadius: 10, transition: 'width 0.5s ease' }} />
                       </div>
                     </div>
                   )}
@@ -747,7 +747,7 @@ export function FolderView({
                               <div style={{ flex: 1, height: 4, background: cs.border + "11", borderRadius: 99, position: "relative", overflow: "hidden" }}>
                                 <div style={{ 
                                   height: "100%", width: `${prog.pct}%`, 
-                                  background: prog.pct === 100 ? "linear-gradient(90deg, #10b981, #34d399)" : `linear-gradient(90deg, ${accent}, ${accent}dd)`, 
+                                  background: prog.pct === 100 ? "#16a34a" : accent, 
                                   borderRadius: 99, transition: "width 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
                                   boxShadow: `0 0 8px ${prog.pct === 100 ? "#10b981" : accent}44`
                                 }} />
@@ -827,7 +827,7 @@ export function FolderView({
                       </div>
                     </div>
                     <div style={{ height: 10, background: cs.border + '44', borderRadius: 10, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${pct}%`, background: `linear-gradient(90deg, ${gradColor}bb, ${gradColor})`, borderRadius: 10, transition: 'width 0.5s ease' }} />
+                      <div style={{ height: '100%', width: `${pct}%`, background: gradColor, borderRadius: 10, transition: 'width 0.5s ease' }} />
                     </div>
                   </div>
 

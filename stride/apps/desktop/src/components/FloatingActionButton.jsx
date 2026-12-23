@@ -221,7 +221,7 @@ export const FloatingActionButton = React.memo(({
         style={{
           width: fabSize, height: fabSize,
           borderRadius: "50%",
-          background: `linear-gradient(135deg, ${accent}, ${accent}cc)`,
+          background: accent,
           border: "none",
           color: "#fff",
           fontSize: 28,

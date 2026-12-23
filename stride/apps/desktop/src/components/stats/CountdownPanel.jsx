@@ -88,7 +88,7 @@ export default function CountdownPanel({ lang, bg, accent, isMobile }) {
     <div>
       <div
         style={{
-          background: "linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
+          background: "var(--bg-card)",
           borderRadius: 22,
           border: `1px solid ${bg.border}33`,
           padding: 20,
@@ -164,7 +164,7 @@ export default function CountdownPanel({ lang, bg, accent, isMobile }) {
               key={c.id}
               data-testid={`countdown-${c.id}`}
               style={{
-                background: "linear-gradient(145deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))",
+                background: "var(--bg-card)",
                 borderRadius: 16,
                 border: `1px solid ${bg.border}33`,
                 padding: 14,

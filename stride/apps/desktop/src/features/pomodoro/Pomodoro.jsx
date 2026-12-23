@@ -173,10 +173,10 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   const skinPrimary = stopwatchSkinPrimary || activeStopwatchSkin.primary;
   const skinSecondary = stopwatchSkinSecondary || activeStopwatchSkin.secondary;
   const skinChip = `linear-gradient(135deg, ${skinPrimary} 0%, ${skinSecondary} 100%)`;
-  const skinShellBg = `linear-gradient(145deg, ${hexToRgba(skinPrimary, 0.22)}, ${hexToRgba(skinSecondary, 0.14)})`;
+  const skinShellBg = hexToRgba(skinPrimary, 0.10);
   const skinShellBorder = hexToRgba(skinPrimary, 0.48);
   const skinShellShadow = `0 22px 56px ${hexToRgba(skinSecondary, 0.32)}`;
-  const skinOuterGlow = `radial-gradient(circle at 34% 24%, ${hexToRgba(skinPrimary, 0.32)} 0%, transparent 60%)`;
+  const skinOuterGlow = "transparent";
   const skinOuterBorder = hexToRgba(skinPrimary, 0.42);
   const stopwatchAnimating = viewMode === "stopwatch" && isRunning && stopwatchAnimated;
 
@@ -366,8 +366,8 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   };
 
   // ═══ Shared Styles ═══
-  const glass = { background:`${bg.surface}dd`, backdropFilter:"blur(16px)", WebkitBackdropFilter:"blur(16px)", border:`1px solid ${bg.border}55` };
-  const modalOverlay = { position:"fixed", inset:0, background:"rgba(0,0,0,0.55)", backdropFilter:"blur(4px)", zIndex:550, display:"flex", alignItems:"center", justifyContent:"center", padding:"20px 20px calc(112px + env(safe-area-inset-bottom, 0px))" };
+  const glass = { background: bg.card, border:`1px solid ${bg.border}` };
+  const modalOverlay = { position:"fixed", inset:0, background:"rgba(0,0,0,0.55)", zIndex:550, display:"flex", alignItems:"center", justifyContent:"center", padding:"20px 20px calc(112px + env(safe-area-inset-bottom, 0px))" };
   const modalBox = { ...glass, borderRadius:16, width:420, maxHeight:"calc(100vh - 160px)", overflowY:"auto", padding:0, boxShadow:"0 24px 80px rgba(0,0,0,0.5)" };
 
   // ═══ Toggle Component ═══
@@ -540,8 +540,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                       position:"absolute",
                       ...pomodoroShellStyle,
                       border:`1px solid ${activePomodoroSkin.track}`,
-                      backdropFilter:"blur(12px)",
-                      WebkitBackdropFilter:"blur(12px)",
+                      
                       animation: isRunning ? "swGlowPulse 2.8s ease-in-out infinite" : "none"
                     }}
                   />
@@ -576,7 +575,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                       {fmt(remainingSecs)}
                     </div>
                   ) : (
-                    <div style={{ minWidth:isMobile?240:320, padding:isMobile?"18px 18px":"24px 30px", borderRadius:stopwatchFrameStyle.borderRadius, border:`1px solid ${stopwatchInnerBorder}`, background:stopwatchFrameStyle.background, boxShadow:stopwatchFrameStyle.boxShadow, textAlign:"center", backdropFilter:"blur(8px)", WebkitBackdropFilter:"blur(8px)", clipPath: stopwatchFrameStyle.clipPath || "none", animation: stopwatchAnimating ? "swCoreFloat 2.1s ease-in-out infinite" : "none", transform: stopwatchFrameStyle.transform || "none" }}>
+                    <div style={{ minWidth:isMobile?240:320, padding:isMobile?"18px 18px":"24px 30px", borderRadius:stopwatchFrameStyle.borderRadius, border:`1px solid ${stopwatchInnerBorder}`, background:stopwatchFrameStyle.background, boxShadow:stopwatchFrameStyle.boxShadow, textAlign:"center", clipPath: stopwatchFrameStyle.clipPath || "none", animation: stopwatchAnimating ? "swCoreFloat 2.1s ease-in-out infinite" : "none", transform: stopwatchFrameStyle.transform || "none" }}>
                       <div style={{ fontSize:11, letterSpacing:2, textTransform:"uppercase", color:bg.muted, fontWeight:800, marginBottom:6 }}>{isAr ? "ستوب واتش" : "Stopwatch"}</div>
                       <div style={{ fontSize:isMobile?58:78, fontWeight:300, fontVariantNumeric:"tabular-nums", letterSpacing:2, color:bg.text, lineHeight:1 }}>
                         {fmt(stopwatchSecs)}
@@ -672,7 +671,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:20, padding:isMobile?"var(--mob-p)":"24px", display:"flex", flexDirection:"column", height:"100%", gap: 24, boxShadow: "0 8px 32px rgba(0,0,0,0.2)", overflow: "hidden" }}>
         <div style={{ flexShrink: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-            <div style={{ fontSize:20, fontWeight:900, letterSpacing:"-0.5px", background: `linear-gradient(to right, ${bg.text}, ${bg.muted})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{isAr? "نظرة عامة" : "Overview"}</div>
+            <div style={{ fontSize:20, fontWeight:900, letterSpacing:"-0.5px", color: bg.text }}>{isAr? "نظرة عامة" : "Overview"}</div>
             <div style={{ padding: 8, background: accent + "15", borderRadius: 12 }}>
               <LucideIcon name="bar-chart-3" size={18} color={accent} />
             </div>
@@ -805,7 +804,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       {showSettings && (
         <div style={modalOverlay}>
           <div style={{ ...modalBox, width: 440, padding: 0 }}>
-            <div style={{ padding: "24px", borderBottom: `1px solid ${bg.border}33`, display: "flex", justifyContent: "space-between", alignItems: "center", background: `linear-gradient(to bottom, ${accent}08, transparent)` }}>
+            <div style={{ padding: "24px", borderBottom: `1px solid ${bg.border}33`, display: "flex", justifyContent: "space-between", alignItems: "center", background: "transparent" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ background: accent + "15", padding: 10, borderRadius: 14 }}>
                   <LucideIcon name="settings-2" size={20} color={accent} />

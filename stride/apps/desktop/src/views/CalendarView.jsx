@@ -289,7 +289,7 @@ export function CalendarView({
       {/* Sidebar */}
       <div style={{ width: isMobile ? "100%" : 300, display: "flex", flexDirection: "column", gap: 16 }}>
         {/* Stats Card */}
-        <div style={{ background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, borderRadius: 24, padding: 24, color: "#fff", display: "flex", flexDirection: "column", gap: 16, boxShadow: `0 10px 40px ${accent}33` }}>
+        <div style={{ background: accent, borderRadius: 24, padding: 24, color: "#fff", display: "flex", flexDirection: "column", gap: 16, boxShadow: `0 10px 40px ${accent}33` }}>
           <div style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, opacity: 0.9 }}>{isAr ? "إحصائيات الشهر" : "Monthly Insights"}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
             <span style={{ fontSize: 42, fontWeight: 900, lineHeight: 1 }}>{monthPct}%</span>

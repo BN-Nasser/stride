@@ -137,7 +137,7 @@ export default function TaskAddBar({
     ? { background: "transparent", border: `2px solid ${accent}66`, boxShadow: "none" }
     : (addBarPrefs?.inputStyle || "filled") === "soft"
       ? { background: bg.surface, border: "1px solid transparent", boxShadow: "none" }
-      : { background: `linear-gradient(145deg, ${bg.bg}cc, ${bg.surface}dd)`, border: `1px solid ${bg.border}66`, boxShadow: `inset 0 1px 0 ${bg.card}88` };
+      : { background: bg.surface, border: `1px solid ${bg.border}66`, boxShadow: `inset 0 1px 0 ${bg.card}88` };
   const advFieldStyle = { ...fieldStyle, background: bg.surface, border: `1px solid ${bg.border}66`, borderRadius: 14, padding: "10px 12px", colorScheme: isDarkHex(bg.bg) ? "dark" : "light" };
   const FIELD_LABELS = {
     type: ["Type", "النوع"], due: ["Due date", "تاريخ الاستحقاق"], start: ["Start date", "تاريخ البدء"],
@@ -183,7 +183,7 @@ export default function TaskAddBar({
   };
   const currentTemplateFields = { taskType, priority, dueTime, repeat, repeatRule, reminder, reminder2, reminderChannel, reminderSound, constantReminder, estimateMin, tags: tagsInput, note };
 
-  const shellBg = `linear-gradient(145deg, ${bg.card}f0, ${bg.surface}e6)`;
+  const shellBg = bg.card;
   const shellBorder = `1px solid ${accent}26`;
   const innerGlow = `0 18px 48px ${accent}14`;
   const metaChipBase = {
@@ -214,18 +214,12 @@ export default function TaskAddBar({
         marginBottom: 10,
         boxShadow: innerGlow,
         overflow: "hidden",
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)"
       }}>
-        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: `radial-gradient(circle at 18% 18%, ${accent}18 0%, transparent 28%), radial-gradient(circle at 82% 0%, ${accent}0f 0%, transparent 22%)` }} />
         <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
-              <div style={{ width: 10, height: 10, borderRadius: 999, background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, boxShadow: `0 0 0 4px ${accent}18` }} />
+              <div style={{ width: 10, height: 10, borderRadius: 999, background: accent, boxShadow: `0 0 0 4px ${accent}18` }} />
               <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: bg.muted }}>{uiMode === "pro" ? (isRTL ? "إنشاء سريع" : "Quick Composer") : (isRTL ? "إضافة سريعة" : "Quick Add")}</div>
-            </div>
-            <div style={{ fontSize: 13, color: bg.muted, lineHeight: 1.4 }}>
-              {isRTL ? "أضف مهمة بسرعة مع إبقاء التفاصيل متاحة عند الحاجة" : "Create a task fast, then expand for full details only when needed."}
             </div>
           </div>
           <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
@@ -366,7 +360,7 @@ export default function TaskAddBar({
         </div>
 
         <div data-testid="addbar-input-box" data-input-style={addBarPrefs?.inputStyle || "filled"} data-input-shape={barShape} style={{ position: "relative", display: "flex", alignItems: barShape === "single" ? "center" : "flex-start", gap: 10, padding: barShape === "card" ? "16px 16px" : "10px 12px", borderRadius: barShape === "card" ? 22 : 18, ...inputBoxStyle, ...(barShape === "card" ? { boxShadow: `0 14px 34px ${accent}1f` } : null) }}>
-          <div style={{ width: 40, height: 40, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", background: `linear-gradient(145deg, ${accent}22, ${accent}0f)`, border: `1px solid ${accent}26`, flexShrink: 0, boxShadow: `0 10px 24px ${accent}12` }}>
+          <div style={{ width: 40, height: 40, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", background: accent + "18", border: `1px solid ${accent}26`, flexShrink: 0 }}>
             <LucideIcon name="plus" size={18} color={accent} />
           </div>
           {barShape === "single" ? (
@@ -405,12 +399,12 @@ export default function TaskAddBar({
             padding: "10px 16px",
             borderRadius: 14,
             border: "none",
-            background: `linear-gradient(135deg, ${accent}, ${accent}cc)`,
+            background: accent,
             color: "#fff",
             cursor: "pointer",
             fontSize: 13,
             fontWeight: 800,
-            boxShadow: `0 12px 26px ${accent}30`,
+            
             flexShrink: 0,
             transition: "transform 0.15s ease, box-shadow 0.15s ease"
           }}>

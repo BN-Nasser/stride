@@ -266,7 +266,7 @@ export function FocusStatistics({
                   <div key={date} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
                        <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: "-0.01em" }}>{displayDate}</div>
-                       <div style={{ height: 1, flex: 1, background: `linear-gradient(to right, ${bg.border}44, transparent)` }} />
+                       <div style={{ height: 1, flex: 1, background: bg.border }} />
                        <div style={{ fontSize: 12, fontWeight: 800, color: mutedC, padding: "4px 12px", background: ov(0.03), borderRadius: 8 }}>{items.length} {isAr ? "إنجاز" : "items"}</div>
                     </div>
 
