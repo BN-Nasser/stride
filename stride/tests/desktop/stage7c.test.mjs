@@ -23,11 +23,10 @@ const { GROUP_SORT_KEY, normalizeGroupSort } = await import("../../apps/desktop/
 const { BACKUP_KEYS, CORE_STORAGE_KEYS, BACKUP_EXTRAS } = await import("../../apps/desktop/src/utils/backupKeys.js");
 const { groupTasks, sortTasksByGroup, buildDeletionPlan, confirmMatches, buildTaskSummary } = await import("@stride/shared");
 
-test("group/sort key is device-local and excluded from backups/extras", () => {
-  assert.ok(GROUP_SORT_KEY.startsWith("stride_local_"), GROUP_SORT_KEY);
+test("group/sort key is a synced setting in backups/extras", () => {
+  assert.equal(GROUP_SORT_KEY, "mlpv4_group_sort");
   assert.ok(!Object.values(CORE_STORAGE_KEYS).includes(GROUP_SORT_KEY));
-  assert.ok(![...BACKUP_KEYS, ...Object.keys(BACKUP_EXTRAS)].includes(GROUP_SORT_KEY));
-  assert.ok(!Object.values(BACKUP_EXTRAS).some(([key]) => key === GROUP_SORT_KEY));
+  assert.deepEqual(BACKUP_EXTRAS.groupSort, [GROUP_SORT_KEY, "object"]);
 });
 
 test("group/sort preference normalizes and rejects bad values", () => {

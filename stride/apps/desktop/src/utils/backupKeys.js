@@ -14,6 +14,13 @@ export const BACKUP_EXTRAS = {
   // A1-A4: per-set envelopes {v, owner, entries, tombs}; they sync by per-entry merge, not as plain extras.
   savedFilters: ["mlpv4_saved_filters_v1", "object"], tagDefs: ["mlpv4_tag_defs_v1", "object"],
   taskDefaults: ["mlpv4_task_defaults_v1", "object"], calendarColorRules: ["mlpv4_calendar_color_rules_v1", "object"],
+  // Settings that belong to the account, not the device. Each migrated once from
+  // its old stride_local_* key (see utils/stores/syncedSetting.js); the old key
+  // is left in place, never written again. quotesPrefs above already synced.
+  addBarPrefs: ["mlpv4_addbar_prefs", "object"], focusPresets: ["mlpv4_focus_presets", "array"],
+  groupSort: ["mlpv4_group_sort", "object"], listPrefs: ["mlpv4_list_prefs", "object"],
+  smartListModes: ["mlpv4_smart_list_modes", "object"], calendarVisible: ["mlpv4_calendar_visible", "object"],
+  sketchScope: ["mlpv4_sketch_surfaces", "object"],
 };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string";
@@ -44,6 +51,10 @@ export function checkShape(key, v) {
     case "folderPageItems": case "folderPageNotebooks": case "focusDailyLog": return isObj(v) ? "" : key;
     // A newer build may write v > 1: accept the outer shape, the sync layer carries such envelopes untouched.
     case "savedFilters": case "tagDefs": case "taskDefaults": case "calendarColorRules": return isObj(v) && typeof v.v === "number" && isObj(v.entries) && isObj(v.tombs) ? "" : key;
+    // Synced settings: outer shape only here; each store normalizes its own value on read.
+    case "addBarPrefs": case "groupSort": case "listPrefs": case "smartListModes": case "sketchScope": return isObj(v) ? "" : key;
+    case "focusPresets": return arrOfObjs(v) ? "" : key;
+    case "calendarVisible": return isObj(v) && (v.visible === null || (Array.isArray(v.visible) && v.visible.every(isStr))) ? "" : key;
     default: return "";
   }
 }

@@ -58,7 +58,7 @@ test("shape and Enter mode setters reject junk", () => {
   assert.equal(S.setAddBarEnterMode(p, "zzz").enterMode, "enter-newline");
 });
 
-test("prefs persist through write and read, and templates and order survive", () => {
+test("prefs persist through write and read, and templates and order survive", async () => {
   let p = S.normalizeAddBarPrefs(null);
   p = S.setAddBarShape(S.toggleAddBarField(p, "location", false), "multi");
   p = S.saveAddBarTemplate(p, "Weekly report", { priority: "high", note: "n" });
@@ -68,6 +68,7 @@ test("prefs persist through write and read, and templates and order survive", ()
   assert.deepEqual(back.hidden, ["location"]);
   assert.equal(back.templates.length, 1);
   assert.equal(back.templates[0].name, "Weekly report");
+  await new Promise((r) => setTimeout(r, 20)); // the synced-key write is async, like every app-store write
   assert.ok(m.has(S.ADD_BAR_PREFS_KEY));
-  assert.ok(S.ADD_BAR_PREFS_KEY.startsWith("stride_local_"));
+  assert.ok(S.ADD_BAR_PREFS_KEY.startsWith("mlpv4_"), "prefs write to the synced key");
 });

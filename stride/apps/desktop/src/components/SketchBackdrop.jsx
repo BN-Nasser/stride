@@ -5,7 +5,7 @@ import { useSketchScope, isSketchChoice, sketchVisibleOn } from "../hooks/backgr
 
 /** Night Sketch art layer (replaces the removed DoodleBackdrop). Mounts at the
  *  shell like the other series layers, but renders only when the current
- *  surface is on in stride_sketch_surfaces_v1; classic series stay in
+ *  surface is on in mlpv4_sketch_surfaces; classic series stay in
  *  BgPattern with today's global behaviour. Dark/light follows the resolved
  *  app theme (backgroundSeries), never a stored mode. */
 export function SketchBackdrop({ bg, tab, folderPageType }) {

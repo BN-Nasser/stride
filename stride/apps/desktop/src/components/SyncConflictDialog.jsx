@@ -12,6 +12,10 @@ const LABELS = {
   focusRecords: ["Focus sessions", "جلسات التركيز"], focusDailyLog: ["Focus daily log", "سجل التركيز اليومي"], quotesPrefs: ["Quotes settings", "إعدادات الاقتباسات"],
   journalEntries: ["Journal entries", "اليوميات"], countdowns: ["Countdowns", "العدّ التنازلي"],
   folderPageItems: ["Page items", "عناصر الصفحات"], folderPageNotebooks: ["Page notebooks", "دفاتر الصفحات"],
+  addBarPrefs: ["Add-bar settings", "إعدادات شريط الإضافة"], focusPresets: ["Focus presets", "قوالب التركيز"],
+  groupSort: ["Group and sort", "التجميع والترتيب"], listPrefs: ["List order", "ترتيب القوائم"],
+  smartListModes: ["Smart lists", "القوائم الذكية"], calendarVisible: ["Calendar visibility", "ظهور التقويمات"],
+  sketchScope: ["Night sketch scope", "نطاق رسم الليل"],
 };
 
 function download(name, data) {

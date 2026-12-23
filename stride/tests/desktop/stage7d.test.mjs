@@ -34,9 +34,10 @@ const assertDeviceLocalKey = (key) => {
   assert.ok(!Object.values(BACKUP_EXTRAS).some(([k]) => k === key));
 };
 
-test("countdown and smart-list-mode keys are device-local and excluded from sync/extras/backups", () => {
+test("countdown key stays device-local; smart-list modes are a synced setting", () => {
   assertDeviceLocalKey(COUNTDOWNS_KEY);
-  assertDeviceLocalKey(SMART_LIST_MODES_KEY);
+  assert.equal(SMART_LIST_MODES_KEY, "mlpv4_smart_list_modes");
+  assert.deepEqual(BACKUP_EXTRAS.smartListModes, [SMART_LIST_MODES_KEY, "object"]);
 });
 
 test("countdown normalization drops invalid entries and defaults enums", () => {

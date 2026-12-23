@@ -10,8 +10,12 @@ export const LIST_KINDS = {
   taskDefaults: { key: "mlpv4_task_defaults_v1", legacyKey: "stride_local_task_defaults" },
   calendarColorRules: { key: "mlpv4_calendar_color_rules_v1", legacyKey: "stride_local_calendar_color_rules" },
 };
-// Which calendar lists are visible stays device-local (decision D2). Not synced, not in backups.
-export const CALENDAR_VISIBLE_KEY = "stride_local_calendar_visible";
+// Which calendar lists are visible is a setting, so it belongs to the
+// account: synced under mlpv4_calendar_visible as { visible: string[] | null }
+// (backupKeys.js extras). The old device-local key is read once to migrate
+// and left untouched.
+export const CALENDAR_VISIBLE_KEY = "mlpv4_calendar_visible";
+export const CALENDAR_VISIBLE_LEGACY_KEY = "stride_local_calendar_visible";
 
 export const isEnvelopeShape = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && v.v === 1 && typeof v.entries === "object" && v.entries !== null && typeof v.tombs === "object" && v.tombs !== null;
 export const isVisibleShape = (v) => v === null || (Array.isArray(v) && v.every((x) => typeof x === "string"));
@@ -85,8 +89,8 @@ export function migrateStorage(io, kind) {
   const text = JSON.stringify(env);
   try { io.set(key, text); } catch { return { status: "retry" }; }
   if (io.get(key) !== text) return { status: "retry" };
-  if (kind === "calendarColorRules" && io.get(CALENDAR_VISIBLE_KEY) == null) {
-    try { io.set(CALENDAR_VISIBLE_KEY, JSON.stringify(legacyVisible(legacy))); } catch { return { status: "retry" }; }
+  if (kind === "calendarColorRules" && io.get(CALENDAR_VISIBLE_KEY) == null && io.get(CALENDAR_VISIBLE_LEGACY_KEY) == null) {
+    try { io.set(CALENDAR_VISIBLE_KEY, JSON.stringify({ visible: legacyVisible(legacy) })); } catch { return { status: "retry" }; }
   }
   return { status: "migrated" };
 }

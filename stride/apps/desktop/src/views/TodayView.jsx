@@ -5,7 +5,7 @@ import { TODAY } from "../config/appData";
 import { DailyFocusOrbit } from "../components/DailyFocusOrbit";
 import { useStorage } from "../hooks/useStorage";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
-import { QUOTE_PREFS_DEFAULTS } from "../utils/stores/quotesPrefsStore";
+import { useQuotePrefs } from "../utils/stores/quotesPrefsStore";
 import { themeById, backgroundById, clampWidgetHeight, matchQuoteSource, quoteAttribution } from "../utils/stores/quotesWidgetModel";
 import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
@@ -52,7 +52,7 @@ export function TodayView({
   const hijri = useHijriSettings();
 
   const [quotesLibrary, setQuotesLibrary] = useStorage("mlpv4_quotes_library", DEFAULT_QUOTES_LIBRARY);
-  const [quotePrefs, setQuotePrefs] = useStorage("mlpv4_quotes_prefs", QUOTE_PREFS_DEFAULTS);
+  const [quotePrefs, setQuotePrefs] = useQuotePrefs();
   const [quoteState, setQuoteState] = useStorage("mlpv4_quotes_state", {
     todayKey: "",
     currentId: "",

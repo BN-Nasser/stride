@@ -1,8 +1,11 @@
-// Stage 7b Batch 3 (Y09): add-bar customization prefs, device-local only.
-// Key uses the stride_local_ prefix so it stays out of sync, extras,
-// selective sync and backups (see backupKeys.js / the stage7f test).
+// Stage 7b Batch 3 (Y09): add-bar customization prefs. A setting, so it
+// belongs to the account: it lives under the synced mlpv4_addbar_prefs key
+// (backupKeys.js extras) and migrates once from the old device-local
+// stride_local_addbar_prefs localStorage key, which is left untouched.
+import { createSyncedSettingStore, SYNCED_SETTINGS } from "./syncedSetting.js";
 
-export const ADD_BAR_PREFS_KEY = "stride_local_addbar_prefs";
+export const ADD_BAR_PREFS_KEY = SYNCED_SETTINGS.addBarPrefs.key;
+export const ADD_BAR_PREFS_LEGACY_KEY = SYNCED_SETTINGS.addBarPrefs.legacyKey;
 
 // Every reorderable field block of the advanced add form, in default order.
 export const ADD_BAR_FIELD_IDS = [
@@ -40,19 +43,22 @@ export function normalizeAddBarPrefs(raw) {
   return { order: fullOrder, inputStyle, templates, hidden, shape, enterMode, rows };
 }
 
+const addBarPrefsStore = createSyncedSettingStore("addBarPrefs", { normalize: normalizeAddBarPrefs });
+
 export function readAddBarPrefs() {
-  try {
-    const raw = window.localStorage.getItem(ADD_BAR_PREFS_KEY);
-    return normalizeAddBarPrefs(raw ? JSON.parse(raw) : null);
-  } catch {
-    return normalizeAddBarPrefs(null);
-  }
+  return addBarPrefsStore.read();
 }
 
 export function writeAddBarPrefs(prefs) {
-  const clean = normalizeAddBarPrefs(prefs);
-  try { window.localStorage.setItem(ADD_BAR_PREFS_KEY, JSON.stringify(clean)); } catch { /* storage full/blocked */ }
-  return clean;
+  return addBarPrefsStore.write(prefs);
+}
+
+// React binding: [prefs, updatePrefs] where updatePrefs takes the next prefs
+// or a function of the current ones, like the old useState pair in TaskBoard.
+export function useAddBarPrefs() {
+  const prefs = addBarPrefsStore.useValue();
+  const update = (up) => writeAddBarPrefs(typeof up === "function" ? up(readAddBarPrefs()) : up);
+  return [prefs, update];
 }
 
 // dir: -1 up, +1 down. No-op at the edges.

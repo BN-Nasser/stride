@@ -16,7 +16,7 @@ function Switch({ on, onClick, accent, border }) {
 /** Settings > Appearance: the Night Sketch panel (own tab next to Classic). One entry
  *  per design; dark/light follows the resolved app theme at render; no mode chips or
  *  tint row here by design; the dim slider stays in the shared controls. The "Show on"
- *  card is the master + per-surface exceptions scope (stride_sketch_surfaces_v1). */
+ *  card is the master + per-surface exceptions scope (mlpv4_sketch_surfaces). */
 export function NightSketchSection({ bg, accent, lang, isMobile }) {
   const choice = useBackgroundChoice();
   const scope = useSketchScope();

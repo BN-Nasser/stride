@@ -1,11 +1,12 @@
-// Stage 7b Batch 1 (O04): smart-list visibility modes, device-local storage
-// adapter. Device-local ONLY: excluded from sync, extras, selective sync and
-// backups (not in backupKeys.js). If a synced preference is ever approved
-// upstream, this module is the ONE file that changes.
-import { useStorage } from "../../hooks/useStorage";
+// Stage 7b Batch 1 (O04): smart-list visibility modes. A setting, so it
+// belongs to the account: synced under mlpv4_smart_list_modes (backupKeys.js
+// extras), migrated once from the old device-local
+// stride_local_smart_list_modes key, which is left untouched.
 import { normalizeMode } from "@stride/shared";
+import { useSyncedSetting, SYNCED_SETTINGS, isSyncedSettingObject } from "./syncedSetting.js";
 
-export const SMART_LIST_MODES_KEY = "stride_local_smart_list_modes";
+export const SMART_LIST_MODES_KEY = SYNCED_SETTINGS.smartListModes.key;
+export const SMART_LIST_MODES_LEGACY_KEY = SYNCED_SETTINGS.smartListModes.legacyKey;
 
 // Every smart list the board toolbar can show. "all" is always visible and
 // has no mode. Mode per id: "show" | "hide" | "showIfNotEmpty".
@@ -32,6 +33,5 @@ export function normalizeSmartListModes(v) {
 // React binding: [modes, setModes, loaded, readFailed, writesPaused] where
 // modes = { [smartListId]: SmartListMode } with every known id present.
 export function useSmartListModes() {
-  const [raw, setRaw, ...rest] = useStorage(SMART_LIST_MODES_KEY, {}, (v) => v !== null && typeof v === "object" && !Array.isArray(v));
-  return [normalizeSmartListModes(raw), setRaw, ...rest];
+  return useSyncedSetting("smartListModes", { init: {}, validate: isSyncedSettingObject, normalize: normalizeSmartListModes });
 }

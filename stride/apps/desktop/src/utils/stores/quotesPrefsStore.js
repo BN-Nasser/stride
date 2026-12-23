@@ -1,6 +1,8 @@
-// Quotes prefs + library bindings, device-local via useStorage on the shared
-// mlpv4_quotes_* keys (already covered by backupKeys.js quotesPrefs/quotesLibrary).
-// TodayView and the Settings QuotesSettingsCard both read/write through these
+// Quotes prefs + library bindings on the shared mlpv4_quotes_* keys. The
+// prefs already belong to the account: quotesPrefs is registered in
+// backupKeys.js extras and the sync extras list, so it syncs and rides in
+// backups; there is no old device-local key to migrate from. TodayView, the
+// header and the Settings QuotesSettingsCard all read/write through these
 // hooks so edits stay in sync via the storage sync event.
 import { useStorage } from "../../hooks/useStorage";
 import { DEFAULT_WIDGET_BACKGROUND, DEFAULT_WIDGET_THEME, WIDGET_HEIGHT_DEFAULT } from "./quotesWidgetModel";
@@ -31,8 +33,22 @@ export const QUOTE_PREFS_DEFAULTS = {
   widgetHeight: WIDGET_HEIGHT_DEFAULT,
 };
 
+// Stored prefs from an older build may miss newer fields; fill them from the
+// defaults instead of letting undefined reach the widget. Unknown fields are
+// kept, so a newer build's prefs survive a round trip through this one.
+export function normalizeQuotePrefs(v) {
+  const src = v !== null && typeof v === "object" && !Array.isArray(v) ? v : {};
+  return {
+    ...QUOTE_PREFS_DEFAULTS,
+    ...src,
+    categories: { ...QUOTE_PREFS_DEFAULTS.categories, ...(src.categories && typeof src.categories === "object" ? src.categories : {}) },
+  };
+}
+
 export function useQuotePrefs() {
-  return useStorage(QUOTE_PREFS_KEY, QUOTE_PREFS_DEFAULTS);
+  const [raw, setRaw, ...rest] = useStorage(QUOTE_PREFS_KEY, QUOTE_PREFS_DEFAULTS);
+  const setQuotePrefs = (up) => setRaw((prev) => normalizeQuotePrefs(typeof up === "function" ? up(normalizeQuotePrefs(prev)) : up));
+  return [normalizeQuotePrefs(raw), setQuotePrefs, ...rest];
 }
 
 export function useQuotesLibrary() {

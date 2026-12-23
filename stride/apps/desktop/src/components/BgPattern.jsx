@@ -9,7 +9,7 @@ export function BgPattern({ style, bg, customBackgrounds, parallaxOffset = 0 }) 
   // Per-device background (stride_background_v1, not synced). Any pick other than "none" replaces the legacy settings.bgStyle layer.
   const choice = useBackgroundChoice();
   // Night Sketch picks mount in SketchBackdrop instead: it applies the per-surface
-  // scope (stride_sketch_surfaces_v1). Classic series keep this global shell layer.
+  // scope (mlpv4_sketch_surfaces). Classic series keep this global shell layer.
   if (choice && choice.id !== NONE_ID && !isSketchChoice(choice.id)) {
     const appIsDark = isDarkColor(bg && bg.bg);
     let svg = null; try { svg = seriesSvg(choice, appIsDark); } catch { svg = null; }

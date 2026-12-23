@@ -1,6 +1,7 @@
 import React from "react";
 import { useStorage } from "../hooks/useStorage";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
+import { useQuotePrefs } from "../utils/stores/quotesPrefsStore";
 
 export const AppHeader = React.memo(({
   isMobile, sideNavPosition, cs, setMobileDrawerOpen, settings,
@@ -9,17 +10,7 @@ export const AppHeader = React.memo(({
 }) => {
   const dateLabel = new Date().toLocaleDateString(settings?.lang === "ar" ? "ar-EG" : "en-US", { weekday: "short", month: "short", day: "numeric" });
   const [quotesLibrary] = useStorage("mlpv4_quotes_library", DEFAULT_QUOTES_LIBRARY);
-  const [quotePrefs] = useStorage("mlpv4_quotes_prefs", {
-    enabled: true,
-    mode: "mixed",
-    categories: { motivational: true, islamic: true, quran: true },
-    animationsEnabled: true,
-    fontFamily: "ui",
-    fontSize: 14,
-    animationStyle: "aurora",
-    animationSpeed: 1,
-    animationOpacity: 1,
-  });
+  const [quotePrefs] = useQuotePrefs();
   const [quoteState] = useStorage("mlpv4_quotes_state", { currentId: "", blockedIds: [] });
 
   const quoteMap = React.useMemo(() => {

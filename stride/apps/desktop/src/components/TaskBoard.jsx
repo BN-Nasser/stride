@@ -5,7 +5,7 @@ import { toDateKey, makeSubId, isDarkHex } from "../utils/helpers";
 import { weekStartFromSetting, orderedWeekdays, weekColumn, extractTags, resolveTaskDefaults, applyTaskDefaults, duplicateTask as sharedDuplicateTask, groupTasks, parseAddBar, parseQuickAdd, disableKind, enableKind, normalizeFolderSections, addSectionToFolder, renameSectionInFolder, removeSectionFromFolder, removeSectionFromTasks, groupTasksBySection, moveTaskToSection } from "@stride/shared";
 import { readSectionCollapse, writeSectionCollapse, toggleSectionCollapsed, pruneSectionCollapse, sectionCollapseKey } from "../utils/stores/sectionCollapseStore";
 import { deriveQuickAdd, repeatFieldsForTask, resolveQuickSave, resolveQuickDisplay } from "../utils/quickAddDerive";
-import { readAddBarPrefs, writeAddBarPrefs } from "../utils/stores/addBarPrefsStore";
+import { useAddBarPrefs } from "../utils/stores/addBarPrefsStore";
 import { readReminderPrefs, writeReminderPrefs, snoozeAlertInPrefs } from "../utils/stores/reminderPrefsStore";
 import ReminderPopup from "./TaskBoard/ReminderPopup";
 import { popupDoneAction, popupFocusAction, popupSnoozeAction } from "./TaskBoard/reminderPopupModel";
@@ -70,9 +70,8 @@ export function TaskBoard({
   const [subtaskInput, setSubtaskInput] = useState("");
   const [note, setNote] = useState("");
   const [location, setLocation] = useState("");
-  // Y09: add-bar customization prefs (device-local store).
-  const [addBarPrefs, setAddBarPrefs] = useState(() => readAddBarPrefs());
-  const updateAddBarPrefs = (fn) => setAddBarPrefs(p => writeAddBarPrefs(fn(p)));
+  // Y09: add-bar customization prefs (synced setting, migrated from the old local key).
+  const [addBarPrefs, updateAddBarPrefs] = useAddBarPrefs();
   const applyAddBarTemplate = (f) => {
     if (!f) return;
     if (f.taskType !== undefined) setTaskType(f.taskType);

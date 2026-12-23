@@ -31,7 +31,9 @@ test("new keys: distinct from legacy; the four envelopes are backup extras, the 
     assert.equal(checkShape(name, { v: 2, owner: "u", entries: {}, tombs: {}, extra: 1 }), "", "newer format passes the outer check");
     for (const bad of [[], null, "x", { v: 1 }, { v: 1, entries: [], tombs: {} }]) assert.notEqual(checkShape(name, bad), "", name);
   }
-  assert.ok(![...BACKUP_KEYS, ...Object.values(BACKUP_EXTRAS).map(([k]) => k)].includes(L.CALENDAR_VISIBLE_KEY), "visible stays device-local");
+  assert.equal(L.CALENDAR_VISIBLE_KEY, "mlpv4_calendar_visible");
+  assert.deepEqual(BACKUP_EXTRAS.calendarVisible, [L.CALENDAR_VISIBLE_KEY, "object"], "visible is a synced setting");
+  assert.ok(!Object.values(BACKUP_EXTRAS).some(([k]) => k === L.CALENDAR_VISIBLE_LEGACY_KEY), "legacy visible key stays out");
 });
 
 test("migration: each set migrates, is idempotent, and leaves the legacy bytes untouched", () => {
@@ -62,11 +64,11 @@ test("migration: view equals the old list (same order, same fields)", () => {
   assert.deepEqual(L.viewOf("calendarColorRules", L.planMigration("calendarColorRules", LEGACY.calendarColorRules)).map((r) => r.key), ["L1", "work"]);
 });
 
-test("migration: calendar visible splits to a device-local key; absent legacy yields empty envelopes", () => {
+test("migration: calendar visible splits to the synced key; absent legacy yields empty envelopes", () => {
   const io = fakeIO();
   io.set(L.LIST_KINDS.calendarColorRules.legacyKey, JSON.stringify(LEGACY.calendarColorRules));
   L.migrateStorage(io, "calendarColorRules");
-  assert.deepEqual(JSON.parse(io.get(L.CALENDAR_VISIBLE_KEY)), ["L1"]);
+  assert.deepEqual(JSON.parse(io.get(L.CALENDAR_VISIBLE_KEY)), { visible: ["L1"] });
   assert.ok(!("visible" in JSON.parse(io.get(L.LIST_KINDS.calendarColorRules.key))));
   const empty = fakeIO();
   assert.equal(L.migrateStorage(empty, "tagDefs").status, "migrated");

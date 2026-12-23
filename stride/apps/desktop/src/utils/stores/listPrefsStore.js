@@ -1,12 +1,13 @@
-// Stage 7b Batch 2 (Y07): device-local list (folder) view preferences:
-// pinned lists and custom ordering inside each parent. Device-local ONLY:
-// this key is excluded from sync, extras, selective sync and backups (not in
-// backupKeys.js). The StrideFolder type documents that per-device view
-// settings live in local storage, never on the synced folder object.
-import { useStorage } from "../../hooks/useStorage";
+// Stage 7b Batch 2 (Y07): list (folder) view preferences: pinned lists and
+// custom ordering inside each parent. A setting, so it belongs to the
+// account: synced under mlpv4_list_prefs (backupKeys.js extras), migrated
+// once from the old device-local stride_local_list_prefs key, which is left
+// untouched. It still never rides on the synced folder object itself.
 import { moveItem } from "@stride/shared";
+import { useSyncedSetting, SYNCED_SETTINGS, isSyncedSettingObject } from "./syncedSetting.js";
 
-export const LIST_PREFS_KEY = "stride_local_list_prefs";
+export const LIST_PREFS_KEY = SYNCED_SETTINGS.listPrefs.key;
+export const LIST_PREFS_LEGACY_KEY = SYNCED_SETTINGS.listPrefs.legacyKey;
 
 const idArr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : []);
 
@@ -69,5 +70,5 @@ export function applyListPrefs(folders, prefs) {
 
 // React binding: [listPrefs, setListPrefs, loaded, readFailed, writesPaused].
 export function useListPrefs() {
-  return useStorage(LIST_PREFS_KEY, { pinned: [], order: [] }, isValidListPrefs);
+  return useSyncedSetting("listPrefs", { init: { pinned: [], order: [] }, validate: isSyncedSettingObject, normalize: normalizeListPrefs });
 }

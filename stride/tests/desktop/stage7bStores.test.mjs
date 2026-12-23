@@ -28,13 +28,12 @@ const { BACKUP_KEYS, CORE_STORAGE_KEYS, BACKUP_EXTRAS } = await import("../../ap
 const { DEFAULT_FOCUS_PRESETS, colorForTask, filterByLists, importCsvTasks, importJsonTasks, applyBatchEdit, applyTaskDefaults, resolveTaskDefaults, DEFAULT_TASK_DEFAULTS } =
   await import("@stride/shared");
 
-test("batch B keys are device-local and excluded from backups/extras", () => {
-  for (const k of [FOCUS_PRESETS_KEY, CALENDAR_COLOR_RULES_KEY]) {
-    assert.ok(k.startsWith("stride_local_"), k);
-    assert.ok(!Object.values(CORE_STORAGE_KEYS).includes(k), k);
-    assert.ok(![...BACKUP_KEYS, ...Object.keys(BACKUP_EXTRAS)].includes(k), k);
-    assert.ok(!Object.values(BACKUP_EXTRAS).some(([key]) => key === k), k);
-  }
+test("focus presets are a synced setting; the legacy calendar rules key stays out of backups/extras", () => {
+  assert.equal(FOCUS_PRESETS_KEY, "mlpv4_focus_presets");
+  assert.deepEqual(BACKUP_EXTRAS.focusPresets, [FOCUS_PRESETS_KEY, "array"]);
+  assert.ok(CALENDAR_COLOR_RULES_KEY.startsWith("stride_local_"), CALENDAR_COLOR_RULES_KEY);
+  assert.ok(!Object.values(CORE_STORAGE_KEYS).includes(CALENDAR_COLOR_RULES_KEY));
+  assert.ok(!Object.values(BACKUP_EXTRAS).some(([key]) => key === CALENDAR_COLOR_RULES_KEY));
 });
 
 test("focus presets: defaults bundled, custom add/delete validated", () => {

@@ -25,7 +25,12 @@ const CORE = { settings: "mlpv4_settings", icons: "mlpv5_icons", iconLibrary: "m
   subProg: "mlpv4_sub", habits: "mlpv4_hab", habHist: "mlpv4_hist", notes: "mlpv4_notes", recStart: "mlpv4_rec" };
 const EXTRAS = { customFilters: "mlpv4_custom_filters", customTags: "mlpv4_custom_tags", coreFolderPages: "mlpv4_core_folder_pages", folderPageItems: "mlpv4_folder_page_items",
   folderPageNotebooks: "mlpv4_folder_page_notebooks", focusRecords: "mlpv4_pomo_records", focusDailyLog: "mlpv4_pomo_daily", quotesLibrary: "mlpv4_quotes_library", quotesPrefs: "mlpv4_quotes_prefs",
-  journalEntries: "mlpv4_journal_entries", countdowns: "mlpv4_countdowns" };
+  journalEntries: "mlpv4_journal_entries", countdowns: "mlpv4_countdowns",
+  // Synced settings (account-owned). The four synced-set envelopes stay out on
+  // purpose: an envelope can carry the account owner, and a backup file must not.
+  addBarPrefs: "mlpv4_addbar_prefs", focusPresets: "mlpv4_focus_presets", groupSort: "mlpv4_group_sort",
+  listPrefs: "mlpv4_list_prefs", smartListModes: "mlpv4_smart_list_modes", calendarVisible: "mlpv4_calendar_visible",
+  sketchScope: "mlpv4_sketch_surfaces" };
 // Names that hold the user's own content. Settings, icons and the like are present on a fresh device, so they do not count as "has data".
 const CONTENT_NAMES = new Set(["courseDefs","habitDefs","folders","folderPages","tasks","progress","subProg","habits","habHist","notes","customFilters","customTags","coreFolderPages","folderPageItems","folderPageNotebooks","focusRecords","focusDailyLog","journalEntries","countdowns"]);
 

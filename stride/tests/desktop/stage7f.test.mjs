@@ -60,11 +60,10 @@ test("slash menu: full list on empty query, filter by label/keyword/arabic", () 
   for (const it of SLASH_ITEMS) assert.ok(SLASH_FORMATS[it.id], it.id);
 });
 
-test("add bar prefs key is device-local and excluded from sync/extras/backups", () => {
-  assert.ok(ADD_BAR_PREFS_KEY.startsWith("stride_local_"), ADD_BAR_PREFS_KEY);
+test("add bar prefs key is a synced setting in extras/backups", () => {
+  assert.equal(ADD_BAR_PREFS_KEY, "mlpv4_addbar_prefs");
   assert.ok(!Object.values(CORE_STORAGE_KEYS).includes(ADD_BAR_PREFS_KEY));
-  assert.ok(![...BACKUP_KEYS, ...Object.keys(BACKUP_EXTRAS)].includes(ADD_BAR_PREFS_KEY));
-  assert.ok(!Object.values(BACKUP_EXTRAS).some(([k]) => k === ADD_BAR_PREFS_KEY));
+  assert.deepEqual(BACKUP_EXTRAS.addBarPrefs, [ADD_BAR_PREFS_KEY, "object"]);
 });
 
 test("add bar prefs: normalize defaults, unknown ids dropped, new fields appended", () => {

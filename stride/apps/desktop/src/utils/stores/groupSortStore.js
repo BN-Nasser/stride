@@ -1,10 +1,11 @@
-// Stage 7 Batch C (Z25): task board group/sort preference, device-local
-// storage adapter. Device-local ONLY: excluded from sync, extras, selective
-// sync and backups (not in backupKeys.js). If a synced group/sort preference
-// is ever approved upstream, this module is the ONE file that changes.
-import { useStorage } from "../../hooks/useStorage";
+// Stage 7 Batch C (Z25): task board group/sort preference. A setting, so it
+// belongs to the account: synced under mlpv4_group_sort (backupKeys.js
+// extras), migrated once from the old device-local stride_local_group_sort
+// key, which is left untouched.
+import { useSyncedSetting, SYNCED_SETTINGS, isSyncedSettingObject } from "./syncedSetting.js";
 
-export const GROUP_SORT_KEY = "stride_local_group_sort";
+export const GROUP_SORT_KEY = SYNCED_SETTINGS.groupSort.key;
+export const GROUP_SORT_LEGACY_KEY = SYNCED_SETTINGS.groupSort.legacyKey;
 
 const GROUP_KEYS = ["list", "tag", "priority", "dueDate", "assignee", "created", "none"];
 const SORT_KEYS = ["order", "dueDate", "priority", "title", "created", "modified"];
@@ -20,8 +21,7 @@ export function normalizeGroupSort(v) {
 // React binding: [pref, setPref, loaded, readFailed, writesPaused] where
 // pref = { groupBy: GroupKey, sortBy: SortKey }.
 export function useGroupSort() {
-  const [raw, setRaw, ...rest] = useStorage(GROUP_SORT_KEY, DEFAULTS, isValidGroupSort);
-  return [normalizeGroupSort(raw), setRaw, ...rest];
+  return useSyncedSetting("groupSort", { init: DEFAULTS, validate: isSyncedSettingObject, normalize: normalizeGroupSort });
 }
 
 export { GROUP_KEYS, SORT_KEYS };

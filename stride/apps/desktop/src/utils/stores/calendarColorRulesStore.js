@@ -1,16 +1,27 @@
-// Stage 7 Batch B (V05): calendar color rules + list visibility, device-local
-// storage adapter. Device-local ONLY: excluded from sync, extras, selective
-// sync and backups (not in backupKeys.js; the synced calendarColorRules field
-// is upstream awaiting GO). When approved, this module is the ONE file that changes.
-import { useCallback, useEffect, useMemo, useRef } from "react";
+// Stage 7 Batch B (V05): calendar color rules + list visibility. Both belong
+// to the account: rules sync as the calendarColorRules envelope, and the
+// visible-lists choice syncs under mlpv4_calendar_visible as
+// { visible: string[] | null }, migrated once from the old device-local
+// stride_local_calendar_visible key (or the even older visible field inside
+// the legacy rules value), which is left untouched.
+import { useCallback, useMemo, useRef } from "react";
 import { useStorage } from "../../hooks/useStorage";
 import { useSyncedList } from "./useSyncedList.js";
-import { CALENDAR_VISIBLE_KEY, isVisibleShape, legacyVisible } from "./syncedListsLocal.js";
+import { isVisibleShape, legacyVisible } from "./syncedListsLocal.js";
+import { useSyncedSetting, isSyncedSettingObject } from "./syncedSetting.js";
 import { normalizeColorRules } from "@stride/shared";
 
-// LEGACY key: frozen backup, read once by the migration, never written. Rules live under LIST_KINDS.calendarColorRules.key;
-// the visible-lists choice stays device-local under CALENDAR_VISIBLE_KEY (never synced).
+// LEGACY key: frozen backup, read once by the migration, never written. Rules live under LIST_KINDS.calendarColorRules.key.
 export const CALENDAR_COLOR_RULES_KEY = "stride_local_calendar_color_rules";
+
+// Stored shape is a wrapper so "all lists show" (visible: null) is a real
+// synced value, distinct from the key being absent. The legacy key held the
+// bare array-or-null, which normalize also accepts.
+export function normalizeCalendarVisible(v) {
+  if (Array.isArray(v)) return { visible: v.filter((x) => typeof x === "string") };
+  if (v && typeof v === "object" && isVisibleShape(v.visible)) return { visible: v.visible };
+  return { visible: null };
+}
 
 const EMPTY = { rules: [], visible: null };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -43,17 +54,17 @@ export function toggleListVisible(store, listId, allListIds) {
 // store = { rules: ColorRule[], visible: string[] | null }.
 export function useCalendarColorRules() {
   const [rules, setRules, rLoaded, rFailed, rPaused] = useSyncedList("calendarColorRules");
-  // visible === undefined means the device-local key does not exist yet (migrate it from the legacy value once).
-  const [vis, setVis, vLoaded, vFailed, vPaused] = useStorage(CALENDAR_VISIBLE_KEY, undefined, isVisibleShape);
   const [legacy, , lLoaded, lFailed] = useStorage(CALENDAR_COLOR_RULES_KEY, null);
-  const migrating = useRef(false);
-  const ready = vLoaded && lLoaded && !vFailed && !vPaused && !lFailed;
-  useEffect(() => {
-    if (!ready || vis !== undefined || migrating.current) return;
-    migrating.current = true;
-    Promise.resolve(setVis(legacyVisible(legacy))).finally(() => { migrating.current = false; });
-  }, [ready, vis, legacy, setVis]);
-  const visible = vis === undefined ? (lLoaded && !lFailed ? legacyVisible(legacy) : null) : vis;
+  const [vis, setVis, vLoaded, vFailed, vPaused] = useSyncedSetting("calendarVisible", {
+    init: { visible: null },
+    validate: isSyncedSettingObject,
+    normalize: normalizeCalendarVisible,
+    // Seed from the even older shape only when the device-local key is absent.
+    seed: lLoaded && !lFailed ? legacyVisible(legacy) : undefined,
+    seedReady: lLoaded,
+    legacyMayBeNull: true,
+  });
+  const visible = vis.visible;
   const latest = useRef({ rules, visible });
   latest.current = { rules, visible };
   const store = useMemo(() => ({ rules, visible }), [rules, visible]);
@@ -64,7 +75,7 @@ export function useCalendarColorRules() {
     if (!next || !Array.isArray(next.rules)) return Promise.resolve(false);
     latest.current = { rules: next.rules, visible: isVisibleShape(next.visible) ? next.visible : cur.visible };
     acks.push(setRules(next.rules));
-    if (isVisibleShape(next.visible) && JSON.stringify(next.visible) !== JSON.stringify(cur.visible)) acks.push(setVis(next.visible));
+    if (isVisibleShape(next.visible) && JSON.stringify(next.visible) !== JSON.stringify(cur.visible)) acks.push(setVis({ visible: next.visible }));
     return Promise.all(acks).then((r) => r.every((x) => x === true));
   }, [setRules, setVis]);
   return [isValidStore(store) ? normalizeStore(store) : EMPTY, setStore, rLoaded && vLoaded, rFailed || vFailed, rPaused || vPaused];

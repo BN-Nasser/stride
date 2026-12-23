@@ -10,8 +10,9 @@ import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
 import { startBackupScheduler } from "../views/SettingsView/backupState";
-// Stage 7b Batch 2 (Y07): device-local list pin/reorder preferences.
+// Stage 7b Batch 2 (Y07): list pin/reorder preferences (synced setting).
 import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from "../utils/stores/listPrefsStore";
+import { migrateSyncedSettingsOnFirstRun } from "../utils/stores/syncedSetting";
 import { useModuleConfig } from "../utils/stores/modulesStore";
 import { navAllowed, tabAllowed } from "@stride/shared";
 
@@ -46,6 +47,24 @@ export function useAppState({
     const oid = effectiveUser?.uid || "local-device";
     return startBackupScheduler(oid);
   }, [effectiveUser?.uid]);
+  // Settings that used to live only on this device move to their synced keys
+  // on the first run that finds them missing, keeping the old local value.
+  // The old keys are left in place; shown-today markers, snooze and collapsed
+  // sections stay device-local on purpose.
+  useEffect(() => {
+    migrateSyncedSettingsOnFirstRun({
+      get: (key) => readStoreKeyStrict(key),
+      set: async (key, value) => {
+        const ok = await persistKey(key, JSON.stringify(value));
+        if (!ok) throw new Error("synced setting migration write failed: " + key);
+        try { window.dispatchEvent(new CustomEvent("mlpv4-storage-sync", { detail: { key, value } })); } catch { /* ignore */ }
+      },
+      getLocal: (key) => {
+        try { const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; }
+      },
+    }).catch(() => { /* per-setting failures already retry next start */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [settings, setSettings, sL, sF, sP] = useStorage("mlpv4_settings", {
     lang: "en",
     theme: "deep_navy",
@@ -1197,7 +1216,12 @@ export function useAppState({
     if (resetScope && Array.isArray(resetScope.extras)) {
       const emptyExtras = { customFilters: [], customTags: [], coreFolderPages: CORE_FOLDER_PAGES_DEFAULT, folderPageItems: {}, folderPageNotebooks: {}, focusRecords: [], focusDailyLog: {}, journalEntries: [], countdowns: [], savedFilters: { v: 1, owner: null, entries: {}, tombs: {} }, tagDefs: { v: 1, owner: null, entries: {}, tombs: {} }, taskDefaults: { v: 1, owner: null, entries: {}, tombs: {} }, calendarColorRules: { v: 1, owner: null, entries: {}, tombs: {} }, quotesLibrary: DEFAULT_QUOTES_LIBRARY,
         // Same values as the default the Today view stores for this key.
-        quotesPrefs: { enabled: true, mode: "mixed", categories: { motivational: true, islamic: true, quran: true }, animationsEnabled: true, maxShowsPerQuote: 5, cooldownDays: 7, autoFetch: true, autoFetchEveryDays: 3, rotateEveryMinutes: 180, fontFamily: "ui", fontSize: 14, animationStyle: "aurora", animationSpeed: 1, animationOpacity: 1 } };
+        quotesPrefs: { enabled: true, mode: "mixed", categories: { motivational: true, islamic: true, quran: true }, animationsEnabled: true, maxShowsPerQuote: 5, cooldownDays: 7, autoFetch: true, autoFetchEveryDays: 3, rotateEveryMinutes: 180, fontFamily: "ui", fontSize: 14, animationStyle: "aurora", animationSpeed: 1, animationOpacity: 1 },
+        // Synced settings: each store's own default (its normalize fills any gap).
+        addBarPrefs: { order: ["type", "due", "start", "time", "repeat", "repeatRule", "reminder", "reminder2", "channel", "sound", "constant", "estimate", "tags", "subtasks", "location", "note"], inputStyle: "filled", templates: [], hidden: [], shape: "single", enterMode: "enter-adds", rows: 3 },
+        focusPresets: [], groupSort: { groupBy: "none", sortBy: "created" }, listPrefs: { pinned: [], order: [] },
+        smartListModes: {}, calendarVisible: { visible: null },
+        sketchScope: { today: true, tasks: true, habits: true, notes: true, calendar: true, courses: true, stats: true, graph: true, pomodoro: true, settings: true } };
       for (const name of resetScope.extras) { const def = BACKUP_EXTRAS[name]; if (def && Object.prototype.hasOwnProperty.call(emptyExtras, name)) { stageDirect(def[0], emptyExtras[name]); resetValues[name] = emptyExtras[name]; } }
     }
     if (applyCore) applyCore();

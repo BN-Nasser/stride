@@ -33,8 +33,9 @@ const assertDeviceLocalKey = (key) => {
   assert.ok(!Object.values(BACKUP_EXTRAS).some(([k]) => k === key));
 };
 
-test("list prefs key is device-local and excluded from sync/extras/backups", () => {
-  assertDeviceLocalKey(LIST_PREFS_KEY);
+test("list prefs key is a synced setting in sync/extras/backups", () => {
+  assert.equal(LIST_PREFS_KEY, "mlpv4_list_prefs");
+  assert.deepEqual(BACKUP_EXTRAS.listPrefs, [LIST_PREFS_KEY, "object"]);
 });
 
 test("list prefs: pin toggle, apply order, move up/down", () => {

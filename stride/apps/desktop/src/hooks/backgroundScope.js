@@ -1,10 +1,12 @@
-// Per-device Night Sketch surface scope (stride_sketch_surfaces_v1). Lives in
-// localStorage only: NOT in settings, NOT synced, NOT in extras/selective
-// sync/backups. Storage shape is {surfaceId: boolean}; the "Whole app" master
-// is DERIVED (all true) and never stored as its own field.
-import { useSyncExternalStore } from "react";
+// Night Sketch surface scope. A setting, so it belongs to the account:
+// synced under mlpv4_sketch_surfaces (backupKeys.js extras), migrated once
+// from the old per-device stride_sketch_surfaces_v1 localStorage key, which
+// is left untouched. Storage shape is {surfaceId: boolean}; the "Whole app"
+// master is DERIVED (all true) and never stored as its own field.
+import { createSyncedSettingStore, SYNCED_SETTINGS } from "../utils/stores/syncedSetting.js";
 
-export const SKETCH_SURFACES_KEY = "stride_sketch_surfaces_v1";
+export const SKETCH_SURFACES_KEY = SYNCED_SETTINGS.sketchScope.key;
+export const SKETCH_SURFACES_LEGACY_KEY = SYNCED_SETTINGS.sketchScope.legacyKey;
 
 // The 10 toggleable top-level surfaces (Rafiq-confirmed). folder follows its
 // pageType surface, next7 follows tasks, "more" is excluded (no toggle).
@@ -71,20 +73,10 @@ export function sketchVisibleOn(scope, tab, folderPageType) {
   return normalizeSketchScope(scope)[surface];
 }
 
-const listeners = new Set();
-let cachedRaw = null;
-let cached = normalizeSketchScope(null);
-function readRaw() { try { return window.localStorage.getItem(SKETCH_SURFACES_KEY); } catch { return null; } }
-function snapshot() {
-  const raw = readRaw();
-  if (raw !== cachedRaw) { cachedRaw = raw; cached = normalizeSketchScope(raw); }
-  return cached;
-}
-export function readSketchScope() { return snapshot(); }
+const sketchScopeStore = createSyncedSettingStore("sketchScope", { normalize: normalizeSketchScope });
+export function readSketchScope() { return sketchScopeStore.read(); }
 export function writeSketchScope(scope) {
-  const n = normalizeSketchScope(scope);
-  try { window.localStorage.setItem(SKETCH_SURFACES_KEY, JSON.stringify(n)); } catch { /* storage unavailable: session only */ cachedRaw = null; cached = n; }
-  listeners.forEach((l) => l());
+  return sketchScopeStore.write(scope);
 }
 // Master toggle: ON writes every surface true (clears exceptions); OFF writes
 // every surface false (sketch shows only on surfaces turned back on one by one).
@@ -95,14 +87,8 @@ export function setSketchMaster(on) {
 }
 export function setSketchSurface(id, on) {
   if (!SURFACE_IDS.includes(id)) return;
-  writeSketchScope({ ...snapshot(), [id]: !!on });
-}
-function subscribe(cb) {
-  listeners.add(cb);
-  const onStorage = (e) => { if (!e || e.key === null || e.key === SKETCH_SURFACES_KEY) cb(); };
-  window.addEventListener("storage", onStorage);
-  return () => { listeners.delete(cb); window.removeEventListener("storage", onStorage); };
+  writeSketchScope({ ...readSketchScope(), [id]: !!on });
 }
 export function useSketchScope() {
-  return useSyncExternalStore(subscribe, snapshot, () => cached);
+  return sketchScopeStore.useValue();
 }
