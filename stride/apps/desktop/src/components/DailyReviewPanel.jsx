@@ -12,7 +12,7 @@ const fmtMinutes = (min, ar) => {
   return ar ? `${h} س ${rest} د` : `${h} h ${rest} min`;
 };
 
-export default function DailyReviewPanel({ tasks, day, cs, accent, isMobile, lang, capacityMin = 480 }) {
+export default function DailyReviewPanel({ tasks, day, cs, accent, isMobile, lang, capacityMin = 480, nudge = null }) {
   const ar = lang === "ar";
   const [mode, setMode] = useState(null); // null | "plan" | "review"
   const plan = useMemo(() => planDay(tasks || [], day, capacityMin), [tasks, day, capacityMin]);
@@ -56,6 +56,22 @@ export default function DailyReviewPanel({ tasks, day, cs, accent, isMobile, lan
         {pill("plan", ar ? "خطّط" : "Plan")}
         {pill("review", ar ? "راجع" : "Review")}
       </div>
+
+      {nudge && nudge.open && mode === null && (
+        <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", background: `${accent}14`, border: `1px solid ${accent}55`, borderRadius: 10, padding: "8px 10px" }} data-testid="review-nudge">
+          <span style={{ flex: 1, minWidth: 140, fontSize: 12.5, color: cs.text }}>
+            {ar ? "وقت ما تخطّط يومك؟" : "Time to plan your day?"}
+          </span>
+          <button type="button" onClick={() => { setMode("plan"); nudge.dismiss(); }}
+            style={{ border: "none", background: accent, color: "#fff", borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            {ar ? "خطّط" : "Plan"}
+          </button>
+          <button type="button" onClick={() => nudge.dismiss()}
+            style={{ border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, borderRadius: 8, padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>
+            {ar ? "بعدين" : "Not now"}
+          </button>
+        </div>
+      )}
 
       {mode === "plan" && (
         <div style={{ marginTop: 10 }}>

@@ -9,7 +9,7 @@ import { QUOTE_PREFS_DEFAULTS } from "../utils/stores/quotesPrefsStore";
 import { themeById, backgroundById, clampWidgetHeight, matchQuoteSource, quoteAttribution } from "../utils/stores/quotesWidgetModel";
 import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
-import DailyReviewPanel from "../components/DailyReviewPanel";
+import DailyReviewSection from "../components/DailyReviewSection";
 
 const LazyQuoteSettingsPanel = lazy(() =>
   import("../components/common/QuoteSettingsPanel").then((module) => ({ default: module.QuoteSettingsPanel }))
@@ -579,7 +579,7 @@ export function TodayView({
 
   return (
     <div style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
-      <DailyReviewPanel tasks={tasks} day={todayDateKey} cs={cs} accent={accent} isMobile={isMobile} lang={settings?.lang} />
+      <DailyReviewSection tasks={tasks} day={todayDateKey} cs={cs} accent={accent} isMobile={isMobile} lang={settings?.lang} />
       <style>{`
         @keyframes quoteFlowLine {
           0% { transform: translateX(-40%); }

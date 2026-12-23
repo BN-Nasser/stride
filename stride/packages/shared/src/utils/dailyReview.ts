@@ -85,3 +85,17 @@ export function reviewReminderDue(cfg: ReviewReminder, today: string, weekday: n
 
 /** Days since a day key, for "last reviewed N days ago" text. Never negative. */
 export const daysSince = (day: string, today: string): number => Math.max(0, diffDayKeys(day, today));
+
+/**
+ * Weekdays the daily nudge may fire on by default. The week starts Saturday and
+ * Friday is the weekend, so Friday stays off unless he turns it on.
+ */
+export const REVIEW_NUDGE_WEEKDAYS: readonly number[] = [0, 1, 2, 3, 4, 6];
+
+/** Default nudge: off, 20:00, Saturday to Thursday. */
+export const DEFAULT_REVIEW_NUDGE: ReviewReminder = { enabled: false, timeMin: 20 * 60, weekdays: [...REVIEW_NUDGE_WEEKDAYS] };
+
+/** True when the nudge may fire now: on, right weekday, time passed, not shown today. Quiet hours are the caller's job. */
+export function reviewNudgeDue(cfg: ReviewReminder, today: string, weekday: number, minuteOfDay: number, lastShownDay: string | null): boolean {
+  return reviewReminderDue(normalizeReviewReminder(cfg), today, weekday, minuteOfDay, lastShownDay);
+}
