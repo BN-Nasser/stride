@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld("deviceBackup", {
   listSnapshots: (ownerId) => ipcRenderer.invoke("backup:listSnapshots", ownerId),
   readSnapshot: (ownerId, id) => ipcRenderer.invoke("backup:readSnapshot", ownerId, id),
   writeSnapshot: (ownerId, opts) => ipcRenderer.invoke("backup:writeSnapshot", ownerId, opts),
+  buildText: () => ipcRenderer.invoke("backup:buildText"),
   deleteSnapshots: (ownerId, ids) => ipcRenderer.invoke("backup:deleteSnapshots", ownerId, ids),
 });
 

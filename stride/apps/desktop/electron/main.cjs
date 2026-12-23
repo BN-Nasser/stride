@@ -683,6 +683,13 @@ if (!gotTheLock) {
     if (built.error) return { ok: false, reason: built.error };
     return snapshotStore.writeSnapshot(ownerId, { text: built.text, kind: o.kind, keepLast: o.keepLast, markers: Array.isArray(o.markers) ? o.markers.slice(0, 8) : [] });
   });
+  ipcMain.handle("backup:buildText", async (e) => {
+    if (!fromMainWin(e)) return { ok: false, reason: "sender" };
+    const snap = { blocked: storageBlocked, map: readStorageMap() };
+    if (snap.blocked) return { ok: false, reason: "store-blocked" };
+    const built = require("./deviceBackup.cjs").buildBackupText(snap.map, { createdAt: Date.now(), appVersion: app.getVersion() });
+    return built.error ? { ok: false, reason: built.error } : { ok: true, text: built.text };
+  });
   ipcMain.handle("backup:deleteSnapshots", async (e, ownerId, ids) => (fromMainWin(e) ? snapshotStore.deleteSnapshots(ownerId, ids) : { ok: false, reason: "sender" }));
   // Read-only Google Calendar ICS fetch for the main window (see icsFetch.cjs): https + calendar.google.com only, GET, no cookies, size and time capped.
   // The URL is a secret: it is not logged here or in icsFetch, and results carry fixed reason codes only.

@@ -2,7 +2,7 @@ import { clearSyncBaselines } from "@stride/shared";
 import SyncScopeCard from "./SyncScopeCard";
 import CloudSyncCard from "./CloudSyncCard";
 import AiAssistantsCard from "./AiAssistantsCard";
-import BackupScheduleCard from "./BackupScheduleCard";
+import BackupTab from "./BackupTab";
 import TaskDefaultsCard from "./TaskDefaultsCard";
 import TagManager from "../../components/tags/TagManager";
 import ImportCard from "./ImportCard";
@@ -389,6 +389,7 @@ export function SettingsPanel({
     { id: "datetime", icon: "datetime", label: settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time", desc: settings.lang === "ar" ? "منطقة زمنية وبدء الأسبوع" : "Timezone and calendar rules" },
     { id: "appearance", icon: "appearance", label: settings.lang === "ar" ? "المظهر" : "Appearance", desc: settings.lang === "ar" ? "السمة والخلفيات" : "Theme and backgrounds" },
     { id: "more", icon: "more", label: settings.lang === "ar" ? "المزيد" : "More", desc: settings.lang === "ar" ? "إعدادات متقدمة" : "Advanced and danger zone" },
+    { id: "backup", icon: "cloud", label: settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup", desc: settings.lang === "ar" ? "نسخة محلية واستعادة" : "Local copy and restore" },
     { id: "integrations", icon: "integrations", label: settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import", desc: settings.lang === "ar" ? "Calendar و APIs" : "Calendar providers" },
     { id: "collaborate", icon: "collaborate", label: settings.lang === "ar" ? "التعاون" : "Collaborate", desc: settings.lang === "ar" ? "مشاركة القوائم" : "Sharing members" },
     { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts", desc: settings.lang === "ar" ? "أوامر سريعة" : "Keyboard commands" },
@@ -555,6 +556,10 @@ export function SettingsPanel({
               <input type="checkbox" checked={Boolean(settings.smartQuickAdd)} onChange={e => setSettings(p => ({ ...p, smartQuickAdd: e.target.checked }))} />
             </label>
           </div>
+        </Section>
+
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup"} group="backup" icon="cloud">
+          <BackupTab lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الإشعارات" : "Notifications"} group="notifications" icon="notifications">
@@ -1089,7 +1094,6 @@ export function SettingsPanel({
           {/* Stage 2: scheduled backup card (keepLast 2, 03:00, json). Startup overdue
               badge via isBackupOverdue; restore is planned via planRestore only until
               Stage 7 storage lands. Renders signed-in and signed-out (ownerId local-device). */}
-          <BackupScheduleCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} user={user} onBuildBackupText={onBuildBackupText} onParseBackup={onParseBackup} onApplyBackup={onApplyBackup} />
 
           {/* Stage 7 Batch A: task defaults + tag manager cards. Both store
               device-local only via their single adapter modules. */}
