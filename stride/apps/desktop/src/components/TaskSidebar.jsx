@@ -1,5 +1,5 @@
 import React from "react";
-import { findSubDeep, flatSubsDeep, subtaskProgress, moveSubDeep, subtasksToText, textToSubtasks } from "../utils/subtasks";
+import { findSubDeep, flatSubsDeep, subtaskProgress, moveSubDeep, reparentSubDeep, subtasksToText, textToSubtasks } from "../utils/subtasks";
 import { isDarkHex } from "../utils/helpers";
 import { DEFAULT_FOCUS_PRESETS } from "@stride/shared";
 import { useFocusPresets } from "../utils/stores/focusPresetsStore";
@@ -20,6 +20,9 @@ export function TaskSidebar({
   const [textMode, setTextMode] = React.useState(false);
   const [textDraft, setTextDraft] = React.useState("");
   const [hoverSubId, setHoverSubId] = React.useState(null);
+  const [dragSubId, setDragSubId] = React.useState(null);
+  const [dropSubId, setDropSubId] = React.useState(null);
+  const draggedRef = React.useRef(false);
   const refocusSubId = React.useRef(null);
   const isAr = lang === "ar";
   const priorityColorMap = { low: "#64748b", medium: "#f59e0b", high: "#ef4444" };
@@ -34,6 +37,16 @@ export function TaskSidebar({
     const next = moveSubDeep(task.subtasks || [], subId, dir, true);
     if (next === task.subtasks) return;
     refocusSubId.current = subId;
+    patchSidebarTask({ subtasks: next });
+  };
+
+  // Drag one subtask onto another to nest it; drop it on the list itself to put it back at the top.
+  const nestSub = (subId, parentId) => {
+    if (!subId) return;
+    const next = reparentSubDeep(task.subtasks || [], subId, parentId);
+    setDragSubId(null);
+    setDropSubId(null);
+    if (next === task.subtasks) return;
     patchSidebarTask({ subtasks: next });
   };
 
@@ -264,12 +277,31 @@ export function TaskSidebar({
             {isAr ? "لا توجد مهام داخلية" : "No subtasks yet"}
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 210, overflowY: "auto", paddingRight: 2 }}>
+          <div
+            onDragOver={(e) => { if (dragSubId) e.preventDefault(); }}
+            onDrop={(e) => { e.preventDefault(); nestSub(dragSubId, null); }}
+            style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 210, overflowY: "auto", paddingRight: 2 }}
+          >
+            {dragSubId && (
+              <span style={{ fontSize: 10.5, color: accent, padding: "0 2px" }}>
+                {isAr ? "أفلتها على مهمة داخلية عشان تبقى جوّاها، أو هنا عشان ترجع لفوق" : "Drop it on another subtask to nest it, or here to put it back at the top"}
+              </span>
+            )}
             {orderedSubs.map((sub) => (
               <button
                 key={sub.id}
                 id={`subrow_${sub.id}`}
-                onClick={() => setOpenSubtaskId(sub.id)}
+                onClick={() => { if (draggedRef.current) return; setOpenSubtaskId(sub.id); }}
+                draggable
+                onDragStart={(e) => {
+                  draggedRef.current = true;
+                  setDragSubId(sub.id);
+                  try { e.dataTransfer.setData("text/plain", sub.id); e.dataTransfer.effectAllowed = "move"; } catch { /* older webviews */ }
+                }}
+                onDragEnd={() => { setDragSubId(null); setDropSubId(null); setTimeout(() => { draggedRef.current = false; }, 0); }}
+                onDragOver={(e) => { if (!dragSubId || dragSubId === sub.id) return; e.preventDefault(); if (dropSubId !== sub.id) setDropSubId(sub.id); }}
+                onDragLeave={() => { if (dropSubId === sub.id) setDropSubId(null); }}
+                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); nestSub(dragSubId, sub.id); }}
                 onMouseEnter={() => setHoverSubId(sub.id)}
                 onMouseLeave={() => setHoverSubId((h) => (h === sub.id ? null : h))}
                 onFocus={() => setHoverSubId(sub.id)}
@@ -290,7 +322,8 @@ export function TaskSidebar({
                   padding: "8px 10px",
                   cursor: "pointer",
                   color: cs.text,
-                  textAlign: "left"
+                  textAlign: "left",
+                  ...(dropSubId === sub.id ? { border: `1px dashed ${accent}`, background: `${accent}1f` } : null),
                 }}
               >
                 <span

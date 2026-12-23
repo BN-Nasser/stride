@@ -292,3 +292,49 @@ export function textToSubtasks(text: string, prev: SubtaskNode[] = [], makeId?: 
     });
   return root;
 }
+
+/** Deepest level the app draws: level 1 is a direct subtask of the task. */
+export const SUBTASK_MAX_DEPTH = 5;
+
+function subHeight(node: SubtaskNode): number {
+  const kids = node.subtasks || [];
+  return 1 + kids.reduce((max, kid) => Math.max(max, subHeight(kid)), 0);
+}
+
+function subDepthOf(subs: SubtaskNode[], id: string, level = 1): number | null {
+  for (const s of subs || []) {
+    if (s.id === id) return level;
+    const found = subDepthOf(s.subtasks || [], id, level + 1);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+function subHasInside(node: SubtaskNode | null, id: string): boolean {
+  if (!node) return false;
+  for (const kid of node.subtasks || []) {
+    if (kid.id === id || subHasInside(kid, id)) return true;
+  }
+  return false;
+}
+
+/**
+ * Drop a subtask onto another: it becomes the last child of parentId, or returns to the top
+ * level when parentId is null, and everything under it comes along. The array comes back
+ * unchanged when the drop is refused - onto itself, inside its own subtree, or past the
+ * level cap - so a caller can rely on identity to know nothing moved.
+ */
+export function reparentSubDeep(subs: SubtaskNode[], subId: string, parentId: string | null, maxDepth = SUBTASK_MAX_DEPTH): SubtaskNode[] {
+  const list = subs || [];
+  if (!subId || subId === parentId) return subs;
+  const node = findSubDeep(list, subId);
+  if (!node) return subs;
+  if (parentId) {
+    if (!findSubDeep(list, parentId)) return subs;
+    if (subHasInside(node, parentId)) return subs;
+    const parentDepth = subDepthOf(list, parentId) ?? 1;
+    if (parentDepth + subHeight(node) > Math.max(1, maxDepth)) return subs;
+  }
+  const without = removeSubDeep(list, subId);
+  return addSubDeep(without, parentId, node);
+}
