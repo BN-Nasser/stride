@@ -28,6 +28,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
   const [prefs, setPrefs] = useState(readPrefs);
   const t = (en, arw) => (ar ? arw : en);
   const [freshLine, setFreshLine] = useState(null);
+  const [provider, setProvider] = useState("claude");
   const [doctor, setDoctor] = useState(null);
   // The store file is the source of truth the server enforces: adopt it on mount.
   useEffect(() => {
@@ -89,37 +90,40 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
   };
   const [freshInstinctLine, setFreshInstinctLine] = useState(null);
   const connectInstinct = async () => {
-    if (clients.some((c) => c.id === "instinct")) return;
+    if (clients.some((c) => c.id === "rafiq" || c.id === "instinct")) return;
     const token = genToken();
     const tokenHash = await sha256Hex(token);
-    save({ ...prefs, clients: [...clients, { id: "instinct", name: "Instinct", scope: "read", tokenHash, tokenTail: token.slice(-4), connectedAt: Date.now() }] });
-    let line = "stride-mcp connect --name \"Instinct\" --token " + token;
-    if (typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpGetConnectInfo) {
-      try {
-        const info = await window.strideDesktop.mcpGetConnectInfo();
-        if (info && info.serverPath && info.storePath) {
-          line = "ELECTRON_RUN_AS_NODE=1 \"" + info.nodePath + "\" \"" + info.serverPath + "\" --store \"" + info.storePath + "\" --require-token --token " + token;
-        }
-      } catch { /* fall back to the generic line */ }
-    }
+    save({ ...prefs, clients: [...clients, { id: "rafiq", name: "Rafiq", scope: "read", tokenHash, tokenTail: token.slice(-4), connectedAt: Date.now() }] });
+    const line = await buildConfig(token);
     setFreshInstinctLine(line);
     try { await navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
   };
   const revoke = (id) => save({ ...prefs, clients: clients.filter((c) => c.id !== id) });
+  const buildConfig = async (token) => {
+    let info = null;
+    if (typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpGetConnectInfo) {
+      try { info = await window.strideDesktop.mcpGetConnectInfo(); } catch { /* generic below */ }
+    }
+    const server = info && info.serverPath ? {
+      command: info.nodePath,
+      args: [info.serverPath, "--store", info.storePath, "--require-token"],
+      env: { ELECTRON_RUN_AS_NODE: "1", STRIDE_MCP_TOKEN: token },
+    } : { command: "stride-mcp", args: ["--require-token"], env: { STRIDE_MCP_TOKEN: token } };
+    return JSON.stringify({ mcpServers: { stride: server } }, null, 2);
+  };
+  const testConnection = async () => {
+    if (typeof window === "undefined" || !window.strideDesktop || !window.strideDesktop.mcpDoctor) { setDoctor(t("Desktop app only.", "في تطبيق سطح المكتب فقط.")); return; }
+    setDoctor("...");
+    try {
+      const r = await window.strideDesktop.mcpDoctor();
+      setDoctor(r && r.ok ? "ok" + (r.tools ? ":" + r.tools : "") : (r && r.detail) || "failed");
+    } catch (e) { setDoctor(String((e && e.message) || e)); }
+  };
   const copyLine = async (name) => {
     const token = genToken();
     const tokenHash = await sha256Hex(token);
     save({ ...prefs, clients: [...clients.filter((c) => c.name !== name), { id: name.toLowerCase(), name, scope: "read", tokenHash, tokenTail: token.slice(-4), connectedAt: Date.now() }] });
-    let line = "stride-mcp connect --name \"" + name + "\" --token " + token;
-    // On the desktop app the line is the real, tested command for this device.
-    if (typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpGetConnectInfo) {
-      try {
-        const info = await window.strideDesktop.mcpGetConnectInfo();
-        if (info && info.serverPath && info.storePath) {
-          line = "ELECTRON_RUN_AS_NODE=1 \"" + info.nodePath + "\" \"" + info.serverPath + "\" --store \"" + info.storePath + "\" --require-token --token " + token;
-        }
-      } catch { /* fall back to the generic line */ }
-    }
+    const line = await buildConfig(token);
     setFreshLine(line);
     try { await navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
   };
@@ -152,7 +156,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
     if (enabled && typeof window !== "undefined" && window.strideDesktop && window.strideDesktop.mcpDoctor) {
       try {
         const r = await window.strideDesktop.mcpDoctor();
-        setDoctor(r && r.ok ? "ok" : (r && r.detail) || "failed");
+        setDoctor(r && r.ok ? "ok" + (r.tools ? ":" + r.tools : "") : (r && r.detail) || "failed");
       } catch (e) { setDoctor(String((e && e.message) || e)); }
     } else if (!enabled) setDoctor(null);
   };
@@ -165,12 +169,14 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
   const badge = (label) => ({ width: 28, height: 28, borderRadius: 8, background: accent + "22", color: accent, display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 13, marginBottom: 6 });
 
   const providers = [
-    { id: "claude", name: "Claude", badge: "C", note: t("Desktop", "سطح المكتب") },
-    { id: "chatgpt", name: "ChatGPT", badge: "G", note: t("Desktop", "سطح المكتب") },
-    { id: "gemini", name: "Gemini", badge: "Ge", note: t("Desktop", "سطح المكتب") },
-    { id: "grok", name: "Grok", badge: "X", note: t("Desktop", "سطح المكتب") },
-    { id: "other", name: t("Other", "أخرى"), badge: "+", note: t("Any MCP app", "أي تطبيق MCP") },
+    { id: "claude", name: "Claude", badge: "C", note: t("Desktop / Code", "سطح المكتب / Code"), where: t("Paste into claude_desktop_config.json (Settings > Developer), then restart Claude.", "الصق في claude_desktop_config.json (الإعدادات > المطوّر) ثم أعد تشغيل Claude.") },
+    { id: "gemini", name: "Gemini", badge: "Ge", note: t("Gemini CLI", "Gemini CLI"), where: t("Paste into ~/.gemini/settings.json, then restart Gemini CLI.", "الصق في ~/.gemini/settings.json ثم أعد تشغيل Gemini CLI.") },
+    { id: "rafiq", name: "Rafiq", badge: "R", note: t("This computer", "هذا الجهاز"), where: t("Give this config to Rafiq on this computer.", "ادّي الإعداد ده لـRafiq على الجهاز ده.") },
+    { id: "chatgpt", name: "ChatGPT", badge: "G", note: t("Codex only", "Codex فقط"), where: t("The ChatGPT app cannot use local MCP; use Codex or another MCP client on this computer.", "تطبيق ChatGPT ما يقدرش يستخدم MCP محلي؛ استخدم Codex أو عميل MCP آخر على الجهاز ده.") },
+    { id: "other", name: t("Other", "أخرى"), badge: "+", note: t("Any MCP app", "أي تطبيق MCP"), where: t("Paste into the app's MCP settings (stdio server).", "الصق في إعدادات MCP في التطبيق (خادم stdio).") },
   ];
+  const selectedProvider = providers.find((x) => x.id === provider) || providers[0];
+  const lastActivity = activity.length ? activity[activity.length - 1] : null;
 
   return (
     <div data-testid="ai-assistants-card" style={card} dir={ar ? "rtl" : "ltr"}>
@@ -180,10 +186,16 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       </label>
       <div style={sub}>{t("Let an AI app read or change your Stride, only with your permission.", "اسمح لتطبيق ذكاء اصطناعي بقراءة stride أو تغييرها، بإذنك فقط.")}</div>
       {doctor && (
-        <div data-testid="ai-assistants-doctor" style={{ ...sub, fontSize: 11, marginTop: 4, color: doctor === "ok" ? "#4ade80" : "#f87171" }}>
-          {doctor === "ok" ? t("Local server verified on this device.", "تم التحقق من الخادم المحلي على هذا الجهاز.") : t("Local server check failed: ", "فشل فحص الخادم المحلي: ") + doctor}
+        <div data-testid="ai-assistants-doctor" style={{ ...sub, fontSize: 11, marginTop: 4, color: doctor.startsWith("ok") ? "#4ade80" : "#f87171" }}>
+          {doctor.startsWith("ok") ? t("Local server verified on this device", "تم التحقق من الخادم المحلي على هذا الجهاز") + (doctor.includes(":") ? " \u00b7 " + doctor.split(":")[1] + t(" tools.", " أداة.") : ".") : t("Local server check failed: ", "فشل فحص الخادم المحلي: ") + doctor}
         </div>
       )}
+
+      <div data-testid="ai-assistants-status" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+        <span style={{ ...chip, color: prefs.enabled ? "#4ade80" : bg.muted }}>{prefs.enabled ? t("On", "شغال") : t("Off", "مقفول")} \u00b7 {clients.length} {t("connected", "متصل")}</span>
+        <span style={{ ...sub, fontSize: 11 }}>{lastActivity ? t("Last use: ", "آخر استخدام: ") + lastActivity.client + " \u00b7 " + new Date(lastActivity.ts).toLocaleString(ar ? "ar-EG" : "en-GB") : t("No use yet.", "لسه مفيش استخدام.")}</span>
+        <button data-testid="ai-assistants-test" onClick={testConnection} style={{ padding: "5px 12px", borderRadius: 99, border: "1px solid " + bg.border, background: "transparent", color: bg.text, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("Test connection", "اختبار الاتصال")}</button>
+      </div>
 
       <div style={h}>{t("Where it runs", "أين يعمل")}</div>
       <div style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "10px 12px", marginBottom: 4 }}>
@@ -209,12 +221,12 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={badge("R")}>R</span>
           <div>
-            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, color: bg.text }}>Instinct</div>
-            <div style={sub}>{t("One tap creates a local token for Instinct on this computer. You choose what it can do.", "ضغطة واحدة تنشئ رمزًا محليًا لـ Instinct على هذا الجهاز. أنت تختار ما يمكنه فعله.")}</div>
+            <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, color: bg.text }}>Rafiq</div>
+            <div style={sub}>{t("One tap creates a local token for Rafiq on this computer. You choose what it can do.", "ضغطة واحدة تنشئ رمزًا محليًا لـ Rafiq على هذا الجهاز. أنت تختار ما يمكنه فعله.")}</div>
           </div>
         </div>
-        <button data-testid="ai-assistants-instinct-connect" disabled={!prefs.enabled || clients.some((c) => c.id === "instinct")} onClick={connectInstinct} style={{ border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: prefs.enabled && !clients.some((c) => c.id === "instinct") ? "pointer" : "default", opacity: prefs.enabled && !clients.some((c) => c.id === "instinct") ? 1 : 0.5 }}>
-          {clients.some((c) => c.id === "instinct") ? t("Connected", "متصل") : t("Connect", "اتصال")}
+        <button data-testid="ai-assistants-instinct-connect" disabled={!prefs.enabled || clients.some((c) => c.id === "rafiq" || c.id === "instinct")} onClick={connectInstinct} style={{ border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: prefs.enabled && !clients.some((c) => c.id === "rafiq" || c.id === "instinct") ? "pointer" : "default", opacity: prefs.enabled && !clients.some((c) => c.id === "rafiq" || c.id === "instinct") ? 1 : 0.5 }}>
+          {clients.some((c) => c.id === "rafiq" || c.id === "instinct") ? t("Connected", "متصل") : t("Connect", "اتصال")}
         </button>
       </div>
       {freshInstinctLine && (
@@ -223,7 +235,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
             {freshInstinctLine}
           </code>
           <div style={{ ...sub, fontSize: 11 }}>
-            {t("Copied. The full token is shown once; paste it as Instinct's local MCP command on this computer.", "تم النسخ. يظهر الرمز الكامل مرة واحدة؛ الصقه كأمر MCP المحلي لـ Instinct على هذا الجهاز.")}
+            {t("Copied. The full token is shown once; paste it as Rafiq's local MCP config on this computer.", "تم النسخ. يظهر الرمز الكامل مرة واحدة؛ الصقه كإعداد MCP المحلي لـ Rafiq على هذا الجهاز.")}
           </div>
         </div>
       )}
@@ -231,25 +243,25 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       <div style={h}>{t("Or connect another app", "أو اتصل بتطبيق آخر")}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 8 }}>
         {providers.map((p) => (
-          <div key={p.id} data-testid={`ai-provider-${p.id}`} style={tile}>
+          <button key={p.id} data-testid={`ai-provider-${p.id}`} aria-pressed={provider === p.id} onClick={() => setProvider(p.id)} style={{ ...tile, cursor: "pointer", opacity: 1, border: provider === p.id ? `1px solid ${accent}` : tile.border }}>
             <span style={badge(p.badge)}>{p.badge}</span>
             <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: 700 }}>{p.name}</div>
             <div style={{ ...sub, fontSize: 11 }}>{p.note}</div>
-          </div>
+          </button>
         ))}
       </div>
 
       <div style={h}>{t("Connect another app", "الاتصال بتطبيق آخر")}</div>
       <div style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "10px 12px" }}>
         <div style={{ ...sub, marginBottom: 8 }}>
-          {t("1. Copy this line. 2. Paste it in the app's MCP settings. 3. Come back here to choose what it can do.", "1. انسخ هذا السطر. 2. الصقه في إعدادات MCP في التطبيق. 3. عد هنا لاختيار ما يمكنه فعله.")}
+          {t("1. Copy the config. 2. ", "1. انسخ الإعداد. 2. ") + selectedProvider.where + t(" 3. Come back here to choose what it can do.", " 3. عد هنا لاختيار ما يمكنه فعله.")}
         </div>
         <code style={{ display: "block", fontSize: 11, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "8px 10px", color: bg.text, marginBottom: 8, direction: "ltr", textAlign: "left", overflowWrap: "anywhere" }}>
-          {freshLine || "stride-mcp connect --name \"Claude\" --token sk-stride-••••••••"}
+          {freshLine || "mcpServers: stride (copy to generate)"}
         </code>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button data-testid="ai-assistants-copy" disabled={!prefs.enabled} onClick={() => copyLine("Claude")} style={{ border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: prefs.enabled ? "pointer" : "default", opacity: prefs.enabled ? 1 : 0.5 }}>
-            {t("Copy", "نسخ")}
+          <button data-testid="ai-assistants-copy" disabled={!prefs.enabled} onClick={() => copyLine(selectedProvider.name)} style={{ border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 12, background: accent, color: "#fff", cursor: prefs.enabled ? "pointer" : "default", opacity: prefs.enabled ? 1 : 0.5 }}>
+            {t("Copy config for ", "انسخ إعداد ") + selectedProvider.name}
           </button>
           <div style={{ ...sub, fontSize: 11 }}>
             {t("New connections start as read only. Delete always asks you first. The full token is shown once, never saved in backups.", "تبدأ الاتصالات الجديدة للقراءة فقط. الحذف يسألك دائمًا أولًا. يظهر الرمز الكامل مرة واحدة ولا يُحفظ في النسخ الاحتياطية.")}
@@ -286,7 +298,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
             const rows = [{ id: null, name: t("All lists (default)", "كل القوائم (الافتراضي)") }, ...lists];
             const acts = activity.filter((a) => a && a.client === c.name).slice(-10).reverse();
             const cols = [["read", t("Read", "قراءة")], ["create", t("Create", "إنشاء")], ["edit", t("Edit", "تعديل")], ["delete", t("Delete", "حذف")]];
-            const toolWord = (tool) => ({ create_task: t("Created a task", "أنشأ مهمة"), update_task: t("Edited a task", "عدّل مهمة"), complete_task: t("Completed tasks", "أكمل مهام"), reopen_task: t("Reopened tasks", "أعاد فتح مهام"), move_task: t("Moved a task", "نقل مهمة"), delete_task: t("Tried to delete tasks", "حاول حذف مهام"), create_list: t("Created a list", "أنشأ قائمة"), add_check_item: t("Added a check item", "أضاف عنصر تحقق") }[tool]) || t("Read", "قراءة");
+            const toolWord = (tool) => ({ create_task: t("Created a task", "أنشأ مهمة"), update_task: t("Edited a task", "عدّل مهمة"), complete_task: t("Completed tasks", "أكمل مهام"), reopen_task: t("Reopened tasks", "أعاد فتح مهام"), move_task: t("Moved a task", "نقل مهمة"), delete_task: t("Tried to delete tasks", "حاول حذف مهام"), create_list: t("Created a list", "أنشأ قائمة"), create_note: t("Created a note", "أنشأ ملاحظة"), list_notes: t("Read notes", "قرأ الملاحظات"), get_note: t("Read a note", "قرأ ملاحظة"), search_notes: t("Searched notes", "بحث في الملاحظات"), add_check_item: t("Added a check item", "أضاف عنصر تحقق") }[tool]) || t("Read", "قراءة");
             return (
               <div key={c.id} data-testid={"ai-client-" + c.id} style={{ background: bg.card, border: "1px solid " + bg.border, borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

@@ -21,7 +21,8 @@ const seed = {
     { id: "t4", text: "Trashed thing", done: false, status: "trash", createdAt: 4, folderId: "my_life" },
   ]),
   mlpv4_custom_tags: JSON.stringify([{ id: "home", name: "Home" }]),
-  mlpv5_habit_defs: JSON.stringify([{ id: "h1", name: "Read", target: 10 }]),
+  mlpv5_habit_defs: JSON.stringify([{ id: "h1", name: "Read", target: 10 }, { id: "h2", name: "Old habit", archived: true }]),
+  mlpv4_notes: JSON.stringify({ notes: [{ id: "n1", title: "Ideas", html: "<p>Hello <b>world</b></p>", folderId: "inbox", updatedAt: 5 }], folders: [] }),
   mlpv4_hist: JSON.stringify({ [dk(today)]: { h1: true } }),
   mlpv4_pomo_records: JSON.stringify([{ id: "r1", label: "Focus Session", startedAt: Date.now(), durationSec: 1500 }]),
 };
@@ -75,6 +76,13 @@ check("list_tasks filter status=trash", (await call(ro, "list_tasks", { status: 
 check("search_tasks", (await call(ro, "search_tasks", { query: "milk" })).value.length === 1);
 check("get_agenda has overdue + today", (await call(ro, "get_agenda")).value.overdue.length === 1 && (await call(ro, "get_agenda")).value.today.length === 1);
 check("list_habits", (await call(ro, "list_habits")).value[0].doneToday === true);
+check("list_habits hides archived", (await call(ro, "list_habits")).value.length === 1);
+check("list_tags", (await call(ro, "list_tags")).value.length === 1);
+check("ping", Boolean((await ro("ping", {})).result));
+check("list_notes excerpt plain", (await call(ro, "list_notes")).value[0].excerpt === "Hello world");
+check("get_note text", (await call(ro, "get_note", { id: "n1" })).value.text === "Hello world");
+check("search_notes", (await call(ro, "search_notes", { query: "world" })).value.length === 1);
+check("read-only refuses create_note", (await call(ro, "create_note", { title: "x" })).error?.includes("read-only"));
 check("list_focus_records", (await call(ro, "list_focus_records")).value.length === 1);
 
 const created = await call(rw, "create_task", { title: "Write test", list: "work" });
@@ -88,6 +96,10 @@ check("status now trash", (await call(ro, "get_task", { id })).value.status === 
 check("bulk cap enforced", (await call(rw, "complete_task", { ids: Array.from({ length: 26 }, (_, i) => "x" + i) })).error?.includes("bulk_cap"));
 check("update_task rejects bad field", (await call(rw, "update_task", { id: "t1", patch: { status: "done" } })).error?.includes("not writable"));
 check("create_list", Boolean((await call(rw, "create_list", { name: "Side" })).value?.created));
+check("move_task", (await call(rw, "move_task", { id: "t2", list: "my_life" })).value.list === "my_life");
+await call(rw, "move_task", { id: "t2", list: "work" });
+check("create_note", Boolean((await call(rw, "create_note", { title: "New note", body: "line1\nline2" })).value?.created));
+check("created note searchable", (await call(ro, "search_notes", { query: "line2" })).value.length === 1);
 check("add_check_item", (await call(rw, "add_check_item", { id: "t1", text: "sub" })).value.subtasks === 1);
 
 // read-back persisted on disk
