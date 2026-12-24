@@ -13,7 +13,7 @@ export default function AccountDeletionCard({ lang, bg, accent, isMobile, config
   const matched = confirmMatches(confirmInput, plan);
 
   return (
-    <div style={{ background: bg.card, border: "1px solid #ef444455", borderRadius: 16, padding: isMobile ? 14 : 20 }}>
+    <div style={{ background: bg.card, border: "1px solid #ef444455", borderRadius: 8, padding: isMobile ? 12 : 12 }}>
       <div style={{ fontSize: 15, fontWeight: 800, color: "#ef4444", marginBottom: 4 }}>
         {isAr ? "حذف الحساب" : "Delete account"}
       </div>

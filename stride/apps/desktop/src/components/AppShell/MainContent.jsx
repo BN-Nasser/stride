@@ -92,7 +92,7 @@ export const MainContent = React.memo((P) => {
   const hasRightSidebar = (!isMobile && showMainSidebar && !isSettings && (settings.rightPanelOpen || !!sidebarSelection));
   const bottomNavReserve = isMobile
     ? "calc(78px + env(safe-area-inset-bottom, 0px))"
-    : isSettings ? "12px" : "76px";
+    : isSettings ? "0px" : "76px";
   const isTaskOrFolder = tab === "tasks" || tab === "folder";
   
   const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
@@ -202,7 +202,7 @@ export const MainContent = React.memo((P) => {
           </div>
         )}
 
-        <div style={{ padding: hasLeftSidebar ? 0 : "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: (hasLeftSidebar || isSettings) ? 0 : "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
           {tab === "today" && (
             <React.Suspense
               fallback={
@@ -586,7 +586,7 @@ export const MainContent = React.memo((P) => {
           )}
 
           {tab === "settings" && (
-            <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: isMobile ? "0" : "8px 10px" }}>
+            <div style={{ maxWidth: "none", margin: 0, width: "100%", padding: 0 }}>
               <SettingsPanel notes={notes} tasks={tasks} setTasks={setTasks} onExportBackup={handleExportBackup} onParseBackup={parseBackupFile} onApplyBackup={applyBackup} onBuildBackupText={buildBackupText} isMobile={isMobile} settings={settings} setSettings={setSettings} icons={icons} setIcons={setIcons} iconLibrary={iconLibrary} setIconLibrary={setIconLibrary} courses={COURSES} habits={HABITS} folders={folders} onAddFolder={addFolder} onRenameFolder={renameFolder} onDeleteFolder={deleteFolder} graphSettings={graphSettings} setGraphSettings={setGraphSettings} GRAPH_SETTINGS_DEFAULT={GRAPH_SETTINGS_DEFAULT} t={t} bg={cs} accent={accent} user={user} configured={configured} authError={authError} onSignIn={signIn} onEmailAuth={emailAuth} onResetPassword={resetPassword} onLogout={logout} cloudSync={cloudSync} isDemoMode={isDemoMode} navCatalog={NAV_CATALOG} bottomNavOrder={bottomNavOrder} bottomNavVisible={bottomNavVisible} sideNavOrder={sideNavOrder} sideNavVisible={sideNavVisible} sideNavPosition={sideNavPosition} railCatalog={RAIL_CATALOG} railOrder={railOrder} railVisible={railVisible} notificationLog={notificationLog} onClearNotificationLog={() => setNotificationLog([])} onOpenNotificationCenter={() => { setNotificationCenterOpen(true); markNotificationsRead(); }} preferredTab={settingsPreferredTab} iconTarget={iconTarget} setIconTarget={setIconTarget} sideNavPosition={sideNavPosition} onExitSettings={() => { setSidebarSelection({ type: null, id: null }); setTab("today"); }} />
             </div>
           )}

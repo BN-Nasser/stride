@@ -74,6 +74,13 @@ test("settings replaces the bottom bar; back arrow flips with language", () => {
   assert.match(panel, /\$\{settingsRailW\}px minmax\(0,1fr\)/);
   assert.match(panel, /viewportW > 1200 \? "repeat\(2,minmax\(0,1fr\)\)"/);
   assert.match(panel, /minHeight: 34/);
+  // Flush layout: no outer margins, no gap between rail and content,
+  // content fills to the window edge (no max-width, no card frame).
+  assert.match(main, /maxWidth: "none", margin: 0, width: "100%", padding: 0/);
+  assert.match(panel, /gap: 0, alignItems: "start", width: "100%"/);
+  assert.match(panel, /data-testid="settings-content"/);
+  assert.match(panel, /gap: 1, alignItems: "start", alignContent: "start"/);
+  assert.doesNotMatch(panel, /borderRadius: 10, padding: 14/);
   // All 13 tabs present, each with a count from the group registry.
   const tabIds = ["account", "notifications", "focus", "appearance", "datetime", "features",
     "smartlist", "backup", "integrations", "collaborate", "shortcuts", "more", "about"];

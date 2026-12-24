@@ -192,7 +192,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       )}
 
       <div data-testid="ai-assistants-status" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
-        <span style={{ ...chip, color: prefs.enabled ? "#4ade80" : bg.muted }}>{prefs.enabled ? t("On", "شغال") : t("Off", "مقفول")} \u00b7 {clients.length} {t("connected", "متصل")}</span>
+        <span style={{ ...chip, color: prefs.enabled ? "#4ade80" : bg.muted }}>{prefs.enabled ? t("On", "شغال") : t("Off", "مقفول")} {"\u00b7"} {clients.length} {t("connected", "متصل")}</span>
         <span style={{ ...sub, fontSize: 11 }}>{lastActivity ? t("Last use: ", "آخر استخدام: ") + lastActivity.client + " \u00b7 " + new Date(lastActivity.ts).toLocaleString(ar ? "ar-EG" : "en-GB") : t("No use yet.", "لسه مفيش استخدام.")}</span>
         <button data-testid="ai-assistants-test" onClick={testConnection} style={{ padding: "5px 12px", borderRadius: 99, border: "1px solid " + bg.border, background: "transparent", color: bg.text, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>{t("Test connection", "اختبار الاتصال")}</button>
       </div>
