@@ -38,7 +38,7 @@ export function useAppState({
   ICON_POOL,
   T,
 }) {
-  const { user, loading: authLoading, error: authError, configured, signIn, emailAuth, resetPassword, logout } = useGoogleAuth();
+  const { user, loading: authLoading, error: authError, configured, signIn, signInGithub, emailAuth, resetPassword, logout } = useGoogleAuth();
   const isDemoMode = !configured;
   const effectiveUser = user || (isDemoMode ? { uid: "local-device", displayName: "Local Mode" } : null);
 
@@ -1584,7 +1584,7 @@ export function useAppState({
   return {
     // A key that exists but cannot be read is reported through the existing storage-health banner (and keeps cloud sync gated).
     storageHealth: { ...storageHealth, writeFailed, blocked: storageHealth.blocked || anyReadFailed, readIssue: anyReadFailed ? { notes: !!nsF, history: !!hhF, other: !!(otherFailed), writesPaused: !!anyWritesPaused } : null },
-    user, authLoading, authError, configured, signIn, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
+    user, authLoading, authError, configured, signIn, signInGithub, emailAuth, resetPassword, logout, isDemoMode, effectiveUser,
     settings, setSettings, sL, icons, setIcons, iL, iconLibrary, setIconLibrary, ilL,
     courseDefs, setCourseDefs, cdL, habitDefs, setHabitDefs, hdL, folders, setFolders, fdL,
     tasks, setTasks, tkL, customFilters, setCustomFilters, customTags, setCustomTags,

@@ -6,6 +6,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  GithubAuthProvider,
   signOut,
 } from "firebase/auth";
 import { auth, provider, isFirebaseConfigured } from "./firebase";
@@ -92,6 +93,13 @@ function useGoogleAuth() {
     }
   };
 
+  const signInGithub = async () => {
+    if (!isFirebaseConfigured || !auth) { setError("Firebase config is missing."); return; }
+    setError("");
+    try { await signInWithPopup(auth, new GithubAuthProvider()); }
+    catch (err) { setError(err?.code === "auth/operation-not-allowed" ? "GitHub sign-in is not enabled for this project yet." : friendlyAuthError(err)); }
+  };
+
   // Email/password: runs only when the user submits the form. Returns { ok, message }.
   const emailAuth = async (mode, email, password) => {
     if (!isFirebaseConfigured || !auth) return { ok: false, message: "Firebase config is missing." };
@@ -127,6 +135,7 @@ function useGoogleAuth() {
     error,
     configured: isFirebaseConfigured,
     signIn,
+    signInGithub,
     emailAuth,
     resetPassword,
     logout,
