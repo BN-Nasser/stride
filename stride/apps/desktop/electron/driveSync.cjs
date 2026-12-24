@@ -298,7 +298,7 @@ function createDriveSync(deps) {
       return { ok: true, fileId: file.id, bytes: Buffer.byteLength(String(text || "")) };
     },
     async status() {
-      return { configured: configured(), connected: connected(), folderId: folderId || null, clientSecretConfigured: Boolean(clientSecret), tokenPersisted };
+      return { configured: configured(), connected: connected(), folderId: folderId || null, clientSecretConfigured: Boolean(clientSecret), tokenPersisted, tokenStorage: typeof deps.tokenStore.storageMethod === "function" ? deps.tokenStore.storageMethod() : null };
     },
     disconnect() {
       accessToken = "";
@@ -309,26 +309,99 @@ function createDriveSync(deps) {
   };
 }
 
-/** Encrypted refresh-token store backed by Electron safeStorage when available. */
-function createTokenStore(userDataDir, safeStorage) {
+/**
+ * Encrypted refresh-token store.
+ *
+ * First choice is the OS keychain via Electron safeStorage (Windows DPAPI,
+ * macOS Keychain, GNOME Keyring / KWallet on Linux). On Linux machines with
+ * no secret service safeStorage reports encryption unavailable (backend
+ * "basic_text") and a plain safeStorage-only store silently keeps the sign-in
+ * for the session only. For that case the token is kept in an AES-256-GCM
+ * file whose key is derived from this machine and user, so the file alone is
+ * useless copied elsewhere and the token is never stored in the clear. The
+ * file is owner-only (0600) and written atomically either way.
+ */
+const TOKEN_FILE_PREFIX = "STRIDE-TOKEN-1\n";
+
+function machineBinding(options = {}) {
+  const os = require("node:os");
+  let machineId = options.machineId || "";
+  if (!machineId && process.platform === "linux") {
+    for (const p of ["/etc/machine-id", "/var/lib/dbus/machine-id"]) {
+      try { machineId = fs.readFileSync(p, "utf8").trim(); if (machineId) break; } catch { /* keep looking */ }
+    }
+  }
+  const user = options.username || (() => { try { return os.userInfo().username; } catch { return ""; } })();
+  return ["stride-drive-token", process.platform, machineId, os.hostname(), user, os.homedir()].join("|");
+}
+
+function createTokenStore(userDataDir, safeStorage, options = {}) {
   const file = path.join(userDataDir, "stride-drive-token.bin");
-  return {
+  const osEncryptionUsable = () => {
+    try {
+      if (!safeStorage || !safeStorage.isEncryptionAvailable()) return false;
+      // basic_text encrypts with a hardcoded password: not real protection.
+      if (process.platform === "linux" && typeof safeStorage.getSelectedStorageBackend === "function") {
+        const backend = safeStorage.getSelectedStorageBackend();
+        if (backend === "basic_text" || backend === "unknown") return false;
+      }
+      return true;
+    } catch { return false; }
+  };
+  const fallbackKey = (salt) => crypto.scryptSync(machineBinding(options), salt, 32);
+  const encryptFallback = (plain) => {
+    const salt = crypto.randomBytes(16);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", fallbackKey(salt), iv);
+    const data = Buffer.concat([cipher.update(String(plain), "utf8"), cipher.final()]);
+    return { method: "aes", salt: salt.toString("base64"), iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") };
+  };
+  const decryptFallback = (rec) => {
+    const decipher = crypto.createDecipheriv("aes-256-gcm", fallbackKey(Buffer.from(rec.salt, "base64")), Buffer.from(rec.iv, "base64"));
+    decipher.setAuthTag(Buffer.from(rec.tag, "base64"));
+    return Buffer.concat([decipher.update(Buffer.from(rec.data, "base64")), decipher.final()]).toString("utf8");
+  };
+  const writeAtomic = (buf) => {
+    fs.mkdirSync(userDataDir, { recursive: true });
+    const tmp = `${file}.tmp-${process.pid}`;
+    fs.writeFileSync(tmp, buf, { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    try { fs.chmodSync(file, 0o600); } catch { /* Windows has no POSIX modes */ }
+  };
+  const store = {
     load() {
       try {
         const raw = fs.readFileSync(file);
-        if (safeStorage && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(raw);
+        const text = raw.toString("utf8");
+        if (text.startsWith(TOKEN_FILE_PREFIX)) {
+          const rec = JSON.parse(text.slice(TOKEN_FILE_PREFIX.length));
+          if (rec.method === "os") return safeStorage.decryptString(Buffer.from(rec.data, "base64"));
+          if (rec.method === "aes") return decryptFallback(rec);
+          return "";
+        }
+        // Legacy file: raw safeStorage bytes from before the versioned format.
+        if (osEncryptionUsable()) return safeStorage.decryptString(raw);
         return "";
       } catch { return ""; }
     },
     save(refreshToken) {
-      if (!safeStorage || !safeStorage.isEncryptionAvailable()) return false;
-      fs.writeFileSync(file, safeStorage.encryptString(String(refreshToken)), { mode: 0o600 });
-      return true;
+      try {
+        const rec = osEncryptionUsable()
+          ? { method: "os", data: safeStorage.encryptString(String(refreshToken)).toString("base64") }
+          : encryptFallback(refreshToken);
+        writeAtomic(Buffer.from(TOKEN_FILE_PREFIX + JSON.stringify(rec), "utf8"));
+        // Prove the sign-in really survives before reporting it saved.
+        return store.load() === String(refreshToken);
+      } catch { return false; }
     },
     clear() {
       try { fs.unlinkSync(file); } catch { /* already gone */ }
     },
+    storageMethod() {
+      return osEncryptionUsable() ? "os-keychain" : "encrypted-file";
+    },
   };
+  return store;
 }
 
 module.exports = { createDriveSync, createTokenStore, createPkcePair, buildAuthUrl, FOLDER_NAME, SYNC_FILE_NAME, SCOPE };

@@ -91,7 +91,7 @@ test("attachments and backups go to Drive with a pointer back", async () => {
 
 test("not configured / not connected never throws the app over", async () => {
   const drive = createDriveSync({ clientId: "", fetchImpl: async () => { throw new Error("no"); }, openExternal: () => {}, tokenStore: { load: () => "", save: () => {}, clear: () => {} } });
-  assert.deepEqual(await drive.status(), { configured: false, connected: false, folderId: null, clientSecretConfigured: false, tokenPersisted: null });
+  assert.deepEqual(await drive.status(), { configured: false, connected: false, folderId: null, clientSecretConfigured: false, tokenPersisted: null, tokenStorage: null });
   assert.deepEqual(await drive.connect(), { ok: false, reason: "not-configured" });
 });
 
@@ -187,4 +187,58 @@ test("a corrupt Drive sync file is reported, never thrown into the app", async (
   };
   const drive = createDriveSync({ clientId: "cid", fetchImpl, openExternal: () => {}, tokenStore: { load: () => "rt", save: () => true, clear: () => {} } });
   assert.deepEqual(await drive.downloadSyncPayload(), { ok: false, reason: "corrupt-sync-file" });
+});
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const { createTokenStore } = require("../../apps/desktop/electron/driveSync.cjs");
+
+function tempDir() { return fs.mkdtempSync(path.join(os.tmpdir(), "stride-token-")); }
+const noKeychain = { isEncryptionAvailable: () => false, getSelectedStorageBackend: () => "basic_text" };
+
+test("token survives a restart on Linux with no secret service, never in the clear", () => {
+  const dir = tempDir();
+  const first = createTokenStore(dir, noKeychain, { machineId: "machine-a", username: "mo" });
+  assert.equal(first.storageMethod(), "encrypted-file");
+  assert.equal(first.save("refresh-token-value"), true);
+  const onDisk = fs.readFileSync(path.join(dir, "stride-drive-token.bin"), "utf8");
+  assert.ok(!onDisk.includes("refresh-token-value"), "token must not be stored in the clear");
+  if (process.platform !== "win32") assert.equal(fs.statSync(path.join(dir, "stride-drive-token.bin")).mode & 0o777, 0o600);
+  // A fresh store instance is the next app launch.
+  const relaunched = createTokenStore(dir, noKeychain, { machineId: "machine-a", username: "mo" });
+  assert.equal(relaunched.load(), "refresh-token-value");
+  // The same file copied to another machine/user does not open.
+  const elsewhere = createTokenStore(dir, noKeychain, { machineId: "machine-b", username: "mo" });
+  assert.equal(elsewhere.load(), "");
+  relaunched.clear();
+  assert.equal(relaunched.load(), "");
+});
+
+test("a tampered token file loads as signed out, never throws", () => {
+  const dir = tempDir();
+  const store = createTokenStore(dir, noKeychain, { machineId: "machine-a", username: "mo" });
+  assert.equal(store.save("refresh-token-value"), true);
+  const file = path.join(dir, "stride-drive-token.bin");
+  const rec = JSON.parse(fs.readFileSync(file, "utf8").split("\n")[1]);
+  rec.data = Buffer.from("tampered-bytes!!").toString("base64");
+  fs.writeFileSync(file, "STRIDE-TOKEN-1\n" + JSON.stringify(rec));
+  assert.equal(store.load(), "");
+});
+
+test("OS keychain is used when available, and legacy raw files still load", () => {
+  const dir = tempDir();
+  const fakeOs = {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => "gnome_libsecret",
+    encryptString: (s) => Buffer.from("os:" + Buffer.from(s).toString("base64")),
+    decryptString: (b) => Buffer.from(b.toString().slice(3), "base64").toString(),
+  };
+  const store = createTokenStore(dir, fakeOs, { machineId: "machine-a", username: "mo" });
+  assert.equal(store.storageMethod(), "os-keychain");
+  assert.equal(store.save("refresh-token-value"), true);
+  assert.equal(createTokenStore(dir, fakeOs).load(), "refresh-token-value");
+  // Pre-fix format: raw safeStorage bytes with no header.
+  fs.writeFileSync(path.join(dir, "stride-drive-token.bin"), fakeOs.encryptString("legacy-token"));
+  assert.equal(store.load(), "legacy-token");
 });
