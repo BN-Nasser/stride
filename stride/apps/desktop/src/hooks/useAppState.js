@@ -6,6 +6,7 @@ import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjecti
 import { normalizeRailVisible, normalizeRailOrder, ensureNavEntries, repairNavLayout } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
+import { quotaFallbackToDrive } from "../utils/driveSyncClient";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
@@ -1335,6 +1336,7 @@ export function useAppState({
     setters: cloudSetters,
     // The app persists defaults at boot, so "untouched" cannot be proven: never auto-apply, always ask on first sign-in.
     deviceUntouched: false,
+    onQuotaExceeded: quotaFallbackToDrive,
   });
 
   // Local backup file: export / import (also accepts exports saved from the sync conflict dialog).

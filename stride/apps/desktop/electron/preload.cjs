@@ -46,6 +46,17 @@ contextBridge.exposeInMainWorld("deviceBackup", {
   deleteSnapshots: (ownerId, ids) => ipcRenderer.invoke("backup:deleteSnapshots", ownerId, ids),
 });
 
+// Google Drive sync bridge: main window only in the main process; tokens never reach the renderer.
+contextBridge.exposeInMainWorld("strideDrive", {
+  status: () => ipcRenderer.invoke("drive:status"),
+  connect: () => ipcRenderer.invoke("drive:connect"),
+  disconnect: () => ipcRenderer.invoke("drive:disconnect"),
+  uploadSync: (payload, extras) => ipcRenderer.invoke("drive:uploadSync", payload, extras),
+  downloadSync: () => ipcRenderer.invoke("drive:downloadSync"),
+  uploadAttachment: (name, mime, base64) => ipcRenderer.invoke("drive:uploadAttachment", name, mime, base64),
+  uploadBackup: (name, text) => ipcRenderer.invoke("drive:uploadBackup", name, text),
+});
+
 contextBridge.exposeInMainWorld("storage", {
   get: (key) => ipcRenderer.invoke("storage:get", key),
   set: (key, value) => ipcRenderer.invoke("storage:set", key, value),
