@@ -1,0 +1,32 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	# The app is built upstream with electron-builder (see
+	# debian/README.source). Nothing to compile here: Launchpad
+	# builders have no network, so npm cannot run there.
+	:
+
+override_dh_auto_install:
+	# Install the prebuilt app under /opt/stride
+	mkdir -p debian/stride/opt/stride
+	cp -a --no-preserve=ownership linux-unpacked/. debian/stride/opt/stride/
+	rm -f debian/stride/opt/stride/AppRun debian/stride/opt/stride/.DirIcon
+	# Launcher symlink in /usr/bin
+	mkdir -p debian/stride/usr/bin
+	ln -s /opt/stride/stride debian/stride/usr/bin/stride
+	# Desktop entry + icon
+	mkdir -p debian/stride/usr/share/applications
+	install -m 644 resources/stride.desktop debian/stride/usr/share/applications/stride.desktop
+	mkdir -p debian/stride/usr/share/icons/hicolor/512x512/apps
+	install -m 644 resources/icons/512x512.png debian/stride/usr/share/icons/hicolor/512x512/apps/stride.png
+
+override_dh_shlibdeps:
+	dh_shlibdeps -Xopt/stride/usr/lib -- --ignore-missing-info
+
+override_dh_dwz:
+	# Prebuilt Electron binaries ship with no debug info, so dwz
+	# fails on them. Skip it entirely.
+	:

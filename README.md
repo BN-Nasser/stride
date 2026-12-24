@@ -66,4 +66,4 @@ The monorepo lives in [`stride/`](stride/README.md): Electron desktop app, Next.
 
 ## License
 
-License not chosen yet.
+GPL-3.0 — see [LICENSE](LICENSE).

@@ -12,7 +12,7 @@ base: core22
 confinement: strict
 grade: stable
 icon: stride/apps/desktop/electron/assets/icon_512.png
-license: Proprietary
+license: GPL-3.0
 
 apps:
   stride:
