@@ -1069,17 +1069,6 @@ export function SettingsPanel({
           <div style={{ marginTop: 10 }}>
             <StatTiles items={dataCounts} bg={bg} accent={accent} />
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 8, marginTop: 10 }}>
-            {[
-              { label: "GitHub", href: "https://github.com/BN-Nasser/stride" },
-              { label: isAr ? "الإصدارات" : "Releases", href: "https://github.com/BN-Nasser/stride-releases" },
-            ].map(link => (
-              <a key={link.href} href={link.href} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 42, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "7px 10px", color: bg.text, textDecoration: "none" }}>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{link.label}</span>
-                <span style={{ fontSize: 12, color: accent, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{link.href.replace("https://", "")}</span>
-              </a>
-            ))}
-          </div>
           <div style={{ marginTop: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: isMobile ? "12px 14px" : "8px 10px", fontSize: isMobile ? "var(--mob-font-base)" : 11, color: bg.muted, lineHeight: 1.6 }}>
             <div style={{ fontSize: 10, marginBottom: 2 }}>{settings.lang === "ar" ? "تراخيص الأطراف الثالثة" : "Third-party licences"}</div>
             {settings.lang === "ar"
