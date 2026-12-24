@@ -88,35 +88,36 @@ export function QuickPanel({
           const doneHabits = todayHabits.filter(h => todayH && todayH[h.id]).length;
           const pct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
 
-          const size = 104;
+          const size = 168;
           const center = size / 2;
-          const strokeWidth = 10;
-          const radius = (size - strokeWidth * 4) / 2;
+          const strokeWidth = 13;
+          const radius = 72;
+          const habitsColor = cs?.isLight ? "#b45309" : "#f59e0b";
           const circumference = 2 * Math.PI * radius;
 
           return (
-            <AuroraCard a1="#16a34a" isLight={!!cs?.isLight} pad="10px 12px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
+            <AuroraCard a1={habitsColor} isLight={!!cs?.isLight} pad="12px 10px 10px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
               style={{ width: "100%" }}>
               
               <div style={{ position: "relative", width: size, height: size }}>
                 <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
-                  <circle cx={center} cy={center} r={radius} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={strokeWidth} />
+                  <circle cx={center} cy={center} r={radius} fill="none" stroke={cs?.isLight ? "rgba(180,83,9,0.14)" : "rgba(255,255,255,0.08)"} strokeWidth={strokeWidth} />
                   <circle
-                    className="orbit-ring orbit-glow"
+                    className="orbit-ring"
                     cx={center} cy={center} r={radius}
-                    fill="none" stroke="#16a34a" strokeWidth={strokeWidth} strokeLinecap="round"
-                    style={{ "--orbit-size": circumference, "--orbit-offset": circumference - (pct / 100) * circumference, "--orbit-color": "#16a34a" }}
+                    fill="none" stroke={habitsColor} strokeWidth={strokeWidth} strokeLinecap="round"
+                    style={{ "--orbit-size": circumference, "--orbit-offset": circumference - (pct / 100) * circumference, "--orbit-color": habitsColor }}
                   />
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-                  <div style={{ fontSize: 28, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
+                  <div style={{ fontSize: 42, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
                 </div>
               </div>
               <div style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.3 }}>
                 {isAr ? "العادات اليومية" : "Daily Habits"}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#16a34a", borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 6, width: "100%", justifyContent: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: habitsColor, borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 6, width: "100%", justifyContent: "center" }}>
                 <LucideIcon name="target" size={14} />
                 <span style={{ fontSize: 15, fontWeight: 800 }}>{doneHabits}/{totalHabits}</span>
               </div>

@@ -58,34 +58,34 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
     ? Math.round(((doneTasks * 100) + sessProgressSum) / totalWeight) 
     : 0;
 
-  const size = 104;
+  const size = 168;
   const center = size / 2;
-  const strokeWidth = 10;
-  const radius = (size - strokeWidth * 4) / 2;
+  const strokeWidth = 13;
+  const radius = 72;
   const circumference = 2 * Math.PI * radius;
-  const innerRadius = radius - 18;
+  const innerRadius = radius - 22;
   const innerCircumference = 2 * Math.PI * innerRadius;
 
   return (
-    <AuroraCard a1={accent} isLight={!!isLight} pad="10px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+    <AuroraCard a1={accent} isLight={!!isLight} pad="12px 10px 10px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
 
       <div style={{ position: "relative", width: size, height: size }}>
         <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
-          <circle cx={center} cy={center} r={radius} fill="none" stroke="var(--orbit-track, rgba(255,255,255,0.05))" strokeWidth={strokeWidth} />
-          <circle cx={center} cy={center} r={innerRadius} fill="none" stroke="var(--orbit-track, rgba(255,255,255,0.03))" strokeWidth={strokeWidth - 4} />
+          <circle cx={center} cy={center} r={radius} fill="none" stroke={isLight ? "rgba(30,27,75,0.10)" : "rgba(255,255,255,0.08)"} strokeWidth={strokeWidth} />
+          <circle cx={center} cy={center} r={innerRadius} fill="none" stroke={isLight ? "rgba(180,83,9,0.14)" : "rgba(245,158,11,0.16)"} strokeWidth={8} />
           <circle 
-            className="orbit-ring orbit-glow" cx={center} cy={center} r={innerRadius} 
-            fill="none" stroke="#16a34a" strokeWidth={strokeWidth - 4} strokeLinecap="round"
-            style={{ "--orbit-size": innerCircumference, "--orbit-offset": innerCircumference - (coursePctToday / 100) * innerCircumference, "--orbit-color": "#16a34a" }}
+            className="orbit-ring" cx={center} cy={center} r={innerRadius}
+            fill="none" stroke={isLight ? "#b45309" : "#f59e0b"} strokeWidth={8} strokeLinecap="round"
+            style={{ "--orbit-size": innerCircumference, "--orbit-offset": innerCircumference - (coursePctToday / 100) * innerCircumference, "--orbit-color": isLight ? "#b45309" : "#f59e0b" }}
           />
           <circle 
-            className="orbit-ring orbit-glow" cx={center} cy={center} r={radius} 
+            className="orbit-ring" cx={center} cy={center} r={radius} 
             fill="none" stroke={accent} strokeWidth={strokeWidth} strokeLinecap="round"
             style={{ "--orbit-size": circumference, "--orbit-offset": circumference - (taskPct / 100) * circumference, "--orbit-color": accent }}
           />
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-          <div style={{ fontSize: 28, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{overallPct}%</div>
+          <div style={{ fontSize: 42, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{overallPct}%</div>
         </div>
       </div>
       <div style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.3 }}>
@@ -98,12 +98,12 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
           <span style={{ fontSize: 12, fontWeight: 800 }}>{doneTasks}/{totalTasks}</span>
         </div>
         <div style={{ width: 1, height: 12, background: "rgba(255,255,255,0.06)" }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#16a34a" }} title={isAr ? "كورسات مكتملة" : "Courses done"}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, color: isLight ? "#b45309" : "#f59e0b" }} title={isAr ? "كورسات مكتملة" : "Courses done"}>
           <LucideIcon name="library" size={11} />
           <span style={{ fontSize: 12, fontWeight: 800 }}>{doneCourses}/{totalCourses}</span>
         </div>
         <div style={{ width: 1, height: 12, background: "rgba(255,255,255,0.06)" }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#16a34a" }} title={isAr ? "جلسات اليوم" : "Sessions today"}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, color: isLight ? "#b45309" : "#f59e0b" }} title={isAr ? "جلسات اليوم" : "Sessions today"}>
           <LucideIcon name="layers" size={11} />
           <span style={{ fontSize: 12, fontWeight: 800 }}>{doneTodaySess}/{totalTodaySess}</span>
         </div>
