@@ -67,7 +67,7 @@ test("settings replaces the bottom bar; back arrow flips with language", () => {
   // Notifications, sync status and About stay reachable inside Settings.
   assert.match(panel, /onOpenNotificationCenter/);
   assert.match(panel, /syncText/);
-  assert.match(panel, /setSettingsTab\("about"\)/);
+  assert.match(panel, /id: "about"/);
   // No stretched voids; compact resizable rail (196px default), two content columns above 1200px.
   assert.doesNotMatch(panel, /paddingBottom: 110/);
   assert.doesNotMatch(panel, /calc\(100vh - 170px\)/);

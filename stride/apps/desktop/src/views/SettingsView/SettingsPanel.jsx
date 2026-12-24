@@ -147,6 +147,7 @@ export function SettingsPanel({
   configured,
   authError,
   onSignIn,
+  onSignInGithub,
   onEmailAuth,
   onResetPassword,
   onLogout,
@@ -633,21 +634,6 @@ export function SettingsPanel({
               </button>
             );
           })}
-        </div>
-        <div style={{ marginTop: "auto", borderTop: `1px solid ${bg.border}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
-          <button type="button" onClick={() => setSettingsTab("account")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 12px", borderRadius: 0, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
-            <LucideIcon name={!user ? "cloud-off" : cloudSync?.status === "error" || cloudSync?.status === "conflict" ? "cloud-alert" : "cloud-check"} size={15} color={syncColor} />
-            <span>{syncText}</span>
-          </button>
-          <button type="button" onClick={onOpenNotificationCenter} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 12px", borderRadius: 0, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
-            <LucideIcon name="bell" size={15} />
-            <span style={{ flex: 1 }}>{isAr ? "الإشعارات" : "Notifications"}</span>
-            <span style={{ fontVariantNumeric: "tabular-nums" }}>{(notificationLog || []).length}</span>
-          </button>
-          <button type="button" onClick={() => setSettingsTab("about")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 12px", borderRadius: 0, border: "none", background: settingsTab === "about" ? accent + "1c" : "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
-            <LucideIcon name="info" size={15} />
-            <span>{isAr ? "حول Stride" : "About Stride"}</span>
-          </button>
         </div>
       </nav>
 
@@ -1367,11 +1353,23 @@ export function SettingsPanel({
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "الحساب والمزامنة" : "Account & Sync"} group="account" wide icon="account">
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
+            <label title={settings.lang === "ar" ? "رفع صورة شخصية" : "Upload photo"} style={{ width: 56, height: 56, borderRadius: "50%", overflow: "hidden", border: `2px solid ${accent}55`, background: bg.surface, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, fontSize: 22, fontWeight: 800, color: accent }}>
+              {(settings.profileAvatarUrl && !settings.profileAvatarUrl.startsWith("stride-drive-ref:")) || user?.photoURL ? <img src={(settings.profileAvatarUrl && !settings.profileAvatarUrl.startsWith("stride-drive-ref:")) ? settings.profileAvatarUrl : user.photoURL} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "S").slice(0, 1).toUpperCase())}
+              <input type="file" accept="image/*" style={{ display: "none" }} onChange={handleProfileFileChange} />
+            </label>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: bg.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{settings.profileDisplayName || user?.displayName || (settings.lang === "ar" ? "حساب Stride" : "Stride account")}</div>
+              <div style={{ fontSize: 12, color: bg.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user?.email || syncText}</div>
+            </div>
+            <label style={{ fontSize: 12, fontWeight: 700, color: accent, cursor: "pointer", border: `1px solid ${accent}`, padding: "7px 10px" }}>
+              {settings.lang === "ar" ? "تغيير الصورة" : "Change photo"}
+              <input type="file" accept="image/*" style={{ display: "none" }} onChange={handleProfileFileChange} />
+            </label>
+          </div>
           {/* Stage 2: cloud switch + auto-sync status chip replace the legacy Auto Sync
               checkbox. The legacy checkbox maps to DEFAULT_AUTO_SYNC.enabled=false and
               auto sync stays OFF until the real-host sync gate closes. */}
-          <CloudSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
-          <DriveSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
 
           {/* Stage 2: scheduled backup card (keepLast 2, 03:00, json). Startup overdue
               badge via isBackupOverdue; restore is planned via planRestore only until
@@ -1382,21 +1380,10 @@ export function SettingsPanel({
 
           {/* Stage 7 Batch C: account deletion plan preview. No delete call is
               wired anywhere; the card is clearly labeled as not executing. */}
-          <AccountDeletionCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} configured={configured} />
 
           {!user ? (
             /* ─── NOT SIGNED IN: Welcome + Sign-in Cards ─── */
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {/* Welcome Banner */}
-              <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "14px", textAlign: "center" }}>
-                <div style={{ width: 44, height: 44, borderRadius: 12, background: accent + "18", border: `1px solid ${accent}44`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 8px" }}>
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                </div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: bg.text }}>
-                  {settings.lang === "ar" ? "مرحبًا بك في Stride" : "Welcome to Stride"}
-                </div>
-              </div>
-
               {/* Sign-in Methods */}
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {/* Google Sign-in Card */}
@@ -1427,6 +1414,16 @@ export function SettingsPanel({
                     </div>
                   </div>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+
+                <button type="button" onClick={() => { if (configured) onSignInGithub?.(); else setShowSetupHint(true); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: bg.surface, border: `1px solid ${bg.border}`, cursor: "pointer", textAlign: "start" }}>
+                  <div style={{ width: 44, height: 44, background: "#111", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <svg width="24" height="24" viewBox="0 0 16 16" fill="#fff"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: bg.text }}>{settings.lang === "ar" ? "تسجيل الدخول بـ GitHub" : "Continue with GitHub"}</div>
+                    <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "بحساب GitHub بتاعك" : "Use your GitHub account"}</div>
+                  </div>
                 </button>
 
                 {/* Email Sign-in Card (email + password; runs only when the user submits) */}
@@ -1559,7 +1556,7 @@ export function SettingsPanel({
               )}
 
               {/* Installed .deb: no .env — paste web app keys here */}
-              {(!configured || showFirebaseKeyForm) && (
+              {(showFirebaseKeyForm || (showSetupHint && !configured)) && (
                 <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 12, border: `1px solid ${bg.border}`, background: bg.surface }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: bg.text, marginBottom: 6 }}>
                     {settings.lang === "ar" ? "مفاتيح Firebase (التطبيق المثبت)" : "Firebase keys (installed app)"}
@@ -1702,6 +1699,9 @@ export function SettingsPanel({
               {authError && <div style={{ fontSize: 11, color: "#fca5a5", background: "#7f1d1d22", border: "1px solid #7f1d1d44", borderRadius: 10, padding: "10px 14px" }}>{authError}</div>}
             </div>
           )}
+          <CloudSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <DriveSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <AccountDeletionCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} configured={configured} />
         </Section>
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "التركيز والأصوات" : "Focus & Sounds"} group="focus" wide icon="datetime">

@@ -9,14 +9,17 @@ import { buildDeletionPlan, confirmMatches } from "@stride/shared";
 export default function AccountDeletionCard({ lang, bg, accent, isMobile, configured }) {
   const isAr = lang === "ar";
   const [confirmInput, setConfirmInput] = useState("");
+  const [open, setOpen] = useState(false);
   const plan = buildDeletionPlan(!!configured);
   const matched = confirmMatches(confirmInput, plan);
 
   return (
-    <div style={{ background: bg.card, border: "1px solid #ef444455", borderRadius: 8, padding: isMobile ? 12 : 12 }}>
-      <div style={{ fontSize: 15, fontWeight: 800, color: "#ef4444", marginBottom: 4 }}>
-        {isAr ? "حذف الحساب" : "Delete account"}
-      </div>
+    <div style={{ background: bg.card, borderTop: "1px solid #ef444433", padding: "10px 14px" }}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", background: "transparent", border: "none", cursor: "pointer", padding: 0, fontFamily: "inherit" }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#ef4444" }}>{isAr ? "حذف الحساب" : "Delete account"}</span>
+        <span style={{ fontSize: 12, color: bg.muted }}>{open ? "−" : "+"}</span>
+      </button>
+      {open && (<div style={{ marginTop: 10 }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b", marginBottom: 10, lineHeight: 1.5 }}>
         {isAr
           ? "معاينة الخطة فقط - لا يتم تنفيذ أي حذف في هذا الإصدار."
@@ -61,6 +64,7 @@ export default function AccountDeletionCard({ lang, bg, accent, isMobile, config
           ? "حتى لو طابقت عبارة التأكيد، لا يوجد أي إجراء حذف موصول. الحذف الفعلي يتطلب موافقة صريحة من المالك."
           : "Even when the confirm phrase matches, no delete action is wired. Actual deletion requires the owner's explicit approval."}
       </div>
+      </div>)}
     </div>
   );
 }
