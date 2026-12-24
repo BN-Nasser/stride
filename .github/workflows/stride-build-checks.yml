@@ -108,6 +108,7 @@ jobs:
         working-directory: stride/apps/desktop
         env:
           STRIDE_GOOGLE_CLIENT_ID: ${{ vars.STRIDE_GOOGLE_CLIENT_ID }}
+          STRIDE_GOOGLE_CLIENT_SECRET: ${{ secrets.STRIDE_GOOGLE_CLIENT_SECRET }}
         run: node scripts/writeBuildConfig.cjs
       - name: electron-builder (deb + AppImage)
         working-directory: stride/apps/desktop
@@ -190,6 +191,7 @@ jobs:
         working-directory: stride/apps/desktop
         env:
           STRIDE_GOOGLE_CLIENT_ID: ${{ vars.STRIDE_GOOGLE_CLIENT_ID }}
+          STRIDE_GOOGLE_CLIENT_SECRET: ${{ secrets.STRIDE_GOOGLE_CLIENT_SECRET }}
         run: node scripts/writeBuildConfig.cjs
       - name: electron-builder (nsis)
         working-directory: stride/apps/desktop
