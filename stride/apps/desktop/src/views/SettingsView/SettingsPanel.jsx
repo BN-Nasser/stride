@@ -55,7 +55,7 @@ export const Section = ({ title, children, group = "appearance", icon = "more", 
   if (settingsTab !== group) return null;
   const hideHeader = (PRIMARY_SECTION_TITLES[group] || []).includes(title);
   return (
-    <section className="section-card" aria-label={title} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 10, padding: isMobile ? "12px" : "14px", minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
+    <section className="section-card" aria-label={title} style={{ background: bg.card, border: "none", borderRadius: 0, padding: isMobile ? "12px" : "12px 14px", minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
       {!hideHeader && (
         <header style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: accent }}>
@@ -536,7 +536,7 @@ export function SettingsPanel({
   }, [settingsTab]);
 
   return (
-    <div className="settings-plus-root" style={{ paddingBottom: 12, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (sideNavPosition === "right" ? `minmax(0,1fr) ${settingsRailW}px` : `${settingsRailW}px minmax(0,1fr)`), gap: 12, alignItems: "start", width: "100%" }}>
+    <div className="settings-plus-root" style={{ paddingBottom: 0, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (sideNavPosition === "right" ? `minmax(0,1fr) ${settingsRailW}px` : `${settingsRailW}px minmax(0,1fr)`), gap: 0, alignItems: "start", width: "100%" }}>
       <style>{`
         .settings-plus-root button {
           transition: all 180ms ease;
@@ -557,7 +557,7 @@ export function SettingsPanel({
       {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
-      <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10, height: compactSettingsLayout ? "auto" : "calc(100vh - 96px)", overflowY: "auto" }}>
+      <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 0, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: "none", borderInlineEnd: `1px solid ${bg.border}`, borderRadius: 0, padding: 8, height: compactSettingsLayout ? "auto" : "calc(100dvh - 57px)", overflowY: "auto" }}>
         {!compactSettingsLayout && <ResizeHandle name="settingsRail" width={settingsRailW} onWidthChange={setSettingsRailW} edge={sideNavPosition === "right" ? "inline-start" : "inline-end"} isAr={isAr} color={bg.border} accent={accent} inset={0} />}
         <button type="button" data-testid="settings-exit" onClick={() => onExitSettings && onExitSettings()}
           aria-label={isAr ? "عودة إلى الرئيسية" : "Back to Home"}
@@ -585,7 +585,7 @@ export function SettingsPanel({
                   <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? accent : bg.muted, flexShrink: 0 }}>
                     <SettingsGlyph icon={tab.icon} size={15} color={active ? accent : bg.muted} />
                   </span>
-                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: active ? 700 : 500 }}>{tab.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: isMobile ? "var(--mob-font-base)" : 12, fontWeight: active ? 700 : 600 }}>{tab.label}</span>
                   <span style={{ fontSize: 11, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{tabCount(tab.id)}</span>
                 </div>
               </button>
@@ -609,9 +609,9 @@ export function SettingsPanel({
         </div>
       </nav>
 
-      <div style={{ gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 1 : 2), display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 12, alignItems: "start", background: bg.bg, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 14 }}>
+      <div data-testid="settings-content" style={{ gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 1 : 2), display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(2,minmax(0,1fr))" : "minmax(0,1fr)", gap: 1, alignItems: "start", alignContent: "start", background: bg.border, border: "none", borderRadius: 0, padding: 0, minWidth: 0 }}>
 
-        <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "baseline", gap: 8 }}>
+        <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "baseline", gap: 8, background: bg.card, padding: "10px 14px" }}>
           <span style={{ fontSize: 17, fontWeight: 800, color: bg.text }}>{tabMeta ? tabMeta.label : ""}</span>
           <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{tabCount(settingsTab)}</span>
         </div>

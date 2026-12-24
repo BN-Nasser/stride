@@ -29,7 +29,7 @@ const flag = (name) => {
 const STORE = flag("--store") || process.env.STRIDE_STORAGE_FILE || path.join(os.homedir(), ".config", "Stride", "stride-storage.json");
 const ALLOW_WRITE = argv.includes("--allow-write");
 const REQUIRE_TOKEN = argv.includes("--require-token");
-const TOKEN = flag("--token");
+const TOKEN = flag("--token") || process.env.STRIDE_MCP_TOKEN || null;
 const SELFTEST = argv.includes("--selftest");
 const BULK_CAP = 25;
 
@@ -42,6 +42,7 @@ const KEYS = {
   habHist: "mlpv4_hist",
   focusRecords: "mlpv4_pomo_records",
   settings: "mlpv4_settings",
+  notes: "mlpv4_notes",
   grants: "mlpv4_mcp_grants",
   pending: "mlpv4_mcp_pending",
   approvals: "mlpv4_mcp_approvals",
@@ -97,6 +98,10 @@ const TOOLS = [
   { name: "get_agenda", description: "Agenda: tasks due today or in the next 7 days (user timezone), plus overdue open tasks", inputSchema: { type: "object", properties: {} } },
   { name: "list_habits", description: "List habit definitions with today's check state", inputSchema: { type: "object", properties: {} } },
   { name: "list_focus_records", description: "List focus (pomodoro) records, newest first", inputSchema: { type: "object", properties: { limit: { type: "number" } } } },
+  { name: "list_notes", description: "List notes (id, title, folder, updated) with a plain-text excerpt", inputSchema: { type: "object", properties: { folder: { type: "string" }, limit: { type: "number" } } } },
+  { name: "get_note", description: "Get one note by id as plain text", inputSchema: { type: "object", properties: { id: {} }, required: ["id"] } },
+  { name: "search_notes", description: "Search notes by text across title and body", inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "create_note", description: "Create a note (title required; body and folder optional)", inputSchema: { type: "object", properties: { title: { type: "string" }, body: { type: "string" }, folder: { type: "string" } }, required: ["title"] } },
   { name: "create_task", description: "Create a task (title required; list, due, tags, notes optional)", inputSchema: { type: "object", properties: { title: { type: "string" }, list: { type: "string" }, due: { type: "string" }, dueTime: { type: "string" }, tags: { type: "array" }, notes: { type: "string" } }, required: ["title"] } },
   { name: "update_task", description: "Update task fields (title, notes, due, dueTime, tags, list)", inputSchema: { type: "object", properties: { id: {}, patch: { type: "object" } }, required: ["id", "patch"] } },
   { name: "complete_task", description: "Mark tasks done (ids array, max 25)", inputSchema: { type: "object", properties: { ids: { type: "array" } }, required: ["ids"] } },
@@ -122,7 +127,7 @@ function readGrants() {
 if (SELFTEST) {
   try {
     readStore();
-    process.stdout.write(JSON.stringify({ ok: true }) + "\n");
+    process.stdout.write(JSON.stringify({ ok: true, server: "stride-mcp", version: "0.4.0", tools: TOOLS.length }) + "\n");
     process.exit(0);
   } catch (e) {
     process.stderr.write("selftest failed: " + (e.message || String(e)) + "\n");
@@ -152,7 +157,7 @@ if (REQUIRE_TOKEN) {
 const WRITES_OK = REQUIRE_TOKEN ? Boolean(GRANT && (GRANT.perms.create || GRANT.perms.edit || GRANT.perms.delete)) : ALLOW_WRITE;
 
 // Tool -> permission category. Tools not listed here are read tools.
-const CATEGORY = { create_task: "create", create_list: "create", add_check_item: "create", update_task: "edit", complete_task: "edit", reopen_task: "edit", move_task: "edit", delete_task: "delete" };
+const CATEGORY = { create_note: "create", create_task: "create", create_list: "create", add_check_item: "create", update_task: "edit", complete_task: "edit", reopen_task: "edit", move_task: "edit", delete_task: "delete" };
 
 // Effective permissions for one list: per-list override merged over the grant default.
 function permsForList(listId) {
@@ -237,6 +242,10 @@ function dayKey(d) {
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
+const notesOf = (store) => { const v = store[KEYS.notes]; if (Array.isArray(v)) return { notes: v, folders: [], isObj: false }; if (v && typeof v === "object" && Array.isArray(v.notes)) return { notes: v.notes, folders: Array.isArray(v.folders) ? v.folders : [], isObj: true }; return { notes: [], folders: [], isObj: false }; };
+const noteText = (n) => String(n.html ?? n.body ?? n.content ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/[ \t]+/g, " ").trim();
+const noteView = (n, full) => ({ id: n.id, title: n.title ?? "", folder: n.folderId ?? null, updatedAt: n.updatedAt ?? null, ...(full ? { text: noteText(n) } : { excerpt: noteText(n).slice(0, 160) }) });
+
 async function callTool(name, args) {
   const store = readStore();
   const tasks = arr(store, "tasks");
@@ -283,19 +292,35 @@ async function callTool(name, args) {
     case "list_habits": {
       const today = dayKey(new Date());
       const hist = store[KEYS.habHist] && typeof store[KEYS.habHist] === "object" ? store[KEYS.habHist] : {};
-      return dataWrap(arr(store, "habitDefs").map((h) => ({ id: h.id, name: h.name ?? h.title ?? "", target: h.target ?? null, doneToday: Boolean(hist[today] && hist[today][h.id]) })));
+      return dataWrap(arr(store, "habitDefs").filter((h) => !h.archived).map((h) => ({ id: h.id, name: h.name ?? h.title ?? "", target: h.target ?? null, doneToday: Boolean(hist[today] && hist[today][h.id]) })));
     }
     case "list_focus_records": {
       const recs = arr(store, "focusRecords").slice().sort((a, b) => (Number(b.startedAt) || 0) - (Number(a.startedAt) || 0));
       const lim = Math.min(Number(args && args.limit) || 20, BULK_CAP * 4);
       return dataWrap(recs.slice(0, lim).map((r) => ({ id: r.id, label: r.label ?? null, startedAt: r.startedAt ?? null, durationSec: r.durationSec ?? null })));
     }
+    case "list_notes": {
+      const { notes } = notesOf(store);
+      const lim = Math.min(Number(args && args.limit) || 50, 200);
+      return dataWrap(notes.filter((n) => !(args && args.folder) || String(n.folderId ?? "") === String(args.folder)).slice(0, lim).map((n) => noteView(n, false)));
+    }
+    case "get_note": {
+      const n = notesOf(store).notes.find((x) => String(x.id) === String(args && args.id));
+      if (!n) throw err("not_found", "no note with id " + (args && args.id));
+      return dataWrap(noteView(n, true));
+    }
+    case "search_notes": {
+      const q = String((args && args.query) || "").toLowerCase();
+      if (!q) return dataWrap([]);
+      return dataWrap(notesOf(store).notes.filter((n) => String(n.title ?? "").toLowerCase().includes(q) || noteText(n).toLowerCase().includes(q)).map((n) => noteView(n, false)));
+    }
     default: throw err("unknown_tool", name);
   }
 }
 
 function writeTool(name, args, store, tasks) {
-  const save = () => writeStore({ [KEYS.tasks]: store[KEYS.tasks], [KEYS.folders]: store[KEYS.folders] });
+  const save = () => writeStore({ [KEYS.tasks]: store[KEYS.tasks] });
+  const saveFolders = () => writeStore({ [KEYS.folders]: store[KEYS.folders] });
   const find = (id) => {
     const t = (store[KEYS.tasks] || []).find((x) => String(x.id) === String(id));
     if (!t) throw err("not_found", "no task with id " + id);
@@ -357,7 +382,7 @@ function writeTool(name, args, store, tasks) {
       assertListPerm("create", null);
       const f = { id: uid(), name: String(args.name).trim(), color: args.color ?? "#3b82f6", parentId: null };
       store[KEYS.folders] = [...arr(store, "folders"), f];
-      save();
+      saveFolders();
       return dataWrap({ created: f.id });
     }
     case "add_check_item": {
@@ -366,6 +391,16 @@ function writeTool(name, args, store, tasks) {
       t.subtasks = [...(Array.isArray(t.subtasks) ? t.subtasks : []), { id: uid(), text: String(args.text ?? ""), done: false }];
       save();
       return dataWrap({ task: t.id, subtasks: t.subtasks.length });
+    }
+    case "create_note": {
+      if (!args.title || !String(args.title).trim()) throw err("bad_args", "title is required");
+      const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const body = String(args.body ?? "");
+      const { notes, folders, isObj } = notesOf(store);
+      const note = { id: uid(), title: String(args.title).trim(), html: body ? "<p>" + esc(body).replace(/\n/g, "<br>") + "</p>" : "", folderId: args.folder ? String(args.folder) : "inbox", created: new Date().toISOString().slice(0, 10), updatedAt: Date.now(), attachments: [], icon: "file-text", images: [] };
+      const next = [note, ...notes];
+      writeStore({ [KEYS.notes]: isObj ? { notes: next, folders } : next });
+      return dataWrap({ created: note.id });
     }
     default: throw err("unknown_tool", name);
   }
@@ -383,7 +418,8 @@ rl.on("line", (line) => {
   const reply = (result) => { if (req.id !== undefined) send({ jsonrpc: "2.0", id: req.id, result }); };
   const fail = (code, message) => { if (req.id !== undefined) send({ jsonrpc: "2.0", id: req.id, error: { code, message } }); };
   try {
-    if (req.method === "initialize") reply({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stride-mcp", version: "0.3.0" } });
+    if (req.method === "initialize") { const want = req.params && req.params.protocolVersion; const supported = ["2025-06-18", "2025-03-26", "2024-11-05"]; reply({ protocolVersion: supported.includes(want) ? want : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stride-mcp", version: "0.4.0" } }); }
+    else if (req.method === "ping") reply({});
     else if (req.method === "notifications/initialized") { /* no reply */ }
     else if (req.method === "tools/list") reply({ tools: TOOLS.filter((t) => { const c = CATEGORY[t.name]; if (!c) return REQUIRE_TOKEN ? GRANT.perms.read : true; return REQUIRE_TOKEN ? !!GRANT.perms[c] : ALLOW_WRITE; }) });
     else if (req.method === "tools/call") {

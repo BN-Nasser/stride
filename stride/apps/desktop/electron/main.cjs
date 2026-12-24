@@ -543,7 +543,7 @@ if (!gotTheLock) {
       child.stdout.on("data", (d) => { out += d; });
       child.stderr.on("data", (d) => { errOut += d; });
       child.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, detail: String((e && e.message) || e) }); });
-      child.on("close", (code) => { clearTimeout(timer); resolve(code === 0 ? { ok: true } : { ok: false, detail: (errOut || out || "exit " + code).trim().slice(0, 300) }); });
+      child.on("close", (code) => { clearTimeout(timer); if (code !== 0) { resolve({ ok: false, detail: (errOut || out || "exit " + code).trim().slice(0, 300) }); return; } let tools = null; try { tools = JSON.parse(out.trim().split("\n").pop()).tools; } catch {} resolve({ ok: true, tools }); });
     });
   });
   ipcMain.handle("app:getFontBase64", async (_event, fileName = "") => {

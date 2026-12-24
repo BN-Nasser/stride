@@ -35,6 +35,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "mcp/server.mjs",
       "package.json",
       "src/assets/fonts/**/*",
       "!node_modules/**/*"
