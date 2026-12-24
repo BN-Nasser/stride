@@ -193,7 +193,7 @@ export default function Sidebar({
               }}
             />
           ) : (
-            <span title={f.name} style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: isSelected ? 600 : 500, color: isSelected ? bg.text : bg.muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", lineHeight: 1.35 }}>
+            <span title={f.name} style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: isSelected ? 600 : 500, color: isSelected ? bg.text : bg.muted, display: "block", overflowWrap: "normal", wordBreak: "normal", whiteSpace: "normal", lineHeight: 1.35 }}>
               {f.name}
             </span>
           )}
