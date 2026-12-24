@@ -5,7 +5,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { loadBuildConfig, resolveGoogleClientId } = require("../../apps/desktop/electron/buildConfig.cjs");
+const { loadBuildConfig, resolveGoogleClientId, resolveGoogleClientSecret } = require("../../apps/desktop/electron/buildConfig.cjs");
 
 test("packaged build config supplies the client id when env is absent", () => {
   const dir = fs.mkdtempSync(path.join(process.cwd(), ".tmp-buildconfig-"));
@@ -23,4 +23,10 @@ test("environment overrides the packaged config in development", () => {
 test("missing config resolves to empty (Drive reports not-configured)", () => {
   assert.equal(resolveGoogleClientId({}, loadBuildConfig("/nonexistent-stride-dir")), "");
   assert.equal(resolveGoogleClientId({}, {}), "");
+});
+
+test("desktop client secret resolves from env, then packaged config, then empty", () => {
+  assert.equal(resolveGoogleClientSecret({ STRIDE_GOOGLE_CLIENT_SECRET: " env-secret " }, { googleClientSecret: "packaged" }), "env-secret");
+  assert.equal(resolveGoogleClientSecret({}, { googleClientSecret: "packaged" }), "packaged");
+  assert.equal(resolveGoogleClientSecret({}, {}), "");
 });

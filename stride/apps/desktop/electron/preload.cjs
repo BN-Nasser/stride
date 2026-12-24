@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld("strideDrive", {
   downloadSync: () => ipcRenderer.invoke("drive:downloadSync"),
   uploadAttachment: (name, mime, base64) => ipcRenderer.invoke("drive:uploadAttachment", name, mime, base64),
   uploadBackup: (name, text) => ipcRenderer.invoke("drive:uploadBackup", name, text),
+  downloadAttachmentByHash: (hash) => ipcRenderer.invoke("drive:downloadAttachmentByHash", hash),
 });
 
 contextBridge.exposeInMainWorld("storage", {

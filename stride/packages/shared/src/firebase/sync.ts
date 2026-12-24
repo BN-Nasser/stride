@@ -10,7 +10,7 @@ import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 import { SYNCED_KINDS, decideSyncedExtra, validateCaps, SYNCED_SETS_TOTAL_BYTES_MAX } from "../utils/syncedLists";
 import type { SyncedKind, SyncedExtraDecision } from "../utils/syncedLists";
-import { sanitizeForFirebase, assertNoAttachmentContent, rehydrateFromLocal } from "../utils/firebaseLightPayload";
+import { sanitizeForFirebase, assertNoAttachmentContent, rehydrateFromLocal, type ExtractedAttachment } from "../utils/firebaseLightPayload";
 import { isQuotaError, type SyncMode } from "../utils/syncQuota";
 
 const NOTES_META_DOC_ID = "notes_meta";
@@ -709,7 +709,14 @@ export interface UseStrideCloudSyncParams {
   beginAtomic?: () => unknown;
   applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean, resetScope?: { core: boolean; extras: string[] }) => Promise<{ ok: boolean; reason?: string; /** Values the host stored for the extras names it reset (hosts whose reset stores defaults). Sync records them as the post-reset baseline. */ resetValues?: Record<string, unknown> }>;
   /** Quota fallback: Firebase free quota exhausted -> host syncs the light payload to the user's Drive. True = synced on Drive. */
-  onQuotaExceeded?: (lightPayload: StrideSyncPayload, extras: Record<string, unknown>) => Promise<boolean>;
+  onQuotaExceeded?: (lightPayload: StrideSyncPayload, extras: Record<string, unknown>, extracted: ExtractedAttachment[]) => Promise<boolean>;
+  /**
+   * Attachment bytes lifted out of the Firebase payload (voice, images, PDFs).
+   * The host stores them on the user's Drive; only pointers go to Firebase.
+   * Best-effort: a failure here never blocks or fails the light sync, and
+   * local data is untouched either way.
+   */
+  onAttachmentsExtracted?: (extracted: ExtractedAttachment[]) => Promise<unknown>;
 }
 
 export function useStrideCloudSync({
@@ -729,11 +736,14 @@ export function useStrideCloudSync({
   beginAtomic,
   applyAtomic,
   onQuotaExceeded,
+  onAttachmentsExtracted,
 }: UseStrideCloudSyncParams): { status: string; syncMode: SyncMode; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
   const [status, setStatus] = useState("idle");
   const [syncMode, setSyncMode] = useState<SyncMode>("local");
   const onQuotaRef = useRef(onQuotaExceeded);
   onQuotaRef.current = onQuotaExceeded;
+  const onAttachmentsRef = useRef(onAttachmentsExtracted);
+  onAttachmentsRef.current = onAttachmentsExtracted;
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean; nonce: number } | null>(null);
@@ -958,12 +968,24 @@ export function useStrideCloudSync({
       // Delta writes: only shards whose content actually changed go to Firebase.
       // The cycle already read the remote copy, so unchanged shards cost no write quota.
       const remoteRec = remoteForMerge || lastRemoteRecRef.current;
+      // Notes shards compare against the shard docs the remote notes would
+      // produce: a task-only edit must not rewrite every notes shard and
+      // burn free-tier write quota.
+      const remoteNotesDocs = remoteRec && remoteRec.notes !== undefined
+        ? new Map(makeNotesShardDocs(remoteRec.notes).map((d) => [d.id, stableStringify(d.content)]))
+        : null;
       const writes = remoteRec ? allWrites.filter((w) => {
         if (w.id === "core") return stableStringify(w.content) !== stableStringify({ settings: remoteRec.settings || {}, icons: remoteRec.icons || {}, iconLibrary: remoteRec.iconLibrary || [], folders: remoteRec.folders || [], folderPages: remoteRec.folderPages || [], recStart: remoteRec.recStart || "" });
         if (w.id === "tasks") return stableStringify(w.content) !== stableStringify({ tasks: remoteRec.tasks || [] });
         if (w.id === "activities") return stableStringify(w.content) !== stableStringify({ courseDefs: remoteRec.courseDefs || [], habitDefs: remoteRec.habitDefs || [], progress: remoteRec.progress || {}, subProg: remoteRec.subProg || {}, habits: remoteRec.habits || {}, habHist: remoteRec.habHist || {}, graphSettings: remoteRec.graphSettings || {} });
-        return true; // notes shards: content-addressed by the notes hash in the cycle decision
+        if (remoteNotesDocs && (w.id === NOTES_META_DOC_ID || w.id.startsWith(NOTES_PART_DOC_PREFIX))) {
+          return remoteNotesDocs.get(w.id) !== stableStringify(w.content);
+        }
+        return true;
       }) : allWrites;
+      // Nothing actually changed in the cloud copy: no writes at all, not
+      // even the root marker, so an unchanged push costs zero quota.
+      if (remoteRec && writes.length === 0) return;
       let batch = writeBatch(db);
       let opCount = 0;
       let bytes = 0;
@@ -1019,6 +1041,12 @@ export function useStrideCloudSync({
         const light = sanitizeForFirebase(localOriginal);
         assertNoAttachmentContent(light.payload);
         const localPayload = light.payload;
+        // Attachment bytes go to the user's Drive (host callback), never to
+        // Firebase. Best-effort and deduped host-side; failure changes
+        // nothing locally and does not fail the light sync.
+        if (light.extracted.length && onAttachmentsRef.current) {
+          try { await onAttachmentsRef.current(light.extracted); } catch { /* Drive unavailable: pointers still sync, bytes stay local */ }
+        }
         const cycleHash = payloadHashRef.current;
         const localStable = stringifySafe(localPayload);
         const localViewStable = stringifySafe(viewPayload(localPayload));
@@ -1060,7 +1088,15 @@ export function useStrideCloudSync({
         const localE: Record<string, unknown> = {};
         if (extrasArmed && extrasRef.current) for (const k of EXTRAS_KEYS) if (extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
         Object.assign(localE, collectSyncedLocals(setters, localPayload, extrasArmed ? extrasRef.current : undefined, uid));
-        for (const k of Object.keys(localE)) localE[k] = sanitizeForFirebase(localE[k]).payload;
+        const extrasExtracted: ExtractedAttachment[] = [];
+        for (const k of Object.keys(localE)) {
+          const clean = sanitizeForFirebase(localE[k]);
+          localE[k] = clean.payload;
+          extrasExtracted.push(...clean.extracted);
+        }
+        if (extrasExtracted.length && onAttachmentsRef.current) {
+          try { await onAttachmentsRef.current(extrasExtracted); } catch { /* best-effort, see above */ }
+        }
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
         // A1-A4: core extras = everything except the four synced sets.
@@ -1519,7 +1555,8 @@ export function useStrideCloudSync({
           try {
             const lightNow = sanitizeForFirebase(payloadRef.current);
             assertNoAttachmentContent(lightNow.payload);
-            const okDrive = await onQuotaRef.current(lightNow.payload, sanitizeForFirebase(extrasRef.current || {}).payload);
+            const lightExtras = sanitizeForFirebase(extrasRef.current || {});
+            const okDrive = await onQuotaRef.current(lightNow.payload, lightExtras.payload, [...lightNow.extracted, ...lightExtras.extracted]);
             if (!isMounted) return;
             if (okDrive) { setSyncMode("drive"); setStatus("synced"); setLastSync(new Date().toISOString()); setError(""); return; }
           } catch { /* Drive unavailable too: fall through to the visible error, data stays local */ }

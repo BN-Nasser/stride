@@ -6,16 +6,9 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   signOut,
 } from "firebase/auth";
 import { auth, provider, isFirebaseConfigured } from "./firebase";
-
-function isStrideElectronApp() {
-  if (typeof window === "undefined") return false;
-  if (window.strideDesktop?.isDesktopApp) return true;
-  return typeof navigator !== "undefined" && /\belectron\b/i.test(navigator.userAgent);
-}
 
 function friendlyAuthError(err) {
   const code = err?.code || "";
@@ -26,6 +19,9 @@ function friendlyAuthError(err) {
   if (code === "auth/too-many-requests") return "Too many attempts. Wait a few minutes and try again.";
   if (code === "auth/network-request-failed") return "No network connection. Your data stays saved on this device.";
   if (code === "auth/operation-not-allowed") return "Email sign-in is not enabled for this project.";
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "Google sign-in was closed before it finished.";
+  if (code === "auth/popup-blocked") return "The Google sign-in window was blocked. Try again.";
+  if (code === "auth/unauthorized-domain") return "This app address is not authorized for Google sign-in in Firebase.";
   return err?.message || code || "Sign-in failed";
 }
 
@@ -87,23 +83,12 @@ function useGoogleAuth() {
     }
     setError("");
     try {
-      if (isStrideElectronApp()) {
-        try {
-          await signInWithPopup(auth, provider);
-        } catch (popupErr) {
-          try {
-            await signInWithRedirect(auth, provider);
-          } catch (redirErr) {
-            const a = popupErr?.message || String(popupErr);
-            const b = redirErr?.message || String(redirErr);
-            setError(b && b !== a ? `${b} (${a})` : b || a || "Sign-in failed");
-          }
-        }
-        return;
-      }
+      // Desktop: popup only. A redirect would navigate the app window away
+      // from its local origin and the session could not come back; surface
+      // the popup error instead of stranding the user on a web page.
       await signInWithPopup(auth, provider);
     } catch (err) {
-      setError(err?.message || err?.code || "Sign-in failed");
+      setError(friendlyAuthError(err));
     }
   };
 

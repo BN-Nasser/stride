@@ -91,6 +91,100 @@ test("attachments and backups go to Drive with a pointer back", async () => {
 
 test("not configured / not connected never throws the app over", async () => {
   const drive = createDriveSync({ clientId: "", fetchImpl: async () => { throw new Error("no"); }, openExternal: () => {}, tokenStore: { load: () => "", save: () => {}, clear: () => {} } });
-  assert.deepEqual(await drive.status(), { configured: false, connected: false, folderId: null });
+  assert.deepEqual(await drive.status(), { configured: false, connected: false, folderId: null, clientSecretConfigured: false, tokenPersisted: null });
   assert.deepEqual(await drive.connect(), { ok: false, reason: "not-configured" });
+});
+
+test("same-name attachments with different bytes never overwrite each other", async () => {
+  const fake = fakeDrive();
+  const drive = makeDrive(fake);
+  const a = await drive.uploadAttachment("MIC Rec.webm", "audio/webm", Buffer.from("first").toString("base64"));
+  const b = await drive.uploadAttachment("MIC Rec.webm", "audio/webm", Buffer.from("second-different").toString("base64"));
+  assert.notEqual(a.fileId, b.fileId);
+  const again = await drive.uploadAttachment("MIC Rec.webm", "audio/webm", Buffer.from("first").toString("base64"));
+  assert.equal(again.fileId, a.fileId); // same bytes: same file, no duplicate
+});
+
+test("a 401 refreshes the access token once and retries", async () => {
+  let driveCalls = 0;
+  const fetchImpl = async (url) => {
+    const u = new URL(String(url));
+    if (u.hostname === "oauth2.googleapis.com") return { ok: true, status: 200, json: async () => ({ access_token: "at", expires_in: 3600 }) };
+    driveCalls += 1;
+    if (driveCalls === 1) return { ok: false, status: 401, json: async () => ({ error: { message: "unauth" } }) };
+    return { ok: true, status: 200, json: async () => ({ files: [{ id: "folder1", name: "Stride" }] }) };
+  };
+  const drive = createDriveSync({ clientId: "cid", fetchImpl, openExternal: () => {}, tokenStore: { load: () => "rt", save: () => true, clear: () => {} } });
+  assert.equal(await drive.ensureFolder(), "folder1");
+  assert.equal(driveCalls, 2);
+});
+
+test("connect ignores favicon, completes on the callback, sends the desktop client secret", async () => {
+  const tokenBodies = [];
+  let authUrl = "";
+  const fetchImpl = async (url, options = {}) => {
+    const u = new URL(String(url));
+    if (u.hostname === "oauth2.googleapis.com") {
+      tokenBodies.push(new URLSearchParams(String(options.body)));
+      return { ok: true, status: 200, json: async () => ({ access_token: "at", refresh_token: "rt", expires_in: 3600 }) };
+    }
+    if ((options.method || "GET") === "POST") return { ok: true, status: 200, json: async () => ({ id: "folder1", name: "Stride" }) };
+    return { ok: true, status: 200, json: async () => ({ files: [] }) };
+  };
+  const drive = createDriveSync({
+    clientId: "cid", clientSecret: "desktop-secret", fetchImpl,
+    openExternal: (u) => { authUrl = u; },
+    tokenStore: { load: () => "", save: () => true, clear: () => {} },
+  });
+  const pending = drive.connect();
+  await new Promise((r) => setTimeout(r, 30));
+  const redirect = new URL(authUrl).searchParams.get("redirect_uri");
+  const state = new URL(authUrl).searchParams.get("state");
+  await fetch(new URL(redirect).origin + "/favicon.ico");
+  const res = await fetch(`${redirect}?state=${encodeURIComponent(state)}&code=test-code`);
+  assert.equal(res.status, 200);
+  const done = await pending;
+  assert.equal(done.ok, true);
+  assert.equal(done.tokenPersisted, true);
+  assert.equal(tokenBodies.length, 1);
+  assert.equal(tokenBodies[0].get("client_secret"), "desktop-secret");
+  assert.ok(tokenBodies[0].get("code_verifier"));
+});
+
+test("attachments over the multipart ceiling use a resumable upload", async () => {
+  const seen = [];
+  const fetchImpl = async (url, options = {}) => {
+    const u = new URL(String(url));
+    if (u.hostname === "oauth2.googleapis.com") return { ok: true, status: 200, json: async () => ({ access_token: "at", expires_in: 3600 }) };
+    if (u.hostname === "upload.example") {
+      seen.push({ put: true, bytes: options.body.length });
+      return { ok: true, status: 200, json: async () => ({ id: "big1", name: "big.webm", size: options.body.length }) };
+    }
+    if (u.searchParams.get("uploadType") === "resumable") {
+      seen.push({ init: true, len: options.headers["x-upload-content-length"] });
+      return { ok: true, status: 200, headers: { get: (h) => (h === "location" ? "https://upload.example/session" : null) }, json: async () => ({}) };
+    }
+    if ((options.method || "GET") === "POST") return { ok: true, status: 200, json: async () => ({ id: "folder1", name: "Stride" }) };
+    return { ok: true, status: 200, json: async () => ({ files: [] }) };
+  };
+  const drive = createDriveSync({ clientId: "cid", fetchImpl, openExternal: () => {}, tokenStore: { load: () => "rt", save: () => true, clear: () => {} } });
+  const big = Buffer.alloc(5 * 1024 * 1024 + 10, 7).toString("base64");
+  const up = await drive.uploadAttachment("big.webm", "audio/webm", big);
+  assert.equal(up.ok, true);
+  assert.equal(up.fileId, "big1");
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].bytes, 5 * 1024 * 1024 + 10);
+});
+
+test("a corrupt Drive sync file is reported, never thrown into the app", async () => {
+  const fetchImpl = async (url) => {
+    const u = new URL(String(url));
+    if (u.hostname === "oauth2.googleapis.com") return { ok: true, status: 200, json: async () => ({ access_token: "at", expires_in: 3600 }) };
+    if (u.searchParams.get("alt") === "media") return { ok: true, status: 200, text: async () => "{not json", json: async () => ({}) };
+    const q = decodeURIComponent(u.searchParams.get("q") || "");
+    if (q.includes("stride-sync.json")) return { ok: true, status: 200, json: async () => ({ files: [{ id: "sync1", name: "stride-sync.json" }] }) };
+    return { ok: true, status: 200, json: async () => ({ files: [{ id: "folder1", name: "Stride" }] }) };
+  };
+  const drive = createDriveSync({ clientId: "cid", fetchImpl, openExternal: () => {}, tokenStore: { load: () => "rt", save: () => true, clear: () => {} } });
+  assert.deepEqual(await drive.downloadSyncPayload(), { ok: false, reason: "corrupt-sync-file" });
 });

@@ -37,7 +37,14 @@ export interface LightPayloadResult<T> {
 
 export const DRIVE_REF_PREFIX = "stride-drive-ref:";
 
-const DATA_URL_RE = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?(;base64)?,/i;
+// Data URLs in the wild carry parameters (audio/webm;codecs=opus;base64,...)
+// and non-base64 bodies (image/svg+xml;utf8,<svg...>). Both must be caught:
+// the body runs until a quote, whitespace or "<" (HTML attribute boundaries).
+const DATA_URL_RE = /data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?((?:;[^,\s"']*)?),([^\s"'<]+|<[^"']*)/i;
+const DATA_URL_RE_G = /data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?((?:;[^,\s"']*)?),([^\s"'<]+|<[^"']*)/gi;
+// Detection is wider than extraction (raw unencoded SVG bodies): assert must
+// catch anything extraction could not cleanly lift out, never leak it.
+const DATA_URL_DETECT = /data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[^,\s"']*)?,/i;
 const BINARY_KEYS = new Set([
   "base64", "contentBase64", "dataBase64", "fileData", "fileContent",
   "blob", "bytes", "binary", "audioData", "voiceData", "pdfData", "imageData",
@@ -63,25 +70,71 @@ export function contentHash(text: string): string {
 function dataUrlSize(dataUrl: string): number {
   const comma = dataUrl.indexOf(",");
   const body = comma >= 0 ? dataUrl.slice(comma + 1) : "";
-  if (/;base64,/i.test(dataUrl.slice(0, comma + 1))) return Math.floor((body.length * 3) / 4);
+  if (/;base64/i.test(dataUrl.slice(0, comma + 1))) return Math.floor((body.length * 3) / 4);
   try { return utf8Bytes(decodeURIComponent(body)); } catch { return body.length; }
+}
+
+function extractDataUrl(whole: string, mime: string | undefined, extracted: Map<string, ExtractedAttachment>): string {
+  const hash = contentHash(whole);
+  if (!extracted.has(hash)) {
+    extracted.set(hash, { hash, mime: String(mime || "application/octet-stream").toLowerCase(), size: dataUrlSize(whole), dataUrl: whole });
+  }
+  return hash;
+}
+
+/**
+ * Attachment lists: pointer docs pass through, but note recordings carry
+ * their bytes inline ({ name, type: "audio", data: "data:audio/..." }) with
+ * no fileId/size. Those must not vanish from the synced payload: extract the
+ * bytes for Drive and keep a pointer whose fileId is the content ref, so the
+ * other device knows the recording exists and where its bytes live.
+ */
+function sanitizeAttachments(value: unknown[], extracted: Map<string, ExtractedAttachment>): unknown[] {
+  const out: unknown[] = [];
+  for (const item of value) {
+    const o = item && typeof item === "object" ? (item as Record<string, unknown>) : null;
+    const inline = o ? [o.data, o.dataUrl, o.content].find((v) => typeof v === "string" && DATA_URL_RE.test(v)) as string | undefined : undefined;
+    if (o && inline) {
+      const m = DATA_URL_RE.exec(inline);
+      const whole = m ? m[0] : inline;
+      const hash = extractDataUrl(whole, m?.[1], extracted);
+      const created = Number(o.createdAt);
+      const doc: Record<string, unknown> = {
+        id: String(o.id || `att_${hash.slice(0, 12)}`),
+        name: String(o.name || "attachment"),
+        size: dataUrlSize(whole),
+        mime: String(m?.[1] || o.mime || "application/octet-stream").toLowerCase(),
+        accountId: "",
+        fileId: DRIVE_REF_PREFIX + hash,
+        addedOn: typeof o.addedOn === "string" ? o.addedOn : Number.isFinite(created) && created > 0 ? new Date(created).toISOString().slice(0, 10) : "",
+      };
+      if (typeof o.type === "string") doc.type = o.type;
+      if (typeof o.duration === "string") doc.duration = o.duration;
+      out.push(doc);
+    } else {
+      out.push(...normalizeAttachments([item]).map((p) => attachmentDoc(p)));
+    }
+    if (out.length >= 10) break;
+  }
+  return out;
 }
 
 function sanitizeValue(value: unknown, extracted: Map<string, ExtractedAttachment>, keyHint: string): unknown {
   if (typeof value === "string") {
     // Embedded anywhere (note HTML <img src="data:...">, settings background, ...):
     // every data: URL becomes a Drive-ref placeholder, the bytes are extracted.
-    if (/data:[a-z0-9.+-]+\/[a-z0-9.+-]+(;base64)?,/i.test(value)) {
-      return value.replace(/data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?(;base64)?,[A-Za-z0-9+/=%_-]+/gi, (whole, mime) => {
-        const hash = contentHash(whole);
-        if (!extracted.has(hash)) {
-          extracted.set(hash, { hash, mime: String(mime || "application/octet-stream").toLowerCase(), size: dataUrlSize(whole), dataUrl: whole });
-        }
-        return DRIVE_REF_PREFIX + hash;
-      });
+    if (DATA_URL_DETECT.test(value)) {
+      // A whole-field data URL with a raw body (unencoded SVG) cannot be
+      // delimited inside the string: the field itself is the file.
+      const trimmed = value.trim();
+      if (/^data:/i.test(trimmed) && /[\s<]/.test(trimmed)) {
+        const mime = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)/i.exec(trimmed)?.[1];
+        return DRIVE_REF_PREFIX + extractDataUrl(trimmed, mime, extracted);
+      }
+      return value.replace(DATA_URL_RE_G, (whole, mime) => DRIVE_REF_PREFIX + extractDataUrl(whole, mime, extracted));
     }
     // A long bare base64 blob under a binary-shaped key is file content, not text.
-    if (BINARY_KEYS.has(keyHint) && LONG_BASE64_RE.test(value)) {
+    if ((BINARY_KEYS.has(keyHint) || keyHint === "data") && LONG_BASE64_RE.test(value)) {
       const hash = contentHash(value);
       if (!extracted.has(hash)) extracted.set(hash, { hash, mime: "application/octet-stream", size: Math.floor((value.length * 3) / 4), dataUrl: value });
       return DRIVE_REF_PREFIX + hash;
@@ -90,7 +143,7 @@ function sanitizeValue(value: unknown, extracted: Map<string, ExtractedAttachmen
   }
   if (Array.isArray(value)) {
     if (keyHint === "attachments") {
-      return normalizeAttachments(value).map((p) => attachmentDoc(p));
+      return sanitizeAttachments(value, extracted);
     }
     return value.map((item) => sanitizeValue(item, extracted, ""));
   }
@@ -123,7 +176,7 @@ export function sanitizeForFirebase<T>(payload: T): LightPayloadResult<T> {
  */
 export function assertNoAttachmentContent(payload: unknown, path = "$"): void {
   if (typeof payload === "string") {
-    if (/data:[a-z0-9.+-]+\/[a-z0-9.+-]+(;base64)?,/i.test(payload)) throw new Error(`Attachment content in Firebase payload at ${path}`);
+    if (DATA_URL_DETECT.test(payload)) throw new Error(`Attachment content in Firebase payload at ${path}`);
     return;
   }
   if (Array.isArray(payload)) {
@@ -135,7 +188,7 @@ export function assertNoAttachmentContent(payload: unknown, path = "$"): void {
       if (BINARY_KEYS.has(k) && v != null && !(typeof v === "string" && v.startsWith(DRIVE_REF_PREFIX))) {
         throw new Error(`Binary field "${k}" in Firebase payload at ${path}`);
       }
-      if (typeof v === "string" && BINARY_KEYS.has(k) && LONG_BASE64_RE.test(v)) {
+      if (typeof v === "string" && (BINARY_KEYS.has(k) || k === "data") && LONG_BASE64_RE.test(v)) {
         throw new Error(`Base64 file content in Firebase payload at ${path}.${k}`);
       }
       assertNoAttachmentContent(v, `${path}.${k}`);
@@ -156,6 +209,14 @@ export function rehydrateFromLocal<T>(light: T, localOriginal: unknown): T {
     if (value && typeof value === "object") {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = walk(v);
+      // A note-recording pointer pulled from the cloud gets its inline bytes
+      // back as `data` (what the player reads); the ref stays as fileId so
+      // the next sanitize extracts the same hash and nothing duplicates.
+      const fid = (value as Record<string, unknown>).fileId;
+      if (typeof fid === "string" && fid.startsWith(DRIVE_REF_PREFIX)) {
+        const local = extracted.get(fid.slice(DRIVE_REF_PREFIX.length));
+        if (local) { out.fileId = fid; out.data = local.dataUrl; }
+      }
       return out;
     }
     return value;

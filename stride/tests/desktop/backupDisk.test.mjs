@@ -149,3 +149,53 @@ test("restore on disk: applied data matches the snapshot, safety copy holds the 
   assert.deepEqual(JSON.parse(safety.text).data.tasks, [{ id: "t2", title: "newer work" }], "safety copy is the pre-restore state");
   assert.deepEqual(JSON.parse(safety.text).data.settings, { lang: "en" });
 });
+
+test("signed-in owner: copies stay in that account's folder and Reading links survive", async () => {
+  store.clear();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stride-backup-disk-"));
+  const snapshotStore = createSnapshotStore({ rootDir: dir });
+  installBridge(snapshotStore);
+  const owner = "signed-in-uid-1";
+  const email = "signed.in@example.com";
+  store.setItem("stride_sync_owner", owner);
+  store.setItem("stride_sync_owner_email", email);
+  const reading = {
+    sections: [{ id: "s1", name: "Programming", color: "#22c55e", createdAt: 1 }],
+    links: [{ id: "l1", url: "https://example.com/a", sectionId: "s1", title: "A link", status: "toread", savedAt: 1 }],
+  };
+  deviceMap = {
+    mlpv4_tasks: JSON.stringify([{ id: "t1", title: "signed-in state" }]),
+    mlpv4_settings: JSON.stringify({ lang: "en", theme: "light" }),
+    mlpv4_reading: JSON.stringify(reading),
+    mlpv4_sessionKeys: "must-not-leak",
+  };
+  const made = await window.deviceBackup.writeSnapshot(owner, { kind: "manual", keepLast: 5, markers: [owner, email] });
+  assert.equal(made.ok, true);
+  const rows = snapshotStore.listSnapshots(owner).snapshots;
+  assert.equal(rows.length, 1);
+  assert.equal(snapshotStore.listSnapshots("someone-else").snapshots.length, 0, "another account sees no copies");
+  assert.equal(snapshotStore.listSnapshots("local-device").snapshots.length, 0, "local mode sees no copies");
+  const read = snapshotStore.readSnapshot(owner, rows[0].id);
+  assert.equal(read.ok, true);
+  assert.equal(read.text.includes(email), false, "no account email in the file");
+  assert.equal(read.text.includes(owner), false, "no uid in the file");
+  assert.equal(read.text.includes("must-not-leak"), false);
+  assert.deepEqual(JSON.parse(read.text).extras.reading, reading, "Reading links are in the device backup");
+
+  // Device moves on (links changed), then restore brings the saved ones back.
+  deviceMap = { ...deviceMap, mlpv4_reading: JSON.stringify({ sections: [], links: [] }) };
+  await refreshSnapshotsMeta(owner);
+  const target = listVisibleSnapshots(owner)[0];
+  let appliedReading = null;
+  const r = await executeSnapshotRestore(owner, target.id, {
+    parseText: async (text) => {
+      const p = JSON.parse(text);
+      return { ok: true, data: p.data, extras: p.extras || {}, core: Object.keys(p.data), ext: Object.keys(p.extras || {}) };
+    },
+    apply: async (parsed) => { appliedReading = parsed.extras.reading; return { ok: true, restored: [...parsed.core, ...parsed.ext] }; },
+    keepLast: 5,
+  });
+  assert.equal(r.ok, true);
+  assert.ok(r.restored.includes("reading"));
+  assert.deepEqual(appliedReading, reading, "restore returns the saved Reading links");
+});

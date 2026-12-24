@@ -206,7 +206,7 @@ export function StatsView({
   const metricCard = {
     background: "var(--bg-card)",
     borderRadius: 22,
-    border: `1px solid ${bg.border}33`,
+    border: `1px solid ${bg.border}`,
     padding: 20,
     boxShadow: "0 10px 28px rgba(0,0,0,0.18)",
   };
@@ -230,7 +230,7 @@ export function StatsView({
     );
   };
 
-  const StatMetric = ({ val, label, sub, color = "#fff" }) => (
+  const StatMetric = ({ val, label, sub, color = bg.text }) => (
     <div style={{ flex: 1, textAlign: "center", padding: "14px 0" }}>
       <div style={{ fontSize: 30, fontWeight: 900, color, marginBottom: 4 }}>{val}</div>
       <div style={{ fontSize: 11, fontWeight: 700, color: bg.muted, marginBottom: 6 }}>{label}</div>
@@ -250,19 +250,19 @@ export function StatsView({
 
   return (
     <div className="stats-scroll-smooth stats-animate-entrance" style={{
-      padding: isMobile ? "16px" : "100px 24px 24px", boxSizing: "border-box", height: "100%", overflowY: "auto"
+      padding: isMobile ? "16px" : "20px 24px 24px", boxSizing: "border-box", height: "100%", overflowY: "auto", color: bg.text, background: bg.bg
     }}>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 32 }}>
         <div style={{ fontSize: 32, fontWeight: 900, letterSpacing: "-0.03em" }}>{isAr ? "الإحصائيات" : "Statistics"}</div>
-        <div style={{ display: "flex", background: "rgba(255,255,255,0.03)", borderRadius: 12, padding: 4 }}>
+        <div style={{ display: "flex", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 12, padding: 4 }}>
           {["overview", "task", "focus", "dates"].map((x) => (
             <button
               key={x}
               onClick={() => setTab(x)}
               style={{
                 padding: "8px 20px", border: "none", borderRadius: 10, fontSize: 13, fontWeight: 700,
-                background: tab === x ? "rgba(255,255,255,0.08)" : "transparent",
+                background: tab === x ? bg.hover : "transparent",
                 color: tab === x ? accent : bg.muted,
                 cursor: "pointer"
               }}
@@ -284,7 +284,7 @@ export function StatsView({
                   <div style={{ fontSize: 40, fontWeight: 900, lineHeight: 1 }}>Lv.{level}</div>
                   <div style={{ color: bg.muted, fontSize: 12 }}>{isAr ? "نقاط الخبرة" : "Experience"}: {xp}</div>
                 </div>
-                <div style={{ height: 10, borderRadius: 999, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
+                <div style={{ height: 10, borderRadius: 999, background: bg.hover, overflow: "hidden" }}>
                   <div style={{ width: `${xpPct}%`, height: "100%", borderRadius: 999, background: accent }} />
                 </div>
                 <div style={{ fontSize: 11, color: bg.muted }}>
@@ -292,19 +292,19 @@ export function StatsView({
                 </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-                <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 14, padding: 12 }}>
+                <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 12 }}>
                   <div style={{ fontSize: 11, color: bg.muted }}>{isAr ? "الاستمرارية" : "Consistency"}</div>
                   <div style={{ fontSize: 24, fontWeight: 800 }}>{consistency}%</div>
                 </div>
-                <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 14, padding: 12 }}>
+                <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 12 }}>
                   <div style={{ fontSize: 11, color: bg.muted }}>{isAr ? "سلسلة الأيام" : "Streak"}</div>
                   <div style={{ fontSize: 24, fontWeight: 800 }}>{streak}</div>
                 </div>
-                <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 14, padding: 12 }}>
+                <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 12 }}>
                   <div style={{ fontSize: 11, color: bg.muted }}>{isAr ? "تقييم الأداء" : "Performance Score"}</div>
                   <div style={{ fontSize: 24, fontWeight: 800, color: "#f59e0b" }}>{achievementScore}</div>
                 </div>
-                <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 14, padding: 12 }}>
+                <div style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 14, padding: 12 }}>
                   <div style={{ fontSize: 11, color: bg.muted }}>{isAr ? "أفضل ساعة تركيز" : "Top Focus Hour"}</div>
                   <div style={{ fontSize: 24, fontWeight: 800 }}>{bestHourLabel}</div>
                 </div>
@@ -345,7 +345,7 @@ export function StatsView({
                 <div key={c.title} style={{ ...metricCard, padding: 18, height: 170, display: "flex", flexDirection: "column" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                     <div style={{ fontSize: 12, fontWeight: 800, opacity: 0.5 }}>{c.title}</div>
-                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.05)", fontWeight: 700 }}>{isAr ? "حقيقي" : "Real"}</div>
+                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: bg.hover, color: bg.muted, fontWeight: 700 }}>{isAr ? "حقيقي" : "Real"}</div>
                   </div>
                   <SparkBars values={c.vals} color={c.color} />
                 </div>
@@ -416,13 +416,13 @@ export function StatsView({
                     <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
                        <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: "-0.01em" }}>{displayDate}</div>
                        <div style={{ height: 1, flex: 1, background: bg.border }} />
-                       <div style={{ fontSize: 12, fontWeight: 800, color: bg.muted, padding: "4px 12px", background: "rgba(255,255,255,0.03)", borderRadius: 8 }}>{items.length} {isAr ? "إنجاز" : "items"}</div>
+                       <div style={{ fontSize: 12, fontWeight: 800, color: bg.muted, padding: "4px 12px", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 8 }}>{items.length} {isAr ? "إنجاز" : "items"}</div>
                     </div>
 
                     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
                       {items.map(it => (
                         <div key={it.id} style={{ 
-                          background: "rgba(255,255,255,0.03)", border: `1px solid ${bg.border}11`,
+                          background: bg.surface, border: `1px solid ${bg.border}`,
                           borderRadius: 20, padding: 18, display: "flex", alignItems: "center", gap: 16,
                           transition: "all 0.2s", cursor: "default"
                         }} className="stats-history-card">
@@ -459,7 +459,7 @@ export function StatsView({
                 <div style={{ ...metricCard, padding: 24 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
                     <div style={{ fontSize: 13, fontWeight: 800, opacity: 0.5 }}>{isAr ? "اتجاه التركيز" : "Focus Trend"}</div>
-                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: "rgba(255,255,255,0.05)" }}>{isAr ? "أسبوع" : "Week"}</div>
+                    <div style={{ fontSize: 9, padding: "3px 8px", borderRadius: 6, background: bg.hover, color: bg.muted }}>{isAr ? "أسبوع" : "Week"}</div>
                   </div>
                   <SparkBars values={last7.map((d) => Math.round((focusByDaySec[d] || 0) / 60))} color="#8b5cf6" />
                 </div>
@@ -568,9 +568,9 @@ export function StatsView({
         .stats-animate-entrance { animation: stats-fade-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         @keyframes stats-fade-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
         .stats-scroll-smooth::-webkit-scrollbar { width: 6px; }
-        .stats-scroll-smooth::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.05); borderRadius: 10px; }
+        .stats-scroll-smooth::-webkit-scrollbar-thumb { background: ${bg.border}; borderRadius: 10px; }
         .stats-history-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important; }
-        .stats-history-card:hover { transform: translateY(-2px); background: rgba(255,255,255,0.06) !important; border-color: ${accent}33 !important; }
+        .stats-history-card:hover { transform: translateY(-2px); background: ${bg.hover} !important; border-color: ${accent}33 !important; }
       `}</style>
     </div>
   );
