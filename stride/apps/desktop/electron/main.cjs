@@ -699,7 +699,7 @@ if (!gotTheLock) {
   // sync file, backups and attachments. PKCE + system browser, drive.file scope, refresh token
   // encrypted by the OS keychain. Client id is build-time config, never user-pasted.
   const driveSync = require("./driveSync.cjs").createDriveSync({
-    clientId: process.env.STRIDE_GOOGLE_CLIENT_ID || "",
+    clientId: require("./buildConfig.cjs").resolveGoogleClientId(),
     openExternal: (url) => shell.openExternal(url),
     tokenStore: require("./driveSync.cjs").createTokenStore(app.getPath("userData"), safeStorage),
   });
