@@ -54,9 +54,9 @@ test("today right rail keeps its four stats and lists today's habits", async () 
   }
 });
 
-test("settings replaces the main rail; back arrow flips with language", () => {
+test("settings replaces the bottom bar; back arrow flips with language", () => {
   const app = read("../../apps/desktop/src/App.jsx");
-  assert.match(app, /!\(tab === "settings" && !isMobile\) && \(\s*<RailNav/);
+  assert.match(app, /!\(tab === "settings" && !isMobile\) && \(\s*<BottomBar/);
   const main = read("../../apps/desktop/src/components/AppShell/MainContent.jsx");
   assert.match(main, /onExitSettings=\{\(\) => \{ setSidebarSelection\(\{ type: null, id: null \}\); setTab\("today"\); \}\}/);
   const panel = read("../../apps/desktop/src/views/SettingsView/SettingsPanel.jsx");
@@ -68,10 +68,10 @@ test("settings replaces the main rail; back arrow flips with language", () => {
   assert.match(panel, /onOpenNotificationCenter/);
   assert.match(panel, /syncText/);
   assert.match(panel, /setSettingsTab\("about"\)/);
-  // No stretched voids; compact 212px rail, two content columns above 1200px.
+  // No stretched voids; compact resizable rail (196px default), two content columns above 1200px.
   assert.doesNotMatch(panel, /paddingBottom: 110/);
   assert.doesNotMatch(panel, /calc\(100vh - 170px\)/);
-  assert.match(panel, /212px minmax\(0,1fr\)/);
+  assert.match(panel, /\$\{settingsRailW\}px minmax\(0,1fr\)/);
   assert.match(panel, /viewportW > 1200 \? "repeat\(2,minmax\(0,1fr\)\)"/);
   assert.match(panel, /minHeight: 34/);
   // All 13 tabs present, each with a count from the group registry.

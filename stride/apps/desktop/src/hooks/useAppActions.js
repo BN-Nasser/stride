@@ -17,7 +17,7 @@ export function useAppActions(S) {
     setIsResizing(true);
     const startX = e.clientX;
     const startW = leftSidebarW;
-    const onMove = (ev) => { const dx = ev.clientX - startX; setLeftSidebarW(Math.max(160, Math.min(1200, startW + (sideNavPosition === "right" ? -dx : dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    const onMove = (ev) => { const dx = ev.clientX - startX; setLeftSidebarW(Math.max(160, Math.min(360, startW + (sideNavPosition === "right" ? -dx : dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
     document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
   };
   const onResizeRightStart = (e) => {
@@ -25,7 +25,7 @@ export function useAppActions(S) {
     setIsResizing(true);
     const startX = e.clientX;
     const startW = rightSidebarW;
-    const onMove = (ev) => { const dx = ev.clientX - startX; setRightSidebarW(Math.max(260, Math.min(600, startW + (sideNavPosition === "right" ? dx : -dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    const onMove = (ev) => { const dx = ev.clientX - startX; setRightSidebarW(Math.max(240, Math.min(520, startW + (sideNavPosition === "right" ? dx : -dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
     document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
   };
   const handleStartNavPress = () => {
@@ -108,7 +108,7 @@ export function useAppActions(S) {
     }
     setTab("tasks");
     if (key === "folder") setActiveFolderId(value || ROOT_MY_LIFE_ID);
-    else if (key === "all" || key === "next7" || key === "tag" || key === "completed" || key === "daily_focus" || key === "high_priority" || key === "no_date") setActiveFolderId("all");
+    else setActiveFolderId("all");
   };
 
   const onDayStripMouseDown = (e) => {

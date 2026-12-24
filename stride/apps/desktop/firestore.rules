@@ -3,10 +3,63 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Each signed-in user can read and write only their own data.
-    // App data lives under users/{uid}/apps/{appId} (plus sub-collections such as notes shards).
+    // Owner = MOHAMED's account, proven by the Firebase custom claim
+    // `owner: true` (set once with the Admin SDK). Never an email in the UI.
+    function isOwner() {
+      return request.auth != null && request.auth.token.owner == true;
+    }
+    function signedIn() {
+      return request.auth != null;
+    }
+    function notBlocked(uid) {
+      return !exists(/databases/$(database)/documents/adminBlocked/$(uid))
+        || get(/databases/$(database)/documents/adminBlocked/$(uid)).data.blocked != true;
+    }
+    // Time-boxed support access granted by the user themselves.
+    function supportGrant(uid) {
+      return exists(/databases/$(database)/documents/supportGrants/$(uid))
+        && get(/databases/$(database)/documents/supportGrants/$(uid)).data.grantedToOwner == true
+        && get(/databases/$(database)/documents/supportGrants/$(uid)).data.expiresAt > request.time.toMillis();
+    }
+
+    // Each signed-in user reads/writes only their own data. The owner has NO
+    // default access to private tasks/files; read-only support access exists
+    // only while that user's own grant is active. Owner never writes user data.
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if signedIn() && ((request.auth.uid == uid && notBlocked(uid)) || (isOwner() && supportGrant(uid)));
+      allow write: if signedIn() && request.auth.uid == uid && notBlocked(uid);
+    }
+
+    // Aggregate presence for the owner panel: counts and sync mode only,
+    // no private content. Each user writes only their own presence doc.
+    match /adminPresence/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn() && request.auth.uid == uid && notBlocked(uid);
+    }
+
+    // Announcement + feature flags: owner writes, every signed-in user reads.
+    match /adminConfig/{doc} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
+    // Block list: owner writes; a user may read only their own block state.
+    match /adminBlocked/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if isOwner();
+    }
+
+    // Support grants: the user grants/revokes their own; owner only reads.
+    match /supportGrants/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Append-only owner audit log.
+    match /adminAudit/{entry} {
+      allow read: if isOwner();
+      allow create: if isOwner() && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // Everything else is closed.

@@ -10,7 +10,7 @@ export default function NotesList({
   isAr, accent, bg, activeFolderId
 }) {
   return (
-    <GlassPanel style={{ width: 280, flexShrink: 0, display: "flex", flexDirection: "column", padding: 10, height: "100%", overflow: "hidden" }}>
+    <GlassPanel style={{ width: "100%", flexShrink: 0, display: "flex", flexDirection: "column", padding: 10, height: "100%", overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
         {isSidebarCollapsed && <button onClick={() => setIsSidebarCollapsed(false)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <LucideIcon name="chevron-right" size={18} />

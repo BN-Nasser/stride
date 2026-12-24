@@ -104,6 +104,11 @@ jobs:
             ~/.cache/electron
             ~/.cache/electron-builder
           key: ${{ runner.os }}-electron-builder-${{ steps.electron-builder-version.outputs.version }}
+      - name: Bake build config (public Google client id from Actions variable)
+        working-directory: stride/apps/desktop
+        env:
+          STRIDE_GOOGLE_CLIENT_ID: ${{ vars.STRIDE_GOOGLE_CLIENT_ID }}
+        run: node scripts/writeBuildConfig.cjs
       - name: electron-builder (deb + AppImage)
         working-directory: stride/apps/desktop
         run: |
@@ -181,6 +186,11 @@ jobs:
           cache-dependency-path: stride/pnpm-lock.yaml
       - run: pnpm install
       - run: pnpm exec turbo run build --filter=stride
+      - name: Bake build config (public Google client id from Actions variable)
+        working-directory: stride/apps/desktop
+        env:
+          STRIDE_GOOGLE_CLIENT_ID: ${{ vars.STRIDE_GOOGLE_CLIENT_ID }}
+        run: node scripts/writeBuildConfig.cjs
       - name: electron-builder (nsis)
         working-directory: stride/apps/desktop
         run: npx electron-builder --win nsis --publish never

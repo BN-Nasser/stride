@@ -8,3 +8,4 @@ dist_electron
 .env
 .env.local
 .DS_Store
+apps/desktop/electron/buildConfig.json

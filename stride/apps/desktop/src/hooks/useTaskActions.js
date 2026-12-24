@@ -1,5 +1,6 @@
 import { toggleSubDeep, removeSubDeep, addSubDeep, toggleCollapseDeep, patchSubDeep, findNextUndoneDeep, completeSubDeep, countSubDeep, flatSubsDeep } from "../utils/subtasks";
 import { makeSubId, toDateKey } from "../utils/helpers";
+import { trashTask } from "../utils/premiumTabs";
 
 export function useTaskActions(S) {
   const {
@@ -22,7 +23,7 @@ export function useTaskActions(S) {
 
   const deleteTask = (id) => {
     S.pushUndo && S.pushUndo({ tasks: [...tasks] });
-    setTasks(p => (p || []).filter(x => x.id !== id));
+    setTasks(p => (p || []).map(x => x.id === id ? trashTask(x) : x));
   };
 
   const toggleTaskDone = (id) => {
@@ -134,7 +135,7 @@ export function useTaskActions(S) {
 
   const deleteSidebarTask = () => {
     if (!selectedTaskForSidebar) return;
-    setTasks(prev => (prev || []).filter(task => task.id !== selectedTaskForSidebar.id));
+    setTasks(prev => (prev || []).map(task => task.id === selectedTaskForSidebar.id ? trashTask(task) : task));
     setSidebarSelection({ type: null, id: null });
   };
 

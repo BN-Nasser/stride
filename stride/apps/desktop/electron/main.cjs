@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut } = require("electron");
+const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut, safeStorage } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -695,6 +695,25 @@ if (!gotTheLock) {
   // The URL is a secret: it is not logged here or in icsFetch, and results carry fixed reason codes only.
   const icsFetch = require("./icsFetch.cjs");
   ipcMain.handle("calendar:fetchIcs", async (e, url) => (fromMainWin(e) ? icsFetch.fetchIcs(url) : { ok: false, reason: "sender" }));
+  // Google Drive sync (see driveSync.cjs): one "Stride" folder on the user's own Drive holds the
+  // sync file, backups and attachments. PKCE + system browser, drive.file scope, refresh token
+  // encrypted by the OS keychain. Client id is build-time config, never user-pasted.
+  const driveSync = require("./driveSync.cjs").createDriveSync({
+    clientId: require("./buildConfig.cjs").resolveGoogleClientId(),
+    openExternal: (url) => shell.openExternal(url),
+    tokenStore: require("./driveSync.cjs").createTokenStore(app.getPath("userData"), safeStorage),
+  });
+  const driveCall = (fn) => async (e, ...args) => {
+    if (!fromMainWin(e)) return { ok: false, reason: "sender" };
+    try { return await fn(...args); } catch (err) { return { ok: false, reason: String(err?.message || err) }; }
+  };
+  ipcMain.handle("drive:status", driveCall(() => driveSync.status()));
+  ipcMain.handle("drive:connect", driveCall(() => driveSync.connect()));
+  ipcMain.handle("drive:disconnect", driveCall(() => driveSync.disconnect()));
+  ipcMain.handle("drive:uploadSync", driveCall((payload, extras) => driveSync.uploadSyncPayload(payload, extras)));
+  ipcMain.handle("drive:downloadSync", driveCall(() => driveSync.downloadSyncPayload()));
+  ipcMain.handle("drive:uploadAttachment", driveCall((name, mime, base64) => driveSync.uploadAttachment(name, mime, base64)));
+  ipcMain.handle("drive:uploadBackup", driveCall((name, text) => driveSync.uploadBackup(name, text)));
   ipcMain.handle("backup:chooseFile", async () => {
     const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
     return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };

@@ -28,6 +28,7 @@ import { TabIcon, LucideIcon } from "../../components/icons/Icons";
 import { readLocalFirebaseEnv, saveLocalFirebaseEnv } from "../../auth/firebaseKeys.js";
 import { Glyph } from "../../components/common/Glyph";
 import ReminderQuietRow from "./ReminderQuietRow";
+import { ResizeHandle, usePanelWidth } from "../../components/common/ResizeHandle";
 import ReviewNudgeRow from "./ReviewNudgeRow";
 
 // ═══════════════════════════════════════════════════════════════
@@ -170,6 +171,7 @@ export function SettingsPanel({
   const [gcalDraft, setGcalDraft] = useState("");
   const [gcalBusy, setGcalBusy] = useState(false);
   const compactSettingsLayout = viewportW < 980;
+  const [settingsRailW, setSettingsRailW] = usePanelWidth(settings, setSettings, "settingsRail");
   const extraWideSettingsLayout = viewportW >= 1600;
   const [backupMsg, setBackupMsg] = useState("");
   const [resetConfirm, setResetConfirm] = useState(false);
@@ -534,7 +536,7 @@ export function SettingsPanel({
   }, [settingsTab]);
 
   return (
-    <div className="settings-plus-root" style={{ paddingBottom: 12, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (sideNavPosition === "right" ? "minmax(0,1fr) 212px" : "212px minmax(0,1fr)"), gap: 12, alignItems: "start", width: "100%" }}>
+    <div className="settings-plus-root" style={{ paddingBottom: 12, display: "grid", gridTemplateColumns: compactSettingsLayout ? "1fr" : (sideNavPosition === "right" ? `minmax(0,1fr) ${settingsRailW}px` : `${settingsRailW}px minmax(0,1fr)`), gap: 12, alignItems: "start", width: "100%" }}>
       <style>{`
         .settings-plus-root button {
           transition: all 180ms ease;
@@ -556,6 +558,7 @@ export function SettingsPanel({
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
       <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 8, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: 10, height: compactSettingsLayout ? "auto" : "calc(100vh - 96px)", overflowY: "auto" }}>
+        {!compactSettingsLayout && <ResizeHandle name="settingsRail" width={settingsRailW} onWidthChange={setSettingsRailW} edge={sideNavPosition === "right" ? "inline-start" : "inline-end"} isAr={isAr} color={bg.border} accent={accent} inset={0} />}
         <button type="button" data-testid="settings-exit" onClick={() => onExitSettings && onExitSettings()}
           aria-label={isAr ? "عودة إلى الرئيسية" : "Back to Home"}
           style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "7px 9px", marginBottom: 8, borderRadius: 8, border: `1px solid ${bg.border}`, background: "transparent", color: bg.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit", textAlign: "start" }}>
@@ -591,7 +594,7 @@ export function SettingsPanel({
         </div>
         <div style={{ marginTop: "auto", borderTop: `1px solid ${bg.border}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
           <button type="button" onClick={() => setSettingsTab("account")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
-            <span style={{ width: 8, height: 8, borderRadius: "50%", background: syncColor, flexShrink: 0, marginInlineStart: 3 }} />
+            <LucideIcon name={!user ? "cloud-off" : cloudSync?.status === "error" || cloudSync?.status === "conflict" ? "cloud-alert" : "cloud-check"} size={15} color={syncColor} />
             <span>{syncText}</span>
           </button>
           <button type="button" onClick={onOpenNotificationCenter} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>

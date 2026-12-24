@@ -6,6 +6,7 @@ import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjecti
 import { normalizeRailVisible, normalizeRailOrder, ensureNavEntries, repairNavLayout } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
+import { quotaFallbackToDrive } from "../utils/driveSyncClient";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
@@ -15,6 +16,7 @@ import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from 
 import { migrateSyncedSettingsOnFirstRun } from "../utils/stores/syncedSetting";
 import { useModuleConfig } from "../utils/stores/modulesStore";
 import { navAllowed, tabAllowed } from "@stride/shared";
+import { clampPanelWidth } from "../utils/panelWidths";
 
 const RAIL_COURSES_ONCE_KEY = "rail_courses_v1";
 
@@ -98,6 +100,7 @@ export function useAppState({
     autoSyncEnabled: true,
     autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
+    panelWidths: {},
   }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   // The Courses icon joined the rail after some devices had already saved a rail layout. Put it in once, right
   // before Settings, so an existing install reaches Courses from the rail exactly like a fresh one (the user can
@@ -271,8 +274,37 @@ export function useAppState({
       setCourseDefs(sanitized);
     }
   }, [cdL]);
-  const [leftSidebarW, setLeftSidebarW] = useStorage("mlpv4_left_sidebar_w", 220);
-  const [rightSidebarW, setRightSidebarW] = useStorage("mlpv4_right_sidebar_w", 320);
+  // Panel widths live in settings.panelWidths so they sync with the account.
+  // The old device-local width keys are read once and copied across when the
+  // account has no width yet; the old keys themselves are left in place.
+  const [legacyLeftW, , legacyLeftLoaded] = useStorage("mlpv4_left_sidebar_w", undefined);
+  const [legacyRightW, , legacyRightLoaded] = useStorage("mlpv4_right_sidebar_w", undefined);
+  const panelWidthsMigratedRef = useRef(false);
+  useEffect(() => {
+    if (!sL || !legacyLeftLoaded || !legacyRightLoaded || panelWidthsMigratedRef.current) return;
+    panelWidthsMigratedRef.current = true;
+    const legacyQuick = (() => { try { const v = parseInt(localStorage.getItem("stride_right_sidebar_w"), 10); return Number.isFinite(v) ? v : undefined; } catch { return undefined; } })();
+    setSettings(prev => {
+      const cur = prev?.panelWidths || {};
+      const next = { ...cur };
+      if (cur.folders === undefined && Number.isFinite(Number(legacyLeftW))) next.folders = clampPanelWidth("folders", legacyLeftW);
+      const quickLegacy = Number.isFinite(Number(legacyRightW)) ? legacyRightW : legacyQuick;
+      if (cur.quick === undefined && Number.isFinite(Number(quickLegacy))) next.quick = clampPanelWidth("quick", quickLegacy);
+      if (next.folders === cur.folders && next.quick === cur.quick) return prev;
+      return { ...prev, panelWidths: next };
+    });
+  }, [sL, legacyLeftLoaded, legacyRightLoaded, legacyLeftW, legacyRightW, setSettings]);
+  const setPanelWidth = useCallback((name, next) => {
+    setSettings(prev => {
+      const value = clampPanelWidth(name, typeof next === "function" ? next(clampPanelWidth(name, prev?.panelWidths?.[name])) : next);
+      if (prev?.panelWidths?.[name] === value) return prev;
+      return { ...prev, panelWidths: { ...(prev?.panelWidths || {}), [name]: value } };
+    });
+  }, [setSettings]);
+  const leftSidebarW = clampPanelWidth("folders", settings?.panelWidths?.folders);
+  const setLeftSidebarW = useCallback((next) => setPanelWidth("folders", next), [setPanelWidth]);
+  const rightSidebarW = clampPanelWidth("quick", settings?.panelWidths?.quick);
+  const setRightSidebarW = useCallback((next) => setPanelWidth("quick", next), [setPanelWidth]);
   const resizeLRef = useRef(null);
   const resizeRRef = useRef(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -541,7 +573,7 @@ export function useAppState({
   const [listPrefs, setListPrefs] = useListPrefs();
   const folderChildrenMap = useMemo(() => {
     const map = new Map();
-    (folders || []).forEach((folder) => {
+    (folders || []).filter(f => !f.trashedAt).forEach((folder) => {
       const pid = folder.parentId ?? null;
       if (!map.has(pid)) map.set(pid, []);
       map.get(pid).push(folder);
@@ -570,13 +602,13 @@ export function useAppState({
   const activeFolderScope = useMemo(() => collectFolderScopeIds(activeFolderId), [activeFolderId, folderChildrenMap]);
 
   const HABITS = useMemo(() => (habitDefs || [])
-    .filter(h => h.id !== "recovery")
+    .filter(h => h.id !== "recovery" && !h.trashedAt)
     .map(h => ({
       ...h,
       folderId: h.folderId || ROOT_MY_LIFE_ID,
-      name: settings.lang === "ar" ? h.nameAr : h.nameEn,
+      name: settings.lang === "ar" ? (h.nameAr || h.nameEn || h.name) : (h.nameEn || h.nameAr || h.name),
     })), [habitDefs, settings.lang, ROOT_MY_LIFE_ID]);
-  const COURSES = useMemo(() => (courseDefs || []).map(c => ({
+  const COURSES = useMemo(() => (courseDefs || []).filter(c => !c.trashedAt).map(c => ({
     ...c,
     folderId: (c.folderId === null || c.folderId === "global") ? c.folderId : (c.folderId || ROOT_MY_LIFE_ID),
     name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),
@@ -890,7 +922,7 @@ export function useAppState({
 
   const todayFocusTasks = useMemo(() => (tasks || [])
     .filter((task) => task.dueDate === todayFocusDate)
-    .filter((task) => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter((task) => !activeFolderScope || activeFolderScope.has(task.folderId || ROOT_MY_LIFE_ID))
     .sort((a, b) => {
       if ((a.done ? 1 : 0) !== (b.done ? 1 : 0)) return (a.done ? 1 : 0) - (b.done ? 1 : 0);
       const ao = a.order ?? a.createdAt ?? 0;
@@ -902,7 +934,7 @@ export function useAppState({
   const todaySubtaskTasks = useMemo(() => todayFocusTasks.filter(task => !task.done && (task.subtasks || []).length > 0), [todayFocusTasks]);
   const todayCompletedTasks = useMemo(() => (tasks || [])
     .filter(task => task.done)
-    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId || ROOT_MY_LIFE_ID))
     .filter(task => {
       const completedDay = task.completedOn || (task.done ? task.dueDate : null);
       return completedDay === todayFocusDate;
@@ -920,7 +952,7 @@ export function useAppState({
 
   const tasksWithSubtasks = useMemo(() => (tasks || [])
     .filter(task => (task.subtasks || []).length > 0)
-    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId || ROOT_MY_LIFE_ID))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [tasks, activeFolderScope]);
 
   function getHabitWeekDone(hid) {
@@ -1304,6 +1336,7 @@ export function useAppState({
     setters: cloudSetters,
     // The app persists defaults at boot, so "untouched" cannot be proven: never auto-apply, always ask on first sign-in.
     deviceUntouched: false,
+    onQuotaExceeded: quotaFallbackToDrive,
   });
 
   // Local backup file: export / import (also accepts exports saved from the sync conflict dialog).
@@ -1557,7 +1590,7 @@ export function useAppState({
     notificationLog, notifications, setNotificationLog, setNotifications, coreFolderPages, setCoreFolderPages, cfpL,
     folderPages, setFolderPages, fpL, folderPageItems, setFolderPageItems, fpiL,
     folderPageNotebooks, setFolderPageNotebooks, recStart, setRecStart, rL,
-    isMobile, setIsMobile, leftSidebarW, setLeftSidebarW, rightSidebarW, setRightSidebarW,
+    isMobile, setIsMobile, leftSidebarW, setLeftSidebarW, rightSidebarW, setRightSidebarW, setPanelWidth,
     resizeLRef, resizeRRef, isResizing, setIsResizing,
     isDirty, isSyncPending, manualSync,
     tab, setTab, mobileDrawerOpen, setMobileDrawerOpen,

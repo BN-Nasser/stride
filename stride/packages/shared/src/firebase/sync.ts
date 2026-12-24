@@ -10,6 +10,8 @@ import { StrideSyncPayload } from "../types";
 import { stableStringify } from "../utils/hash";
 import { SYNCED_KINDS, decideSyncedExtra, validateCaps, SYNCED_SETS_TOTAL_BYTES_MAX } from "../utils/syncedLists";
 import type { SyncedKind, SyncedExtraDecision } from "../utils/syncedLists";
+import { sanitizeForFirebase, assertNoAttachmentContent, rehydrateFromLocal } from "../utils/firebaseLightPayload";
+import { isQuotaError, type SyncMode } from "../utils/syncQuota";
 
 const NOTES_META_DOC_ID = "notes_meta";
 const NOTES_PART_DOC_PREFIX = "notes_part_";
@@ -706,6 +708,8 @@ export interface UseStrideCloudSyncParams {
   resetLocalToEmpty?: (scope: { core: boolean; extras: boolean }) => void;
   beginAtomic?: () => unknown;
   applyAtomic?: (ctx: unknown, applyCore: (() => void) | null, extras: Record<string, unknown> | null, isCurrent: () => boolean, resetScope?: { core: boolean; extras: string[] }) => Promise<{ ok: boolean; reason?: string; /** Values the host stored for the extras names it reset (hosts whose reset stores defaults). Sync records them as the post-reset baseline. */ resetValues?: Record<string, unknown> }>;
+  /** Quota fallback: Firebase free quota exhausted -> host syncs the light payload to the user's Drive. True = synced on Drive. */
+  onQuotaExceeded?: (lightPayload: StrideSyncPayload, extras: Record<string, unknown>) => Promise<boolean>;
 }
 
 export function useStrideCloudSync({
@@ -724,8 +728,12 @@ export function useStrideCloudSync({
   resetLocalToEmpty,
   beginAtomic,
   applyAtomic,
-}: UseStrideCloudSyncParams): { status: string; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
+  onQuotaExceeded,
+}: UseStrideCloudSyncParams): { status: string; syncMode: SyncMode; lastSync: string; error: string; syncedPayloadHash: string; conflict: { reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean } | null; resolveConflict: (c: "cloud" | "device") => void; getConflictExports: () => { device: unknown; cloud: unknown }; retry: () => void } {
   const [status, setStatus] = useState("idle");
+  const [syncMode, setSyncMode] = useState<SyncMode>("local");
+  const onQuotaRef = useRef(onQuotaExceeded);
+  onQuotaRef.current = onQuotaExceeded;
   const [lastSync, setLastSync] = useState("");
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState<{ reason: string; categories: ConflictCategory[]; canReplaceCloud: boolean; deviceOwnerEmail: string; signedInEmail: string; devicePendingOther?: boolean; nonce: number } | null>(null);
@@ -758,6 +766,7 @@ export function useStrideCloudSync({
   const lastRemoteHashRef = useRef("");
   const lastWrittenHashRef = useRef("");
   const recentWriteHashesRef = useRef(new Set<string>());
+  const lastRemoteRecRef = useRef<Record<string, any> | null>(null);
 
   // Refs to capture current payload for the sync effect without adding them as dependencies
   const payloadRef = useRef(payload);
@@ -945,7 +954,16 @@ export function useStrideCloudSync({
       if (cancelled()) throw new Error("Sync cancelled");
       const dataCol = collection(docRef, "data");
       const remoteForMerge = activeSyncRules() ? (await fetchRemote()).rec : null;
-      const writes = buildLocalWrites(remoteForMerge ? mergePayloadForPush(localPayload, remoteForMerge) : localPayload);
+      const allWrites = buildLocalWrites(remoteForMerge ? mergePayloadForPush(localPayload, remoteForMerge) : localPayload);
+      // Delta writes: only shards whose content actually changed go to Firebase.
+      // The cycle already read the remote copy, so unchanged shards cost no write quota.
+      const remoteRec = remoteForMerge || lastRemoteRecRef.current;
+      const writes = remoteRec ? allWrites.filter((w) => {
+        if (w.id === "core") return stableStringify(w.content) !== stableStringify({ settings: remoteRec.settings || {}, icons: remoteRec.icons || {}, iconLibrary: remoteRec.iconLibrary || [], folders: remoteRec.folders || [], folderPages: remoteRec.folderPages || [], recStart: remoteRec.recStart || "" });
+        if (w.id === "tasks") return stableStringify(w.content) !== stableStringify({ tasks: remoteRec.tasks || [] });
+        if (w.id === "activities") return stableStringify(w.content) !== stableStringify({ courseDefs: remoteRec.courseDefs || [], habitDefs: remoteRec.habitDefs || [], progress: remoteRec.progress || {}, subProg: remoteRec.subProg || {}, habits: remoteRec.habits || {}, habHist: remoteRec.habHist || {}, graphSettings: remoteRec.graphSettings || {} });
+        return true; // notes shards: content-addressed by the notes hash in the cycle decision
+      }) : allWrites;
       let batch = writeBatch(db);
       let opCount = 0;
       let bytes = 0;
@@ -985,7 +1003,9 @@ export function useStrideCloudSync({
     };
     const pushExtras = async (items: Record<string, unknown>) => {
       if (!isMounted) throw new Error("Sync cancelled");
-      await setDoc(extrasRef0, { items, updatedAt: serverTimestamp() });
+      const lightItems = sanitizeForFirebase(items).payload;
+      assertNoAttachmentContent(lightItems);
+      await setDoc(extrasRef0, { items: lightItems, updatedAt: serverTimestamp() });
     };
 
     (async () => {
@@ -993,7 +1013,12 @@ export function useStrideCloudSync({
       try {
         // Taken BEFORE the local data is read: any later change the user makes to synced data makes the atomic apply refuse.
         const atomicCtx: unknown = typeof beginAtomicRef.current === "function" && typeof applyAtomicRef.current === "function" ? beginAtomicRef.current() : undefined;
-        const localPayload = payloadRef.current;
+        const localOriginal = payloadRef.current;
+        // Hard rule: no attachment content ever goes to Firebase. The cycle works on the light
+        // payload (simple text data + Drive pointers); embedded files stay on the device / Drive.
+        const light = sanitizeForFirebase(localOriginal);
+        assertNoAttachmentContent(light.payload);
+        const localPayload = light.payload;
         const cycleHash = payloadHashRef.current;
         const localStable = stringifySafe(localPayload);
         const localViewStable = stringifySafe(viewPayload(localPayload));
@@ -1025,13 +1050,17 @@ export function useStrideCloudSync({
 
         const remote = await fetchRemote();
         if (!isMounted) return;
+        lastRemoteRecRef.current = remote.rec;
+        // A pulled light payload gets its locally-held embedded content back before any apply.
+        remote.rec = rehydrateFromLocal(remote.rec, localOriginal);
 
         const extrasArmed = typeof applyExtrasRef.current === "function" && extrasRef.current !== undefined;
         // A1-A4: payload-carried envelopes (the host provides the kind's setter) run the same extras pipeline.
         const extrasOn = extrasArmed || payloadSyncedKinds(setters).length > 0;
         const localE: Record<string, unknown> = {};
         if (extrasArmed && extrasRef.current) for (const k of EXTRAS_KEYS) if (extrasRef.current[k] !== undefined) localE[k] = extrasRef.current[k];
-        Object.assign(localE, collectSyncedLocals(setters, payloadRef.current, extrasArmed ? extrasRef.current : undefined, uid));
+        Object.assign(localE, collectSyncedLocals(setters, localPayload, extrasArmed ? extrasRef.current : undefined, uid));
+        for (const k of Object.keys(localE)) localE[k] = sanitizeForFirebase(localE[k]).payload;
         const localEStr = stableStringify(localE);
         const localEHas = Object.keys(localE).length > 0;
         // A1-A4: core extras = everything except the four synced sets.
@@ -1187,7 +1216,7 @@ export function useStrideCloudSync({
                 return;
               }
             }
-            { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); }
+            { if (cycleEpoch !== baselineEpoch) { cancelIdle(); return; } setSyncedPayloadHash(cycleHash); setStatus("synced"); setSyncMode("firebase"); }
             setLastSync(new Date().toISOString());
             return;
           }
@@ -1484,6 +1513,18 @@ export function useStrideCloudSync({
         if (!isMounted) return;
         // A reset ended this cycle's authority: whatever threw (including a generic SDK error) must not become a sync error.
         if ((err instanceof Error && err.message === "Sync cancelled") || startEpoch !== baselineEpoch) { setStatus("idle"); setTick((n) => n + 1); return; }
+        // Free-quota exhausted: the app must not fall over. Reroute the light payload to the
+        // user's own Drive (new users start there too); local data is untouched either way.
+        if (isQuotaError(err) && onQuotaRef.current) {
+          try {
+            const lightNow = sanitizeForFirebase(payloadRef.current);
+            assertNoAttachmentContent(lightNow.payload);
+            const okDrive = await onQuotaRef.current(lightNow.payload, sanitizeForFirebase(extrasRef.current || {}).payload);
+            if (!isMounted) return;
+            if (okDrive) { setSyncMode("drive"); setStatus("synced"); setLastSync(new Date().toISOString()); setError(""); return; }
+          } catch { /* Drive unavailable too: fall through to the visible error, data stays local */ }
+        }
+        if (isQuotaError(err)) setSyncMode("local");
         setStatus("error");
         setError(err instanceof Error ? err.message : "Sync failed");
       }
@@ -1511,6 +1552,6 @@ export function useStrideCloudSync({
     return { device: pendingOther ? null : localExportRef.current, cloud: conflictRef.current ? conflictRef.current.rec : null };
   }, [user?.uid]);
 
-  return { status, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports, retry };
+  return { status, syncMode, lastSync, error, syncedPayloadHash, conflict, resolveConflict, getConflictExports, retry };
 }
 

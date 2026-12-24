@@ -18,6 +18,8 @@ import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
 import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
 import { CalendarView } from "../../views/CalendarView";
 import { MatrixView } from "../../views/MatrixView";
+import { panelWidth, PANEL_WIDTHS } from "../../utils/panelWidths";
+import { ResizeHandle } from "../common/ResizeHandle";
 
 const LazyTodayView = React.lazy(() =>
   import("../../views/TodayView").then((module) => ({ default: module.TodayView }))
@@ -90,7 +92,7 @@ export const MainContent = React.memo((P) => {
   const hasRightSidebar = (!isMobile && showMainSidebar && !isSettings && (settings.rightPanelOpen || !!sidebarSelection));
   const bottomNavReserve = isMobile
     ? "calc(78px + env(safe-area-inset-bottom, 0px))"
-    : "12px";
+    : isSettings ? "12px" : "76px";
   const isTaskOrFolder = tab === "tasks" || tab === "folder";
   
   const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
@@ -102,7 +104,6 @@ export const MainContent = React.memo((P) => {
       maxWidth: (tab === "notes" || isSettings) ? "none" : "100%", 
       margin: (tab === "notes" || isSettings) ? 0 : "0 auto", 
       padding: isMobile ? "6px" : 0, 
-      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: (!isMobile && !isSettings) ? 208 : undefined,
       position: "relative", zIndex: 1, width: "100%" 
     }} className="tc">
       <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
@@ -188,7 +189,7 @@ export const MainContent = React.memo((P) => {
         )}
 
         {!isMobile && sideNavPosition === "right" && showMainSidebar && (
-          <ResizableRightSidebar defaultWidth={320} minWidth={180} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
+          <ResizableRightSidebar width={rightSidebarW} onWidthChange={P.setRightSidebarW} defaultWidth={PANEL_WIDTHS.quick.default} minWidth={PANEL_WIDTHS.quick.min} maxWidth={PANEL_WIDTHS.quick.max} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
             <aside id="right-panel-root" style={{ background: "var(--bg-secondary)", borderInlineEnd: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
               {renderQuickOrSelectionPanel()}
             </aside>
@@ -196,9 +197,8 @@ export const MainContent = React.memo((P) => {
         )}
 
         {hasLeftSidebar && (
-          <div onMouseDown={onResizeLeftStart} className="resize-handle" style={{ width: 0, flexShrink: 0, cursor: "col-resize", userSelect: "none", position: "relative", height: "100%", zIndex: 5 }}>
-            <div style={{ position: "absolute", top: 0, bottom: 0, insetInlineStart: -8, width: 8, cursor: "col-resize" }} />
-            <div className="resize-bar" style={{ position: "absolute", top: "50%", marginTop: -25, insetInlineStart: -1.5, width: 3, height: 50, borderRadius: 3, background: cs.border, opacity: 0.4, transition: "opacity 0.2s, width 0.2s", pointerEvents: "none" }} />
+          <div style={{ width: 0, flexShrink: 0, position: "relative", height: "100%", zIndex: 5 }}>
+            <ResizeHandle name="folders" width={leftSidebarW} onWidthChange={P.setLeftSidebarW} edge={sideNavPosition === "right" ? "inline-start" : "inline-end"} isAr={settings?.lang === "ar"} color={cs.border} accent={accent} inset={-6} />
           </div>
         )}
 
@@ -326,6 +326,33 @@ export const MainContent = React.memo((P) => {
               taskCtxConfirm={taskCtxConfirm} setTaskCtxConfirm={setTaskCtxConfirm}
               taskCtxSubMenu={taskCtxSubMenu} setTaskCtxSubMenu={setTaskCtxSubMenu}
               pushUndo={pushUndo} setGentleTaskNotice={setGentleTaskNotice}
+              trashItems={[
+                ...((notes?.notes || (Array.isArray(notes) ? notes : [])).filter(n => n.trashedAt).map(n => ({ kind: "note", id: n.id, label: n.title || "Untitled", kindLabel: settings.lang === "ar" ? "ملاحظة" : "Note" }))),
+                ...((notes?.folders || []).filter(f => f.trashedAt).map(f => ({ kind: "noteFolder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "فولدر ملاحظات" : "Notes folder" }))),
+                ...((habitDefs || []).filter(h => h.trashedAt).map(h => ({ kind: "habit", id: h.id, label: h.nameEn || h.nameAr || h.name, kindLabel: settings.lang === "ar" ? "عادة" : "Habit" }))),
+                ...((courseDefs || []).filter(c => c.trashedAt).map(c => ({ kind: "course", id: c.id, label: c.nameEn || c.nameAr || c.name, kindLabel: settings.lang === "ar" ? "كورس" : "Course" }))),
+                ...((folders || []).filter(f => f.trashedAt).map(f => ({ kind: "folder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "قائمة" : "List" }))),
+              ]}
+              onRestoreTrashItem={(item) => {
+                const untrash = (arr) => (arr || []).map(x => x.id === item.id ? { ...x, trashedAt: null } : x);
+                if (item.kind === "note" || item.kind === "noteFolder") setNotes(p => ({ ...p, notes: item.kind === "note" ? untrash(p.notes) : p.notes, folders: item.kind === "noteFolder" ? untrash(p.folders) : p.folders }));
+                else if (item.kind === "habit") setHabitDefs(untrash);
+                else if (item.kind === "course") setCourseDefs(untrash);
+                else if (item.kind === "folder") setFolders(untrash);
+              }}
+              onDeleteTrashItem={(item) => {
+                const drop = (arr) => (arr || []).filter(x => x.id !== item.id);
+                if (item.kind === "note" || item.kind === "noteFolder") setNotes(p => ({ ...p, notes: item.kind === "note" ? drop(p.notes) : p.notes, folders: item.kind === "noteFolder" ? drop(p.folders) : p.folders }));
+                else if (item.kind === "habit") setHabitDefs(drop);
+                else if (item.kind === "course") setCourseDefs(drop);
+                else if (item.kind === "folder") setFolders(drop);
+              }}
+              onEmptyAllTrash={() => {
+                setNotes(p => (p && !Array.isArray(p) ? { ...p, notes: (p.notes || []).filter(n => !n.trashedAt), folders: (p.folders || []).filter(f => !f.trashedAt) } : p));
+                setHabitDefs(p => (p || []).filter(h => !h.trashedAt));
+                setCourseDefs(p => (p || []).filter(c => !c.trashedAt));
+                setFolders(p => (p || []).filter(f => !f.trashedAt));
+              }}
               allTagEntries={allTagEntries || []} pomodoroCore={pomodoroCore}
             />
           )}
@@ -335,7 +362,7 @@ export const MainContent = React.memo((P) => {
             const hubItems = [
               { id: "courses", label: t.courses, count: (visibleCoursesForFolder || []).length, run: () => setTab("courses") },
               { id: "calendar", label: ar ? "التقويم" : "Calendar", count: todayOpenCount, run: () => applyTaskPreset("calendar") },
-              { id: "next7", label: ar ? "الأيام السبعة القادمة" : "Next 7 days", count: next7OpenCount, run: () => applyTaskPreset("next7") },
+              { id: "week", label: ar ? "الأسبوع ده" : "This Week", count: next7OpenCount, run: () => applyTaskPreset("week") },
               { id: "matrix", label: ar ? "مصفوفة أيزنهاور" : "Eisenhower matrix", count: (allOpenTasks || []).length, run: () => setTab("matrix") },
               { id: "stats", label: t.stats, count: summaryCount, run: () => setTab("stats") },
               { id: "graph", label: t.graph, count: buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts.total, run: () => setTab("graph") },
@@ -532,7 +559,7 @@ export const MainContent = React.memo((P) => {
             </>
           )}
 
-          {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} tasks={tasks} />}
+          {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} setSettings={setSettings} tasks={tasks} />}
 
           {tab === "pomodoro" && <Pomodoro ctx={pomodoroCore} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} habHist={habHist} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
 
@@ -581,7 +608,7 @@ export const MainContent = React.memo((P) => {
         </div>
 
         {!isMobile && sideNavPosition === "left" && showMainSidebar && (
-          <ResizableRightSidebar defaultWidth={320} minWidth={180} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
+          <ResizableRightSidebar width={rightSidebarW} onWidthChange={P.setRightSidebarW} defaultWidth={PANEL_WIDTHS.quick.default} minWidth={PANEL_WIDTHS.quick.min} maxWidth={PANEL_WIDTHS.quick.max} isMobile={isMobile} sideNavPosition={sideNavPosition} isRTL={isRTL} cs={cs} accent={accent}>
             <aside id="right-panel-root" style={{ background: "var(--bg-secondary)", borderInlineStart: `1px solid ${cs.border}`, borderRadius: 0, padding: "8px", height: "100%", overflowY: "hidden", paddingTop: 8 }}>
               {renderQuickOrSelectionPanel()}
             </aside>

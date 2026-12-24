@@ -10,6 +10,7 @@ import { themeById, backgroundById, clampWidgetHeight, matchQuoteSource, quoteAt
 import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
 import DailyReviewSection from "../components/DailyReviewSection";
+import { weekDays, addDaysIso, parseIso } from "../utils/premiumTabs";
 
 const LazyQuoteSettingsPanel = lazy(() =>
   import("../components/common/QuoteSettingsPanel").then((module) => ({ default: module.QuoteSettingsPanel }))
@@ -735,7 +736,11 @@ export function TodayView({
               <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, fontWeight: 800, color: accent, letterSpacing: "0.02em" }}>{focusMonthLabel}</div>
               {hijri.enabled && todayFocusDate && (() => { const h = hijriDate(new Date(todayFocusDate + "T00:00:00"), hijri.adjust, isAr ? "ar" : "en"); return h ? <div data-testid="hijri-label" title={hijriNote(isAr ? "ar" : "en")} style={{ fontSize: 11, color: cs.muted, fontWeight: 700 }}>{h.label}</div> : null; })()}
             </div>
-            <button onClick={() => { setTodayFocusDate(todayDateKey); setDayCenterTick(v => v + 1); }} style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 13, padding: "7px 16px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 700, boxShadow: "none" }}>{isRTL ? "اليوم" : "Today"}</button>
+            {todayFocusDate !== todayDateKey && (
+              <button data-testid="return-to-today" aria-label={isAr ? "العودة لليوم" : "Return to today"} title={isAr ? "العودة لليوم" : "Return to today"} onClick={() => { setTodayFocusDate(todayDateKey); setDayCenterTick(v => v + 1); }} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: isMobile ? "var(--mob-font-lg)" : 13, padding: "7px 14px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 700, boxShadow: "none", fontFamily: "inherit" }}>
+                <LucideIcon name="rotate-ccw" size={14} color="#fff" /><span>{isAr ? "اليوم" : "Today"}</span>
+              </button>
+            )}
           </div>
           <div
             ref={dayStripRef}
@@ -747,13 +752,15 @@ export function TodayView({
             onTouchMove={onDayStripTouchMove}
             onTouchEnd={onDayStripTouchEnd}
             className="calendar-strip"
-            style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 8, cursor: dayDragRef.current.active ? "grabbing" : "grab", userSelect: "none" }}
+            style={{ display: "grid", gridTemplateColumns: "28px repeat(7,1fr) 28px", gap: 6, paddingBottom: 8, userSelect: "none", alignItems: "stretch" }}
           >
-            {dayStrip.map((d) => {
+            <button type="button" aria-label={isAr ? "الأسبوع اللي فات" : "Previous week"} title={isAr ? "الأسبوع اللي فات" : "Previous week"} onClick={() => setTodayFocusDate(addDaysIso(todayFocusDate || todayDateKey, -7))} style={{ borderRadius: 10, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><LucideIcon name={isAr ? "chevron-right" : "chevron-left"} size={15} /></button>
+            {weekDays(todayFocusDate || todayDateKey).map((iso, wi) => {
+              const d = { iso, day: parseIso(iso)?.getDate(), isTodayDay: iso === todayDateKey, label: (isAr ? ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"] : ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"])[wi] };
               const isSelected = todayFocusDate === d.iso;
               return (
                 <button key={d.iso} data-day-iso={d.iso} onClick={() => { if (suppressDayClickRef.current) return; setTodayFocusDate(d.iso); }} style={{ 
-                  minWidth: 100, padding: "14px", borderRadius: 14, cursor: "pointer", 
+                  padding: "10px 4px", borderRadius: 14, cursor: "pointer", 
                   background: isSelected ? "var(--bg-hover)" : "transparent", 
                   border: isSelected ? "1px solid var(--accent-blue)55" : "1px solid var(--border)", 
                   color: isSelected ? "var(--accent-blue)" : "var(--text-muted)", textAlign: "center", position: "relative", transition: "all 0.2s" 
@@ -771,6 +778,7 @@ export function TodayView({
                 </button>
               );
             })}
+            <button type="button" aria-label={isAr ? "الأسبوع الجاي" : "Next week"} title={isAr ? "الأسبوع الجاي" : "Next week"} onClick={() => setTodayFocusDate(addDaysIso(todayFocusDate || todayDateKey, 7))} style={{ borderRadius: 10, border: `1px solid ${cs.border}`, background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><LucideIcon name={isAr ? "chevron-left" : "chevron-right"} size={15} /></button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 14 }}>
             {/* QUICK ADD TASK FOR TODAY */}

@@ -7,7 +7,8 @@ import React from "react";
 import "./App.css";
 import { BgPattern } from "./components/BgPattern";
 import { AppHeader } from "./components/AppHeader";
-import { RailNav } from "./components/AppShell/RailNav";
+import { BottomBar } from "./components/AppShell/BottomBar";
+import { TopIcons } from "./components/AppShell/TopIcons";
 import { NotificationPanel } from "./components/NotificationPanel";
 import { FolderSidebarPanel } from "./components/AppShell/FolderSidebarPanel";
 import { MobileDetailsOverlay } from "./components/AppShell/MobileDetailsOverlay";
@@ -210,7 +211,7 @@ export default function App() {
             "--accent-green": "#34C97A",
             "--accent-red": "#EF4444",
             "--accent-teal": "#2DD4BF",
-            "--bottom-nav-height": isMobile ? "80px" : "0px"
+            "--bottom-nav-height": isMobile ? "80px" : "64px"
         };
     Object.entries(mapping).forEach(([key, val]) => {
       root.style.setProperty(key, val);
@@ -225,7 +226,7 @@ export default function App() {
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
   const mainContentProps = {
-    isMobile, sideNavPosition, tab, leftSidebarW: ctx.leftSidebarW, rightSidebarW: ctx.rightSidebarW,
+    isMobile, sideNavPosition, tab, leftSidebarW: ctx.leftSidebarW, rightSidebarW: ctx.rightSidebarW, setLeftSidebarW: ctx.setLeftSidebarW, setRightSidebarW: ctx.setRightSidebarW,
     isResizing: ctx.isResizing, mobileDrawerOpen: ctx.mobileDrawerOpen,
     setMobileDrawerOpen: ctx.setMobileDrawerOpen, sidebarSelection,
     cs, accent, settings, allOpenTasks: ctx.allOpenTasks, todayOpenCount: ctx.todayOpenCount,
@@ -387,14 +388,15 @@ export default function App() {
         </div>
       )}
       {cloudSync.conflict && <SyncConflictDialog cs={cs} accent={accent} isRTL={isRTL} cloudSync={cloudSync} />}
-      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user} />
+      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user}
+        topIcons={!isMobile ? <TopIcons cs={cs} accent={accent} settings={settings} setTab={setTab} setSidebarSelection={setSidebarSelection} setSettingsPreferredTab={ctx.setSettingsPreferredTab} userPhoto={ctx.userPhoto} profileName={ctx.profileName} unreadNotices={ctx.unreadNotices} notificationCenterOpen={notificationCenterOpen} setNotificationCenterOpen={setNotificationCenterOpen} cloudSync={cloudSync} isDirty={ctx.isDirty} manualSync={ctx.manualSync} signedIn={!!ctx.user} /> : null} />
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />
         <SketchBackdrop bg={cs} tab={tab} folderPageType={currentFolderPage && currentFolderPage.pageType} />
 
       {!(tab === "settings" && !isMobile) && (
-      <RailNav
+      <BottomBar
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setSettingsPreferredTab={ctx.setSettingsPreferredTab}
         setTab={setTab} setSidebarSelection={setSidebarSelection} settings={settings} tab={tab}
         settingsPreferredTab={ctx.settingsPreferredTab} userPhoto={ctx.userPhoto} profileName={ctx.profileName}
@@ -407,7 +409,7 @@ export default function App() {
         signedIn={!!ctx.user}
         cloudSync={cloudSync}
         isDirty={ctx.isDirty}
-        manualSync={ctx.manualSync}
+        manualSync={ctx.manualSync} setPanelWidth={ctx.setPanelWidth}
       />
       )}
 
@@ -431,7 +433,7 @@ export default function App() {
         appIconBtnBase={appIconBtnBase} accent={accent}
         ACCENTS={ACCENTS} setIconTarget={setIconTarget} editingFolderColor={editingFolderColor}
         setEditingFolderColor={setEditingFolderColor} editingFolderIcon={editingFolderIcon}
-        setEditingFolderIcon={setEditingFolderIcon}
+        setEditingFolderIcon={setEditingFolderIcon} settings={settings} setPanelWidth={ctx.setPanelWidth}
       />
 
       <AppHeader

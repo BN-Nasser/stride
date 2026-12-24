@@ -25,3 +25,4 @@ coverage/
 
 # Firebase local cache
 .firebase/
+stride/apps/desktop/electron/buildConfig.json

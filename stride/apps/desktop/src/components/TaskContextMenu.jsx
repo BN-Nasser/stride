@@ -1,5 +1,6 @@
 import { TrashIcon, LucideIcon } from "./icons/Icons";
 import { toDateKey } from "../utils/helpers";
+import { trashTask, setFlowState } from "../utils/premiumTabs";
 import { normalizeFolderSections, moveTaskToSection } from "@stride/shared";
 
 export function TaskContextMenu({
@@ -60,7 +61,7 @@ export function TaskContextMenu({
   const pinTask = id => setTasks(p => (p || []).map(x => x.id === id ? { ...x, pinned: !x.pinned } : x));
   const setTaskStatus = (id, st) => setTasks(p => (p || []).map(x => x.id === id ? { ...x, status: st, done: st === "done" } : x));
   const duplicateTask = tsk => setTasks(p => [{ ...tsk, id: `task_${Date.now()}` }, ...(p || [])]);
-  const deleteTask = id => setTasks(p => (p || []).filter(x => x.id !== id));
+  const deleteTask = id => setTasks(p => (p || []).map(x => x.id === id ? trashTask(x) : x));
   const renameTask = (id, oldTitle) => {
     const newTitle = window.prompt(isAr ? "أدخل العنوان الجديد:" : "Enter new title:", oldTitle);
     if (newTitle && newTitle.trim()) updateTask(id, { title: newTitle.trim() });

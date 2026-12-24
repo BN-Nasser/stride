@@ -1,5 +1,7 @@
 import React from "react";
 import { EditIcon, TrashIcon, LucideIcon } from "../icons/Icons";
+import { ResizeHandle } from "../common/ResizeHandle";
+import { panelWidth } from "../../utils/panelWidths";
 
 export const FolderSidebarPanel = React.memo(({
   folderSidebarOpen,
@@ -34,13 +36,16 @@ export const FolderSidebarPanel = React.memo(({
   editingFolderColor,
   setEditingFolderColor,
   editingFolderIcon,
-  setEditingFolderIcon
+  setEditingFolderIcon,
+  settings,
+  setPanelWidth
 }) => {
   if (!folderSidebarOpen) return null;
 
   return (
     <div onClick={() => setFolderSidebarOpen(false)} style={{ position: "fixed", inset: 0, background: "#0008", zIndex: 180, display: "flex", justifyContent: isRTL ? "flex-start" : "flex-end" }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: "min(380px,92vw)", height: "100%", background: cs.card, borderLeft: isRTL ? "none" : `1px solid ${cs.border}`, borderRight: isRTL ? `1px solid ${cs.border}` : "none", padding: 14, overflowY: "auto" }}>
+      <div onClick={e => e.stopPropagation()} style={{ position: "relative", width: `min(${panelWidth(settings, "folderDrawer")}px,92vw)`, height: "100%", background: cs.card, borderLeft: isRTL ? "none" : `1px solid ${cs.border}`, borderRight: isRTL ? `1px solid ${cs.border}` : "none", padding: 14, overflowY: "auto" }}>
+        {!isMobile && setPanelWidth && <ResizeHandle name="folderDrawer" width={panelWidth(settings, "folderDrawer")} onWidthChange={(w) => setPanelWidth("folderDrawer", w)} edge="inline-start" isAr={isRTL} color={cs.border} accent={accent} />}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div style={{ fontSize: 16, fontWeight: 700 }}>{t.folders}</div>
           <button onClick={() => setFolderSidebarOpen(false)} style={{ width: 32, height: 32, borderRadius: 7, border: `1px solid ${cs.border}`, background: cs.surface, color: cs.muted, cursor: "pointer", fontSize: isMobile ? "var(--mob-font-lg)" : 15 }}>×</button>
