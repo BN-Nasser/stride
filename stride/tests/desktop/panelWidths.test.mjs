@@ -68,16 +68,15 @@ test("ring name sits below the ring, percent alone in the centre", async () => {
   assert.ok(orbit.indexOf("Daily Focus") > orbit.indexOf("</svg>"));
 });
 
-test("folder names wrap on word boundaries with a full-name tooltip", () => {
+test("folder names are one line with ellipsis and a full-name tooltip", () => {
   const sidebar = read("../../apps/desktop/src/layout/Sidebar/Sidebar.jsx");
   assert.doesNotMatch(sidebar, /WebkitLineClamp/);
   assert.doesNotMatch(sidebar, /overflowWrap: "anywhere"/);
-  assert.match(sidebar, /overflowWrap: "normal", wordBreak: "normal"/);
+  assert.match(sidebar, /whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"/);
   assert.match(sidebar, /title=\{f\.name\}/);
-  assert.doesNotMatch(sidebar, /textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active \? 600 : 400/);
-  const notes = read("../../apps/desktop/src/components/notes/Sidebar.jsx");
+    const notes = read("../../apps/desktop/src/components/notes/Sidebar.jsx");
   assert.doesNotMatch(notes, /WebkitLineClamp/);
-  assert.match(notes, /overflowWrap: "normal", wordBreak: "normal"/);
+  assert.match(notes, /whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"/);
   assert.match(notes, /title=\{f\.name\}/);
 });
 

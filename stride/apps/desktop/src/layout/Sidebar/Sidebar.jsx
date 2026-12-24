@@ -208,7 +208,7 @@ export function Sidebar({
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", overflowWrap: "normal", wordBreak: "normal", whiteSpace: "normal", lineHeight: 1.35, minWidth: 0 }}>{f.name}</button>
+                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.35, minWidth: 0 }}>{f.name}</button>
                     )}
                     {openByFolder(f.id) > 0 && <span style={{ fontSize: 12, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 600, fontVariantNumeric: "tabular-nums", paddingTop: 2 }}>{openByFolder(f.id)}</span>}
                     <span className="sidebar-row-actions" style={{ position: "absolute", insetInlineEnd: 6, top: "50%", transform: "translateY(-50%)", display: "flex", gap: 2, background: "var(--bg-secondary)", borderRadius: 6, padding: "1px 2px" }}>
@@ -291,7 +291,7 @@ export function Sidebar({
               {isEditing ? (
                 <input autoFocus value={editingFilterName} onChange={e => setEditingFilterName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => (p||[]).map(x => x.id === cf.id ? { ...x, name: v } : x)); setEditingFilterId(null); } } if (e.key === "Escape") setEditingFilterId(null); }} onBlur={() => { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => (p||[]).map(x => x.id === cf.id ? { ...x, name: v } : x)); } setEditingFilterId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
               ) : (
-                <button onClick={() => { applyTaskPreset(cf.preset); }} title={cf.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", overflowWrap: "normal", wordBreak: "normal", whiteSpace: "normal", lineHeight: 1.35, minWidth: 0 }}>
+                <button onClick={() => { applyTaskPreset(cf.preset); }} title={cf.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.35, minWidth: 0 }}>
                   {cf.name}
                 </button>
               )}
@@ -344,7 +344,7 @@ export function Sidebar({
                 {isEditing ? (
                   <input autoFocus value={editingTagName} onChange={e => setEditingTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingTagName.trim(); if (v) { setCustomTags(p => (p||[]).map(x => x.id === tag.id ? { ...x, name: v } : x)); setEditingTagId(null); } } if (e.key === "Escape") setEditingTagId(null); }} onBlur={() => { const v = editingTagName.trim(); if (v) { setCustomTags(p => (p||[]).map(x => x.id === tag.id ? { ...x, name: v } : x)); } setEditingTagId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
                 ) : (
-                  <button onClick={() => { applyTaskPreset("tag", tag.name); }} title={tag.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", overflowWrap: "normal", wordBreak: "normal", whiteSpace: "normal", lineHeight: 1.35, minWidth: 0 }}>
+                  <button onClick={() => { applyTaskPreset("tag", tag.name); }} title={tag.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.35, minWidth: 0 }}>
                     {tag.name}
                   </button>
                 )}

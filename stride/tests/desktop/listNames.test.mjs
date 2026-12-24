@@ -1,7 +1,7 @@
-// List/folder names must use the full sidebar width: the hover-actions
-// overlay (with its opaque background) stays hidden until hover/focus,
-// and names wrap on word boundaries with no clamp, ellipsis, or
-// mid-word breaking ("Work" must never render as "Wor / k").
+// List/folder names are one line: show what fits the current panel
+// width, hide the rest behind an ellipsis, reveal more as the panel is
+// dragged wider, and show the full name in a hover tooltip. The
+// hover-actions overlay stays hidden until hover/focus.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -17,12 +17,12 @@ test("hover actions overlay is hidden, background included, until hover/focus", 
   assert.equal((sidebar.match(/className="sidebar-row-actions"/g) || []).length, 3);
 });
 
-test("list names wrap on word boundaries, never clamped or broken mid-word", () => {
+test("list names are one line with ellipsis and a full-name tooltip", () => {
   for (const src of [sidebar, notesSidebar]) {
     assert.doesNotMatch(src, /WebkitLineClamp/);
-    assert.doesNotMatch(src, /overflowWrap: "anywhere"/);
-    assert.match(src, /overflowWrap: "normal", wordBreak: "normal", whiteSpace: "normal"/);
+    assert.match(src, /whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"/);
+    assert.match(src, /title=\{f\.name\}/);
   }
   // folder + filter + tag name buttons in the lists sidebar
-  assert.equal((sidebar.match(/overflowWrap: "normal"/g) || []).length, 3);
+  assert.equal((sidebar.match(/textOverflow: "ellipsis", lineHeight: 1\.35/g) || []).length, 3);
 });
