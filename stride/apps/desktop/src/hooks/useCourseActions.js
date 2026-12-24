@@ -297,6 +297,8 @@ export function useCourseActions(S) {
   };
 
   const deleteCourse = (cid) => {
+    setCourseDefs(p => p.map(c => c.id === cid ? { ...c, trashedAt: Date.now() } : c));
+    return; // progress stays so Restore brings the course back whole
     setCourseDefs(p => p.filter(c => c.id !== cid));
     setProgress(p => { const n = { ...p }; delete n[cid]; return n; });
     setSubProg(p => {

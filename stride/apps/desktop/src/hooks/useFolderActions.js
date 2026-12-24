@@ -39,10 +39,11 @@ export function useFolderActions(S, CA, HA) {
         }
       });
     }
-    setFolders(p => (p || []).filter(f => !idsToDelete.has(f.id)));
-    setTasks(p => (p || []).filter(task => !idsToDelete.has(task.folderId)));
-    setHabitDefs(p => (p || []).filter(h => !idsToDelete.has(h.folderId || ROOT_MY_LIFE_ID)));
-    setCourseDefs(p => (p || []).filter(c => !idsToDelete.has(c.folderId || ROOT_MY_LIFE_ID)));
+    const now = Date.now();
+    setFolders(p => (p || []).map(f => idsToDelete.has(f.id) ? { ...f, trashedAt: now } : f));
+    setTasks(p => (p || []).map(task => idsToDelete.has(task.folderId) && task.status !== "trash" ? { ...task, status: "trash", prevStatus: task.status || (task.done ? "done" : "open"), trashedAt: now } : task));
+    setHabitDefs(p => (p || []).map(h => idsToDelete.has(h.folderId || ROOT_MY_LIFE_ID) ? { ...h, trashedAt: now } : h));
+    setCourseDefs(p => (p || []).map(c => idsToDelete.has(c.folderId || ROOT_MY_LIFE_ID) ? { ...c, trashedAt: now } : c));
   };
 
   const beginFolderRename = (folder) => {

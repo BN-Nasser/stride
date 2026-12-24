@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase, signedIn = true }) => {
+export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, isDirty, manualSync, appIconBtnBase, signedIn = true, topIcons = null }) => {
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -52,6 +52,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
       {/* Left side empty to avoid overlap, keeping bar draggable */}
       <div style={{ flex: 1, height: '100%' }} />
 
+      {topIcons}
       {/* Sync Status and Logout (Integrated) */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, WebkitAppRegion: 'no-drag', marginRight: 10 }}>
         {!isDemoMode && (

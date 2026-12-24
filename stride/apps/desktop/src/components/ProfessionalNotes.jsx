@@ -111,8 +111,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   };
 
   const store = useMemo(() => normalizeStore(notes), [notes, isAr]);
-  const folders = store.folders || [];
-  const notesList = store.notes || [];
+  const folders = (store.folders || []).filter(f => !f.trashedAt);
+  const notesList = (store.notes || []).filter(n => !n.trashedAt);
 
   useEffect(() => {
     // Keep active note only if it still exists; don't auto-open first note
@@ -356,7 +356,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     const descendantIds = collectFolderIds(folderId);
     updateStore(s => ({
       ...s,
-      folders: s.folders.filter(f => !descendantIds.has(f.id) || f.id === ROOT_NOTES_FOLDER_ID),
+      folders: s.folders.map(f => descendantIds.has(f.id) && f.id !== ROOT_NOTES_FOLDER_ID ? { ...f, trashedAt: Date.now() } : f),
       notes: s.notes.map(n => descendantIds.has(n.folderId) ? { ...n, folderId: ROOT_NOTES_FOLDER_ID } : n)
     }));
     if (descendantIds.has(activeFolderId)) setActiveFolderId(ROOT_NOTES_FOLDER_ID);
@@ -369,7 +369,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       e.stopPropagation();
     }
     if (!window.confirm(isAr ? "حذف الملاحظة؟" : "Delete note?")) return;
-    updateStore(s => ({ ...s, notes: s.notes.filter(n => n.id !== id) }));
+    updateStore(s => ({ ...s, notes: s.notes.map(n => n.id === id ? { ...n, trashedAt: Date.now() } : n) }));
     if (active === id) {
       setActive(null);
     }

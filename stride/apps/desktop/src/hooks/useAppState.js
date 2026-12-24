@@ -573,7 +573,7 @@ export function useAppState({
   const [listPrefs, setListPrefs] = useListPrefs();
   const folderChildrenMap = useMemo(() => {
     const map = new Map();
-    (folders || []).forEach((folder) => {
+    (folders || []).filter(f => !f.trashedAt).forEach((folder) => {
       const pid = folder.parentId ?? null;
       if (!map.has(pid)) map.set(pid, []);
       map.get(pid).push(folder);
@@ -602,13 +602,13 @@ export function useAppState({
   const activeFolderScope = useMemo(() => collectFolderScopeIds(activeFolderId), [activeFolderId, folderChildrenMap]);
 
   const HABITS = useMemo(() => (habitDefs || [])
-    .filter(h => h.id !== "recovery")
+    .filter(h => h.id !== "recovery" && !h.trashedAt)
     .map(h => ({
       ...h,
       folderId: h.folderId || ROOT_MY_LIFE_ID,
       name: settings.lang === "ar" ? (h.nameAr || h.nameEn || h.name) : (h.nameEn || h.nameAr || h.name),
     })), [habitDefs, settings.lang, ROOT_MY_LIFE_ID]);
-  const COURSES = useMemo(() => (courseDefs || []).map(c => ({
+  const COURSES = useMemo(() => (courseDefs || []).filter(c => !c.trashedAt).map(c => ({
     ...c,
     folderId: (c.folderId === null || c.folderId === "global") ? c.folderId : (c.folderId || ROOT_MY_LIFE_ID),
     name: settings.lang === "ar" ? (c.nameAr || c.nameEn || c.name) : (c.nameEn || c.nameAr || c.name),

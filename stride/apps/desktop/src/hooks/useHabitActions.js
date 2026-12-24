@@ -128,6 +128,8 @@ export function useHabitActions(S) {
   };
 
   const deleteHabit = (hid) => {
+    setHabitDefs(p => p.map(h => h.id === hid ? { ...h, trashedAt: Date.now() } : h));
+    return; // history stays so Restore brings the habit back whole
     setHabitDefs(p => p.filter(h => h.id !== hid));
     setHabits(p => {
       const next = {};

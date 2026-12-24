@@ -8,6 +8,7 @@ import "./App.css";
 import { BgPattern } from "./components/BgPattern";
 import { AppHeader } from "./components/AppHeader";
 import { BottomBar } from "./components/AppShell/BottomBar";
+import { TopIcons } from "./components/AppShell/TopIcons";
 import { NotificationPanel } from "./components/NotificationPanel";
 import { FolderSidebarPanel } from "./components/AppShell/FolderSidebarPanel";
 import { MobileDetailsOverlay } from "./components/AppShell/MobileDetailsOverlay";
@@ -387,7 +388,8 @@ export default function App() {
         </div>
       )}
       {cloudSync.conflict && <SyncConflictDialog cs={cs} accent={accent} isRTL={isRTL} cloudSync={cloudSync} />}
-      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user} />
+      <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user}
+        topIcons={!isMobile ? <TopIcons cs={cs} accent={accent} settings={settings} setTab={setTab} setSidebarSelection={setSidebarSelection} setSettingsPreferredTab={ctx.setSettingsPreferredTab} userPhoto={ctx.userPhoto} profileName={ctx.profileName} unreadNotices={ctx.unreadNotices} notificationCenterOpen={notificationCenterOpen} setNotificationCenterOpen={setNotificationCenterOpen} cloudSync={cloudSync} isDirty={ctx.isDirty} manualSync={ctx.manualSync} signedIn={!!ctx.user} /> : null} />
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />

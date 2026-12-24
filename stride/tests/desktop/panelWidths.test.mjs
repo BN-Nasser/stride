@@ -80,7 +80,7 @@ test("folder names are one line with ellipsis and a full-name tooltip", () => {
   assert.match(notes, /title=\{f\.name\}/);
 });
 
-test("bottom bar: 64px, seven labelled items, sync chip by the account", async () => {
+test("bottom bar: 64px, seven labelled items, navigation only; sync/notifications/About are top icons", async () => {
   const { BottomBar } = await import("../../apps/desktop/src/components/AppShell/BottomBar.jsx");
   const html = renderToStaticMarkup(React.createElement(BottomBar, {
     isMobile: false, sideNavPosition: "left", cs, accent: "#3b82f6",
@@ -89,16 +89,17 @@ test("bottom bar: 64px, seven labelled items, sync chip by the account", async (
     setNotificationCenterOpen: () => {}, signedIn: false, cloudSync: null,
     profileName: "Stride", setPanelWidth: () => {},
   }));
-  assert.match(html, /data-testid="sync-status"/);
-  assert.match(html, /Local on this device/);
-  assert.match(html, /Notifications/);
-  assert.match(html, /About Stride/);
+  assert.doesNotMatch(html, /sync-status|Local on this device|Notifications|About Stride/);
+  const top = read("../../apps/desktop/src/components/AppShell/TopIcons.jsx");
+  assert.match(top, /data-testid="sync-status"/);
+  assert.match(top, /Local on this device/);
+  assert.match(top, /Notifications/);
+  assert.match(top, /About Stride/);
   assert.match(html, /data-testid="bottom-bar"/);
   assert.match(html, /height:64px/);
   for (const label of ["Today", "Tasks", "Habits", "Focus", "Notes", "More", "Settings"]) {
     assert.match(html, new RegExp(label), label);
   }
   assert.match(html, /aria-current="page"/);
-  // Sync chip sits next to the account, before the nav items.
-  assert.ok(html.indexOf("sync-status") < html.indexOf("Today"));
+
 });

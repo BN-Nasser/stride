@@ -326,6 +326,33 @@ export const MainContent = React.memo((P) => {
               taskCtxConfirm={taskCtxConfirm} setTaskCtxConfirm={setTaskCtxConfirm}
               taskCtxSubMenu={taskCtxSubMenu} setTaskCtxSubMenu={setTaskCtxSubMenu}
               pushUndo={pushUndo} setGentleTaskNotice={setGentleTaskNotice}
+              trashItems={[
+                ...((notes?.notes || (Array.isArray(notes) ? notes : [])).filter(n => n.trashedAt).map(n => ({ kind: "note", id: n.id, label: n.title || "Untitled", kindLabel: settings.lang === "ar" ? "ملاحظة" : "Note" }))),
+                ...((notes?.folders || []).filter(f => f.trashedAt).map(f => ({ kind: "noteFolder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "فولدر ملاحظات" : "Notes folder" }))),
+                ...((habitDefs || []).filter(h => h.trashedAt).map(h => ({ kind: "habit", id: h.id, label: h.nameEn || h.nameAr || h.name, kindLabel: settings.lang === "ar" ? "عادة" : "Habit" }))),
+                ...((courseDefs || []).filter(c => c.trashedAt).map(c => ({ kind: "course", id: c.id, label: c.nameEn || c.nameAr || c.name, kindLabel: settings.lang === "ar" ? "كورس" : "Course" }))),
+                ...((folders || []).filter(f => f.trashedAt).map(f => ({ kind: "folder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "قائمة" : "List" }))),
+              ]}
+              onRestoreTrashItem={(item) => {
+                const untrash = (arr) => (arr || []).map(x => x.id === item.id ? { ...x, trashedAt: null } : x);
+                if (item.kind === "note" || item.kind === "noteFolder") setNotes(p => ({ ...p, notes: item.kind === "note" ? untrash(p.notes) : p.notes, folders: item.kind === "noteFolder" ? untrash(p.folders) : p.folders }));
+                else if (item.kind === "habit") setHabitDefs(untrash);
+                else if (item.kind === "course") setCourseDefs(untrash);
+                else if (item.kind === "folder") setFolders(untrash);
+              }}
+              onDeleteTrashItem={(item) => {
+                const drop = (arr) => (arr || []).filter(x => x.id !== item.id);
+                if (item.kind === "note" || item.kind === "noteFolder") setNotes(p => ({ ...p, notes: item.kind === "note" ? drop(p.notes) : p.notes, folders: item.kind === "noteFolder" ? drop(p.folders) : p.folders }));
+                else if (item.kind === "habit") setHabitDefs(drop);
+                else if (item.kind === "course") setCourseDefs(drop);
+                else if (item.kind === "folder") setFolders(drop);
+              }}
+              onEmptyAllTrash={() => {
+                setNotes(p => (p && !Array.isArray(p) ? { ...p, notes: (p.notes || []).filter(n => !n.trashedAt), folders: (p.folders || []).filter(f => !f.trashedAt) } : p));
+                setHabitDefs(p => (p || []).filter(h => !h.trashedAt));
+                setCourseDefs(p => (p || []).filter(c => !c.trashedAt));
+                setFolders(p => (p || []).filter(f => !f.trashedAt));
+              }}
               allTagEntries={allTagEntries || []} pomodoroCore={pomodoroCore}
             />
           )}
@@ -335,7 +362,7 @@ export const MainContent = React.memo((P) => {
             const hubItems = [
               { id: "courses", label: t.courses, count: (visibleCoursesForFolder || []).length, run: () => setTab("courses") },
               { id: "calendar", label: ar ? "التقويم" : "Calendar", count: todayOpenCount, run: () => applyTaskPreset("calendar") },
-              { id: "next7", label: ar ? "الأيام السبعة القادمة" : "Next 7 days", count: next7OpenCount, run: () => applyTaskPreset("next7") },
+              { id: "week", label: ar ? "الأسبوع ده" : "This Week", count: next7OpenCount, run: () => applyTaskPreset("week") },
               { id: "matrix", label: ar ? "مصفوفة أيزنهاور" : "Eisenhower matrix", count: (allOpenTasks || []).length, run: () => setTab("matrix") },
               { id: "stats", label: t.stats, count: summaryCount, run: () => setTab("stats") },
               { id: "graph", label: t.graph, count: buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts.total, run: () => setTab("graph") },

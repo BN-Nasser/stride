@@ -30,6 +30,8 @@ import { useTagDefs, addTagDef } from "../utils/stores/tagDefsStore";
 import { useTaskDefaultsStore } from "../utils/stores/taskDefaultsStore";
 import { useGroupSort } from "../utils/stores/groupSortStore";
 import BatchEditBar from "./TaskBoard/BatchEditBar";
+import PremiumTabsBar from "./TaskBoard/PremiumTabsBar";
+import { PREMIUM_TABS, premiumTabTasks, premiumTabCounts, trashTask, restoreTask, setFlowState } from "../utils/premiumTabs";
 const ROOT_MY_LIFE_ID = "my_life";
 
 export function TaskBoard({ 
@@ -39,7 +41,7 @@ export function TaskBoard({
   defaultNotifyChannel = "notification", defaultNotifySound = "tick", 
   courses = [], renderCourseCard, settings = {},
   taskCtxMenu, setTaskCtxMenu,
-  pushUndo, setGentleTaskNotice
+  pushUndo, setGentleTaskNotice, trashItems = [], onRestoreTrashItem, onDeleteTrashItem, onEmptyAllTrash
 }) {
   const iconBtnBase = { width: 34, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 16, flexShrink: 0, transition: "all 0.15s" };
   const fieldStyle = { background: bg.surface, border: `1px solid ${bg.border}33`, borderRadius: 8, padding: "9px 12px", color: bg.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" };
@@ -104,6 +106,8 @@ export function TaskBoard({
   const [uiMode, setUiMode] = useState("simple");
   const [statusFilter, setStatusFilter] = useState("open");
   const [smartFilter, setSmartFilter] = useState("all");
+  const [premiumTab, setPremiumTab] = useState("inbox");
+  const [premiumDay, setPremiumDay] = useState(() => toDateKey());
   const [tagValue, setTagValue] = useState("");
   const [dueFilter, setDueFilter] = useState("all");
   const [folderFilter, setFolderFilter] = useState("all");
@@ -179,6 +183,9 @@ export function TaskBoard({
     const { key, value } = externalPreset;
     if (key === "folder") { setSmartFilter("all"); setTagValue(""); return; }
     if (key === "tag") { setSmartFilter("tag"); setTagValue(value); return; }
+    if (PREMIUM_TABS.includes(key)) { setPremiumTab(key); setSmartFilter("all"); setTagValue(""); return; }
+    if (key === "next7") { setPremiumTab("week"); setSmartFilter("all"); setTagValue(""); return; }
+    if (key === "all") { setPremiumTab("inbox"); setSmartFilter("all"); setTagValue(""); return; }
     setSmartFilter(key || "all");
     setTagValue("");
   }, [externalPreset]);
@@ -194,7 +201,17 @@ export function TaskBoard({
 
   const playReminderTone = (p) => { if (p === "silent") return; const custom = settings?.customSounds?.find(s => s.id === p)?.src; const src = custom || SOUND_ASSET_MAP[p] || SOUND_ASSET_MAP.tick; if (!src) return; const a = new Audio(src); a.volume = p === "urgent" ? 1 : 0.75; a.play().catch(() => {}); };
   useTaskReminders({ tasks, defaultNotifySound, remindedRef, playReminderTone, onNotificationEvent, snoozeMap: reminderPrefs.snooze, quietHours: settings?.quietHours ?? reminderPrefs.quiet, onReminderAction: setReminderAlert });
-  const { filtered, grouped, kanbanColumns, timelineItems, smartBase } = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
+  const boardFilters = useTaskFilters({ tasks, search, smartFilter, tagValue, statusFilter, folderScopeSet, priorityFilter, taskTypeFilter, dueFilter, sortBy, t, savedFilterGroup });
+  const { grouped, kanbanColumns, timelineItems, smartBase } = boardFilters;
+  const premiumOpts = { dayIso: premiumDay, todayIso: LIVE_TODAY, rootFolderId: ROOT_MY_LIFE_ID };
+  const premiumCounts = useMemo(() => { const c = premiumTabCounts(tasks, premiumOpts); c.trash += (trashItems || []).length; return c; }, [tasks, premiumDay, LIVE_TODAY, trashItems]);
+  const premiumRows = useMemo(() => {
+    const ids = new Set(premiumTabTasks(tasks, premiumTab, premiumOpts).map(x => x.id));
+    const rows = (tasks || []).filter(x => ids.has(x.id));
+    if (search) { const q = search.toLowerCase(); return rows.filter(x => [x.title, x.note, (x.tags || []).join(" ")].join(" ").toLowerCase().includes(q)); }
+    return rows;
+  }, [tasks, premiumTab, premiumDay, LIVE_TODAY, search]);
+  const filtered = viewMode === "list" ? premiumRows : boardFilters.filtered;
   // Stage 7b Batch 1 (O04): smart-list visibility modes (device-local) and
   // per-chip counts over smartBase, so badges never hide a chip's own matches.
   const [smartModes, setSmartModes] = useSmartListModes();
@@ -380,7 +397,11 @@ export function TaskBoard({
     if (typeof pushUndo === "function") pushUndo({ tasks: [...(tasks || [])] });
     if (label && typeof setGentleTaskNotice === "function") setGentleTaskNotice(label);
   };
-  const deleteTask = (id) => { pushBoardUndo(isRTL ? "تم حذف المهمة" : "Task deleted"); setTasks(p => (p || []).filter(x => x.id !== id)); };
+  const deleteTask = (id) => { pushBoardUndo(isRTL ? "اتنقلت لسلة المهملات" : "Moved to Trash"); setTasks(p => (p || []).map(x => x.id === id ? trashTask(x) : x)); };
+  const restoreTrashedTask = (id) => setTasks(p => (p || []).map(x => x.id === id ? restoreTask(x) : x));
+  const deleteForever = (id) => setTasks(p => (p || []).filter(x => x.id !== id));
+  const emptyTrash = () => { pushBoardUndo(isRTL ? "اتفرغت سلة المهملات" : "Trash emptied"); setTasks(p => (p || []).filter(x => x.status !== "trash")); onEmptyAllTrash && onEmptyAllTrash(); };
+  const setTaskFlow = (id, flow) => setTasks(p => (p || []).map(x => x.id === id ? setFlowState(x, flow) : x));
   // Stage 7 Batch B (T19): shared duplicate - subtasks get fresh ids, the
   // copy starts open. Additive op: no undo push (matches sidebar duplicate).
   const duplicateTask = (t) => setTasks(p => [sharedDuplicateTask(t, () => `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`), ...(p || [])]);
@@ -468,7 +489,7 @@ export function TaskBoard({
   const doneCount = (tasks || []).filter(x => isTaskDone(x)).length, openCount = (tasks || []).filter(x => isTaskOpen(x)).length;
   const requestNotificationPermission = async () => { /* Electron handles permissions natively */ };
   const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); pushBoardUndo(isRTL ? `تم إكمال ${ids.size} مهمة` : `Completed ${ids.size} task(s)`); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: LIVE_TODAY, completedAt: Date.now() } : x)); };
-  const clearCompleted = () => { pushBoardUndo(isRTL ? "تم مسح المكتمل" : "Completed tasks cleared"); setTasks(p => (p || []).filter(x => !isTaskDone(x))); };
+  const clearCompleted = () => { pushBoardUndo(isRTL ? "المكتمل اتنقل لسلة المهملات" : "Completed moved to Trash"); setTasks(p => (p || []).map(x => isTaskDone(x) ? trashTask(x) : x)); };
   const timelineMin = timelineItems.length ? Math.min(...timelineItems.map(x => x._startTs)) : Date.now(), timelineMax = timelineItems.length ? Math.max(...timelineItems.map(x => x._endTs)) : Date.now() + 86400000, timelineRange = Math.max(1, timelineMax - timelineMin);
   const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; if (sortBy !== "manual") setSortBy("manual"); const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
   const startListPress = (tid) => { clearTimeout(listLongPressRef.current); listLongPressRef.current = setTimeout(() => setListDragTaskId(tid), 260); }, endListPress = () => clearTimeout(listLongPressRef.current);
@@ -502,6 +523,7 @@ export function TaskBoard({
         onApply={(g, id) => { setSavedFilterGroup(g); setActiveSavedFilterId(id); }} />
       </div>
       <BatchEditBar bg={bg} accent={accent} lang={settings.lang} folders={folders} filtered={filtered} tasks={tasks} setTasks={setTasks} onApply={(n) => pushBoardUndo(isRTL ? `تم تعديل ${n} مهمة دفعة واحدة` : `Batch edited ${n} task(s)`)} />
+      <PremiumTabsBar bg={bg} accent={accent} isRTL={isRTL} tab={premiumTab} setTab={setPremiumTab} counts={premiumCounts} dayIso={premiumDay} setDayIso={setPremiumDay} todayIso={LIVE_TODAY} trashCount={premiumCounts.trash} onEmptyTrash={emptyTrash} />
       <TaskToolbar
         search={search} setSearch={setSearch} t={t} bg={bg} isRTL={isRTL} viewMode={viewMode} setViewMode={setViewMode}
         uiMode={uiMode} setUiMode={setUiMode} requestNotificationPermission={requestNotificationPermission} accent={accent} iconBtnBase={iconBtnBase}
@@ -519,7 +541,7 @@ export function TaskBoard({
           listExpandedIds={listExpandedIds} setListExpandedIds={setListExpandedIds}
           listDragTaskId={listDragTaskId} setListDragTaskId={setListDragTaskId}
           startListPress={startListPress} endListPress={endListPress} reorderListTasks={reorderListTasks}
-          toggleTask={toggleTask} onSelectTask={onSelectTask} pinTask={pinTask} deleteTask={deleteTask}
+          toggleTask={toggleTask} onSelectTask={onSelectTask} pinTask={pinTask} deleteTask={deleteTask} premiumTab={premiumTab} restoreTrashedTask={restoreTrashedTask} deleteForever={deleteForever} setTaskFlow={setTaskFlow}
           editingId={editingId} setEditingId={setEditingId} updateTask={updateTask} setTaskStatus={setTaskStatus} duplicateTask={duplicateTask} renameTask={renameTask}
           renamingTaskId={renamingTaskId} renamingTaskTitle={renamingTaskTitle} setRenamingTaskTitle={setRenamingTaskTitle} confirmRenameTask={confirmRenameTask} cancelRenameTask={cancelRenameTask}
           editingSubId={editingSubId} setEditingSubId={setEditingSubId} editingSubTitle={editingSubTitle} setEditingSubTitle={setEditingSubTitle}
@@ -529,6 +551,18 @@ export function TaskBoard({
           setTaskCtxMenu={setTaskCtxMenu}
                   settings={settings}
         />
+      )}
+      {viewMode === "list" && premiumTab === "trash" && (trashItems || []).length > 0 && (
+        <div data-testid="trash-items" style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 4px 0" }}>
+          {trashItems.map(item => (
+            <div key={`${item.kind}_${item.id}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 9 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: accent, textTransform: "uppercase" }}>{item.kindLabel}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, color: bg.text }}>{item.label}</span>
+              <button type="button" onClick={() => onRestoreTrashItem && onRestoreTrashItem(item)} style={{ padding: "5px 12px", borderRadius: 7, border: `1px solid ${bg.border}`, background: "transparent", color: accent, cursor: "pointer", fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>{isRTL ? "استعادة" : "Restore"}</button>
+              <button type="button" onClick={() => { if (window.confirm(isRTL ? "حذف نهائي؟ مش هيرجع." : "Delete forever? This cannot be undone.")) onDeleteTrashItem && onDeleteTrashItem(item); }} style={{ padding: "5px 12px", borderRadius: 7, border: "1px solid #ef444455", background: "transparent", color: "#ef4444", cursor: "pointer", fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>{isRTL ? "حذف نهائي" : "Delete forever"}</button>
+            </div>
+          ))}
+        </div>
       )}
       {viewMode === "list" && setFolders && activeSectionFolder && (
         <div style={{ padding: "8px 4px 0" }}>

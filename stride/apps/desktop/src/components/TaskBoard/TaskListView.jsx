@@ -108,7 +108,7 @@ export default function TaskListView({
   listExpandedIds, setListExpandedIds,
   listDragTaskId, setListDragTaskId,
   startListPress, endListPress, reorderListTasks,
-  toggleTask, onSelectTask, pinTask, deleteTask,
+  toggleTask, onSelectTask, pinTask, deleteTask, premiumTab, restoreTrashedTask, deleteForever, setTaskFlow,
   editingId, setEditingId, updateTask, setTaskStatus, duplicateTask, renameTask,
   renamingTaskId, renamingTaskTitle, setRenamingTaskTitle, confirmRenameTask, cancelRenameTask,
   editingSubId, setEditingSubId, editingSubTitle, setEditingSubTitle,
@@ -359,6 +359,7 @@ export default function TaskListView({
               <div style={{ margin: "0 14px 10px", padding: 10, background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 7 }}>
                 <input defaultValue={task.title} onBlur={e => updateTask(task.id, { title: e.target.value })} placeholder={t.taskTitle} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
                 <select defaultValue={task.priority} onChange={e => updateTask(task.id, { priority: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }}><option value="low">{t.low}</option><option value="medium">{t.medium}</option><option value="high">{t.high}</option></select>
+                <select aria-label={isRTL ? "حالة المهمة" : "Task flow"} value={task.flowState || ""} onChange={e => setTaskFlow && setTaskFlow(task.id, e.target.value || null)} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }}><option value="">{isRTL ? "نشطة" : "Active"}</option><option value="waiting">{isRTL ? "مستني" : "Waiting"}</option><option value="someday">{isRTL ? "لبعدين" : "Someday"}</option></select>
                 <input type="date" defaultValue={task.dueDate || ""} onChange={e => updateTask(task.id, { dueDate: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
                 <input type="time" defaultValue={task.dueTime || ""} onChange={e => updateTask(task.id, { dueTime: e.target.value })} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text, colorScheme: isDarkHex(bg.bg) ? "dark" : "light" }} />
                 <input defaultValue={(task.tags || []).join(", ")} onBlur={e => updateTask(task.id, { tags: e.target.value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 8) })} placeholder={t.tags} style={{ background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 8, padding: "7px", color: bg.text }} />
@@ -378,7 +379,18 @@ export default function TaskListView({
                       <span>{isRTL ? "حذف" : "Trash"}</span>
                     </button>
                   )}
-                  {status !== "open" && (
+                  {status === "trash" ? (
+                    <>
+                      <button onClick={() => restoreTrashedTask && restoreTrashedTask(task.id)} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5, color: accent }}>
+                        <LucideIcon name="rotate-ccw" size={12} />
+                        <span>{isRTL ? "استعادة" : "Restore"}</span>
+                      </button>
+                      <button onClick={() => { if (window.confirm(isRTL ? "حذف نهائي؟ مش هيرجع." : "Delete forever? This cannot be undone.")) deleteForever && deleteForever(task.id); }} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5, color: "#ef4444" }}>
+                        <LucideIcon name="trash-2" size={12} />
+                        <span>{isRTL ? "حذف نهائي" : "Delete forever"}</span>
+                      </button>
+                    </>
+                  ) : status !== "open" && (
                     <button onClick={() => setTaskStatus(task.id, "open")} style={{ ...iconBtnBase, width: "auto", padding: "4px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 5 }}>
                       <LucideIcon name="rotate-ccw" size={12} />
                       <span>{isRTL ? "استعادة" : "Restore"}</span>
