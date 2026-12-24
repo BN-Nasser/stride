@@ -249,7 +249,7 @@ function clearExtrasPending(uid: string): void {
 }
 // Optional "extras" layer (user content that is not part of the core payload) is stored in its OWN document
 // users/{uid}/apps/my-life-pro/extras/v1 so older clients, which only read the data/ shards, never see it.
-const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns", "savedFilters", "tagDefs", "taskDefaults", "calendarColorRules", "addBarPrefs", "focusPresets", "groupSort", "listPrefs", "smartListModes", "calendarVisible", "sketchScope"];
+const EXTRAS_KEYS = ["customFilters", "customTags", "coreFolderPages", "folderPageItems", "folderPageNotebooks", "focusRecords", "focusDailyLog", "quotesLibrary", "quotesPrefs", "journalEntries", "countdowns", "savedFilters", "tagDefs", "taskDefaults", "calendarColorRules", "addBarPrefs", "focusPresets", "groupSort", "listPrefs", "smartListModes", "calendarVisible", "sketchScope", "reading"];
 // A1-A4: the last four keys are the synced sets (SYNCED_KINDS). decideExtras and the extras baselines cover only the
 // OTHER keys (the "core" extras): the synced sets converge by per-entry merge (decideSyncedExtra) and never produce
 // "conflict". Core-only views keep the old baseline format byte-identical (these keys are new, old baselines never

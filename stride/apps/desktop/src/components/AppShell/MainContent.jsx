@@ -9,6 +9,7 @@ import { buildGraphNodes } from "../../utils/graphNodes";
 import ProfessionalNotes from "../ProfessionalNotes";
 import { Pomodoro } from "../../features/pomodoro";
 import { StatsView } from "../../views/StatsView";
+import { ReadingView } from "../../views/ReadingView";
 import { SettingsPanel } from "../../views/SettingsView/SettingsPanel";
 import { TaskBoard } from "../TaskBoard";
 import { FloatingActionButton } from "../FloatingActionButton";
@@ -101,8 +102,8 @@ export const MainContent = React.memo((P) => {
   return (
     <div style={{ 
       display: "flex", flexDirection: "column", flex: 1, minHeight: 0, 
-      maxWidth: (tab === "notes" || isSettings) ? "none" : "100%", 
-      margin: (tab === "notes" || isSettings) ? 0 : "0 auto", 
+      maxWidth: (tab === "notes" || tab === "reading" || isSettings) ? "none" : "100%", 
+      margin: (tab === "notes" || tab === "reading" || isSettings) ? 0 : "0 auto", 
       padding: isMobile ? "6px" : 0, 
       position: "relative", zIndex: 1, width: "100%" 
     }} className="tc">
@@ -560,6 +561,8 @@ export const MainContent = React.memo((P) => {
           )}
 
           {tab === "notes" && <ProfessionalNotes notes={notes} setNotes={setNotes} t={t} bg={cs} accent={accent} settings={settings} setSettings={setSettings} tasks={tasks} />}
+
+          {tab === "reading" && <ReadingView cs={cs} accent={accent} settings={settings} setSettings={setSettings} icons={icons} />}
 
           {tab === "pomodoro" && <Pomodoro ctx={pomodoroCore} t={t} accent={accent} bg={cs} soundProfile={settings.pomodoroSound || "focus"} channel={settings.notifyChannel || "notification"} isRTL={isRTL} isMobile={isMobile} tasks={tasks} habitDefs={habitDefs} habits={habits} habHist={habHist} icons={icons} settings={settings} getHabitIcon={getHabitIcon} pomodoroCore={pomodoroCore} />}
 
