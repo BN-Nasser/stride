@@ -68,6 +68,7 @@ function TabIcon({ id, size = 18, color = "currentColor", strokeWidth = 2 }) {
     habits: ["habits", "activity"],
     courses: ["courses", "graduation-cap"],
     notes: ["notes", "file-text"],
+    reading: ["notebook", "book-open"],
     notebook: ["notebook", "book-open"],
     stats: ["stats", "bar-chart-3"],
     graph: [null, "network"],

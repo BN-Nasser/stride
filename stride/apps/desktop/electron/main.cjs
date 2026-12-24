@@ -1,4 +1,4 @@
-const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut, safeStorage } = require("electron");
+const { app, BrowserWindow, screen, shell, dialog, ipcMain, desktopCapturer, Tray, Menu, nativeImage, Notification, globalShortcut, safeStorage, net } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -695,6 +695,26 @@ if (!gotTheLock) {
   // The URL is a secret: it is not logged here or in icsFetch, and results carry fixed reason codes only.
   const icsFetch = require("./icsFetch.cjs");
   ipcMain.handle("calendar:fetchIcs", async (e, url) => (fromMainWin(e) ? icsFetch.fetchIcs(url) : { ok: false, reason: "sender" }));
+  // Reading tab link previews (see linkPreview.cjs): public http/https only, capped, no cookies.
+  // Transport is Electron net so the system proxy/DNS of the user's machine is honoured.
+  const linkPreview = require("./linkPreview.cjs");
+  const netRequest = (u, { maxBytes, timeoutMs }) => new Promise((resolve, reject) => {
+    const req = net.request({ method: "GET", url: u.toString(), redirect: "manual" });
+    req.setHeader("Accept", "text/html,application/json;q=0.9,*/*;q=0.5");
+    req.setHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 Stride");
+    const timer = setTimeout(() => { try { req.abort(); } catch {} reject("timeout"); }, timeoutMs);
+    req.on("response", (res) => {
+      const status = res.statusCode || 0;
+      if (status >= 300 && status < 400) { clearTimeout(timer); resolve({ status, location: String(res.headers.location || ""), body: Buffer.alloc(0), contentType: "" }); return; }
+      const chunks = []; let size = 0;
+      res.on("data", (c) => { size += c.length; if (size <= maxBytes) chunks.push(c); });
+      res.on("end", () => { clearTimeout(timer); resolve({ status, location: "", body: Buffer.concat(chunks), contentType: String(res.headers["content-type"] || "") }); });
+      res.on("error", () => { clearTimeout(timer); reject("network"); });
+    });
+    req.on("error", () => { clearTimeout(timer); reject("network"); });
+    req.end();
+  });
+  ipcMain.handle("reading:fetchPreview", async (e, url) => (fromMainWin(e) ? linkPreview.fetchPreview(url, { request: netRequest }) : { ok: false, reason: "sender" }));
   // Google Drive sync (see driveSync.cjs): one "Stride" folder on the user's own Drive holds the
   // sync file, backups and attachments. PKCE + system browser, drive.file scope, refresh token
   // encrypted by the OS keychain. Client id is build-time config, never user-pasted.

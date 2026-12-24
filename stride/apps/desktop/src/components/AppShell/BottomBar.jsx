@@ -21,6 +21,7 @@ export const BottomBar = React.memo(({
     { id: "habits", label: ar ? "العادات" : "Habits" },
     { id: "pomodoro", label: ar ? "التركيز" : "Focus" },
     { id: "notes", label: ar ? "الملاحظات" : "Notes" },
+    { id: "reading", label: ar ? "القراءة" : "Reading" },
     { id: "more", label: ar ? "المزيد" : "More" },
     { id: "settings", label: ar ? "الإعدادات" : "Settings" },
   ];

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("strideDesktop", {
   notify: (payload) => ipcRenderer.invoke("notify", payload),
   /** Read-only Google Calendar ICS text via main (calendar.google.com over https only). Resolves {ok, text|reason}. */
   fetchIcs: (url) => ipcRenderer.invoke("calendar:fetchIcs", url),
+  /** Reading tab link preview via main (public http/https only, capped). Resolves {ok, kind, text|reason}. */
+  fetchLinkPreview: (url) => ipcRenderer.invoke("reading:fetchPreview", url),
   /** MCP local server: real connect command for this device; boot check. */
   mcpGetConnectInfo: () => ipcRenderer.invoke("mcp:getConnectInfo"),
   mcpDoctor: () => ipcRenderer.invoke("mcp:doctor"),

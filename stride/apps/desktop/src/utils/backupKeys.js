@@ -21,6 +21,8 @@ export const BACKUP_EXTRAS = {
   groupSort: ["mlpv4_group_sort", "object"], listPrefs: ["mlpv4_list_prefs", "object"],
   smartListModes: ["mlpv4_smart_list_modes", "object"], calendarVisible: ["mlpv4_calendar_visible", "object"],
   sketchScope: ["mlpv4_sketch_surfaces", "object"],
+  // Reading tab: saved links + sections, light text only (image is a URL).
+  reading: ["mlpv4_reading", "object"],
 };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string";
@@ -54,6 +56,7 @@ export function checkShape(key, v) {
     // Synced settings: outer shape only here; each store normalizes its own value on read.
     case "addBarPrefs": case "groupSort": case "listPrefs": case "smartListModes": case "sketchScope": return isObj(v) ? "" : key;
     case "focusPresets": return arrOfObjs(v) ? "" : key;
+    case "reading": return isObj(v) && Array.isArray(v.sections) && Array.isArray(v.links) ? "" : key;
     case "calendarVisible": return isObj(v) && (v.visible === null || (Array.isArray(v.visible) && v.visible.every(isStr))) ? "" : key;
     default: return "";
   }

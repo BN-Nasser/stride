@@ -1258,7 +1258,7 @@ export function useAppState({
         // Synced settings: each store's own default (its normalize fills any gap).
         addBarPrefs: { order: ["type", "due", "start", "time", "repeat", "repeatRule", "reminder", "reminder2", "channel", "sound", "constant", "estimate", "tags", "subtasks", "location", "note"], inputStyle: "filled", templates: [], hidden: [], shape: "single", enterMode: "enter-adds", rows: 3 },
         focusPresets: [], groupSort: { groupBy: "none", sortBy: "created" }, listPrefs: { pinned: [], order: [] },
-        smartListModes: {}, calendarVisible: { visible: null },
+        smartListModes: {}, calendarVisible: { visible: null }, reading: { sections: [], links: [] },
         sketchScope: { today: true, tasks: true, habits: true, notes: true, calendar: true, courses: true, stats: true, graph: true, pomodoro: true, settings: true } };
       for (const name of resetScope.extras) { const def = BACKUP_EXTRAS[name]; if (def && Object.prototype.hasOwnProperty.call(emptyExtras, name)) { stageDirect(def[0], emptyExtras[name]); resetValues[name] = emptyExtras[name]; } }
     }

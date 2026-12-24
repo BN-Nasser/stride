@@ -14,6 +14,7 @@ export const PANEL_WIDTHS = {
   notesSidebar: { default: 220, min: 176, max: 340 },
   notesList: { default: 260, min: 200, max: 420 },
   folderDrawer: { default: 340, min: 280, max: 520 },
+  readingSections: { default: 244, min: 160, max: 360 },
 };
 
 export function clampPanelWidth(name, value) {
