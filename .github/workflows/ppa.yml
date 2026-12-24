@@ -1,0 +1,282 @@
+# Stride — upload to the Launchpad PPA (ppa:bn-nasser/apps).
+# Adapted from Rukn's proven ppa.yml.
+#
+# How it works:
+#   - Trigger: push of a v* tag, or manual workflow_dispatch with
+#     series=both|noble|resolute. Always builds from the latest main.
+#   - Builds the Linux app (electron-builder --linux dir), stages a
+#     source tree (linux-unpacked + resources + debian/), bumps
+#     debian/changelog to <version>-0ubuntu1, builds the source
+#     package with debuild -S, and uploads it with dput.
+#   - Upload needs three repo secrets: PPA_GPG_PRIVATE_KEY,
+#     PPA_GPG_PASSPHRASE, PPA_SSH_PRIVATE_KEY. Without them the job
+#     still builds the source package (unsigned) to validate the
+#     packaging, then skips the upload. The GPG key id is derived
+#     from the imported secret key at runtime — no key id is
+#     hardcoded here.
+#   - The .orig tarball is immutable per upstream version on
+#     Launchpad, so a retry reuses the ACCEPTED .orig downloaded
+#     from the PPA pool (cache is only a fallback). Changed/new
+#     binary files vs the accepted .orig are listed in
+#     debian/source/include-binaries so debuild -S stores them in
+#     the .debian.tar.xz instead of failing.
+#   - noble gets <version>-0ubuntu1, resolute gets
+#     <version>-0ubuntu1resolute1 (same upstream, same .orig).
+#     Only the first series uploads the .orig (-sa); later series
+#     use -sd. A pre-existing -0ubuntuN revision (retry) is kept,
+#     never downgraded.
+#   - Runner pinned to ubuntu-24.04 (the Snap job taught us:
+#     ubuntu-latest moved once already).
+
+name: Upload to PPA (Launchpad)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      series:
+        description: 'Which series to upload (both, noble, or resolute)'
+        type: choice
+        options:
+          - both
+          - noble
+          - resolute
+        default: both
+
+permissions:
+  contents: read
+
+env:
+  PPA_USER: bn-nasser
+  PPA_NAME: apps
+  DIST: noble
+  DEBEMAIL: mohamed.bn.nasser2001@gmail.com
+  DEBFULLNAME: Mohamed Nasser
+
+jobs:
+  upload-ppa:
+    runs-on: ubuntu-24.04
+    env:
+      PPA_GPG_PRIVATE_KEY: ${{ secrets.PPA_GPG_PRIVATE_KEY }}
+      PPA_GPG_PASSPHRASE: ${{ secrets.PPA_GPG_PASSPHRASE }}
+      PPA_SSH_PRIVATE_KEY: ${{ secrets.PPA_SSH_PRIVATE_KEY }}
+    steps:
+      - name: Check out latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: stride/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: stride/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: stride
+        run: pnpm install
+
+      - name: Build renderer
+        working-directory: stride
+        run: pnpm exec turbo run build --filter=stride
+
+      - name: Bake build config (public Google client id from Actions variable)
+        working-directory: stride/apps/desktop
+        env:
+          STRIDE_GOOGLE_CLIENT_ID: ${{ vars.STRIDE_GOOGLE_CLIENT_ID }}
+          STRIDE_GOOGLE_CLIENT_SECRET: ${{ secrets.STRIDE_GOOGLE_CLIENT_SECRET }}
+        run: node scripts/writeBuildConfig.cjs
+
+      - name: Build Linux app (unpacked)
+        working-directory: stride/apps/desktop
+        run: npx electron-builder --linux dir --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y devscripts dput debhelper gnupg build-essential
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="$(node -p "require('./stride/apps/desktop/package.json').version")"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version: $VERSION"
+
+      - name: Restore cached .orig tarball
+        uses: actions/cache@v4
+        with:
+          path: .ppa-orig
+          key: ppa-orig-${{ steps.version.outputs.version }}
+
+      - name: Check whether the upload secrets exist
+        id: secrets
+        run: |
+          if [ -n "$PPA_GPG_PRIVATE_KEY" ] && [ -n "$PPA_SSH_PRIVATE_KEY" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+            echo "Secrets found — the PPA upload will run."
+          else
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            echo "PPA secrets are not set — packaging will be validated but nothing will be uploaded."
+          fi
+
+      - name: Bump debian/changelog
+        run: |
+          CURRENT="$(dpkg-parsechangelog -S Version)"
+          case "$CURRENT" in
+            "${VERSION}-0ubuntu"[0-9]*) TARGET="$CURRENT" ;;
+            *) TARGET="${VERSION}-0ubuntu1" ;;
+          esac
+          echo "TARGET=$TARGET" >> "$GITHUB_ENV"
+          if [ "$CURRENT" != "$TARGET" ]; then
+            dch -v "$TARGET" --package stride --distribution "$DIST" "New upstream release $VERSION"
+          else
+            echo "changelog already at $TARGET"
+          fi
+
+      - name: Import the GPG signing key
+        if: steps.secrets.outputs.upload == 'true'
+        run: |
+          echo "$PPA_GPG_PRIVATE_KEY" | base64 -d | gpg --batch --import
+          # Derive the key id + fingerprint from the imported key.
+          FPR="$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/{print $10; exit}')"
+          echo "GPG_KEYID=$FPR" >> "$GITHUB_ENV"
+          echo "${FPR}:6:" | gpg --batch --import-ownertrust
+          mkdir -p ~/.gnupg && chmod 700 ~/.gnupg
+          printf 'default-cache-ttl 7200\nmax-cache-ttl 86400\n' > ~/.gnupg/gpg-agent.conf
+          printf 'pinentry-mode loopback\n' >> ~/.gnupg/gpg.conf
+          gpgconf --reload gpg-agent || true
+          printf '%s' "$PPA_GPG_PASSPHRASE" > /tmp/gpg-passphrase
+          chmod 600 /tmp/gpg-passphrase
+          echo "stride" | gpg --batch --yes --pinentry-mode loopback --passphrase-file /tmp/gpg-passphrase --local-user "$FPR" --clearsign > /dev/null
+          rm -f /tmp/gpg-passphrase
+
+      - name: Set up the Launchpad SSH key
+        if: steps.secrets.outputs.upload == 'true'
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$PPA_SSH_PRIVATE_KEY" > ~/.ssh/launchpad
+          chmod 600 ~/.ssh/launchpad
+          ssh-keyscan -H ppa.launchpad.net >> ~/.ssh/known_hosts
+          printf 'Host ppa.launchpad.net\n  IdentityFile ~/.ssh/launchpad\n  IdentitiesOnly yes\n' > ~/.ssh/config
+
+      - name: Build and upload for noble and resolute
+        id: upload
+        run: |
+          WORK="$(mktemp -d)"
+          SRC="$WORK/stride-$VERSION"
+          mkdir -p "$SRC/resources/icons"
+          cp -a stride/apps/desktop/dist_electron/linux-unpacked "$SRC/linux-unpacked"
+          cp -a debian "$SRC/debian"
+          chmod +x "$SRC/debian/rules"
+          cp stride/apps/desktop/electron/assets/icon_512.png "$SRC/resources/icons/512x512.png"
+          printf '%s\n' '[Desktop Entry]' 'Name=Stride' 'GenericName=Productivity' 'Comment=Tasks, habits, notes and reading in one app' 'Exec=stride %U' 'Icon=stride' 'Terminal=false' 'Type=Application' 'Categories=Utility;' 'StartupWMClass=stride' > "$SRC/resources/stride.desktop"
+          mkdir -p .ppa-orig
+          ORIG="stride_${VERSION}.orig.tar.gz"
+          cd "$WORK"
+          POOL_URL="https://ppa.launchpadcontent.net/${PPA_USER}/${PPA_NAME}/ubuntu/pool/main/s/stride/${ORIG}"
+          if curl -fsSLk --max-time 600 -o "$WORK/$ORIG" "$POOL_URL"; then
+            echo "Reusing the accepted .orig from the PPA pool"
+            cp "$WORK/$ORIG" "$GITHUB_WORKSPACE/.ppa-orig/$ORIG"
+            # List changed/new binaries vs the accepted .orig so
+            # debuild -S stores them in the .debian.tar.xz.
+            mkdir -p "$WORK/orig-tree"
+            tar -xzf "$WORK/$ORIG" -C "$WORK/orig-tree"
+            ( cd "$SRC" && find linux-unpacked resources -type f | sort ) > /tmp/new-files.txt
+            : > "$SRC/debian/source/include-binaries"
+            while read -r f; do
+              if [ ! -f "$WORK/orig-tree/stride-$VERSION/$f" ] || ! cmp -s "$SRC/$f" "$WORK/orig-tree/stride-$VERSION/$f"; then
+                echo "$f" >> "$SRC/debian/source/include-binaries"
+              fi
+            done < /tmp/new-files.txt
+          elif [ -f "$GITHUB_WORKSPACE/.ppa-orig/$ORIG" ]; then
+            echo "Reusing cached .orig tarball"
+            cp "$GITHUB_WORKSPACE/.ppa-orig/$ORIG" "$WORK/$ORIG"
+          else
+            echo "Creating a fresh .orig tarball"
+            tar --exclude-vcs -czf "$ORIG" "stride-$VERSION"
+            cp "$WORK/$ORIG" "$GITHUB_WORKSPACE/.ppa-orig/$ORIG"
+          fi
+          FAILED=""
+          SA_FLAG="-sa"
+          SERIES="${{ inputs.series }}"
+          case "$SERIES" in
+            noble) SERIES_LIST="noble" ;;
+            resolute) SERIES_LIST="resolute"; SA_FLAG="-sd" ;;
+            *) SERIES_LIST="noble resolute" ;;
+          esac
+          for DIST in $SERIES_LIST; do
+            echo "=== Series: $DIST ==="
+            cd "$SRC"
+            if [ "$DIST" = "resolute" ]; then
+              dch -v "${TARGET}resolute1" --package stride --distribution resolute "Rebuild for resolute"
+            fi
+            head -1 "$SRC/debian/changelog"
+            if [ "${{ steps.secrets.outputs.upload }}" = "true" ]; then
+              printf '%s' "$PPA_GPG_PASSPHRASE" > /tmp/gpg-passphrase
+              chmod 600 /tmp/gpg-passphrase
+              echo "stride" | gpg --batch --yes --pinentry-mode loopback --passphrase-file /tmp/gpg-passphrase --local-user "$GPG_KEYID" --clearsign > /dev/null
+              rm -f /tmp/gpg-passphrase
+              debuild -S "$SA_FLAG" -k"$GPG_KEYID"
+            else
+              debuild -S "$SA_FLAG" -us -uc
+            fi
+            CHANGES="$WORK/stride_$(dpkg-parsechangelog -S Version)_source.changes"
+            if [ "${{ steps.secrets.outputs.upload }}" = "true" ]; then
+              DPUT_RC=1
+              for ATTEMPT in 1 2 3; do
+                echo "dput attempt $ATTEMPT/3 for $DIST"
+                dput "ppa:$PPA_USER/$PPA_NAME" "$CHANGES" 2>&1 | tee "/tmp/dput-$DIST.log"
+                DPUT_RC="${PIPESTATUS[0]}"
+                if grep -qiE 'already (exists|been uploaded|uploaded)' "/tmp/dput-$DIST.log"; then
+                  echo "$DIST=already-there" >> "$GITHUB_OUTPUT"
+                  DPUT_RC=0
+                  break
+                fi
+                if [ "$DPUT_RC" -eq 0 ]; then
+                  echo "$DIST=uploaded" >> "$GITHUB_OUTPUT"
+                  break
+                fi
+                if [ "$ATTEMPT" -lt 3 ]; then
+                  echo "dput for $DIST failed (attempt $ATTEMPT/3), retrying in 60s..."
+                  sleep 60
+                fi
+              done
+              if [ "$DPUT_RC" -ne 0 ]; then
+                echo "$DIST=failed" >> "$GITHUB_OUTPUT"
+                FAILED="$FAILED $DIST"
+              fi
+            else
+              echo "$DIST=validated" >> "$GITHUB_OUTPUT"
+            fi
+            cd "$WORK"
+            SA_FLAG="-sd"
+          done
+          if [ -n "$FAILED" ]; then
+            echo "Upload failed for:$FAILED"
+            exit 1
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ "${{ steps.secrets.outputs.upload }}" = "true" ]; then
+            echo "Uploaded stride $VERSION to ppa:$PPA_USER/$PPA_NAME — noble: ${{ steps.upload.outputs.noble }}, resolute: ${{ steps.upload.outputs.resolute }}."
+            echo "Watch the Launchpad builds at: https://launchpad.net/~$PPA_USER/+archive/ubuntu/$PPA_NAME"
+          else
+            echo "Packaging validated for noble (${{ steps.upload.outputs.noble }}) and resolute (${{ steps.upload.outputs.resolute }}), but nothing was uploaded (PPA secrets are not set)."
+          fi
