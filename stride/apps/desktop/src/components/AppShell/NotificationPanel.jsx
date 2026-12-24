@@ -1,6 +1,5 @@
 import React from "react";
 import { LucideIcon } from "../icons/Icons";
-import { panelWidth } from "../../utils/panelWidths";
 
 const TYPE_META = {
   overdue: { icon: "alert-circle", color: "#f97316", title: "Overdue" },
@@ -63,7 +62,7 @@ export const NotificationPanel = React.memo(({
     .slice(0, 20);
 
   return (
-    <div style={{ position: "fixed", bottom: isMobile ? 84 : 12, [sideNavPosition === "left" ? "left" : "right"]: isMobile ? 12 : panelWidth(settings, "rail") + 12, width: "min(420px, calc(100vw - 24px))", maxHeight: "calc(100vh - 120px)", overflow: "auto", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, zIndex: 170, padding: 14, boxShadow: "0 12px 32px rgba(0,0,0,0.35)" }}>
+    <div style={{ position: "fixed", bottom: isMobile ? 84 : 76, insetInlineEnd: 12, width: "min(420px, calc(100vw - 24px))", maxHeight: "calc(100vh - 120px)", overflow: "auto", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, zIndex: 170, padding: 14, boxShadow: "0 12px 32px rgba(0,0,0,0.35)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
         <div>
           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 15, fontWeight: 800, color: cs.text }}>{settings?.lang === "ar" ? "مركز الإشعارات" : "Notifications Center"}</div>

@@ -54,9 +54,9 @@ test("today right rail keeps its four stats and lists today's habits", async () 
   }
 });
 
-test("settings replaces the main rail; back arrow flips with language", () => {
+test("settings replaces the bottom bar; back arrow flips with language", () => {
   const app = read("../../apps/desktop/src/App.jsx");
-  assert.match(app, /!\(tab === "settings" && !isMobile\) && \(\s*<RailNav/);
+  assert.match(app, /!\(tab === "settings" && !isMobile\) && \(\s*<BottomBar/);
   const main = read("../../apps/desktop/src/components/AppShell/MainContent.jsx");
   assert.match(main, /onExitSettings=\{\(\) => \{ setSidebarSelection\(\{ type: null, id: null \}\); setTab\("today"\); \}\}/);
   const panel = read("../../apps/desktop/src/views/SettingsView/SettingsPanel.jsx");

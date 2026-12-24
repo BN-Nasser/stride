@@ -7,7 +7,7 @@ import React from "react";
 import "./App.css";
 import { BgPattern } from "./components/BgPattern";
 import { AppHeader } from "./components/AppHeader";
-import { RailNav } from "./components/AppShell/RailNav";
+import { BottomBar } from "./components/AppShell/BottomBar";
 import { NotificationPanel } from "./components/NotificationPanel";
 import { FolderSidebarPanel } from "./components/AppShell/FolderSidebarPanel";
 import { MobileDetailsOverlay } from "./components/AppShell/MobileDetailsOverlay";
@@ -210,7 +210,7 @@ export default function App() {
             "--accent-green": "#34C97A",
             "--accent-red": "#EF4444",
             "--accent-teal": "#2DD4BF",
-            "--bottom-nav-height": isMobile ? "80px" : "0px"
+            "--bottom-nav-height": isMobile ? "80px" : "64px"
         };
     Object.entries(mapping).forEach(([key, val]) => {
       root.style.setProperty(key, val);
@@ -394,7 +394,7 @@ export default function App() {
         <SketchBackdrop bg={cs} tab={tab} folderPageType={currentFolderPage && currentFolderPage.pageType} />
 
       {!(tab === "settings" && !isMobile) && (
-      <RailNav
+      <BottomBar
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} setSettingsPreferredTab={ctx.setSettingsPreferredTab}
         setTab={setTab} setSidebarSelection={setSidebarSelection} settings={settings} tab={tab}
         settingsPreferredTab={ctx.settingsPreferredTab} userPhoto={ctx.userPhoto} profileName={ctx.profileName}

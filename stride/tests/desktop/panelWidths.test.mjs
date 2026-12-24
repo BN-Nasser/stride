@@ -39,7 +39,6 @@ test("widths live in synced settings, legacy local widths migrate", () => {
 
 test("every sidebar has a resize handle", () => {
   for (const rel of [
-    "../../apps/desktop/src/components/AppShell/RailNav.jsx",
     "../../apps/desktop/src/components/AppShell/ResizableRightSidebar.jsx",
     "../../apps/desktop/src/components/AppShell/FolderSidebarPanel.jsx",
     "../../apps/desktop/src/views/SettingsView/SettingsPanel.jsx",
@@ -82,9 +81,9 @@ test("folder names wrap on word boundaries with a full-name tooltip", () => {
   assert.match(notes, /title=\{f\.name\}/);
 });
 
-test("sync status is a chip by the account, not a foot bar with a dot", async () => {
-  const { RailNav } = await import("../../apps/desktop/src/components/AppShell/RailNav.jsx");
-  const html = renderToStaticMarkup(React.createElement(RailNav, {
+test("bottom bar: 64px, seven labelled items, sync chip by the account", async () => {
+  const { BottomBar } = await import("../../apps/desktop/src/components/AppShell/BottomBar.jsx");
+  const html = renderToStaticMarkup(React.createElement(BottomBar, {
     isMobile: false, sideNavPosition: "left", cs, accent: "#3b82f6",
     settings: { lang: "en" }, tab: "today", icons: {}, unreadNotices: 0,
     setTab: () => {}, setSidebarSelection: () => {}, setSettingsPreferredTab: () => {},
@@ -95,7 +94,12 @@ test("sync status is a chip by the account, not a foot bar with a dot", async ()
   assert.match(html, /Local on this device/);
   assert.match(html, /Notifications/);
   assert.match(html, /About Stride/);
-  assert.match(html, /data-testid="resize-rail"/);
-  // Chip sits above the nav items, next to the account.
+  assert.match(html, /data-testid="bottom-bar"/);
+  assert.match(html, /height:64px/);
+  for (const label of ["Today", "Tasks", "Habits", "Focus", "Notes", "More", "Settings"]) {
+    assert.match(html, new RegExp(label), label);
+  }
+  assert.match(html, /aria-current="page"/);
+  // Sync chip sits next to the account, before the nav items.
   assert.ok(html.indexOf("sync-status") < html.indexOf("Today"));
 });

@@ -92,7 +92,7 @@ export const MainContent = React.memo((P) => {
   const hasRightSidebar = (!isMobile && showMainSidebar && !isSettings && (settings.rightPanelOpen || !!sidebarSelection));
   const bottomNavReserve = isMobile
     ? "calc(78px + env(safe-area-inset-bottom, 0px))"
-    : "12px";
+    : isSettings ? "12px" : "76px";
   const isTaskOrFolder = tab === "tasks" || tab === "folder";
   
   const leftCol = hasLeftSidebar ? `${leftSidebarW}px 10px ` : '';
@@ -104,7 +104,6 @@ export const MainContent = React.memo((P) => {
       maxWidth: (tab === "notes" || isSettings) ? "none" : "100%", 
       margin: (tab === "notes" || isSettings) ? 0 : "0 auto", 
       padding: isMobile ? "6px" : 0, 
-      [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: (!isMobile && !isSettings) ? panelWidth(settings, "rail") : undefined,
       position: "relative", zIndex: 1, width: "100%" 
     }} className="tc">
       <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
