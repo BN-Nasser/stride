@@ -574,7 +574,7 @@ export function useAppState({
     .map(h => ({
       ...h,
       folderId: h.folderId || ROOT_MY_LIFE_ID,
-      name: settings.lang === "ar" ? h.nameAr : h.nameEn,
+      name: settings.lang === "ar" ? (h.nameAr || h.nameEn || h.name) : (h.nameEn || h.nameAr || h.name),
     })), [habitDefs, settings.lang, ROOT_MY_LIFE_ID]);
   const COURSES = useMemo(() => (courseDefs || []).map(c => ({
     ...c,
@@ -890,7 +890,7 @@ export function useAppState({
 
   const todayFocusTasks = useMemo(() => (tasks || [])
     .filter((task) => task.dueDate === todayFocusDate)
-    .filter((task) => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter((task) => !activeFolderScope || activeFolderScope.has(task.folderId || ROOT_MY_LIFE_ID))
     .sort((a, b) => {
       if ((a.done ? 1 : 0) !== (b.done ? 1 : 0)) return (a.done ? 1 : 0) - (b.done ? 1 : 0);
       const ao = a.order ?? a.createdAt ?? 0;
@@ -902,7 +902,7 @@ export function useAppState({
   const todaySubtaskTasks = useMemo(() => todayFocusTasks.filter(task => !task.done && (task.subtasks || []).length > 0), [todayFocusTasks]);
   const todayCompletedTasks = useMemo(() => (tasks || [])
     .filter(task => task.done)
-    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId || ROOT_MY_LIFE_ID))
     .filter(task => {
       const completedDay = task.completedOn || (task.done ? task.dueDate : null);
       return completedDay === todayFocusDate;
@@ -920,7 +920,7 @@ export function useAppState({
 
   const tasksWithSubtasks = useMemo(() => (tasks || [])
     .filter(task => (task.subtasks || []).length > 0)
-    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId))
+    .filter(task => !activeFolderScope || activeFolderScope.has(task.folderId || ROOT_MY_LIFE_ID))
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [tasks, activeFolderScope]);
 
   function getHabitWeekDone(hid) {

@@ -116,8 +116,8 @@ export function TaskBoard({
   // offered: tasks carry no modifiedAt field (adding one is a synced-field
   // decision that stays with the upstream GO).
   const [groupSort, setGroupSort] = useGroupSort();
-  const APP_TO_SHARED_SORT = { created_desc: "created", due_asc: "dueDate", priority_desc: "priority", title_asc: "title" };
-  const SHARED_TO_APP_SORT = { created: "created_desc", dueDate: "due_asc", priority: "priority_desc", title: "title_asc" };
+  const APP_TO_SHARED_SORT = { created_desc: "created", due_asc: "dueDate", priority_desc: "priority", title_asc: "title", manual: "order" };
+  const SHARED_TO_APP_SORT = { created: "created_desc", dueDate: "due_asc", priority: "priority_desc", title: "title_asc", order: "manual" };
   const sortBy = SHARED_TO_APP_SORT[groupSort.sortBy] || sortByState;
   const setSortBy = (v) => { setSortByState(v); const sk = APP_TO_SHARED_SORT[v]; if (sk) setGroupSort({ groupBy: groupSort.groupBy, sortBy: sk }); };
   const groupBy = groupSort.groupBy;
@@ -470,7 +470,7 @@ export function TaskBoard({
   const completeFiltered = () => { const ids = new Set(filtered.map(x => x.id)); pushBoardUndo(isRTL ? `تم إكمال ${ids.size} مهمة` : `Completed ${ids.size} task(s)`); setTasks(p => (p || []).map(x => ids.has(x.id) ? { ...x, status: "done", done: true, completedOn: LIVE_TODAY, completedAt: Date.now() } : x)); };
   const clearCompleted = () => { pushBoardUndo(isRTL ? "تم مسح المكتمل" : "Completed tasks cleared"); setTasks(p => (p || []).filter(x => !isTaskDone(x))); };
   const timelineMin = timelineItems.length ? Math.min(...timelineItems.map(x => x._startTs)) : Date.now(), timelineMax = timelineItems.length ? Math.max(...timelineItems.map(x => x._endTs)) : Date.now() + 86400000, timelineRange = Math.max(1, timelineMax - timelineMin);
-  const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
+  const reorderListTasks = (fid, tid) => { if (!fid || !tid || fid === tid) return; if (sortBy !== "manual") setSortBy("manual"); const ids = filtered.map(x => x.id), fi = ids.indexOf(fid), ti = ids.indexOf(tid); if (fi < 0 || ti < 0) return; const nx = [...ids], [m] = nx.splice(fi, 1); nx.splice(ti, 0, m); const om = new Map(nx.map((id, i) => [id, i + 1])); setTasks(p => (p || []).map(t => om.has(t.id) ? { ...t, order: om.get(t.id) } : t)); };
   const startListPress = (tid) => { clearTimeout(listLongPressRef.current); listLongPressRef.current = setTimeout(() => setListDragTaskId(tid), 260); }, endListPress = () => clearTimeout(listLongPressRef.current);
 
   const filteredCourses = (courses || []).filter(c => c.folderId === null || c.folderId === "global");

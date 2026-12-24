@@ -52,7 +52,7 @@ export function useTaskFilters({
       if (statusFilter === "done" && !isTaskDone(task)) return false;
       if (statusFilter === "wontdo" && getTaskStatus(task) !== "wontdo") return false;
       if (statusFilter === "trash" && getTaskStatus(task) !== "trash") return false;
-      if (folderScopeSet && !folderScopeSet.has(task.folderId)) return false;
+      if (folderScopeSet && !folderScopeSet.has(task.folderId || "my_life")) return false;
       if (priorityFilter !== "all" && task.priority !== priorityFilter) return false;
       if (taskTypeFilter !== "all" && task.taskType !== taskTypeFilter) return false;
       if (dueFilter === "today" && !isToday(task.dueDate)) return false;
@@ -68,7 +68,7 @@ export function useTaskFilters({
   const filtered = useMemo(() => {
     return smartBase.filter(task => matchesSmartList(task, smartFilter, tagValue, dayKey, tomorrowKey)).sort((a, b) => {
       if ((a.pinned ? 1 : 0) !== (b.pinned ? 1 : 0)) return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
-      if (sortBy === "created_desc" && (typeof a.order === "number" || typeof b.order === "number")) {
+      if ((sortBy === "manual" || sortBy === "created_desc") && (typeof a.order === "number" || typeof b.order === "number")) {
         if (typeof a.order !== "number") return 1;
         if (typeof b.order !== "number") return -1;
         if (a.order !== b.order) return a.order - b.order;

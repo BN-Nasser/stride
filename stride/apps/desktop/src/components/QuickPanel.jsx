@@ -24,7 +24,7 @@ export function QuickPanel({
   const totalCount = (tasks || []).length;
   const todayDoneCount = (tasks || []).filter(x => x.done && x.dueDate === todayDateKey).length;
   const todayTotalCount = todayTasksCount + todayDoneCount;
-  const todayHabits = habitDefs || [];
+  const todayHabits = (habitDefs || []).filter(h => h && !h.archived && h.id !== "recovery");
 
   const todayCourses = (visibleCoursesForFolder || []).filter(c => {
     if (!c || c.locked) return false;

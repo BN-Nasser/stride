@@ -312,7 +312,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   };
 
   // ═══ Picker Data ═══
-  const HABITS = (habitDefs||[]).filter(h=>h.id!=="recovery").map(h=>({...h,name:settings.lang==="ar"?h.nameAr:h.nameEn}));
+  const HABITS = (habitDefs||[]).filter(h=>h.id!=="recovery" && !h.archived).map(h=>({...h,name:settings.lang==="ar"?(h.nameAr||h.nameEn||h.name):(h.nameEn||h.nameAr||h.name)}));
   const allTasks = tasks || [];
   const allCourses = courseDefs || [];
 
@@ -706,9 +706,9 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
                   );
                 })}
               </div>
-              {(habitDefs || []).length > 0 && (
+              {HABITS.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                  {(habitDefs || []).slice(0, 8).map(h => {
+                  {HABITS.slice(0, 8).map(h => {
                     const done = Boolean((habits || {})[localTodayKey]?.[h.id]);
                     return (
                       <span key={h.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, padding: "5px 9px", border: `1px solid ${done ? "#16a34a" : bg.border}`, borderRadius: 8, fontSize: 12, fontWeight: 600, color: bg.text }}>
