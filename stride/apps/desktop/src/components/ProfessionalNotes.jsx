@@ -13,11 +13,14 @@ import NotesList from "./notes/NotesList.jsx";
 import EditorArea from "./notes/EditorArea.jsx";
 import PdfPreviewModal from "./PdfPreviewModal.jsx";
 import { LucideIcon } from "./icons/Icons.jsx";
+import { ResizeHandle, usePanelWidth } from "./common/ResizeHandle.jsx";
 
 // Initialize Quill globally
 setupQuill();
 
-export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {}, tasks = [] }) {
+export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, settings = {}, setSettings, tasks = [] }) {
+  const [notesSidebarW, setNotesSidebarW] = usePanelWidth(settings, setSettings || (() => {}), "notesSidebar");
+  const [notesListW, setNotesListW] = usePanelWidth(settings, setSettings || (() => {}), "notesList");
   const isAr = settings.lang === "ar";
   const TODAY = new Date().toISOString().slice(0, 10);
   
@@ -1036,7 +1039,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       <div style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden", minHeight: 0, gap: 12, padding: 8 }}>
         
         {/* COLUMN 1: FOLDERS TREE */}
-        <div className="notes-sidebar" style={{ flexShrink: 0 }}>
+        <div className="notes-sidebar" style={{ flexShrink: 0, position: "relative", width: isSidebarCollapsed ? 0 : notesSidebarW, display: isSidebarCollapsed ? "none" : undefined }}>
+        {!isSidebarCollapsed && setSettings && <ResizeHandle name="notesSidebar" width={notesSidebarW} onWidthChange={setNotesSidebarW} edge="inline-end" isAr={isAr} color={bg.border} accent={accent} />}
         <Sidebar 
           folders={folders} notesList={notesList} ROOT_NOTES_FOLDER_ID={ROOT_NOTES_FOLDER_ID} 
           isAr={isAr} accent={accent} bg={bg}
@@ -1059,7 +1063,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         </div>
 
         {/* COLUMN 2: NOTES LIST */}
-        <div className="notes-list" style={{ flexShrink: 0 }}>
+        <div className="notes-list" style={{ flexShrink: 0, position: "relative", width: notesListW }}>
+        {setSettings && <ResizeHandle name="notesList" width={notesListW} onWidthChange={setNotesListW} edge="inline-end" isAr={isAr} color={bg.border} accent={accent} />}
         <NotesList 
           isSidebarCollapsed={isSidebarCollapsed} setIsSidebarCollapsed={setIsSidebarCollapsed}
           search={search} setSearch={setSearch}

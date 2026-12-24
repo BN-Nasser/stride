@@ -1,5 +1,7 @@
 import React from "react";
 import { TabIcon, LucideIcon } from "../icons/Icons";
+import { ResizeHandle } from "../common/ResizeHandle";
+import { panelWidth } from "../../utils/panelWidths";
 
 // One labelled side navigation for desktop. Everything else lives under
 // More or the command palette; notifications, About and the single sync
@@ -8,7 +10,7 @@ export const RailNav = React.memo(({
   isMobile, sideNavPosition, cs, setSettingsPreferredTab, setTab,
   setSidebarSelection, settings, tab, userPhoto, profileName, accent,
   icons, unreadNotices, notificationCenterOpen, setNotificationCenterOpen,
-  cloudSync, isDirty, manualSync, signedIn = true,
+  cloudSync, isDirty, manualSync, signedIn = true, setPanelWidth,
 }) => {
   const [aboutOpen, setAboutOpen] = React.useState(false);
   const [appVersion, setAppVersion] = React.useState("desktop");
@@ -37,18 +39,18 @@ export const RailNav = React.memo(({
   const moreActive = ["more", "courses", "stats", "graph", "calendar", "matrix"].includes(tab);
   const isSyncing = signedIn && cloudSync?.status === "saving";
   const sync = !signedIn
-    ? { text: ar ? "محلي على هذا الجهاز" : "Local on this device", color: cs.muted, hint: ar ? "سجّل الدخول من الإعدادات > الحساب للمزامنة" : "Sign in under Settings > Account to sync" }
+    ? { icon: "cloud-off", text: ar ? "محلي على هذا الجهاز" : "Local on this device", color: cs.muted, hint: ar ? "سجّل الدخول من الإعدادات > الحساب للمزامنة" : "Sign in under Settings > Account to sync" }
     : cloudSync?.status === "conflict"
       ? { text: ar ? "المزامنة متوقفة: اختر نسخة" : "Sync paused: choose a copy", color: "#d97706", hint: cloudSync?.error || "" }
       : cloudSync?.status === "error"
         ? { text: ar ? "لم تتم المزامنة" : "Not synced", color: "#dc2626", hint: cloudSync?.error || (ar ? "بياناتك محفوظة على هذا الجهاز" : "Your data is safe on this device") }
         : isSyncing
-          ? { text: ar ? "جارٍ المزامنة…" : "Syncing…", color: accent, hint: "" }
+          ? { icon: "refresh-cw", text: ar ? "جارٍ المزامنة…" : "Syncing…", color: accent, hint: "" }
           : isDirty
-            ? { text: ar ? "تغييرات لم تُزامَن بعد" : "Changes not synced yet", color: "#d97706", hint: ar ? "اضغط للمزامنة الآن" : "Click to sync now" }
+            ? { icon: "cloud-upload", text: ar ? "تغييرات لم تُزامَن بعد" : "Changes not synced yet", color: "#d97706", hint: ar ? "اضغط للمزامنة الآن" : "Click to sync now" }
             : cloudSync?.status === "synced"
-              ? { text: ar ? "متزامن" : "Synced", color: "#16a34a", hint: "" }
-              : { text: ar ? "المزامنة جاهزة" : "Sync ready", color: cs.muted, hint: "" };
+              ? { icon: "cloud-check", text: ar ? "متزامن" : "Synced", color: "#16a34a", hint: "" }
+              : { icon: "cloud", text: ar ? "المزامنة جاهزة" : "Sync ready", color: cs.muted, hint: "" };
   const row = (active) => ({
     display: "flex", alignItems: "center", gap: 10, width: "100%",
     padding: "9px 10px", borderRadius: 8, border: "none", textAlign: "start",
@@ -57,12 +59,18 @@ export const RailNav = React.memo(({
     fontSize: 14, fontWeight: active ? 700 : 500, fontFamily: "inherit",
   });
   return (
-    <nav aria-label={ar ? "التنقل الرئيسي" : "Main navigation"} style={{ position: "fixed", [sideNavPosition]: 0, top: 32, bottom: 0, width: 208, background: cs.surface, borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", padding: "12px 10px", gap: 2 }}>
-      <button type="button" onClick={() => { setSettingsPreferredTab("account"); go("settings"); }} style={{ ...row(false), marginBottom: 10, color: cs.text }}>
+    <nav aria-label={ar ? "التنقل الرئيسي" : "Main navigation"} style={{ position: "fixed", [sideNavPosition]: 0, top: 32, bottom: 0, width: panelWidth(settings, "rail"), background: cs.surface, borderInlineEnd: `1px solid ${cs.border}`, zIndex: 145, display: "flex", flexDirection: "column", padding: "12px 10px", gap: 2 }}>
+      <button type="button" onClick={() => { setSettingsPreferredTab("account"); go("settings"); }} style={{ ...row(false), marginBottom: 6, color: cs.text }}>
         {userPhoto
           ? <img src={userPhoto} alt="" style={{ width: 28, height: 28, borderRadius: 8, objectFit: "cover" }} />
           : <span style={{ width: 28, height: 28, borderRadius: 8, background: accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800 }}>{(profileName || "S").slice(0, 1).toUpperCase()}</span>}
         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 700 }}>{profileName || "Stride"}</span>
+      </button>
+      <button type="button" data-testid="sync-status" title={sync.hint || sync.text} aria-label={sync.text}
+        onClick={() => { if (!signedIn) { setSettingsPreferredTab("account"); go("settings"); } else if (isDirty && !isSyncing) manualSync?.(); }}
+        style={{ display: "flex", alignItems: "center", gap: 7, margin: "0 2px 10px", padding: "6px 9px", borderRadius: 8, border: `1px solid ${cs.border}`, background: cs.card || "transparent", color: sync.color, cursor: (!signedIn || (isDirty && !isSyncing)) ? "pointer" : "default", fontSize: 12, fontWeight: 700, fontFamily: "inherit", textAlign: "start" }}>
+        <LucideIcon name={sync.icon || "cloud"} size={15} color={sync.color} style={isSyncing ? { animation: "spinSync 1.1s linear infinite", flexShrink: 0 } : { flexShrink: 0 }} />
+        <span style={{ minWidth: 0, lineHeight: 1.3 }}>{sync.text}</span>
       </button>
       {items.map((item) => {
         const active = item.id === "more" ? moreActive : tab === item.id || (item.id === "tasks" && tab === "folder");
@@ -74,13 +82,6 @@ export const RailNav = React.memo(({
         );
       })}
       <div style={{ marginTop: "auto", borderTop: `1px solid ${cs.border}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
-        <button type="button" title={sync.hint || sync.text} aria-label={sync.text}
-          onClick={() => { if (!signedIn) { setSettingsPreferredTab("account"); go("settings"); } else if (isDirty && !isSyncing) manualSync?.(); }}
-          style={{ ...row(false), cursor: (!signedIn || (isDirty && !isSyncing)) ? "pointer" : "default" }}>
-          <span style={{ width: 8, height: 8, borderRadius: "50%", background: sync.color, flexShrink: 0, marginInlineStart: 5 }} />
-          <span style={{ fontSize: 13 }}>{sync.text}</span>
-          {isSyncing && <LucideIcon icon="refresh-cw" size={14} style={{ animation: "spinSync 1.1s linear infinite" }} />}
-        </button>
         <button type="button" onClick={() => setNotificationCenterOpen((v) => !v)} style={row(Boolean(notificationCenterOpen))}>
           <LucideIcon icon="bell" size={19} strokeWidth={2} />
           <span style={{ flex: 1 }}>{ar ? "الإشعارات" : "Notifications"}</span>
@@ -91,6 +92,7 @@ export const RailNav = React.memo(({
           <span>{ar ? "حول Stride" : "About Stride"}</span>
         </button>
       </div>
+      {setPanelWidth && <ResizeHandle name="rail" width={panelWidth(settings, "rail")} onWidthChange={(w) => setPanelWidth("rail", w)} edge="inline-end" isAr={ar} color={cs.border} accent={accent} />}
       {aboutOpen && (
         <div onClick={() => setAboutOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 280, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div role="dialog" aria-label={ar ? "حول Stride" : "About Stride"} onClick={(e) => e.stopPropagation()} style={{ width: "min(380px, calc(100vw - 40px))", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, padding: "24px 22px 18px", color: cs.text, textAlign: "center" }}>

@@ -168,7 +168,7 @@ export function Sidebar({
               return (
                 <div key={`sb_f_${f.id}`}>
                   <div className="sidebar-nav-item sidebar-section" style={{ 
-                    display: "flex", alignItems: "center", gap: 7, padding: "8px 12px", borderRadius: 8, border: "none", 
+                    display: "flex", alignItems: "flex-start", gap: 7, padding: "7px 10px", borderRadius: 8, border: "none", 
                     background: active ? "rgba(79, 142, 247, 0.08)" : "transparent", 
                     borderLeft: active ? "3px solid var(--accent-blue)" : "3px solid transparent",
                     marginLeft: depth * 12, cursor: "pointer", position: "relative",
@@ -181,7 +181,7 @@ export function Sidebar({
                         <LucideIcon name={open ? "chevron-down" : "chevron-right"} size={14} />
                       </button>
                     ) : (
-                      <span style={{ width: 16, flexShrink: 0 }} />
+                      <span style={{ width: 4, flexShrink: 0 }} />
                     )}
                     <svg width="15" height="15" viewBox="0 0 24 24" fill={isEditing ? (editingFolderColor || f.color || accent) : (f.color || accent)} style={{ flexShrink: 0, filter: `drop-shadow(0 2px 4px ${(isEditing ? (editingFolderColor || f.color || accent) : (f.color || accent))}44)` }}><path d="M10 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V8C22 6.9 21.1 6 20 6H12L10 4Z" /></svg>
                     {isEditing ? (
@@ -208,9 +208,10 @@ export function Sidebar({
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 400 }}>{f.name}</button>
+                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", lineHeight: 1.35, minWidth: 0 }}>{f.name}</button>
                     )}
-                    {openByFolder(f.id) > 0 && <span style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 500 }}>{openByFolder(f.id)}</span>}
+                    {openByFolder(f.id) > 0 && <span style={{ fontSize: 12, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 600, fontVariantNumeric: "tabular-nums", paddingTop: 2 }}>{openByFolder(f.id)}</span>}
+                    <span style={{ position: "absolute", insetInlineEnd: 6, top: "50%", transform: "translateY(-50%)", display: "flex", gap: 2, background: "var(--bg-secondary)", borderRadius: 6, padding: "1px 2px" }}>
                     <button className="sidebar-section-btn" onClick={e => { e.stopPropagation(); setSidebarAddingFolder(f.id); setSidebarNewFolderName(""); }} style={{ width: 20, height: 20, borderRadius: 5, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }} title={isAr ? "فولدر فرعي" : "Add subfolder"}>
                       <LucideIcon name="plus" size={12} />
                     </button>
@@ -224,6 +225,7 @@ export function Sidebar({
                         </button>
                       </>
                     )}
+                    </span>
                   </div>
                   {sidebarAddingFolder === f.id && (
                     <div style={{ display: "flex", gap: 4, marginTop: 2, marginLeft: (depth + 1) * 14 + 10, paddingRight: 6 }}>
@@ -289,7 +291,7 @@ export function Sidebar({
               {isEditing ? (
                 <input autoFocus value={editingFilterName} onChange={e => setEditingFilterName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => (p||[]).map(x => x.id === cf.id ? { ...x, name: v } : x)); setEditingFilterId(null); } } if (e.key === "Escape") setEditingFilterId(null); }} onBlur={() => { const v = editingFilterName.trim(); if (v) { setCustomFilters(p => (p||[]).map(x => x.id === cf.id ? { ...x, name: v } : x)); } setEditingFilterId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
               ) : (
-                <button onClick={() => { applyTaskPreset(cf.preset); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 500 }}>
+                <button onClick={() => { applyTaskPreset(cf.preset); }} title={cf.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", lineHeight: 1.35, minWidth: 0 }}>
                   {cf.name}
                 </button>
               )}
@@ -340,7 +342,7 @@ export function Sidebar({
                 {isEditing ? (
                   <input autoFocus value={editingTagName} onChange={e => setEditingTagName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = editingTagName.trim(); if (v) { setCustomTags(p => (p||[]).map(x => x.id === tag.id ? { ...x, name: v } : x)); setEditingTagId(null); } } if (e.key === "Escape") setEditingTagId(null); }} onBlur={() => { const v = editingTagName.trim(); if (v) { setCustomTags(p => (p||[]).map(x => x.id === tag.id ? { ...x, name: v } : x)); } setEditingTagId(null); }} style={{ flex: 1, background: cs.surface, border: `1px solid ${accent}55`, borderRadius: 6, padding: "3px 6px", color: cs.text, fontSize: 13, outline: "none", minWidth: 0 }} />
                 ) : (
-                  <button onClick={() => { applyTaskPreset("tag", tag.name); }} style={{ flex: 1, textAlign: "left", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 500 }}>
+                  <button onClick={() => { applyTaskPreset("tag", tag.name); }} title={tag.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.muted, fontSize: 13, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", lineHeight: 1.35, minWidth: 0 }}>
                     {tag.name}
                   </button>
                 )}

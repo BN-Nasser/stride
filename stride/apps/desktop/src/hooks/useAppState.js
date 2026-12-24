@@ -15,6 +15,7 @@ import { useListPrefs, applyListPrefs, toggleListPinned, moveListInOrder } from 
 import { migrateSyncedSettingsOnFirstRun } from "../utils/stores/syncedSetting";
 import { useModuleConfig } from "../utils/stores/modulesStore";
 import { navAllowed, tabAllowed } from "@stride/shared";
+import { clampPanelWidth } from "../utils/panelWidths";
 
 const RAIL_COURSES_ONCE_KEY = "rail_courses_v1";
 
@@ -98,6 +99,7 @@ export function useAppState({
     autoSyncEnabled: true,
     autoSyncIntervalMs: 60000,
     rightPanelOpen: false,
+    panelWidths: {},
   }, (v) => !!v && typeof v === "object" && !Array.isArray(v));
   // The Courses icon joined the rail after some devices had already saved a rail layout. Put it in once, right
   // before Settings, so an existing install reaches Courses from the rail exactly like a fresh one (the user can
@@ -271,8 +273,37 @@ export function useAppState({
       setCourseDefs(sanitized);
     }
   }, [cdL]);
-  const [leftSidebarW, setLeftSidebarW] = useStorage("mlpv4_left_sidebar_w", 220);
-  const [rightSidebarW, setRightSidebarW] = useStorage("mlpv4_right_sidebar_w", 320);
+  // Panel widths live in settings.panelWidths so they sync with the account.
+  // The old device-local width keys are read once and copied across when the
+  // account has no width yet; the old keys themselves are left in place.
+  const [legacyLeftW, , legacyLeftLoaded] = useStorage("mlpv4_left_sidebar_w", undefined);
+  const [legacyRightW, , legacyRightLoaded] = useStorage("mlpv4_right_sidebar_w", undefined);
+  const panelWidthsMigratedRef = useRef(false);
+  useEffect(() => {
+    if (!sL || !legacyLeftLoaded || !legacyRightLoaded || panelWidthsMigratedRef.current) return;
+    panelWidthsMigratedRef.current = true;
+    const legacyQuick = (() => { try { const v = parseInt(localStorage.getItem("stride_right_sidebar_w"), 10); return Number.isFinite(v) ? v : undefined; } catch { return undefined; } })();
+    setSettings(prev => {
+      const cur = prev?.panelWidths || {};
+      const next = { ...cur };
+      if (cur.folders === undefined && Number.isFinite(Number(legacyLeftW))) next.folders = clampPanelWidth("folders", legacyLeftW);
+      const quickLegacy = Number.isFinite(Number(legacyRightW)) ? legacyRightW : legacyQuick;
+      if (cur.quick === undefined && Number.isFinite(Number(quickLegacy))) next.quick = clampPanelWidth("quick", quickLegacy);
+      if (next.folders === cur.folders && next.quick === cur.quick) return prev;
+      return { ...prev, panelWidths: next };
+    });
+  }, [sL, legacyLeftLoaded, legacyRightLoaded, legacyLeftW, legacyRightW, setSettings]);
+  const setPanelWidth = useCallback((name, next) => {
+    setSettings(prev => {
+      const value = clampPanelWidth(name, typeof next === "function" ? next(clampPanelWidth(name, prev?.panelWidths?.[name])) : next);
+      if (prev?.panelWidths?.[name] === value) return prev;
+      return { ...prev, panelWidths: { ...(prev?.panelWidths || {}), [name]: value } };
+    });
+  }, [setSettings]);
+  const leftSidebarW = clampPanelWidth("folders", settings?.panelWidths?.folders);
+  const setLeftSidebarW = useCallback((next) => setPanelWidth("folders", next), [setPanelWidth]);
+  const rightSidebarW = clampPanelWidth("quick", settings?.panelWidths?.quick);
+  const setRightSidebarW = useCallback((next) => setPanelWidth("quick", next), [setPanelWidth]);
   const resizeLRef = useRef(null);
   const resizeRRef = useRef(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -1557,7 +1588,7 @@ export function useAppState({
     notificationLog, notifications, setNotificationLog, setNotifications, coreFolderPages, setCoreFolderPages, cfpL,
     folderPages, setFolderPages, fpL, folderPageItems, setFolderPageItems, fpiL,
     folderPageNotebooks, setFolderPageNotebooks, recStart, setRecStart, rL,
-    isMobile, setIsMobile, leftSidebarW, setLeftSidebarW, rightSidebarW, setRightSidebarW,
+    isMobile, setIsMobile, leftSidebarW, setLeftSidebarW, rightSidebarW, setRightSidebarW, setPanelWidth,
     resizeLRef, resizeRRef, isResizing, setIsResizing,
     isDirty, isSyncPending, manualSync,
     tab, setTab, mobileDrawerOpen, setMobileDrawerOpen,

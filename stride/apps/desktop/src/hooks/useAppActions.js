@@ -17,7 +17,7 @@ export function useAppActions(S) {
     setIsResizing(true);
     const startX = e.clientX;
     const startW = leftSidebarW;
-    const onMove = (ev) => { const dx = ev.clientX - startX; setLeftSidebarW(Math.max(160, Math.min(1200, startW + (sideNavPosition === "right" ? -dx : dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    const onMove = (ev) => { const dx = ev.clientX - startX; setLeftSidebarW(Math.max(160, Math.min(360, startW + (sideNavPosition === "right" ? -dx : dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
     document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
   };
   const onResizeRightStart = (e) => {
@@ -25,7 +25,7 @@ export function useAppActions(S) {
     setIsResizing(true);
     const startX = e.clientX;
     const startW = rightSidebarW;
-    const onMove = (ev) => { const dx = ev.clientX - startX; setRightSidebarW(Math.max(260, Math.min(600, startW + (sideNavPosition === "right" ? dx : -dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
+    const onMove = (ev) => { const dx = ev.clientX - startX; setRightSidebarW(Math.max(240, Math.min(520, startW + (sideNavPosition === "right" ? dx : -dx)))); }; const onUp = () => { setIsResizing(false); document.removeEventListener("mousemove", onMove); document.removeEventListener("mouseup", onUp); };
     document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
   };
   const handleStartNavPress = () => {

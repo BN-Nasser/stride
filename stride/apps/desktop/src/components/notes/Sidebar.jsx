@@ -193,7 +193,7 @@ export default function Sidebar({
               }}
             />
           ) : (
-            <span style={{ flex: 1, fontSize: 12, fontWeight: isSelected ? 600 : 400, color: isSelected ? bg.text : bg.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span title={f.name} style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: isSelected ? 600 : 500, color: isSelected ? bg.text : bg.muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere", lineHeight: 1.35 }}>
               {f.name}
             </span>
           )}
@@ -274,7 +274,7 @@ export default function Sidebar({
   };
 
   return (
-    <GlassPanel style={{ width: 240, flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
+    <GlassPanel style={{ width: "100%", flexShrink: 0, display: "flex", flexDirection: "column", padding: 12, height: "100%", overflow: "hidden" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: accent, letterSpacing: 1.5 }}>STRIDE NOTES</div>
         <button onClick={() => setIsSidebarCollapsed(true)} style={{ background: "transparent", border: "none", color: bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>

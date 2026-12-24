@@ -225,7 +225,7 @@ export default function App() {
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
   const mainContentProps = {
-    isMobile, sideNavPosition, tab, leftSidebarW: ctx.leftSidebarW, rightSidebarW: ctx.rightSidebarW,
+    isMobile, sideNavPosition, tab, leftSidebarW: ctx.leftSidebarW, rightSidebarW: ctx.rightSidebarW, setLeftSidebarW: ctx.setLeftSidebarW, setRightSidebarW: ctx.setRightSidebarW,
     isResizing: ctx.isResizing, mobileDrawerOpen: ctx.mobileDrawerOpen,
     setMobileDrawerOpen: ctx.setMobileDrawerOpen, sidebarSelection,
     cs, accent, settings, allOpenTasks: ctx.allOpenTasks, todayOpenCount: ctx.todayOpenCount,
@@ -407,7 +407,7 @@ export default function App() {
         signedIn={!!ctx.user}
         cloudSync={cloudSync}
         isDirty={ctx.isDirty}
-        manualSync={ctx.manualSync}
+        manualSync={ctx.manualSync} setPanelWidth={ctx.setPanelWidth}
       />
       )}
 
@@ -431,7 +431,7 @@ export default function App() {
         appIconBtnBase={appIconBtnBase} accent={accent}
         ACCENTS={ACCENTS} setIconTarget={setIconTarget} editingFolderColor={editingFolderColor}
         setEditingFolderColor={setEditingFolderColor} editingFolderIcon={editingFolderIcon}
-        setEditingFolderIcon={setEditingFolderIcon}
+        setEditingFolderIcon={setEditingFolderIcon} settings={settings} setPanelWidth={ctx.setPanelWidth}
       />
 
       <AppHeader
