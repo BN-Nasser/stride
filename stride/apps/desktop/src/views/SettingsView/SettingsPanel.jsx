@@ -1,6 +1,7 @@
 import { clearSyncBaselines } from "@stride/shared";
 import SyncScopeCard from "./SyncScopeCard";
 import CloudSyncCard from "./CloudSyncCard";
+import DriveSyncCard from "./DriveSyncCard";
 import AiAssistantsCard from "./AiAssistantsCard";
 import BackupTab from "./BackupTab";
 import TaskDefaultsCard from "./TaskDefaultsCard";
@@ -30,6 +31,9 @@ import { Glyph } from "../../components/common/Glyph";
 import ReminderQuietRow from "./ReminderQuietRow";
 import { ResizeHandle, usePanelWidth } from "../../components/common/ResizeHandle";
 import ReviewNudgeRow from "./ReviewNudgeRow";
+import OwnerPanel from "./OwnerPanel";
+import { db } from "../../auth/firebase";
+import { readOwnerClaim } from "../../utils/ownerClient";
 
 // ═══════════════════════════════════════════════════════════════
 // SETTINGS PANEL
@@ -49,15 +53,16 @@ const PRIMARY_SECTION_TITLES = {
   account: ["Account & Sync", "الحساب والمزامنة"],
   focus: ["Focus & Sounds", "التركيز والأصوات"],
   features: ["Tasks & Lists", "المهام والقوائم"],
+  owner: ["Owner", "المالك"],
 };
 
 export const Section = ({ title, children, group = "appearance", icon = "more", settingsTab, bg, accent, isMobile, wide = false }) => {
   if (settingsTab !== group) return null;
   const hideHeader = (PRIMARY_SECTION_TITLES[group] || []).includes(title);
   return (
-    <section className="section-card" aria-label={title} style={{ background: bg.card, border: "none", borderRadius: 0, padding: isMobile ? "12px" : "12px 14px", minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
+    <section className="section-card" aria-label={title} style={{ background: bg.card, border: "none", borderRadius: 0, padding: 0, minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
       {!hideHeader && (
-        <header style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <header style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px 10px" }}>
           <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: accent }}>
             <SettingsGlyph icon={icon} size={15} color={accent} />
           </span>
@@ -207,6 +212,16 @@ export function SettingsPanel({
   const [fbLocal, setFbLocal] = useState(() => readLocalFirebaseEnv());
   const [showFirebaseKeyForm, setShowFirebaseKeyForm] = useState(false);
   const [settingsTab, setSettingsTab] = useState("appearance");
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!user) { setIsOwner(false); return undefined; }
+    readOwnerClaim(user).then((owner) => { if (alive) setIsOwner(owner); }).catch(() => { if (alive) setIsOwner(false); });
+    return () => { alive = false; };
+  }, [user?.uid]);
+  useEffect(() => {
+    if (settingsTab === "owner" && !isOwner) setSettingsTab("account");
+  }, [settingsTab, isOwner]);
   const [bgQuery, setBgQuery] = useState("");
   const [cropSource, setCropSource] = useState("");
   const [bgDragId, setBgDragId] = useState(null);
@@ -435,6 +450,7 @@ export function SettingsPanel({
     { id: "collaborate", icon: "collaborate", label: settings.lang === "ar" ? "التعاون" : "Collaborate" },
     { id: "shortcuts", icon: "shortcuts", label: settings.lang === "ar" ? "الاختصارات" : "Shortcuts" },
     { id: "more", icon: "more", label: settings.lang === "ar" ? "المزيد" : "More" },
+    ...(isOwner ? [{ id: "owner", icon: "shield", label: settings.lang === "ar" ? "المالك" : "Owner" }] : []),
     { id: "about", icon: "about", label: settings.lang === "ar" ? "حول" : "About" },
   ];
   const tabMeta = settingsTabs.find(tb => tb.id === settingsTab);
@@ -453,6 +469,7 @@ export function SettingsPanel({
     shortcuts: ["palette", "undo", "sync", "quick-add", "capture", "redo", "print", "move-subtask", "enter", "escape"],
     more: ["graph-settings", "data-summary", "danger-zone"],
     about: ["product", "version", "status", "data", "links", "licences", "offline-emoji"],
+    owner: ["users", "quota", "announcement", "feature-flags", "blocked", "audit-log"],
   };
   const tabCount = (id) => (tabGroups[id] || []).length;
   const isAr = settings.lang === "ar";
@@ -553,21 +570,46 @@ export function SettingsPanel({
           height: 16px;
           accent-color: ${accent};
         }
+        /* Flush level: inner cards sit on the same plane as the section,
+           rail and window edge - square, no inset margin. */
+        .settings-plus-root .section-card {
+          padding: 0 !important;
+        }
+        .settings-plus-root .section-card div {
+          border-radius: 0 !important;
+        }
+        /* Card-like rows are often <button>s; square them too. Colour
+           swatches (50% radius) stay round. */
+        .settings-plus-root .section-card button:not([style*="border-radius: 50%"]),
+        .settings-plus-root .section-card input,
+        .settings-plus-root .section-card select,
+        .settings-plus-root .section-card textarea,
+        .settings-plus-root .section-card label {
+          border-radius: 0 !important;
+        }
+        .settings-plus-root .section-card > div {
+          margin-inline: 0 !important;
+          margin-top: 0 !important;
+          margin-bottom: 0 !important;
+        }
+        .settings-plus-root .section-card > div:not([style*="background"]):not([style*="display: grid"]):not([style*="display: flex"]) {
+          padding-inline: 14px;
+        }
       `}</style>
       {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
-      <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 0, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: "none", borderInlineEnd: `1px solid ${bg.border}`, borderRadius: 0, padding: 8, height: compactSettingsLayout ? "auto" : "calc(100dvh - 57px)", overflowY: "auto" }}>
+      <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 0, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: "none", borderInlineEnd: `1px solid ${bg.border}`, borderRadius: 0, padding: 0, height: compactSettingsLayout ? "auto" : "calc(100dvh - 57px)", overflowY: "auto" }}>
         {!compactSettingsLayout && <ResizeHandle name="settingsRail" width={settingsRailW} onWidthChange={setSettingsRailW} edge={sideNavPosition === "right" ? "inline-start" : "inline-end"} isAr={isAr} color={bg.border} accent={accent} inset={0} />}
         <button type="button" data-testid="settings-exit" onClick={() => onExitSettings && onExitSettings()}
           aria-label={isAr ? "عودة إلى الرئيسية" : "Back to Home"}
-          style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "7px 9px", marginBottom: 8, borderRadius: 8, border: `1px solid ${bg.border}`, background: "transparent", color: bg.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit", textAlign: "start" }}>
+          style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "7px 12px", borderRadius: 0, border: "none", borderBottom: `1px solid ${bg.border}`, background: "transparent", color: bg.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit", textAlign: "start" }}>
           <LucideIcon name={isAr ? "arrow-right" : "arrow-left"} size={16} color={accent} />
           <LucideIcon name="home" size={16} color={accent} />
           <span>{isAr ? "الرئيسية" : "Home"}</span>
         </button>
-        <div style={{ fontSize: 11, color: bg.muted, marginBottom: 8, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, padding: "7px 8px", background: bg.surface, border: `1px solid ${bg.border}cc`, borderRadius: 9 }}>
+        <div style={{ fontSize: 11, color: bg.muted, padding: "10px 12px 6px", fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>{settings.lang === "ar" ? "الإعدادات" : "Settings"}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: bg.surface, borderBottom: `1px solid ${bg.border}cc`, borderRadius: 0 }}>
           <div style={{ width: 28, height: 28, borderRadius: 8, overflow: "hidden", border: `1px solid ${bg.border}`, background: bg.card, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: bg.muted }}>
             {(settings.profileAvatarUrl || user?.photoURL) ? <img src={(settings.profileAvatarUrl || user?.photoURL)} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : ((settings.profileDisplayName || user?.displayName || "U").slice(0, 1).toUpperCase())}
           </div>
@@ -580,7 +622,7 @@ export function SettingsPanel({
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (
-              <button key={`settab_${tab.id}`} type="button" aria-current={active ? "page" : undefined} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "start", padding: "6px 9px", borderRadius: 8, minHeight: 34, border: "none", background: active ? accent + "1c" : "transparent", color: active ? bg.text : bg.muted, cursor: "pointer", fontFamily: "inherit" }}>
+              <button key={`settab_${tab.id}`} type="button" aria-current={active ? "page" : undefined} onClick={() => setSettingsTab(tab.id)} style={{ textAlign: "start", padding: "6px 12px", borderRadius: 0, minHeight: 34, border: "none", background: active ? accent + "1c" : "transparent", color: active ? bg.text : bg.muted, cursor: "pointer", fontFamily: "inherit" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", color: active ? accent : bg.muted, flexShrink: 0 }}>
                     <SettingsGlyph icon={tab.icon} size={15} color={active ? accent : bg.muted} />
@@ -593,16 +635,16 @@ export function SettingsPanel({
           })}
         </div>
         <div style={{ marginTop: "auto", borderTop: `1px solid ${bg.border}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 2 }}>
-          <button type="button" onClick={() => setSettingsTab("account")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
+          <button type="button" onClick={() => setSettingsTab("account")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 12px", borderRadius: 0, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
             <LucideIcon name={!user ? "cloud-off" : cloudSync?.status === "error" || cloudSync?.status === "conflict" ? "cloud-alert" : "cloud-check"} size={15} color={syncColor} />
             <span>{syncText}</span>
           </button>
-          <button type="button" onClick={onOpenNotificationCenter} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
+          <button type="button" onClick={onOpenNotificationCenter} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 12px", borderRadius: 0, border: "none", background: "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
             <LucideIcon name="bell" size={15} />
             <span style={{ flex: 1 }}>{isAr ? "الإشعارات" : "Notifications"}</span>
             <span style={{ fontVariantNumeric: "tabular-nums" }}>{(notificationLog || []).length}</span>
           </button>
-          <button type="button" onClick={() => setSettingsTab("about")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 9px", borderRadius: 8, border: "none", background: settingsTab === "about" ? accent + "1c" : "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
+          <button type="button" onClick={() => setSettingsTab("about")} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34, padding: "6px 12px", borderRadius: 0, border: "none", background: settingsTab === "about" ? accent + "1c" : "transparent", color: bg.muted, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: "inherit", textAlign: "start" }}>
             <LucideIcon name="info" size={15} />
             <span>{isAr ? "حول Stride" : "About Stride"}</span>
           </button>
@@ -615,6 +657,12 @@ export function SettingsPanel({
           <span style={{ fontSize: 17, fontWeight: 800, color: bg.text }}>{tabMeta ? tabMeta.label : ""}</span>
           <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{tabCount(settingsTab)}</span>
         </div>
+
+        {isOwner && (
+          <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المالك" : "Owner"} group="owner" wide icon="shield">
+            <OwnerPanel db={db} user={user} isOwner={isOwner} ar={isAr} bg={bg} accent={accent} />
+          </Section>
+        )}
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" wide icon="smartlist">
           {(() => {
@@ -1246,7 +1294,7 @@ export function SettingsPanel({
 
         {/* Background */}
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={t.background} group="appearance" wide icon="appearance">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, padding: "0 14px", flexWrap: "wrap" }}>
             <div style={{ fontSize: 11, color: bg.muted }}>{settings.lang === "ar" ? "مكتبة الخلفيات" : "Background gallery"}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <label style={{ fontSize: 11, padding: "7px 10px", borderRadius: 9, border: `1px solid ${accent}`, background: accent + "18", color: accent, cursor: "pointer", fontWeight: 700 }}>
@@ -1323,6 +1371,7 @@ export function SettingsPanel({
               checkbox. The legacy checkbox maps to DEFAULT_AUTO_SYNC.enabled=false and
               auto sync stays OFF until the real-host sync gate closes. */}
           <CloudSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
+          <DriveSyncCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
 
           {/* Stage 2: scheduled backup card (keepLast 2, 03:00, json). Startup overdue
               badge via isBackupOverdue; restore is planned via planRestore only until

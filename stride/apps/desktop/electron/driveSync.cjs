@@ -9,8 +9,12 @@
  * keychain via Electron safeStorage, never synced and never shown.
  *
  * The OAuth client id is build-time configuration (STRIDE_GOOGLE_CLIENT_ID),
- * never something the user pastes. Without it Drive sync reports
- * "not-configured" and the app keeps working locally / on Firebase.
+ * never something the user pastes. Google's token endpoint also requires the
+ * Desktop client's secret in the exchange even with PKCE (for installed apps
+ * Google does not treat it as confidential; it is baked in at build time from
+ * STRIDE_GOOGLE_CLIENT_SECRET and never logged or shown). Without the client
+ * id Drive sync reports "not-configured" and the app keeps working locally /
+ * on Firebase.
  */
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -49,12 +53,14 @@ function buildAuthUrl({ clientId, redirectUri, challenge, state }) {
 }
 
 /**
- * deps: { clientId, fetchImpl, openExternal, tokenStore: {load, save, clear} }
+ * deps: { clientId, clientSecret, fetchImpl, openExternal, tokenStore: {load, save, clear} }
  * tokenStore persists ONLY the refresh token, encrypted by the caller.
  */
 function createDriveSync(deps) {
   const fetchImpl = deps.fetchImpl || fetch;
   const clientId = deps.clientId || "";
+  const clientSecret = deps.clientSecret || "";
+  let tokenPersisted = null; // null = no refresh token seen yet this session
   let accessToken = "";
   let accessTokenExpiresAt = 0;
   let folderId = "";
@@ -66,13 +72,13 @@ function createDriveSync(deps) {
     const res = await fetchImpl(TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(body).toString(),
+      body: new URLSearchParams(clientSecret ? { ...body, client_secret: clientSecret } : body).toString(),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.access_token) throw new Error(data.error_description || data.error || "Google sign-in failed");
     accessToken = data.access_token;
     accessTokenExpiresAt = Date.now() + Math.max(60, Number(data.expires_in || 3600) - 60) * 1000;
-    if (data.refresh_token) deps.tokenStore.save(data.refresh_token);
+    if (data.refresh_token) tokenPersisted = deps.tokenStore.save(data.refresh_token) !== false;
     return data;
   }
 
@@ -92,22 +98,37 @@ function createDriveSync(deps) {
     const state = b64url(crypto.randomBytes(16));
     let redirectUri = "";
     const code = await new Promise((resolve, reject) => {
+      let settled = false;
       const server = http.createServer((req, res) => {
         const url = new URL(req.url, "http://127.0.0.1");
+        // Browsers ask for /favicon.ico (and similar) on the loopback origin;
+        // only the OAuth callback may settle sign-in.
+        if (url.pathname !== "/oauth2callback") { res.writeHead(404); res.end(); return; }
         const gotState = url.searchParams.get("state");
         const gotCode = url.searchParams.get("code");
+        const ok = gotState === state && Boolean(gotCode);
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-        res.end("<html><body style='font-family:sans-serif'><h2>Stride is connected to Google Drive.</h2><p>You can close this tab.</p></body></html>");
-        server.close();
-        if (gotState !== state || !gotCode) reject(new Error("Google sign-in was cancelled"));
-        else resolve(gotCode);
+        res.end(ok
+          ? "<html><body style='font-family:sans-serif'><h2>Stride is connected to Google Drive.</h2><p>You can close this tab.</p></body></html>"
+          : "<html><body style='font-family:sans-serif'><h2>Google sign-in did not finish.</h2><p>You can close this tab and try again in Stride.</p></body></html>");
+        finish(ok ? null : new Error("Google sign-in was cancelled"), gotCode);
       });
+      const timer = setTimeout(() => finish(new Error("Google sign-in timed out")), 180000);
+      timer.unref?.();
+      function finish(err, value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { server.close(); } catch {}
+        if (err) reject(err); else resolve(value);
+      }
       server.listen(0, "127.0.0.1", () => {
         redirectUri = `http://127.0.0.1:${server.address().port}/oauth2callback`;
-        deps.openExternal(buildAuthUrl({ clientId, redirectUri, challenge, state }));
+        Promise.resolve()
+          .then(() => deps.openExternal(buildAuthUrl({ clientId, redirectUri, challenge, state })))
+          .catch(() => finish(new Error("Could not open the browser for Google sign-in")));
       });
-      server.on("error", reject);
-      setTimeout(() => { try { server.close(); } catch {} reject(new Error("Google sign-in timed out")); }, 180000).unref?.();
+      server.on("error", (err) => finish(err));
     });
     await tokenRequest({
       client_id: clientId,
@@ -117,32 +138,48 @@ function createDriveSync(deps) {
       redirect_uri: redirectUri,
     });
     const folder = await ensureFolder();
-    return { ok: true, folderId: folder };
+    return { ok: true, folderId: folder, tokenPersisted: tokenPersisted !== false };
   }
 
-  async function api(pathname, options = {}) {
+  async function api(pathname, options = {}, retried = false) {
     const token = await ensureAccessToken();
     const res = await fetchImpl(pathname.startsWith("http") ? pathname : DRIVE_API + pathname, {
       ...options,
       headers: { authorization: `Bearer ${token}`, ...(options.headers || {}) },
     });
+    // An access token can die before its stated expiry (revoked, clock skew):
+    // refresh once and retry instead of failing the whole sync.
+    if (res.status === 401 && !retried) {
+      accessToken = "";
+      accessTokenExpiresAt = 0;
+      return api(pathname, options, true);
+    }
     if (res.status === 401) { accessToken = ""; throw new Error("not-connected"); }
     return res;
   }
 
-  async function findInFolder(name, parentId) {
-    const q = encodeURIComponent(`name = '${name.replace(/'/g, "\\'")}' and '${parentId}' in parents and trashed = false`);
-    const res = await api(`/files?q=${q}&fields=files(id,name,size,modifiedTime)`);
+  async function apiJson(pathname, options) {
+    const res = await api(pathname, options);
     const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error?.message || `Drive request failed (${res.status})`);
+    return data;
+  }
+
+  const escapeQueryValue = (v) => String(v).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+  async function findInFolder(name, parentId) {
+    const q = encodeURIComponent(`name = '${escapeQueryValue(name)}' and '${parentId}' in parents and trashed = false`);
+    const data = await apiJson(`/files?q=${q}&fields=files(id,name,size,modifiedTime)&orderBy=createdTime`);
     return Array.isArray(data.files) && data.files.length ? data.files[0] : null;
   }
 
   /** The one Stride folder on the user's Drive, created automatically once. */
   async function ensureFolder() {
     if (folderId) return folderId;
+    // Oldest first: if two devices ever created a Stride folder each, every
+    // device deterministically converges on the same (first) one.
     const q = encodeURIComponent(`name = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-    const res = await api(`/files?q=${q}&fields=files(id,name)`);
-    const data = await res.json().catch(() => ({}));
+    const data = await apiJson(`/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime`);
     if (Array.isArray(data.files) && data.files.length) {
       folderId = data.files[0].id;
       return folderId;
@@ -158,14 +195,34 @@ function createDriveSync(deps) {
     return folderId;
   }
 
+  const MULTIPART_MAX = 5 * 1024 * 1024; // Drive multipart upload ceiling
+
   async function uploadFile(name, mimeType, body) {
     const parent = await ensureFolder();
     const existing = await findInFolder(name, parent);
     const metadata = existing ? { name } : { name, parents: [parent] };
+    const bytes = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
+    if (bytes.length > MULTIPART_MAX) {
+      // Resumable upload: initiate, then PUT the bytes to the session URL.
+      const init = await api(
+        existing ? `${UPLOAD_API}/files/${existing.id}?uploadType=resumable&fields=id,name,size` : `${UPLOAD_API}/files?uploadType=resumable&fields=id,name,size`,
+        {
+          method: existing ? "PATCH" : "POST",
+          headers: { "content-type": "application/json", "x-upload-content-type": mimeType, "x-upload-content-length": String(bytes.length) },
+          body: JSON.stringify(metadata),
+        }
+      );
+      const session = init.headers && typeof init.headers.get === "function" ? init.headers.get("location") : init.headers?.location;
+      if (!init.ok || !session) throw new Error("Drive upload could not start");
+      const put = await fetchImpl(session, { method: "PUT", headers: { "content-length": String(bytes.length) }, body: bytes });
+      const putData = await put.json().catch(() => ({}));
+      if (!put.ok || !putData.id) throw new Error(putData.error?.message || "Drive upload failed");
+      return { id: putData.id, name: putData.name || name, size: Number(putData.size || bytes.length) };
+    }
     const boundary = "stride-" + b64url(crypto.randomBytes(12));
     const payload = Buffer.concat([
       Buffer.from(`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\ncontent-type: ${mimeType}\r\n\r\n`),
-      Buffer.isBuffer(body) ? body : Buffer.from(String(body)),
+      bytes,
       Buffer.from(`\r\n--${boundary}--`),
     ]);
     const url = existing
@@ -178,7 +235,7 @@ function createDriveSync(deps) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.id) throw new Error(data.error?.message || "Drive upload failed");
-    return { id: data.id, name: data.name || name, size: Number(data.size || payload.length) };
+    return { id: data.id, name: data.name || name, size: Number(data.size || bytes.length) };
   }
 
   async function downloadFileByName(name) {
@@ -204,20 +261,44 @@ function createDriveSync(deps) {
     async downloadSyncPayload() {
       const file = await downloadFileByName(SYNC_FILE_NAME);
       if (!file) return { ok: true, found: false };
-      const parsed = JSON.parse(file.text);
+      let parsed;
+      try { parsed = JSON.parse(file.text); } catch { return { ok: false, reason: "corrupt-sync-file" }; }
+      if (!parsed || typeof parsed !== "object" || !("payload" in parsed)) return { ok: false, reason: "corrupt-sync-file" };
       return { ok: true, found: true, payload: parsed.payload, extras: parsed.extras || {}, savedAt: parsed.savedAt || "" };
     },
     /** Attachments and backups: bytes go to Drive, only the pointer travels elsewhere. */
     async uploadAttachment(name, mimeType, base64) {
-      const file = await uploadFile(name, mimeType || "application/octet-stream", Buffer.from(String(base64 || ""), "base64"));
+      const bytes = Buffer.from(String(base64 || ""), "base64");
+      // Content-addressed name: two different recordings both called
+      // "MIC Rec" must never overwrite each other, and re-uploading the same
+      // bytes lands on the same file instead of duplicating it.
+      const digest = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+      const safeName = String(name || "attachment").replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "attachment";
+      const file = await uploadFile(`${digest}-${safeName}`, mimeType || "application/octet-stream", bytes);
       return { ok: true, fileId: file.id, name: file.name, size: file.size };
+    },
+    /** Fetch an extracted attachment back by its content-ref hash prefix. */
+    async downloadAttachmentByHash(hash) {
+      const prefix = String(hash || "").replace(/[^0-9a-f]/gi, "").slice(0, 16);
+      if (!prefix) return { ok: false, reason: "bad-hash" };
+      const parent = await ensureFolder();
+      // Uploaded names are "<sha256-prefix>-<pointer-hash>.<ext>", so the
+      // pointer hash is inside the name, not at its start.
+      const q = encodeURIComponent(`name contains '${prefix}' and '${parent}' in parents and trashed = false`);
+      const data = await apiJson(`/files?q=${q}&fields=files(id,name,mimeType,size)&orderBy=createdTime`);
+      const file = Array.isArray(data.files) ? data.files.find((f) => String(f.name).includes(prefix)) : null;
+      if (!file) return { ok: false, reason: "not-found" };
+      const res = await api(`/files/${file.id}?alt=media`);
+      if (!res.ok) throw new Error("Drive download failed");
+      const buf = Buffer.from(await res.arrayBuffer());
+      return { ok: true, fileId: file.id, name: file.name, mime: file.mimeType || "application/octet-stream", base64: buf.toString("base64") };
     },
     async uploadBackup(name, text) {
       const file = await uploadFile(name, "application/json", String(text || ""));
       return { ok: true, fileId: file.id, bytes: Buffer.byteLength(String(text || "")) };
     },
     async status() {
-      return { configured: configured(), connected: connected(), folderId: folderId || null };
+      return { configured: configured(), connected: connected(), folderId: folderId || null, clientSecretConfigured: Boolean(clientSecret), tokenPersisted };
     },
     disconnect() {
       accessToken = "";

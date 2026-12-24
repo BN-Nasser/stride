@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isOwnerClaim, canOwnerReadUserData, claimFromClientData, aggregateOwnerStats, sanitizeAdminConfig, auditEntry, isBlocked } from "./ownerAdmin";
+import { isOwnerClaim, canOwnerReadUserData, claimFromClientData, aggregateOwnerStats, sanitizeAdminConfig, sanitizePresence, auditEntry, isBlocked } from "./ownerAdmin";
 
 test("owner is a server claim, never a forged email or client field", () => {
   assert.ok(isOwnerClaim({ owner: true }));
@@ -10,12 +10,18 @@ test("owner is a server claim, never a forged email or client field", () => {
   assert.deepEqual(claimFromClientData({ owner: true, role: "owner" }), {});
 });
 
-test("owner cannot read private user data by default; support grant is time-boxed", () => {
+test("owner never reads private user data, grant or not", () => {
   const now = Date.UTC(2026, 11, 24);
   assert.ok(!canOwnerReadUserData({ owner: true }, null, now));
-  assert.ok(!canOwnerReadUserData({ owner: true }, { grantedToOwner: true, expiresAt: now - 1 }, now));
-  assert.ok(canOwnerReadUserData({ owner: true }, { grantedToOwner: true, expiresAt: now + 3600000 }, now));
+  assert.ok(!canOwnerReadUserData({ owner: true }, { grantedToOwner: true, expiresAt: now + 3600000 }, now));
   assert.ok(!canOwnerReadUserData({}, { grantedToOwner: true, expiresAt: now + 3600000 }, now));
+});
+
+test("presence whitelist drops private fields before aggregation", () => {
+  const clean = sanitizePresence({ uid: "a", day: "2026-12-24", syncMode: "firebase", reads: 3.9, writes: -2, title: "Secret task", email: "a@example.com", tasks: [1] });
+  assert.deepEqual(clean, { uid: "a", day: "2026-12-24", syncMode: "firebase", reads: 3, writes: 0 });
+  assert.equal(sanitizePresence({ day: "2026-12-24" }), null);
+  assert.deepEqual(sanitizePresence({ uid: "b", day: "junk", syncMode: "evil" }), { uid: "b", day: "", syncMode: "local", reads: 0, writes: 0 });
 });
 
 test("aggregate stats count users and quota without private content", () => {
@@ -30,6 +36,16 @@ test("aggregate stats count users and quota without private content", () => {
   assert.equal(stats.onDrive, 1);
   assert.equal(stats.readsToday, 10);
   assert.equal(stats.quotaState, "ok");
+  // Aggregate-only: the result carries counts, never a uid or content.
+  assert.deepEqual(Object.keys(stats).sort(), ["activeToday", "localOnly", "onDrive", "onFirebase", "quotaReadsLimit", "quotaState", "quotaWritesLimit", "readsToday", "users", "writesToday"]);
+  assert.ok(!JSON.stringify(stats).includes('"a"'));
+});
+
+test("quota state flips at the Spark near and exhausted thresholds", () => {
+  const near = aggregateOwnerStats([{ uid: "a", day: "2026-12-24", syncMode: "firebase", reads: 40000, writes: 0 }], "2026-12-24");
+  assert.equal(near.quotaState, "near");
+  const exhausted = aggregateOwnerStats([{ uid: "a", day: "2026-12-24", syncMode: "firebase", reads: 0, writes: 20000 }], "2026-12-24");
+  assert.equal(exhausted.quotaState, "exhausted");
 });
 
 test("admin config, audit and block helpers", () => {

@@ -23,6 +23,7 @@ import { TitleBar } from "./components/common/TitleBar";
 import { LucideIcon } from "./components/icons/Icons";
 import { SketchBackdrop } from "./components/SketchBackdrop";
 import { useCaptureBridge } from "./hooks/useCaptureBridge";
+import { AdminNotice } from "./components/AdminNotice";
 
 export default function App() {
   const ctx = useAppContext();
@@ -379,6 +380,7 @@ export default function App() {
             : (isRTL ? "تحذير: تعذّر تحديث النسخة الاحتياطية المحلية. بياناتك تُحفظ لكن الحماية ناقصة." : "Warning: the local backup copy could not be updated. Your data is still saved, but protection is reduced.")}
         </div>
       )}
+      <AdminNotice user={ctx.user} syncMode={cloudSync.syncMode} isRTL={isRTL} cs={cs} accent={accent} />
       {ctx.user && !cloudSync.conflict && (() => { const o = getDeviceSyncOwner(); return o && o !== ctx.user.uid; })() && (
         <div data-testid="owner-gate" style={{ position: "absolute", inset: 0, zIndex: 9998, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: cs.bg || "#0b1020", color: cs.text }}>
           <div>{cloudSync.status === "error" ? (isRTL ? "تعذّر فحص بيانات هذا الجهاز أو تبديلها" : "This device's data could not be checked or switched") : (isRTL ? "جارٍ فحص بيانات هذا الجهاز" : "Checking this device's data")}</div>

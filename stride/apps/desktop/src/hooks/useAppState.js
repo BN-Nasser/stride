@@ -6,7 +6,7 @@ import { useStrideCloudSync, weekStartFromSetting, weekColumn, habitDoneProjecti
 import { normalizeRailVisible, normalizeRailOrder, ensureNavEntries, repairNavLayout } from "@stride/shared";
 import { DEFAULT_QUOTES_LIBRARY } from "../config/quotesLibrary";
 import { db } from "../auth/firebase";
-import { quotaFallbackToDrive } from "../utils/driveSyncClient";
+import { quotaFallbackToDrive, uploadExtractedToDrive } from "../utils/driveSyncClient";
 import { toDateKey, reorderByIds } from "../utils/helpers";
 import { flattenSubtasks, normalizeSubtasks } from "../utils/subtasks";
 import { useNotifications } from "./useNotifications";
@@ -1337,6 +1337,9 @@ export function useAppState({
     // The app persists defaults at boot, so "untouched" cannot be proven: never auto-apply, always ask on first sign-in.
     deviceUntouched: false,
     onQuotaExceeded: quotaFallbackToDrive,
+    // Voice/images/PDFs lifted out of the Firebase payload go to the user's
+    // own Drive (only if already connected; never pops OAuth during sync).
+    onAttachmentsExtracted: (extracted) => uploadExtractedToDrive(extracted),
   });
 
   // Local backup file: export / import (also accepts exports saved from the sync conflict dialog).

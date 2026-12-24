@@ -15,18 +15,11 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/adminBlocked/$(uid))
         || get(/databases/$(database)/documents/adminBlocked/$(uid)).data.blocked != true;
     }
-    // Time-boxed support access granted by the user themselves.
-    function supportGrant(uid) {
-      return exists(/databases/$(database)/documents/supportGrants/$(uid))
-        && get(/databases/$(database)/documents/supportGrants/$(uid)).data.grantedToOwner == true
-        && get(/databases/$(database)/documents/supportGrants/$(uid)).data.expiresAt > request.time.toMillis();
-    }
-
-    // Each signed-in user reads/writes only their own data. The owner has NO
-    // default access to private tasks/files; read-only support access exists
-    // only while that user's own grant is active. Owner never writes user data.
+    // Each signed-in user reads/writes only their own data. Aggregate-only:
+    // the owner never reads or writes private tasks/files, with no
+    // support-access exception. The owner panel only touches admin* below.
     match /users/{uid}/{document=**} {
-      allow read: if signedIn() && ((request.auth.uid == uid && notBlocked(uid)) || (isOwner() && supportGrant(uid)));
+      allow read: if signedIn() && request.auth.uid == uid && notBlocked(uid);
       allow write: if signedIn() && request.auth.uid == uid && notBlocked(uid);
     }
 
@@ -34,31 +27,31 @@ service cloud.firestore {
     // no private content. Each user writes only their own presence doc.
     match /adminPresence/{uid} {
       allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
-      allow write: if signedIn() && request.auth.uid == uid && notBlocked(uid);
+      // Whitelist: no private field can be parked in a presence doc.
+      allow write: if signedIn() && request.auth.uid == uid && notBlocked(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'day', 'syncMode', 'reads', 'writes', 'updatedAt'])
+        && request.resource.data.uid == uid;
     }
 
     // Announcement + feature flags: owner writes, every signed-in user reads.
     match /adminConfig/{doc} {
       allow read: if signedIn();
-      allow write: if isOwner();
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly(['announcement', 'featureFlags']);
     }
 
     // Block list: owner writes; a user may read only their own block state.
     match /adminBlocked/{uid} {
       allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
-      allow write: if isOwner();
-    }
-
-    // Support grants: the user grants/revokes their own; owner only reads.
-    match /supportGrants/{uid} {
-      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
-      allow write: if signedIn() && request.auth.uid == uid;
+      allow write: if isOwner()
+        && request.resource.data.keys().hasOnly(['blocked', 'updatedAt']);
     }
 
     // Append-only owner audit log.
     match /adminAudit/{entry} {
       allow read: if isOwner();
-      allow create: if isOwner() && request.resource.data.actorUid == request.auth.uid;
+      allow create: if isOwner() && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['action', 'actorUid', 'targetUid', 'detail', 'at']);
       allow update, delete: if false;
     }
 

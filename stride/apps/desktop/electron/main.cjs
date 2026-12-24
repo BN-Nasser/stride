@@ -720,6 +720,7 @@ if (!gotTheLock) {
   // encrypted by the OS keychain. Client id is build-time config, never user-pasted.
   const driveSync = require("./driveSync.cjs").createDriveSync({
     clientId: require("./buildConfig.cjs").resolveGoogleClientId(),
+    clientSecret: require("./buildConfig.cjs").resolveGoogleClientSecret(),
     openExternal: (url) => shell.openExternal(url),
     tokenStore: require("./driveSync.cjs").createTokenStore(app.getPath("userData"), safeStorage),
   });
@@ -734,6 +735,7 @@ if (!gotTheLock) {
   ipcMain.handle("drive:downloadSync", driveCall(() => driveSync.downloadSyncPayload()));
   ipcMain.handle("drive:uploadAttachment", driveCall((name, mime, base64) => driveSync.uploadAttachment(name, mime, base64)));
   ipcMain.handle("drive:uploadBackup", driveCall((name, text) => driveSync.uploadBackup(name, text)));
+  ipcMain.handle("drive:downloadAttachmentByHash", driveCall((hash) => driveSync.downloadAttachmentByHash(hash)));
   ipcMain.handle("backup:chooseFile", async () => {
     const r = await dialog.showSaveDialog(mainWindow || undefined, { title: "Choose the backup file", defaultPath: path.join(app.getPath("documents"), "stride-backup.json"), filters: [{ name: "Stride backup", extensions: ["json"] }] });
     return r.canceled || !r.filePath ? { canceled: true } : { canceled: false, filePath: r.filePath };

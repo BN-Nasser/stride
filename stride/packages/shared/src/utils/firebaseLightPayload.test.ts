@@ -64,3 +64,33 @@ test("pull rehydrates local embedded content, nothing is lost on the device", ()
   assert.ok(String(back.notes[0].body).includes("data:image/png"));
   assert.equal(back.settings.background, image);
 });
+
+test("note voice recording keeps a Drive pointer and is extracted, not dropped", () => {
+  const payload = { notes: [{ id: "n1", title: "t", attachments: [{ id: "att_1", name: "MIC Rec", type: "audio", data: voice, duration: "0:10", createdAt: Date.UTC(2026, 11, 24) }] }] };
+  const r = sanitizeForFirebase(payload as any);
+  assertNoAttachmentContent(r.payload);
+  const att = (r.payload as any).notes[0].attachments[0];
+  assert.equal(att.name, "MIC Rec");
+  assert.equal(att.mime, "audio/webm");
+  assert.ok(att.size > 0);
+  assert.ok(String(att.fileId).startsWith(DRIVE_REF_PREFIX));
+  assert.equal(att.addedOn, "2026-12-24");
+  assert.equal(r.extracted.length, 1);
+  const back = rehydrateFromLocal(r.payload, payload) as any;
+  assert.equal(back.notes[0].attachments[0].data, voice);
+  assert.equal(back.notes[0].attachments[0].fileId, att.fileId);
+});
+
+test("data URLs with parameters and raw SVG bodies never reach Firebase", () => {
+  const payload = {
+    clip: "data:audio/webm;codecs=opus;base64," + "QUJD".repeat(100),
+    bg: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><rect width='9'/></svg>",
+    html: `<img src="data:image/png;base64,${"QUJD".repeat(50)}">`,
+  };
+  const r = sanitizeForFirebase(payload);
+  assertNoAttachmentContent(r.payload);
+  assert.ok(!JSON.stringify(r.payload).includes("data:"));
+  assert.equal(r.extracted.length, 3);
+  assert.throws(() => assertNoAttachmentContent({ x: payload.bg }));
+  assert.throws(() => assertNoAttachmentContent({ x: payload.clip }));
+});

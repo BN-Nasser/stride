@@ -25,4 +25,13 @@ function resolveGoogleClientId(env = process.env, config = loadBuildConfig()) {
   return String(config.googleClientId || "").trim();
 }
 
-module.exports = { loadBuildConfig, resolveGoogleClientId };
+// Google's token endpoint requires the Desktop client's secret in the
+// exchange even with PKCE. For installed apps it is not treated as
+// confidential, but it is still never logged or shown in the UI.
+function resolveGoogleClientSecret(env = process.env, config = loadBuildConfig()) {
+  const fromEnv = String(env.STRIDE_GOOGLE_CLIENT_SECRET || "").trim();
+  if (fromEnv) return fromEnv;
+  return String(config.googleClientSecret || "").trim();
+}
+
+module.exports = { loadBuildConfig, resolveGoogleClientId, resolveGoogleClientSecret };

@@ -30,9 +30,11 @@ const EXTRAS = { customFilters: "mlpv4_custom_filters", customTags: "mlpv4_custo
   // purpose: an envelope can carry the account owner, and a backup file must not.
   addBarPrefs: "mlpv4_addbar_prefs", focusPresets: "mlpv4_focus_presets", groupSort: "mlpv4_group_sort",
   listPrefs: "mlpv4_list_prefs", smartListModes: "mlpv4_smart_list_modes", calendarVisible: "mlpv4_calendar_visible",
-  sketchScope: "mlpv4_sketch_surfaces" };
+  sketchScope: "mlpv4_sketch_surfaces",
+  // Reading tab saved links/sections: light text only, no account fields.
+  reading: "mlpv4_reading" };
 // Names that hold the user's own content. Settings, icons and the like are present on a fresh device, so they do not count as "has data".
-const CONTENT_NAMES = new Set(["courseDefs","habitDefs","folders","folderPages","tasks","progress","subProg","habits","habHist","notes","customFilters","customTags","coreFolderPages","folderPageItems","folderPageNotebooks","focusRecords","focusDailyLog","journalEntries","countdowns"]);
+const CONTENT_NAMES = new Set(["courseDefs","habitDefs","folders","folderPages","tasks","progress","subProg","habits","habHist","notes","customFilters","customTags","coreFolderPages","folderPageItems","folderPageNotebooks","focusRecords","focusDailyLog","journalEntries","countdowns","reading"]);
 
 function sha256(text) { return crypto.createHash("sha256").update(text, "utf8").digest("hex"); }
 function nonEmpty(v) { return Array.isArray(v) ? v.length > 0 : v && typeof v === "object" ? Object.keys(v).length > 0 : typeof v === "string" ? v.length > 0 : v !== undefined && v !== null; }
