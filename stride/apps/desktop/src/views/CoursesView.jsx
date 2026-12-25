@@ -104,7 +104,7 @@ export function CoursesView({
       </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill,minmax(320px,1fr))", gap: 10, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit,minmax(min(420px,100%),1fr))", gap: 10, alignItems: "start" }}>
         {visibleCoursesForFolder.map(renderCourseCard)}
       </div>
 

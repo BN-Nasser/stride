@@ -145,6 +145,8 @@ export const MainContent = React.memo((P) => {
             commitFolderRename={commitFolderRename}
             cancelFolderRename={cancelFolderRename}
             openByFolder={openByFolder}
+            tasks={tasks}
+            collectFolderScopeIds={collectFolderScopeIds}
             beginFolderRename={beginFolderRename}
             deleteFolder={deleteFolder}
             appIconBtnBase={appIconBtnBase}
@@ -652,6 +654,8 @@ export const MainContent = React.memo((P) => {
             cancelFolderRename={cancelFolderRename}
             setTab={setTab}
             openByFolder={openByFolder}
+            tasks={tasks}
+            collectFolderScopeIds={collectFolderScopeIds}
             beginFolderRename={beginFolderRename}
             deleteFolder={deleteFolder}
             appIconBtnBase={appIconBtnBase}

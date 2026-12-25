@@ -56,7 +56,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
   const totalWeight = totalTasks + totalTodaySess;
   const overallPct = totalWeight > 0 
     ? Math.round(((doneTasks * 100) + sessProgressSum) / totalWeight) 
-    : 0;
+    : null;
 
   const size = 256;
   const center = size / 2;
@@ -70,20 +70,27 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
       <div style={{ position: "relative", width: "min(168px, 20vh)", maxWidth: "100%", margin: "0 auto", flexShrink: 0, aspectRatio: "1 / 1" }}>
         <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" style={{ display: "block", transform: "rotate(-90deg)" }}>
           <circle cx={center} cy={center} r={radius} fill="none" stroke={isLight ? "rgba(30,27,75,0.10)" : "rgba(255,255,255,0.08)"} strokeWidth={strokeWidth} />
+          {overallPct !== null && (
           <circle 
             className="orbit-ring" cx={center} cy={center} r={radius} 
             fill="none" stroke={accent} strokeWidth={strokeWidth} strokeLinecap="round"
             style={{ "--orbit-size": circumference, "--orbit-offset": circumference - (overallPct / 100) * circumference, "--orbit-color": accent }}
           />
+          )}
         </svg>
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-          <div style={{ fontSize: "clamp(36px, 5vh, 46px)", fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{overallPct}%</div>
+          <div style={{ fontSize: "clamp(36px, 5vh, 46px)", fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{overallPct === null ? "—" : `${overallPct}%`}</div>
         </div>
       </div>
       <div style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.3 }}>
         {isAr ? "التركيز اليومي" : "Daily Focus"}
       </div>
 
+      {overallPct === null ? (
+      <div style={{ display: "flex", width: "100%", justifyContent: "center", borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 8, color: "var(--text-secondary)", fontSize: 13, fontWeight: 700 }}>
+        {isAr ? "مفيش مهام أو جلسات النهاردة" : "No tasks or sessions today"}
+      </div>
+      ) : (
       <div style={{ display: "flex", gap: 12, width: "100%", justifyContent: "center", borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 4, color: accent }} title={isAr ? "مهام اليوم" : "Tasks today"}>
           <LucideIcon name="check-circle" size={11} />
@@ -100,6 +107,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
           <span style={{ fontSize: 12, fontWeight: 800 }}>{doneTodaySess}/{totalTodaySess}</span>
         </div>
       </div>
+      )}
     </AuroraCard>
   );
 };

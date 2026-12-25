@@ -76,6 +76,8 @@ export function Sidebar({
   commitFolderRename,
   cancelFolderRename,
   openByFolder,
+  tasks,
+  collectFolderScopeIds,
   statusOf,
   // Mobile drawer
   mobileDrawerOpen,
@@ -130,6 +132,11 @@ export function Sidebar({
               const subChildren = folderChildrenMap.get(f.id) || [];
               const open = sidebarFolderCollapsed[f.id] !== true;
               const isEditing = editingFolderId === f.id;
+              const scopeIds = typeof collectFolderScopeIds === "function" ? collectFolderScopeIds(f.id) : [f.id];
+              const scopeSet = scopeIds instanceof Set && scopeIds.size ? scopeIds : new Set(scopeIds && scopeIds.length ? scopeIds : [f.id]);
+              const trackTasks = (tasks || []).filter(x => x && scopeSet.has(x.folderId));
+              const trackDone = trackTasks.filter(x => x.done).length;
+              const trackPct = trackTasks.length > 0 ? Math.round((trackDone / trackTasks.length) * 100) : null;
               return (
                 <div key={`sb_f_${f.id}`}>
                   <div className="sidebar-nav-item sidebar-section" style={{ 
@@ -173,7 +180,17 @@ export function Sidebar({
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.35, minWidth: 0 }}>{f.name}</button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ width: "100%", textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6, lineHeight: 1.35, minWidth: 0 }}>
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{f.name}</span>
+                          {trackPct !== null && <span style={{ fontSize: 11, fontWeight: 800, color: f.color || accent, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{trackPct}%</span>}
+                        </button>
+                        {trackPct !== null && (
+                          <div style={{ height: 3, background: cs.border, borderRadius: 99, marginTop: 4, overflow: "hidden" }} role="progressbar" aria-valuenow={trackPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${f.name} ${trackPct}%`}>
+                            <div style={{ height: "100%", width: `${trackPct}%`, background: f.color || accent, borderRadius: 99, transition: "width 0.5s" }} />
+                          </div>
+                        )}
+                      </div>
                     )}
                     {openByFolder(f.id) > 0 && <span style={{ fontSize: 12, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 600, fontVariantNumeric: "tabular-nums", paddingTop: 2 }}>{openByFolder(f.id)}</span>}
                     <span className="sidebar-row-actions" style={{ position: "absolute", insetInlineEnd: 6, top: "50%", transform: "translateY(-50%)", display: "flex", gap: 2, background: "var(--bg-secondary)", borderRadius: 6, padding: "1px 2px" }}>
