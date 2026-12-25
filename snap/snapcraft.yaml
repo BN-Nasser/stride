@@ -13,15 +13,10 @@ confinement: strict
 grade: stable
 icon: stride/apps/desktop/electron/assets/icon_512.png
 license: GPL-3.0
-# Electron and the Node build snap are only available for amd64 here;
-# without this, Snapcraft remote builds try every architecture and fail.
 architectures: [amd64]
 
 apps:
   stride-app:
-    # Electron's own sandbox cannot start inside strict Snap confinement
-    # (FATAL sandbox/linux/services/credentials.cc: Permission denied).
-    # Snap confinement itself is the sandbox boundary here.
     command: bin/stride-launch
     extensions: [gnome]
     environment:
@@ -41,35 +36,26 @@ apps:
 
 parts:
   stride:
-    plugin: nil
-    source: .
-    override-build: |
-      set -eux
-      # Snapcraft remote builders cannot reach github.com (Electron's
-      # postinstall dies with ENOTFOUND), so fetch the Electron binary
-      # from the npmmirror CDN instead. The mirror lays releases out as
-      # <version>/electron-v<version>-linux-x64.zip, hence CUSTOM_DIR.
-      export ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/"
-      # Literal version: @electron/get expands "{{ version }}" but
-      # electron-builder's downloader does not.
-      ELECTRON_VERSION="$(sed -n 's/.*"electron": *"[^0-9]*\([0-9][0-9.]*\)".*/\1/p' stride/apps/desktop/package.json)"
-      export ELECTRON_CUSTOM_DIR="$ELECTRON_VERSION"
-      export npm_config_electron_mirror="$ELECTRON_MIRROR"
-      export npm_config_electron_custom_dir="$ELECTRON_CUSTOM_DIR"
-      cd stride
-      npm install -g pnpm@9
-      pnpm install --frozen-lockfile || pnpm install
-      pnpm exec turbo run build --filter=stride
-      cd apps/desktop
-      npx electron-builder --linux dir --publish never
-      mkdir -p $SNAPCRAFT_PART_INSTALL/
-      cp -r dist_electron/linux-unpacked/* $SNAPCRAFT_PART_INSTALL/
-      mkdir -p $SNAPCRAFT_PART_INSTALL/bin
-      cp $SNAPCRAFT_PROJECT_DIR/snap/stride-launch.sh $SNAPCRAFT_PART_INSTALL/bin/stride-launch
-      chmod +x $SNAPCRAFT_PART_INSTALL/bin/stride-launch
-    build-snaps:
-      - node/20/stable
+    # Remote builders have no external DNS (github.com and mirrors fail
+    # with ENOTFOUND), so do not download Electron or npm packages here.
+    # Repackage the published PPA deb, which already contains the built
+    # Electron app under /opt/stride.
+    plugin: dump
+    source: https://launchpad.net/~bn-nasser/+archive/ubuntu/apps/+files/stride_1.2.0-0ubuntu3_amd64.deb
+    source-type: deb
+    organize:
+      opt/stride: .
+    prime:
+      - "-usr"
+      - "-opt"
     stage-packages:
       - libgtk-3-0
       - libnss3
       - libasound2
+  launcher:
+    plugin: dump
+    source: snap
+    organize:
+      stride-launch.sh: bin/stride-launch
+    prime:
+      - bin/stride-launch
