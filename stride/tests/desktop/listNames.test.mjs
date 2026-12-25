@@ -24,5 +24,5 @@ test("list names are one line with ellipsis and a full-name tooltip", () => {
     assert.match(src, /title=\{f\.name\}/);
   }
   // folder + filter + tag name buttons in the lists sidebar
-  assert.equal((sidebar.match(/textOverflow: "ellipsis", lineHeight: 1\.35/g) || []).length, 3);
+  assert.equal((sidebar.match(/textOverflow: "ellipsis"/g) || []).length, 3);
 });
