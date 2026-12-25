@@ -15,9 +15,7 @@ icon: stride/apps/desktop/electron/assets/icon_512.png
 license: GPL-3.0
 # Electron and the Node build snap are only available for amd64 here;
 # without this, Snapcraft remote builds try every architecture and fail.
-architectures:
-  - build-on: [amd64]
-    run-on: [amd64]
+architectures: [amd64]
 
 apps:
   stride-app:
