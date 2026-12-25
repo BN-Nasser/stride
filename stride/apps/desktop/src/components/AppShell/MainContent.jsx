@@ -16,7 +16,7 @@ import { FloatingActionButton } from "../FloatingActionButton";
 import { HabitEditorModal } from "../HabitEditorModal";
 import { IconPicker } from "../IconPicker";
 import { MobileDetailsOverlay } from "./MobileDetailsOverlay";
-import { TabIcon, EditIcon, TrashIcon } from "../icons/Icons";
+import { TabIcon, EditIcon, TrashIcon, LucideIcon } from "../icons/Icons";
 import { CalendarView } from "../../views/CalendarView";
 import { MatrixView } from "../../views/MatrixView";
 import { panelWidth, PANEL_WIDTHS } from "../../utils/panelWidths";
@@ -594,7 +594,7 @@ export const MainContent = React.memo((P) => {
             </div>
           )}
 
-          {isTaskOrFolder && (
+          {tab === "folder" && (
             <div style={{ display: "flex", justifyContent: isMobile ? "center" : "flex-end", padding: isMobile ? "14px 0 4px" : "16px 6px 4px" }}>
               <FloatingActionButton
                 cs={cs} accent={accent} isRTL={isRTL} settings={settings}
@@ -696,6 +696,31 @@ export const MainContent = React.memo((P) => {
           />
         )}
       </div>
+
+      {!isSettings && !isTaskOrFolder && (() => {
+        const ar = settings?.lang === "ar";
+        const actions = {
+          today: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
+          habits: { label: ar ? "عادة جديدة" : "New habit", run: () => { window.scrollTo({ top: 0, behavior: "smooth" }); document.querySelector('input[placeholder*="habit" i], input[placeholder*="عادة"]')?.focus(); } },
+          pomodoro: { label: ar ? "ابدأ التركيز" : "Start focus", run: () => [...document.querySelectorAll("button")].find(b => /start|ابدأ/i.test(b.innerText))?.click() },
+          notes: { label: ar ? "ملاحظة جديدة" : "New note", run: () => [...document.querySelectorAll("button")].find(b => /new note|ملاحظة جديدة|إضافة ملاحظة/i.test(b.innerText + " " + (b.getAttribute("aria-label") || "")))?.click() },
+          reading: { label: ar ? "إضافة رابط" : "Add link", run: () => { window.scrollTo({ top: 0, behavior: "smooth" }); document.querySelector('input[placeholder*="link" i], input[placeholder*="رابط"], input[type="url"]')?.focus(); } },
+          courses: { label: ar ? "كورس جديد" : "New course", run: () => document.querySelector('input[placeholder*="course" i], input[placeholder*="كورس"]')?.focus() },
+          calendar: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
+          matrix: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
+          graph: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
+          stats: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
+          more: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
+        };
+        const action = actions[tab];
+        if (!action) return null;
+        return (
+          <button type="button" data-testid="view-fab" data-tab={tab} aria-label={action.label} title={action.label} onClick={action.run}
+            style={{ position: "fixed", insetInlineEnd: 22, bottom: 84, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
+            <LucideIcon name="plus" size={26} color="#fff" />
+          </button>
+        );
+      })()}
 
       <HabitEditorModal
         activeHabitEditor={activeHabitEditor} closeHabitEditor={closeHabitEditor} cs={cs} isMobile={isMobile} settings={settings} habitEditorDraft={habitEditorDraft} setHabitEditorDraft={setHabitEditorDraft} saveHabitEditor={saveHabitEditor} streakFn={streakFn} activeHabitWeekDone={activeHabitWeekDone} accent={accent} iconLibrary={iconLibrary} deleteHabit={deleteHabit}

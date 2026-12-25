@@ -54,6 +54,10 @@ sudo apt install stride
 | --- | --- |
 | ![Reading](docs/screenshots/reading.png) | ![Stats](docs/screenshots/stats.png) |
 
+| Focus | Notes |
+| --- | --- |
+| ![Focus](docs/screenshots/focus.png) | ![Notes](docs/screenshots/notes.png) |
+
 ![Settings](docs/screenshots/settings.png)
 
 ## Privacy
