@@ -226,7 +226,9 @@ export default function App() {
 
   if (authLoading || !loaded) return <LoadingScreen bg={cs.bg} accent={accent} />;
 
+  const sidebarIcons = !isMobile ? <TopIcons cs={cs} accent={accent} settings={settings} setTab={setTab} setSidebarSelection={setSidebarSelection} setSettingsPreferredTab={ctx.setSettingsPreferredTab} userPhoto={ctx.userPhoto} profileName={ctx.profileName} unreadNotices={ctx.unreadNotices} notificationCenterOpen={notificationCenterOpen} setNotificationCenterOpen={setNotificationCenterOpen} cloudSync={cloudSync} isDirty={ctx.isDirty} manualSync={ctx.manualSync} signedIn={!!ctx.user} /> : null;
   const mainContentProps = {
+    sidebarIcons,
     isMobile, sideNavPosition, tab, leftSidebarW: ctx.leftSidebarW, rightSidebarW: ctx.rightSidebarW, setLeftSidebarW: ctx.setLeftSidebarW, setRightSidebarW: ctx.setRightSidebarW,
     isResizing: ctx.isResizing, mobileDrawerOpen: ctx.mobileDrawerOpen,
     setMobileDrawerOpen: ctx.setMobileDrawerOpen, sidebarSelection,
@@ -391,7 +393,7 @@ export default function App() {
       )}
       {cloudSync.conflict && <SyncConflictDialog cs={cs} accent={accent} isRTL={isRTL} cloudSync={cloudSync} />}
       <TitleBar cs={cs} accent={accent} t={t} isRTL={isRTL} cloudSync={cloudSync} syncIcon={syncIcon} logout={logout} isDemoMode={isDemoMode} isDirty={ctx.isDirty} manualSync={ctx.manualSync} appIconBtnBase={appIconBtnBase} signedIn={!!ctx.user}
-        topIcons={!isMobile ? <TopIcons cs={cs} accent={accent} settings={settings} setTab={setTab} setSidebarSelection={setSidebarSelection} setSettingsPreferredTab={ctx.setSettingsPreferredTab} userPhoto={ctx.userPhoto} profileName={ctx.profileName} unreadNotices={ctx.unreadNotices} notificationCenterOpen={notificationCenterOpen} setNotificationCenterOpen={setNotificationCenterOpen} cloudSync={cloudSync} isDirty={ctx.isDirty} manualSync={ctx.manualSync} signedIn={!!ctx.user} /> : null} />
+/>
       
       <div style={{ flex: 1, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <BgPattern style={settings.bgStyle || "circuit"} bg={cs} customBackgrounds={settings.customBackgrounds || []} parallaxOffset={tab === "today" ? bgParallaxOffset : 0} />

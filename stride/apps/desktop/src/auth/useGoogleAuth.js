@@ -7,6 +7,8 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GithubAuthProvider,
+  GoogleAuthProvider,
+  signInWithCredential,
   signOut,
 } from "firebase/auth";
 import { auth, provider, isFirebaseConfigured } from "./firebase";
@@ -84,10 +86,17 @@ function useGoogleAuth() {
     }
     setError("");
     try {
-      // Desktop: popup only. A redirect would navigate the app window away
-      // from its local origin and the session could not come back; surface
-      // the popup error instead of stranding the user on a web page.
-      await signInWithPopup(auth, provider);
+      // Desktop: Firebase popup never shows the Google account chooser from
+      // the app's local origin, so sign in through the system browser
+      // (PKCE + select_account in the main process) and exchange the ID
+      // token for a Firebase session. Web builds keep the popup.
+      if (typeof window !== "undefined" && window.strideAuth?.googleSignIn) {
+        const r = await window.strideAuth.googleSignIn();
+        if (!r?.ok || !r.idToken) throw new Error(r?.reason === "not-configured" ? "Google sign-in is not configured in this build." : (r?.reason || "Google sign-in failed"));
+        await signInWithCredential(auth, GoogleAuthProvider.credential(r.idToken));
+      } else {
+        await signInWithPopup(auth, provider);
+      }
     } catch (err) {
       setError(friendlyAuthError(err));
     }
