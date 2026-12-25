@@ -19,7 +19,7 @@ apps:
     # Electron's own sandbox cannot start inside strict Snap confinement
     # (FATAL sandbox/linux/services/credentials.cc: Permission denied).
     # Snap confinement itself is the sandbox boundary here.
-    command: stride --no-sandbox
+    command: bin/stride-launch
     extensions: [gnome]
     environment:
       ELECTRON_DISABLE_SANDBOX: "1"
@@ -29,6 +29,12 @@ apps:
       - network-status
       - removable-media
       - audio-playback
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - browser-support
 
 parts:
   stride:
@@ -44,6 +50,9 @@ parts:
       npx electron-builder --linux dir --publish never
       mkdir -p $SNAPCRAFT_PART_INSTALL/
       cp -r dist_electron/linux-unpacked/* $SNAPCRAFT_PART_INSTALL/
+      mkdir -p $SNAPCRAFT_PART_INSTALL/bin
+      cp $SNAPCRAFT_PROJECT_DIR/snap/stride-launch.sh $SNAPCRAFT_PART_INSTALL/bin/stride-launch
+      chmod +x $SNAPCRAFT_PART_INSTALL/bin/stride-launch
     build-snaps:
       - node/20/stable
     stage-packages:
