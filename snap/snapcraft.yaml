@@ -20,7 +20,6 @@ apps:
     # (FATAL sandbox/linux/services/credentials.cc: Permission denied).
     # Snap confinement itself is the sandbox boundary here.
     command: stride --no-sandbox
-    desktop: snap/gui/stride-app.desktop
     extensions: [gnome]
     environment:
       ELECTRON_DISABLE_SANDBOX: "1"
