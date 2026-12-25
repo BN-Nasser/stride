@@ -30,10 +30,13 @@ parts:
     source: .
     override-build: |
       set -eux
-      cd stride/apps/desktop
-      npm ci || npm install
-      npm run build
-      npx electron-builder --linux dir
+      cd stride
+      corepack enable
+      corepack prepare pnpm@9 --activate || npm install -g pnpm@9
+      pnpm install --frozen-lockfile || pnpm install
+      pnpm exec turbo run build --filter=stride
+      cd apps/desktop
+      npx electron-builder --linux dir --publish never
       mkdir -p $SNAPCRAFT_PART_INSTALL/
       cp -r dist_electron/linux-unpacked/* $SNAPCRAFT_PART_INSTALL/
     build-snaps:
