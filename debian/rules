@@ -34,3 +34,7 @@ override_dh_dwz:
 	# Prebuilt Electron binaries ship with no debug info, so dwz
 	# fails on them. Skip it entirely.
 	:
+
+override_dh_fixperms:
+	dh_fixperms -Xopt/stride/chrome-sandbox
+	chmod 4755 debian/stride/opt/stride/chrome-sandbox

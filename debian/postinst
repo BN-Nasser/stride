@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+# Upgrading from the old electron-builder package (1.1.57) left
+# /usr/bin/stride -> /etc/alternatives/stride -> /opt/Stride/stride,
+# which no longer exists, so the app would not launch. Remove that
+# stale alternative and make sure the launcher points at the real
+# binary this package installs.
+if [ "$1" = "configure" ]; then
+    if [ "$(readlink /usr/bin/stride 2>/dev/null || true)" = "/etc/alternatives/stride" ]; then
+        update-alternatives --remove stride /opt/Stride/stride >/dev/null 2>&1 || true
+    fi
+    if [ "$(readlink /usr/bin/stride 2>/dev/null || true)" != "/opt/stride/stride" ]; then
+        ln -sfn /opt/stride/stride /usr/bin/stride
+    fi
+    # Electron's sandbox helper must be setuid root (4755); shipped
+    # as 0755 it fails the sandbox check and the app will not start.
+    if [ -e /opt/stride/chrome-sandbox ]; then
+        chown root:root /opt/stride/chrome-sandbox
+        chmod 4755 /opt/stride/chrome-sandbox
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0
