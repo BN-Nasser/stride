@@ -1,0 +1,38 @@
+# Stride Debian packaging — how this package is built
+
+`debian/` packages Stride for the Launchpad PPA `ppa:bn-nasser/apps`
+(same PPA as Rukn, same proven recipe). Stride is an Electron app and
+Launchpad builders have no network, so the app cannot be compiled
+there from source. This package is a binary repack: the upstream
+electron-builder `linux-unpacked/` tree is installed under
+`/opt/stride`, with a launcher in `/usr/bin/stride`, a desktop entry
+and an icon. App source: https://github.com/BN-Nasser/stride
+
+## Build the source package
+
+```bash
+# 1. Build the app (CI does this; locally in stride/apps/desktop)
+npm run build && npx electron-builder --linux dir --publish never
+#    -> dist_electron/linux-unpacked/
+
+# 2. Assemble: stride-<version>/{linux-unpacked,resources,debian}
+# 3. Orig tarball + source package (signed with the Launchpad GPG key)
+tar --exclude-vcs -czf stride_<version>.orig.tar.gz stride-<version>
+cd stride-<version>
+debuild -S -sa -k<GPG-KEY-ID>
+
+# 4. Upload (noble first with -sa, resolute after with -sd and a
+#    <version>-0ubuntu1resolute1 changelog entry, like Rukn)
+dput ppa:bn-nasser/apps ../stride_<version>-0ubuntu1_source.changes
+```
+
+The .orig tarball is immutable per upstream version on Launchpad:
+re-uploads of the same version must reuse the accepted .orig
+byte-for-byte (download it from the PPA pool), or bump the version.
+
+Users install with:
+
+```bash
+sudo add-apt-repository ppa:bn-nasser/apps
+sudo apt update && sudo apt install stride
+```
