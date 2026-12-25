@@ -9,7 +9,6 @@ import { useQuotePrefs } from "../utils/stores/quotesPrefsStore";
 import { themeById, backgroundById, clampWidgetHeight, matchQuoteSource, quoteAttribution } from "../utils/stores/quotesWidgetModel";
 import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
-import DailyReviewSection from "../components/DailyReviewSection";
 import { weekDays, addDaysIso, parseIso } from "../utils/premiumTabs";
 import { progressQuote, autoQuoteFontSize, toggleSavedQuote } from "../utils/motivationalQuote";
 
@@ -591,7 +590,6 @@ export function TodayView({
 
   return (
     <div style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
-      <DailyReviewSection tasks={tasks} day={todayDateKey} cs={cs} accent={accent} isMobile={isMobile} lang={settings?.lang} settings={settings} />
       <style>{`
         @keyframes quoteFlowLine {
           0% { transform: translateX(-40%); }
@@ -663,35 +661,6 @@ export function TodayView({
           50%, 100% { opacity: 0; }
         }
       `}</style>
-
-      {/* Next stride: the one thing to do next, first on the page */}
-      {(() => {
-        const next = (todayPendingTasks || [])[0] || continueTaskSuggestion?.nextTask || null;
-        const doneCount = (todayCompletedTasks || []).length;
-        const totalToday = doneCount + (todayPendingTasks || []).length;
-        return (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", marginBottom: 10, border: `1px solid ${cs.border}`, borderRadius: 12, background: cs.card }}>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: accent }}>
-                {isAr ? "الخطوة الجاية" : "Next stride"}{totalToday > 0 ? ` · ${doneCount}/${totalToday}` : ""}
-              </div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: cs.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 2 }}>
-                {next ? next.title : (isAr ? "مفيش مهام لليوم — ضيف أول مهمة من المهام" : "Nothing due today — add your first task in Tasks")}
-              </div>
-            </div>
-            {next && (
-              <>
-                <button type="button" onClick={() => setSidebarSelection({ type: "task", id: next.id })} style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${cs.border}`, background: "transparent", color: cs.text, cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
-                  {isAr ? "افتح" : "Open"}
-                </button>
-                <button type="button" onClick={() => toggleTaskDone(next.id)} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: accent, color: "#fff", cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "inherit" }}>
-                  {isAr ? "خلصتها" : "Done"}
-                </button>
-              </>
-            )}
-          </div>
-        );
-      })()}
 
       {/* Daily quote: one quiet line */}
       {quotePrefs?.enabled && shownQuoteText && (
