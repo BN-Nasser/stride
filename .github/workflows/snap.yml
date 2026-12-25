@@ -1,0 +1,32 @@
+name: Build and publish Snap
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to stable (needs SNAPCRAFT_STORE_CREDENTIALS secret)
+        type: boolean
+        default: false
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bake build config
+        working-directory: stride/apps/desktop
+        env:
+          STRIDE_GOOGLE_CLIENT_ID: ${{ vars.STRIDE_GOOGLE_CLIENT_ID }}
+          STRIDE_GOOGLE_CLIENT_SECRET: ${{ secrets.STRIDE_GOOGLE_CLIENT_SECRET }}
+        run: node scripts/writeBuildConfig.cjs
+      - uses: snapcore/action-build@v1
+        id: build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stride-app-snap
+          path: ${{ steps.build.outputs.snap }}
+      - if: inputs.publish
+        uses: snapcore/action-publish@v1
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          release: stable
