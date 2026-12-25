@@ -144,6 +144,11 @@ function SubtaskTreeItem({
                 </span>
               )}
             </div>
+            {progress && progress.total > 0 && (
+              <div style={{ height: 3, background: cs.border, borderRadius: 99, marginTop: 5, overflow: "hidden" }} role="progressbar" aria-valuenow={progress.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${sub.title} ${progress.pct}%`}>
+                <div style={{ height: "100%", width: `${progress.pct}%`, background: courseColor || accent, borderRadius: 99, transition: "width 0.5s" }} />
+              </div>
+            )}
           </div>
         )}
 
@@ -271,14 +276,14 @@ export function CourseCard({
               style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "6px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none", marginBottom: 5 }}
             />
           ) : (
-            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 5, display: "flex", alignItems: "center", gap: 6 }}>{course.name}{course.locked && <LucideIcon name="lock" size={14} color={cs.muted} />}</div>
+            <div style={{ fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <span style={{ overflowWrap: "anywhere", lineHeight: 1.25 }}>{course.name}</span>
+              {sessions.length > 0 && <span style={{ fontSize: 14, fontWeight: 800, color: course.locked ? cs.muted : course.color, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{pct}%</span>}
+              {course.locked && <LucideIcon name="lock" size={14} color={cs.muted} />}
+            </div>
           )}
-          <div style={{ height: 4, background: cs.border, borderRadius: 99, overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${pct}%`, background: course.locked ? cs.muted : course.color, borderRadius: 99, transition: "width 0.5s", boxShadow: pct > 0 ? `0 0 6px ${course.color}55` : "none" }} />
-          </div>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 17, fontWeight: 700, color: course.locked ? cs.muted : course.color }}>{pct}%</div>
+        <div style={{ textAlign: "right", flexShrink: 0 }}>
           <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: cs.muted, display: "flex", alignItems: "center", gap: 3 }}>
              <LucideIcon name="layers" size={12} />
              <span>{doneS}/{sessions.length}</span>
@@ -297,6 +302,13 @@ export function CourseCard({
           <LucideIcon name="more-vertical" size={18} />
         </button>
       </div>
+      {sessions.length > 0 && (
+        <div style={{ padding: "0 16px 12px" }}>
+          <div style={{ height: 4, background: cs.border, borderRadius: 99, overflow: "hidden" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${course.name} ${pct}%`}>
+            <div style={{ height: "100%", width: `${pct}%`, background: course.locked ? cs.muted : course.color, borderRadius: 99, transition: "width 0.5s" }} />
+          </div>
+        </div>
+      )}
 
       {isExp && !course.locked && (
         <div style={{ borderTop: `1px solid ${cs.border}` }}>
@@ -361,11 +373,14 @@ export function CourseCard({
                         style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}`, borderRadius: 7, padding: "4px 7px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 12, outline: "none" }}
                       />
                     ) : (
-                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : isCurS ? cs.text : cs.text, textDecoration: isDone ? "line-through" : "none", direction: "ltr", textAlign: "left" }}>{sess.name}</div>
+                      <div style={{ fontSize: isMobile ? "var(--mob-font-lg)" : 14, color: isDone ? cs.muted : cs.text, textDecoration: isDone ? "line-through" : "none", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sess.name}</span>
+                        {(sessProgress.total > 0 || isDone) && <span style={{ fontSize: 12, fontWeight: 800, color: sessionColor, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{isDone ? 100 : sessProgress.pct}%</span>}
+                      </div>
                     )}
-                    {!isDone && sessProgress.total > 0 && (
-                      <div style={{ height: 2, background: cs.border, borderRadius: 99, marginTop: 4, overflow: "hidden", width: "40%" }}>
-                        <div style={{ height: "100%", width: `${sessProgress.pct}%`, background: sessionColor, borderRadius: 99 }} />
+                    {(sessProgress.total > 0 || isDone) && (
+                      <div style={{ height: 3, background: cs.border, borderRadius: 99, marginTop: 6, overflow: "hidden", width: "100%" }} role="progressbar" aria-valuenow={isDone ? 100 : sessProgress.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${sess.name} ${isDone ? 100 : sessProgress.pct}%`}>
+                        <div style={{ height: "100%", width: `${isDone ? 100 : sessProgress.pct}%`, background: sessionColor, borderRadius: 99, transition: "width 0.5s" }} />
                       </div>
                     )}
                   </div>

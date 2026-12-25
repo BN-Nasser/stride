@@ -570,3 +570,32 @@
     max-height: 40vh;
   }
 }
+
+/* Cover gallery, accent dots, page-number position picker, check rows */
+.pdf-preview-check { display:flex; align-items:center; gap:9px; color:#e2e8f0; font-size:13px; font-weight:600; cursor:pointer; }
+.pdf-preview-check input { width:17px; height:17px; accent-color:#6366f1; cursor:pointer; }
+.pdf-preview-cover-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+.pdf-preview-cover-card { border:1px solid rgba(255,255,255,.12); background:rgba(15,23,42,.5); border-radius:10px;
+  cursor:pointer; padding:6px; display:flex; flex-direction:column; gap:6px; transition:all .18s; }
+.pdf-preview-cover-card:hover { border-color:rgba(129,140,248,.7); transform:translateY(-1px); }
+.pdf-preview-cover-card.active { border-color:#818cf8; box-shadow:0 0 0 2px rgba(99,102,241,.45); }
+.pdf-preview-cover-swatch { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; height:64px; border-radius:7px; overflow:hidden; }
+.pdf-preview-cover-swatch-rule { width:20px; height:3px; border-radius:2px; }
+.pdf-preview-cover-swatch-title { font-size:17px; font-weight:800; line-height:1; }
+.pdf-preview-cover-name { font-size:11px; font-weight:700; color:#e2e8f0; text-align:center; }
+.pdf-preview-accent-row { display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
+.pdf-preview-accent-dot { width:24px; height:24px; border-radius:50%; cursor:pointer; padding:0;
+  border:2px solid rgba(255,255,255,.2); transition:all .15s; }
+.pdf-preview-accent-dot.active { border-color:#fff; box-shadow:0 0 0 2px #818cf8; }
+.pdf-preview-accent-picker { width:36px; height:26px; border:none; border-radius:6px; cursor:pointer; background:transparent; padding:0; }
+.pdf-preview-pn-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.pdf-preview-pn-cell { position:relative; height:52px; border-radius:8px; cursor:pointer;
+  background:linear-gradient(180deg,rgba(248,250,252,.96),rgba(226,232,240,.96));
+  border:1px solid rgba(255,255,255,.15); transition:all .15s; }
+.pdf-preview-pn-cell:hover { border-color:rgba(129,140,248,.8); }
+.pdf-preview-pn-cell.active { border-color:#818cf8; box-shadow:0 0 0 2px rgba(99,102,241,.5); }
+.pdf-preview-pn-dot { position:absolute; font-size:11px; font-weight:800; color:#6366f1;
+  background:rgba(99,102,241,.14); border-radius:999px; padding:1px 7px; }
+.pn-top-left { top:5px; left:6px; } .pn-top-center { top:5px; left:50%; transform:translateX(-50%); } .pn-top-right { top:5px; right:6px; }
+.pn-bottom-left { bottom:5px; left:6px; } .pn-bottom-center { bottom:5px; left:50%; transform:translateX(-50%); } .pn-bottom-right { bottom:5px; right:6px; }

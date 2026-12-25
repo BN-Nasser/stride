@@ -141,7 +141,7 @@ export default function TaskListView({
   }, [groups, filtered]);
   const groupHeaderLabel = (key) => {
     if (groupBy === "list") {
-      if (key === "(none)") return isRTL ? "بدون قائمة" : "No list";
+      if (key === "(none)") return isRTL ? "بدون مسار" : "No track";
       return (folders || []).find(f => f.id === key)?.name || key;
     }
     if (key === "(none)") return isRTL ? "بدون" : "None";

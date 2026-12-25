@@ -42,7 +42,7 @@ import { readOwnerClaim } from "../../utils/ownerClient";
 // One title per tab: the tab header names the tab, so a section that repeats
 // that same name renders no second header.
 const PRIMARY_SECTION_TITLES = {
-  smartlist: ["Smart List", "القوائم الذكية"],
+  smartlist: ["Smart Track", "المسارات الذكية"],
   backup: ["Backup", "النسخ الاحتياطي"],
   notifications: ["Notifications", "الإشعارات"],
   datetime: ["Date & Time", "التاريخ والوقت"],
@@ -52,7 +52,7 @@ const PRIMARY_SECTION_TITLES = {
   about: ["About", "حول"],
   account: ["Account & Sync", "الحساب والمزامنة"],
   focus: ["Focus & Sounds", "التركيز والأصوات"],
-  features: ["Tasks & Lists", "المهام والقوائم"],
+  features: ["Tasks & Tracks", "المهام والمسارات"],
   owner: ["Owner", "المالك"],
 };
 
@@ -444,8 +444,8 @@ export function SettingsPanel({
     { id: "focus", icon: "datetime", label: settings.lang === "ar" ? "التركيز والأصوات" : "Focus & Sounds" },
     { id: "appearance", icon: "appearance", label: settings.lang === "ar" ? "المظهر" : "Appearance" },
     { id: "datetime", icon: "datetime", label: settings.lang === "ar" ? "التاريخ والوقت" : "Date & Time" },
-    { id: "features", icon: "features", label: settings.lang === "ar" ? "المهام والقوائم" : "Tasks & Lists" },
-    { id: "smartlist", icon: "smartlist", label: settings.lang === "ar" ? "القوائم الذكية" : "Smart Lists" },
+    { id: "features", icon: "features", label: settings.lang === "ar" ? "المهام والمسارات" : "Tasks & Tracks" },
+    { id: "smartlist", icon: "smartlist", label: settings.lang === "ar" ? "المسارات الذكية" : "Smart Tracks" },
     { id: "backup", icon: "cloud", label: settings.lang === "ar" ? "النسخ الاحتياطي" : "Backup" },
     { id: "integrations", icon: "integrations", label: settings.lang === "ar" ? "الدمج والاستيراد" : "Integrations & Import" },
     { id: "collaborate", icon: "collaborate", label: settings.lang === "ar" ? "التعاون" : "Collaborate" },
@@ -485,7 +485,7 @@ export function SettingsPanel({
     "Subscribe Calendar",
     "Calendar",
     "Mini Calendar",
-    "More Lists & Tasks",
+    "More Tracks & Tasks",
     "Filters",
     "Reminder for Check Items",
     "Multiple Reminders (up to 5)",
@@ -537,7 +537,7 @@ export function SettingsPanel({
     { label: isAr ? "كورسات" : "Courses", value: (courses || []).length },
     { label: isAr ? "عادات" : "Habits", value: (habits || []).length },
     { label: isAr ? "ملاحظات" : "Notes", value: noteList.length },
-    { label: isAr ? "قوائم" : "Lists", value: (folders || []).length },
+    { label: isAr ? "مسارات" : "Tracks", value: (folders || []).length },
     { label: isAr ? "إشعارات" : "Notices", value: (notificationLog || []).length },
     { label: isAr ? "أيقونات" : "Icons", value: (iconLibrary || []).length },
   ];
@@ -650,11 +650,11 @@ export function SettingsPanel({
           </Section>
         )}
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "القوائم الذكية" : "Smart List"} group="smartlist" wide icon="smartlist">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المسارات الذكية" : "Smart Track"} group="smartlist" wide icon="smartlist">
           {(() => {
             const dayKey = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
             const todayKey = dayKey(0);
-            const lists = [
+            const tracks = [
               { key: "Today", label: isAr ? "اليوم" : "Today", rows: openTasksList.filter(x => x.dueDate === todayKey) },
               { key: "Next 7 days", label: isAr ? "الأيام السبعة القادمة" : "Next 7 days", rows: openTasksList.filter(x => x.dueDate && x.dueDate >= todayKey && x.dueDate <= dayKey(7)) },
               { key: "Due soon", label: isAr ? "قريبًا" : "Due soon", rows: openTasksList.filter(x => x.dueDate && x.dueDate > todayKey && x.dueDate <= dayKey(3)) },
@@ -665,7 +665,7 @@ export function SettingsPanel({
             return (
               <div style={{ display: "grid", gap: 10 }}>
                 <div style={{ display: "grid", gridTemplateColumns: viewportW > 1200 ? "repeat(3,minmax(0,1fr))" : "repeat(auto-fit,minmax(220px,1fr))", gap: 8, alignItems: "start" }}>
-                  {lists.map(list => (
+                  {tracks.map(list => (
                     <div key={list.key} style={{ background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 9, padding: "8px 10px" }}>
                       <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, cursor: "pointer", minHeight: 30 }}>
                         <span style={{ fontSize: 13, fontWeight: 700, color: bg.text }}>{list.label}</span>
@@ -970,7 +970,7 @@ export function SettingsPanel({
             </div>
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 800, color: bg.text }}>{isAr ? "قوائمك" : "Your lists"}</span>
+                <span style={{ fontSize: 13, fontWeight: 800, color: bg.text }}>{isAr ? "مساراتك" : "Your tracks"}</span>
                 <span style={{ fontSize: 12, color: bg.muted, fontVariantNumeric: "tabular-nums" }}>{(folders || []).length}</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 8 }}>
@@ -1702,7 +1702,7 @@ export function SettingsPanel({
           <QuotesSettingsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
         </Section>
 
-        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المهام والقوائم" : "Tasks & Lists"} group="features" icon="features">
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المهام والمسارات" : "Tasks & Tracks"} group="features" icon="features">
           <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />
           <TagManager lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} tasks={tasks} setTasks={setTasks} />
           <ModulesCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />

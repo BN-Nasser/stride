@@ -194,7 +194,7 @@ export function ReadingView({ cs, accent, settings, setSettings, icons }) {
             {rows.map((l) => (
               <article key={l.id} style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, overflow: "hidden", display: "flex", flexDirection: "column" }}>
                 {l.image && (
-                  <img src={l.image} alt="" loading="lazy" referrerPolicy="no-referrer"
+                  <img src={l.image} alt="" loading="eager" referrerPolicy="no-referrer"
                     style={{ width: "100%", height: l.preview === "fallback" ? 54 : 140, objectFit: l.preview === "fallback" ? "contain" : "cover", background: cs.surface, padding: l.preview === "fallback" ? 10 : 0, boxSizing: "border-box" }}
                     onError={(e) => { e.currentTarget.style.display = "none"; }} />
                 )}

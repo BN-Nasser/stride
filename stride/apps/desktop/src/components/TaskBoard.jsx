@@ -133,6 +133,8 @@ export function TaskBoard({
   const [listExpandedIds, setListExpandedIds] = useState(new Set());
   const [listDragTaskId, setListDragTaskId] = useState(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
+  const [fabListName, setFabListName] = useState("");
   // Stage 7 Batch A: selected saved filter (FilterGroup) applied on top of the
   // smart filters; tag defs store backs "#a/b" quick-create in the quick-add.
   const [savedFilterGroup, setSavedFilterGroup] = useState(null);
@@ -595,6 +597,26 @@ export function TaskBoard({
       {viewMode === "kanban" && <TaskKanbanView kanbanColumns={kanbanColumns} bg={bg} t={t} onSelectTask={onSelectTask} settings={settings} />}
       {viewMode === "matrix" && <TaskMatrixView tasks={filtered} bg={bg} accent={accent} isRTL={isRTL} onSelectTask={onSelectTask} />}
       {viewMode === "timeline" && <TaskTimelineView timelineItems={timelineItems} timelineMin={timelineMin} timelineRange={timelineRange} bg={bg} accent={accent} priorityColor={priorityColor} onSelectTask={onSelectTask} t={t} />}
+      {fabOpen && (
+        <div data-testid="tasks-fab-menu" style={{ position: "fixed", insetInlineEnd: 22, bottom: 142, zIndex: 60, width: 240, padding: 10, borderRadius: 14, background: bg.card, border: `1px solid ${bg.border}`, boxShadow: "0 18px 44px rgba(0,0,0,0.38)", display: "flex", flexDirection: "column", gap: 8 }}>
+          <button type="button" onClick={() => { setFabOpen(false); setQuickAddOpen(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 10, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 800, fontSize: 14, fontFamily: "inherit" }}>
+            <LucideIcon name="plus" size={17} color="#fff" />{isRTL ? "مهمة جديدة" : "New task"}
+          </button>
+          <div style={{ display: "flex", gap: 6 }}>
+            <input value={fabListName} onChange={e => setFabListName(e.target.value)} placeholder={isRTL ? "اسم المسار" : "Track name"} aria-label={isRTL ? "اسم المسار" : "Track name"}
+              onKeyDown={e => { if (e.key === "Enter") e.currentTarget.nextSibling?.click(); }}
+              style={{ flex: 1, minWidth: 0, padding: "10px 11px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.text, fontSize: 13, outline: "none", fontFamily: "inherit" }} />
+            <button type="button" aria-label={isRTL ? "إنشاء مسار" : "Create track"} onClick={() => { const name = fabListName.trim(); if (!name || !setFolders) return; const fid = `list_${Date.now()}`; setFolders(prev => [...(prev || []), { id: fid, name, color: accent, parentId: null }]); setFolderId(fid); setFabListName(""); setFabOpen(false); if (onActiveFolderChange) onActiveFolderChange(fid); }}
+              style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${bg.border}`, background: "transparent", color: accent, cursor: "pointer", fontWeight: 800, fontSize: 13, fontFamily: "inherit", whiteSpace: "nowrap" }}>
+              {isRTL ? "مسار" : "Track"}
+            </button>
+          </div>
+        </div>
+      )}
+      <button type="button" data-testid="tasks-fab" aria-label={isRTL ? "إنشاء مهمة أو مسار" : "Create a task or track"} aria-expanded={fabOpen} onClick={() => setFabOpen(v => !v)}
+        style={{ position: "fixed", insetInlineEnd: 22, bottom: 76, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
+        <LucideIcon name={fabOpen ? "x" : "plus"} size={26} color="#fff" />
+      </button>
       {reminderAlert && (
         <ReminderPopup
           alert={reminderAlert} bg={bg} accent={accent} isRTL={isRTL} settings={settings}

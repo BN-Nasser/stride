@@ -76,6 +76,8 @@ export function Sidebar({
   commitFolderRename,
   cancelFolderRename,
   openByFolder,
+  tasks,
+  collectFolderScopeIds,
   statusOf,
   // Mobile drawer
   mobileDrawerOpen,
@@ -103,9 +105,9 @@ export function Sidebar({
     <>
       <style>{`.sidebar-modern button:hover{opacity:1!important}.sidebar-nav-item{transition:background 0.15s,color 0.15s}.sidebar-nav-item:hover{background:rgba(255,255,255,0.05)!important}.sidebar-section-btn{opacity:0;transition:opacity 0.15s}.sidebar-section:hover .sidebar-section-btn{opacity:0.7}.sidebar-row-actions{opacity:0;pointer-events:none;transition:opacity 0.15s}.sidebar-section:hover .sidebar-row-actions,.sidebar-section:focus-within .sidebar-row-actions{opacity:1;pointer-events:auto}`}</style>
       
-      {/* Lists Section */}
+      {/* Tracks Section */}
       <div className="sidebar-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, padding: "0 14px", marginTop: 8 }}>
-        <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "القوائم" : "Lists"}</div>
+        <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: "var(--font-weight-bold)", textTransform: "uppercase", letterSpacing: "0.12em" }}>{isAr ? "المسارات" : "Tracks"}</div>
         <button className="sidebar-section-btn" onClick={() => { setSidebarAddingFolder("__root__"); setSidebarNewFolderName(""); }} style={{ width: 28, height: 28, borderRadius: 7, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
           <LucideIcon name="plus" size={16} />
         </button>
@@ -113,7 +115,7 @@ export function Sidebar({
       
       {sidebarAddingFolder === "__root__" && (
         <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
-          <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={isAr ? "اسم القائمة" : "List name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
+          <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={isAr ? "اسم المسار" : "Track name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
           <button onClick={() => { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "0 12px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", fontWeight: 600 }}>Add</button>
           <button onClick={() => { setSidebarAddingFolder(null); setSidebarNewFolderName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 7, width: 32, height: 32, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <LucideIcon name="x" size={14} />
@@ -130,6 +132,11 @@ export function Sidebar({
               const subChildren = folderChildrenMap.get(f.id) || [];
               const open = sidebarFolderCollapsed[f.id] !== true;
               const isEditing = editingFolderId === f.id;
+              const scopeIds = typeof collectFolderScopeIds === "function" ? collectFolderScopeIds(f.id) : [f.id];
+              const scopeSet = scopeIds instanceof Set && scopeIds.size ? scopeIds : new Set(scopeIds && scopeIds.length ? scopeIds : [f.id]);
+              const trackTasks = (tasks || []).filter(x => x && scopeSet.has(x.folderId));
+              const trackDone = trackTasks.filter(x => x.done).length;
+              const trackPct = trackTasks.length > 0 ? Math.round((trackDone / trackTasks.length) * 100) : null;
               return (
                 <div key={`sb_f_${f.id}`}>
                   <div className="sidebar-nav-item sidebar-section" style={{ 
@@ -173,7 +180,17 @@ export function Sidebar({
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ flex: 1, textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.35, minWidth: 0 }}>{f.name}</button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <button onClick={() => { setActiveFolderId(f.id); setTab("folder"); }} title={f.name} style={{ width: "100%", textAlign: "start", background: "transparent", border: "none", color: active ? accent : cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 13.5, cursor: "pointer", padding: 0, fontWeight: active ? 600 : 500, fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6, lineHeight: 1.35, minWidth: 0 }}>
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{f.name}</span>
+                          {trackPct !== null && <span style={{ fontSize: 11, fontWeight: 800, color: f.color || accent, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{trackPct}%</span>}
+                        </button>
+                        {trackPct !== null && (
+                          <div style={{ height: 3, background: cs.border, borderRadius: 99, marginTop: 4, overflow: "hidden" }} role="progressbar" aria-valuenow={trackPct} aria-valuemin={0} aria-valuemax={100} aria-label={`${f.name} ${trackPct}%`}>
+                            <div style={{ height: "100%", width: `${trackPct}%`, background: f.color || accent, borderRadius: 99, transition: "width 0.5s" }} />
+                          </div>
+                        )}
+                      </div>
                     )}
                     {openByFolder(f.id) > 0 && <span style={{ fontSize: 12, color: active ? accent : cs.muted, flexShrink: 0, fontWeight: 600, fontVariantNumeric: "tabular-nums", paddingTop: 2 }}>{openByFolder(f.id)}</span>}
                     <span className="sidebar-row-actions" style={{ position: "absolute", insetInlineEnd: 6, top: "50%", transform: "translateY(-50%)", display: "flex", gap: 2, background: "var(--bg-secondary)", borderRadius: 6, padding: "1px 2px" }}>

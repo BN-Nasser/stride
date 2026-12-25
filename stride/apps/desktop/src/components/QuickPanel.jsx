@@ -48,7 +48,7 @@ export function QuickPanel({
     <div className="quick-view-panel-wrapper" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - var(--bottom-nav-height, 60px))", overflow: "hidden" }}>
       <div className="quick-view-panel" style={{
         flex: 1, display: "flex", flexDirection: "column", gap: 10,
-        overflowY: "auto", padding: "10px 12px 8px",
+        overflowY: "auto", padding: "10px 8px 8px",
       }}>
 
         {/* Max-Scaled Top Stats Row */}
@@ -58,19 +58,19 @@ export function QuickPanel({
               <LucideIcon name="list-todo" size={16} color={accent} />
               {isAr ? "المهام المفتوحة" : "Open Tasks"}
             </div>
-            <div style={{ position: "relative", fontSize: 26, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{openTasksCount}<span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {totalCount}</span></div>
+            <div style={{ position: "relative", fontSize: 26, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{openTasksCount}{totalCount > 0 && <span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {totalCount}</span>}</div>
           </AuroraCard>
-          <AuroraCard a1="#16a34a" isLight={!!cs?.isLight} pad="10px 12px" style={{ flex: "1 1 0", minWidth: 0 }}>
+          <AuroraCard a1="#b45309" isLight={!!cs?.isLight} pad="10px 12px" style={{ flex: "1 1 0", minWidth: 0 }}>
             <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>
-              <LucideIcon name="calendar" size={16} color="#16a34a" />
+              <LucideIcon name="calendar" size={16} color="#b45309" />
               {isAr ? "اليوم" : "Today"}
             </div>
-            <div style={{ position: "relative", fontSize: 26, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{todayTasksCount}<span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {todayTotalCount}</span></div>
+            <div style={{ position: "relative", fontSize: 26, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontWeight: 900, color: "var(--text-primary)", lineHeight: 1 }}>{todayTasksCount}{todayTotalCount > 0 && <span style={{ fontSize: 16, color: "var(--text-secondary)", fontWeight: 700 }}> / {todayTotalCount}</span>}</div>
           </AuroraCard>
         </div>
 
         {/* Daily Focus Orbit - Width set to 100% implicitly by flex item */}
-        <div style={{ width: "100%" }}>
+        <div style={{ width: "100%", flexShrink: 0 }}>
           <DailyFocusOrbit
             tasks={(tasks || []).filter(x => x.dueDate === todayDateKey)}
             courses={todayCourses}
@@ -86,31 +86,33 @@ export function QuickPanel({
         {(() => {
           const totalHabits = todayHabits.length;
           const doneHabits = todayHabits.filter(h => todayH && todayH[h.id]).length;
-          const pct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : 0;
+          const pct = totalHabits > 0 ? Math.round((doneHabits / totalHabits) * 100) : null;
 
-          const size = 168;
+          const size = 256;
           const center = size / 2;
-          const strokeWidth = 13;
-          const radius = 72;
+          const strokeWidth = 20;
+          const radius = 116;
           const habitsColor = cs?.isLight ? "#b45309" : "#f59e0b";
           const circumference = 2 * Math.PI * radius;
 
           return (
-            <AuroraCard a1={habitsColor} isLight={!!cs?.isLight} pad="12px 10px 10px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
-              style={{ width: "100%" }}>
+            <AuroraCard a1={habitsColor} isLight={!!cs?.isLight} pad="8px 6px 8px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
+              style={{ width: "100%", flexShrink: 0 }}>
               
-              <div style={{ position: "relative", width: size, height: size }}>
-                <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+              <div style={{ position: "relative", width: "min(168px, 20vh)", maxWidth: "100%", margin: "0 auto", flexShrink: 0, aspectRatio: "1 / 1" }}>
+                <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" style={{ display: "block", transform: "rotate(-90deg)" }}>
                   <circle cx={center} cy={center} r={radius} fill="none" stroke={cs?.isLight ? "rgba(180,83,9,0.14)" : "rgba(255,255,255,0.08)"} strokeWidth={strokeWidth} />
+                  {pct !== null && (
                   <circle
                     className="orbit-ring"
                     cx={center} cy={center} r={radius}
                     fill="none" stroke={habitsColor} strokeWidth={strokeWidth} strokeLinecap="round"
                     style={{ "--orbit-size": circumference, "--orbit-offset": circumference - (pct / 100) * circumference, "--orbit-color": habitsColor }}
                   />
+                  )}
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-                  <div style={{ fontSize: 42, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
+                  <div style={{ fontSize: "clamp(36px, 5vh, 46px)", fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct === null ? "—" : `${pct}%`}</div>
                 </div>
               </div>
               <div style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.3 }}>
@@ -119,7 +121,7 @@ export function QuickPanel({
 
               <div style={{ display: "flex", alignItems: "center", gap: 6, color: habitsColor, borderTop: "1px solid rgba(255,255,255,0.04)", paddingTop: 6, width: "100%", justifyContent: "center" }}>
                 <LucideIcon name="target" size={14} />
-                <span style={{ fontSize: 15, fontWeight: 800 }}>{doneHabits}/{totalHabits}</span>
+                <span style={{ fontSize: 15, fontWeight: 800 }}>{totalHabits === 0 ? (isAr ? "لسه مفيش عادات" : "No habits yet") : `${doneHabits}/${totalHabits}`}</span>
               </div>
             </AuroraCard>
           );
@@ -128,13 +130,19 @@ export function QuickPanel({
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 2px 4px" }}>
             <span style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)" }}>{isAr ? "عادات اليوم" : "Today's habits"}</span>
-            <span style={{ fontSize: 12, color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{todayHabits.filter(h => todayH && todayH[h.id]).length} / {todayHabits.length}</span>
+            {todayHabits.length > 0 && <span style={{ fontSize: 12, color: "var(--text-secondary)", fontVariantNumeric: "tabular-nums" }}>{todayHabits.filter(h => todayH && todayH[h.id]).length} / {todayHabits.length}</span>}
           </div>
+          {todayHabits.length === 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "6px 10px", border: `1px dashed ${cs.border}`, borderRadius: 8, color: cs.muted, fontSize: 13, fontWeight: 600 }}>
+              <LucideIcon name="target" size={15} color={cs.muted} />
+              <span>{isAr ? "ضيف أول عادة من تبويب العادات" : "Add your first habit in Habits"}</span>
+            </div>
+          )}
           {todayHabits.slice(0, 6).map(h => {
             const done = !!(todayH && todayH[h.id]);
             return (
               <div key={h.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36, padding: "6px 10px", border: `1px solid ${cs.border}`, borderRadius: 8, background: cs.card }}>
-                <LucideIcon name={done ? "check-circle" : "circle"} size={15} color={done ? "#16a34a" : cs.muted} />
+                <LucideIcon name={done ? "check-circle" : "circle"} size={15} color={done ? "#b45309" : cs.muted} />
                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: 600, color: cs.text }}>{isAr ? (h.nameAr || h.name || h.nameEn) : (h.nameEn || h.name || h.nameAr)}</span>
               </div>
             );

@@ -1010,20 +1010,24 @@ export function TodayView({
         <button 
           onClick={() => setTodayOpen(p => ({ ...p, habits: !p.habits }))} 
           className="classic-strip"
-          style={getHeaderStyle("#16a34a", "22, 163, 74")}
+          style={getHeaderStyle("#b45309", "180, 83, 9")}
         >
-          <div className="strip-title" style={{ color: "#16a34a" }}>
+          <div className="strip-title" style={{ color: "#b45309" }}>
             <span>{t.todayHabits}</span>
           </div>
-          <div className="strip-count" style={{ color: habDone === visibleTodayHabits.length ? "var(--accent-green)" : "var(--text-muted)", display: "flex", alignItems: "center", gap: 8 }}>
-            <span>{habDone}/{visibleTodayHabits.length}</span>
-            <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.habits ? "open" : ""}`} color="#16a34a" />
+          <div className="strip-count" style={{ color: visibleTodayHabits.length > 0 && habDone === visibleTodayHabits.length ? "#b45309" : "var(--text-muted)", display: "flex", alignItems: "center", gap: 8 }}>
+            {visibleTodayHabits.length > 0 && <span>{habDone}/{visibleTodayHabits.length}</span>}
+            <LucideIcon name="chevron-down" size={16} className={`chevron-icon ${todayOpen.habits ? "open" : ""}`} color="#b45309" />
           </div>
         </button>
         {todayOpen.habits && <div style={{ padding: "14px", ...(isMobile ? {} : { paddingInlineStart: 0 }) }}>
+          {visibleTodayHabits.length > 0 ? (
           <div style={{ height: 6, background: "var(--bg-primary)", borderRadius: 99, overflow: "hidden", marginBottom: 14, border: `1px solid var(--border)` }}>
-            <div style={{ height: "100%", width: `${Math.round(habDone / Math.max(visibleTodayHabits.length, 1) * 100)}%`, background: "var(--accent-green)", borderRadius: 99, transition: "width 0.6s ease" }} />
+            <div style={{ height: "100%", width: `${Math.round(habDone / visibleTodayHabits.length * 100)}%`, background: "#f59e0b", borderRadius: 99, transition: "width 0.6s ease" }} />
           </div>
+          ) : (
+          <div style={{ fontSize: 13, color: "var(--text-muted)", fontWeight: 600, padding: "2px 0 6px" }}>{settings?.lang === "ar" ? "لسه مفيش عادات — ضيف أول عادة من تبويب العادات" : "No habits yet — add your first habit in Habits"}</div>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(140px,1fr))", gap: 10 }}>
             {visibleTodayHabits.map(h => (
                 <div key={h.id} onClick={() => { setSidebarSelection({ type: "habit", id: h.id }); toggleHab(h.id, todayFocusDate); }} style={{ 
@@ -1032,7 +1036,7 @@ export function TodayView({
                   border: `1px solid ${focusDayHabits[h.id] ? h.color : "var(--border)"}`, 
                   borderRadius: 10, padding: "12px 14px", cursor: "pointer", transition: "all 0.2s" 
                 }}>
-                  <LucideIcon name={focusDayHabits[h.id] ? "check-circle" : getHabitIcon(h.iconKey)} size={18} color={focusDayHabits[h.id] ? "var(--accent-green)" : (h.color || accent)} />
+                  <LucideIcon name={focusDayHabits[h.id] ? "check-circle" : getHabitIcon(h.iconKey)} size={18} color={focusDayHabits[h.id] ? "#f59e0b" : (h.color || accent)} />
                   <span style={{ fontSize: "var(--font-size-sm)", fontWeight: "var(--font-weight-semibold)", color: focusDayHabits[h.id] ? "var(--text-primary)" : "var(--text-secondary)" }}>{h.name}</span>
                 </div>
             ))}

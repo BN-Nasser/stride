@@ -54,14 +54,14 @@ export function FolderTree({
             <>
             <button aria-label="Rename folder" title="Rename folder" onClick={() => beginFolderRename(f)} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer" }}><Glyph name="edit" size={12} /></button>
             {typeof toggleListPin === "function" && f.id !== ROOT_MY_LIFE_ID && (
-              <button aria-label="Pin list" title="Pin list" onClick={(e) => { e.stopPropagation(); toggleListPin(f.id); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${pinnedSet.has(f.id) ? accent : cs.border}`, background: pinnedSet.has(f.id) ? accent + "22" : cs.card, color: pinnedSet.has(f.id) ? accent : cs.muted, cursor: "pointer" }}>
+              <button aria-label="Pin track" title="Pin track" onClick={(e) => { e.stopPropagation(); toggleListPin(f.id); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${pinnedSet.has(f.id) ? accent : cs.border}`, background: pinnedSet.has(f.id) ? accent + "22" : cs.card, color: pinnedSet.has(f.id) ? accent : cs.muted, cursor: "pointer" }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill={pinnedSet.has(f.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V5a1 1 0 0 1 1-1h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1a1 1 0 0 1 1 1z"/></svg>
               </button>
             )}
             {typeof moveListOrder === "function" && (
               <>
-                <button aria-label="Move list up" title="Move list up" onClick={(e) => { e.stopPropagation(); moveListOrder(folderChildren(parentId).map(x => x.id), f.id, -1); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11, lineHeight: 1 }}>↑</button>
-                <button aria-label="Move list down" title="Move list down" onClick={(e) => { e.stopPropagation(); moveListOrder(folderChildren(parentId).map(x => x.id), f.id, +1); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11, lineHeight: 1 }}>↓</button>
+                <button aria-label="Move track up" title="Move track up" onClick={(e) => { e.stopPropagation(); moveListOrder(folderChildren(parentId).map(x => x.id), f.id, -1); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11, lineHeight: 1 }}>↑</button>
+                <button aria-label="Move track down" title="Move track down" onClick={(e) => { e.stopPropagation(); moveListOrder(folderChildren(parentId).map(x => x.id), f.id, +1); }} style={{ width: 22, height: 22, borderRadius: 6, border: `1px solid ${cs.border}`, background: cs.card, color: cs.muted, cursor: "pointer", fontSize: 11, lineHeight: 1 }}>↓</button>
               </>
             )}
             </>

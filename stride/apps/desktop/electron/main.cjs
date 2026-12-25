@@ -7,6 +7,7 @@ const { createQuickCapture, prepareLinuxShortcuts } = require("./quickCapture.cj
 const { createDeepLinks, registerProtocol } = require("./deepLinks.cjs");
 const { createQuickAdd } = require("./quickAdd.cjs");
 const { createStickyNotes } = require("./stickyNotes.cjs");
+const { buildPrintOptions } = require("./pdfPrint.cjs");
 
 // Linux dock / taskbar: avoid generic "desktop" WM_CLASS from package.json name — show as Stride.
 app.setName("Stride");
@@ -746,7 +747,6 @@ if (!gotTheLock) {
     const suggestedName = String(payload.suggestedName || "note.pdf");
     const pageSize = String(payload.pageSize || "A4").toUpperCase();
     const orientation = String(payload.orientation || "portrait").toLowerCase();
-    
     if (!html) return { ok: false, canceled: true };
 
     const saveResult = await dialog.showSaveDialog(mainWindow || undefined, {
@@ -758,50 +758,28 @@ if (!gotTheLock) {
 
     const printWindow = new BrowserWindow({
       show: false,
-      webPreferences: {
-        sandbox: true,
-        contextIsolation: true,
-        webSecurity: false,
-      },
+      webPreferences: { sandbox: true, contextIsolation: true, webSecurity: false },
     });
-
+    // Temp file, not a data: URL — large notes (embedded fonts/images) can
+    // exceed data-URL limits and fail to load.
+    const tmpHtml = path.join(app.getPath("temp"), `stride-pdf-${Date.now()}.html`);
     try {
-      await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-      
-      // Wait for fonts to load (especially important for Cairo font)
-      try {
-        await printWindow.webContents.executeJavaScript('document.fonts.ready');
-      } catch (fontError) {
-        console.warn('Font loading timeout (continuing anyway):', fontError.message);
-      }
-
-      // Allow a brief moment for CSS/layout to finalize after fonts load
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      const pageConfig = {
-        A3: "A3",
-        A4: "A4", 
-        A5: "A5",
-        LETTER: "Letter",
-        LEGAL: "Legal",
-      };
-
-      const pdf = await printWindow.webContents.printToPDF({
-        printBackground: true,
-        pageSize: pageConfig[pageSize] || "A4",
-        landscape: orientation === "landscape",
-        marginsType: 1,
-        preferCSSPageSize: true,
-      });
+      fs.writeFileSync(tmpHtml, html, "utf8");
+      await printWindow.loadFile(tmpHtml);
+      try { await printWindow.webContents.executeJavaScript("document.fonts.ready"); } catch {}
+      // PDF metadata title = file name, not the data: URL.
+      try { await printWindow.webContents.executeJavaScript(`document.title = ${JSON.stringify(suggestedName.replace(/\.pdf$/i, ""))}`); } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const pdf = await printWindow.webContents.printToPDF(buildPrintOptions(payload));
       fs.writeFileSync(saveResult.filePath, pdf);
       return { ok: true, filePath: saveResult.filePath };
     } catch (error) {
       return { ok: false, error: String(error?.message || error) };
     } finally {
       if (!printWindow.isDestroyed()) printWindow.destroy();
+      try { fs.unlinkSync(tmpHtml); } catch {}
     }
   });
-
   ipcMain.on("update-recording-status", (event, isRecording) => {
     if (tray && !tray.isDestroyed()) {
       try {

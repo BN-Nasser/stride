@@ -6,7 +6,10 @@
    electron-builder snap target in `stride/apps/desktop`.
 3. Upload: `snapcraft upload --release=stable stride-app_1.2.0_amd64.snap`
 4. Store listing: icon `stride/apps/desktop/electron/assets/icon_512.png`,
-   screenshots from `docs/screenshots/` (real app captures).
+   screenshots from `docs/screenshots/` (real app captures). The store
+   allows 5: `today.png`, `tasks.png`, `habits.png`, `reading.png`, and
+   `tracks-stages.png` (Tracks/courses with each course's progress
+   percentage and progress bar).
 
 ## APT (Launchpad PPA)
 PPA: `ppa:bn-nasser/apps` (same PPA as Rukn).
