@@ -24,7 +24,11 @@ override_dh_auto_install:
 	install -m 644 resources/icons/512x512.png debian/stride/usr/share/icons/hicolor/512x512/apps/stride.png
 
 override_dh_shlibdeps:
-	dh_shlibdeps -Xopt/stride/usr/lib -- --ignore-missing-info
+	# Prebuilt Electron binaries link system libraries that are not
+	# installed in the Launchpad build chroot, so dpkg-shlibdeps
+	# fails with "cannot find library". Runtime dependencies are
+	# listed explicitly in debian/control instead.
+	:
 
 override_dh_dwz:
 	# Prebuilt Electron binaries ship with no debug info, so dwz
