@@ -16,13 +16,20 @@ license: GPL-3.0
 
 apps:
   stride-app:
-    command: stride
+    # Electron's own sandbox cannot start inside strict Snap confinement
+    # (FATAL sandbox/linux/services/credentials.cc: Permission denied).
+    # Snap confinement itself is the sandbox boundary here.
+    command: stride --no-sandbox
+    desktop: snap/gui/stride-app.desktop
     extensions: [gnome]
+    environment:
+      ELECTRON_DISABLE_SANDBOX: "1"
     plugs:
       - home
       - network
       - network-status
       - removable-media
+      - audio-playback
 
 parts:
   stride:
