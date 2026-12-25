@@ -8,7 +8,7 @@
 
 Free forever. Local-first. English and Arabic (RTL). Dark and light themes.
 
-[![Snap](https://img.shields.io/badge/Snap-stride-E95420)](#install)
+[![Snap](https://img.shields.io/badge/Snap-stride--app-E95420)](#install)
 [![APT](https://img.shields.io/badge/APT-ppa%3Abn--nasser%2Fapps-A81C3D)](#install)
 
 </div>
@@ -20,7 +20,7 @@ Free forever. Local-first. English and Arabic (RTL). Dark and light themes.
 ### Snap (Ubuntu and any Snap distro)
 
 ```bash
-sudo snap install stride
+sudo snap install stride-app
 ```
 
 ### APT / PPA (Ubuntu)
