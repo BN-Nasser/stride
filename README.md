@@ -37,7 +37,8 @@ sudo apt install stride
 - **Tasks** — Inbox, Next Stride, This Week (Saturday-Friday), Waiting, Someday, Done and a real Trash with restore.
 - **Habits** — streaks and a daily ring.
 - **Focus** — a calm timer with your last 7 days from real records.
-- **Notes** — folders and lists, always visible.
+- **Tracks** — branching lists for every project: a track can hold sub-tracks, and sub-tracks can branch again, always visible.
+- **Notes** — folders and tracks, always visible.
 - **Reading** — save links from anywhere with real previews; every section has its own To read, Done and Trash.
 - **Stats and achievements** — numbers that always match the rows behind them.
 - **Sync that respects you** — local-first, works fully offline. Light data syncs through Firebase (free tier); attachments go only to your own Google Drive folder, never to Firebase. If the free quota runs out, sync continues through Drive automatically.
@@ -50,15 +51,18 @@ sudo apt install stride
 | --- | --- |
 | ![Tasks](docs/screenshots/tasks.png) | ![Habits](docs/screenshots/habits.png) |
 
-| Reading | Stats and achievements |
+| Tracks, branching from inside | Reading |
 | --- | --- |
-| ![Reading](docs/screenshots/reading.png) | ![Stats](docs/screenshots/stats.png) |
+| ![Tracks](docs/screenshots/tracks.png) | ![Reading](docs/screenshots/reading.png) |
 
-| Focus | Notes |
+| Stats and achievements | Focus |
 | --- | --- |
-| ![Focus](docs/screenshots/focus.png) | ![Notes](docs/screenshots/notes.png) |
+| ![Stats](docs/screenshots/stats.png) | ![Focus](docs/screenshots/focus.png) |
 
-![Settings](docs/screenshots/settings.png)
+| Notes | Settings |
+| --- | --- |
+| ![Notes](docs/screenshots/notes.png) | ![Settings](docs/screenshots/settings.png) |
+
 
 ## Privacy
 

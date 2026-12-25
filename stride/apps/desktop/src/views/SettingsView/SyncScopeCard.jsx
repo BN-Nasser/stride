@@ -20,7 +20,7 @@ function readRules() {
   try { return parseSyncRules(localStorage.getItem(SYNC_RULES_KEY)); } catch { return parseSyncRules(null); }
 }
 
-// The four synced lists (A1-A4). Checked = syncs. Unchecking one turns "Sync all" off, re-checking while "Sync all" is on changes nothing else
+// The four synced tracks (A1-A4). Checked = syncs. Unchecking one turns "Sync all" off, re-checking while "Sync all" is on changes nothing else
 // (same rule as folders and courses). Excluding never deletes: the local copy stays and the cloud copy is left as is.
 export const EXTRA_SET_LABELS = {
   savedFilters: { en: "Saved filters", ar: "الفلاتر المحفوظة" },
@@ -103,7 +103,7 @@ export default function SyncScopeCard({ lang, bg, accent, folders = [], notes = 
               {(ar && c.nameAr) || c.name || c.id}
             </label>
           ))}
-          <div style={head}>{ar ? "القوائم المتزامنة" : "Synced lists"}</div>
+          <div style={head}>{ar ? "المسارات المتزامنة" : "Synced tracks"}</div>
           {EXCLUDABLE_EXTRA_KEYS.map((name) => (
             <label key={name} style={row}>
               <input type="checkbox" data-testid={"sync-extra-" + name} checked={!rules.excludedExtraKeys.includes(name)} onChange={() => save(toggleExtraSet(rules, name))} />
@@ -111,7 +111,7 @@ export default function SyncScopeCard({ lang, bg, accent, folders = [], notes = 
             </label>
           ))}
           <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>
-            {ar ? "اختيار القوائم المرئية في التقويم يبقى على هذا الجهاز فقط" : "Which calendar lists are shown stays on this device only"}
+            {ar ? "اختيار المسارات المرئية في التقويم يبقى على هذا الجهاز فقط" : "Which calendar tracks are shown stays on this device only"}
           </div>
           <div style={head}>{ar ? "حد حجم الملفات" : "Files limit"}</div>
           <select data-testid="sync-file-limit" value={limitMb} onChange={(e) => save(keepAll(setMaxFileBytes(rules, e.target.value === "none" ? null : Number(e.target.value)), rules.all, e.target.value === "none"))}

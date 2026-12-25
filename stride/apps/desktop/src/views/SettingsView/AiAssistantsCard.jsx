@@ -128,10 +128,10 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
     try { await navigator.clipboard.writeText(line); } catch { /* clipboard best effort */ }
   };
   const [expanded, setExpanded] = useState(null);
-  const [lists, setLists] = useState([]);
+  const [tracks, setTracks] = useState([]);
   const [pending, setPending] = useState({});
   const [activity, setActivity] = useState([]);
-  // Poll the store for task lists, pending approval requests and the activity
+  // Poll the store for task tracks, pending approval requests and the activity
   // log so the permissions panel mirrors what the MCP server sees.
   useEffect(() => {
     const sb = storeBridge();
@@ -143,7 +143,7 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
       const pend = await readJson("mlpv4_mcp_pending", {});
       const act = await readJson("mlpv4_mcp_activity", []);
       if (!live) return;
-      if (Array.isArray(folders)) setLists(folders.map((f) => ({ id: f.id, name: f.name })).filter((f) => f.id != null));
+      if (Array.isArray(folders)) setTracks(folders.map((f) => ({ id: f.id, name: f.name })).filter((f) => f.id != null));
       if (pend && typeof pend === "object" && !Array.isArray(pend)) setPending(pend);
       if (Array.isArray(act)) setActivity(act);
     };
@@ -295,16 +295,16 @@ export default function AiAssistantsCard({ lang, bg, accent, isMobile }) {
           <div style={h}>{t("Connected", "المتصل")}</div>
           {clients.map((c) => {
             const openRow = expanded === c.id;
-            const rows = [{ id: null, name: t("All lists (default)", "كل القوائم (الافتراضي)") }, ...lists];
+            const rows = [{ id: null, name: t("All tracks (default)", "كل المسارات (الافتراضي)") }, ...tracks];
             const acts = activity.filter((a) => a && a.client === c.name).slice(-10).reverse();
             const cols = [["read", t("Read", "قراءة")], ["create", t("Create", "إنشاء")], ["edit", t("Edit", "تعديل")], ["delete", t("Delete", "حذف")]];
-            const toolWord = (tool) => ({ create_task: t("Created a task", "أنشأ مهمة"), update_task: t("Edited a task", "عدّل مهمة"), complete_task: t("Completed tasks", "أكمل مهام"), reopen_task: t("Reopened tasks", "أعاد فتح مهام"), move_task: t("Moved a task", "نقل مهمة"), delete_task: t("Tried to delete tasks", "حاول حذف مهام"), create_list: t("Created a list", "أنشأ قائمة"), create_note: t("Created a note", "أنشأ ملاحظة"), list_notes: t("Read notes", "قرأ الملاحظات"), get_note: t("Read a note", "قرأ ملاحظة"), search_notes: t("Searched notes", "بحث في الملاحظات"), add_check_item: t("Added a check item", "أضاف عنصر تحقق") }[tool]) || t("Read", "قراءة");
+            const toolWord = (tool) => ({ create_task: t("Created a task", "أنشأ مهمة"), update_task: t("Edited a task", "عدّل مهمة"), complete_task: t("Completed tasks", "أكمل مهام"), reopen_task: t("Reopened tasks", "أعاد فتح مهام"), move_task: t("Moved a task", "نقل مهمة"), delete_task: t("Tried to delete tasks", "حاول حذف مهام"), create_list: t("Created a track", "أنشأ مسارًا"), create_note: t("Created a note", "أنشأ ملاحظة"), list_notes: t("Read notes", "قرأ الملاحظات"), get_note: t("Read a note", "قرأ ملاحظة"), search_notes: t("Searched notes", "بحث في الملاحظات"), add_check_item: t("Added a check item", "أضاف عنصر تحقق") }[tool]) || t("Read", "قراءة");
             return (
               <div key={c.id} data-testid={"ai-client-" + c.id} style={{ background: bg.card, border: "1px solid " + bg.border, borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <div>
                     <div style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: 700, color: bg.text }}>{c.name}</div>
-                    <div style={{ ...sub, fontSize: 11 }}>{t("Connected", "متصل")}{c.tokenTail ? " · token ••••" + c.tokenTail : ""} · {effPerms(c, null).read && !effPerms(c, null).create && !effPerms(c, null).edit && !effPerms(c, null).delete ? t("Can read all lists", "يمكنه قراءة كل القوائم") : t("Custom permissions", "أذونات مخصصة")}</div>
+                    <div style={{ ...sub, fontSize: 11 }}>{t("Connected", "متصل")}{c.tokenTail ? " · token ••••" + c.tokenTail : ""} · {effPerms(c, null).read && !effPerms(c, null).create && !effPerms(c, null).edit && !effPerms(c, null).delete ? t("Can read all tracks", "يمكنه قراءة كل المسارات") : t("Custom permissions", "أذونات مخصصة")}</div>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: "#4ade80" }}>{t("Active", "نشط")}</span>

@@ -2,19 +2,19 @@ import React, { useState } from "react";
 
 const LABELS = {
   tasks: ["Tasks", "المهام"], courseDefs: ["Courses", "المقررات"], habitDefs: ["Habits", "العادات"],
-  folders: ["Lists", "القوائم"], folderPages: ["Pages", "الصفحات"], notes: ["Notes", "الملاحظات"],
+  folders: ["Tracks", "المسارات"], folderPages: ["Pages", "الصفحات"], notes: ["Notes", "الملاحظات"],
   iconLibrary: ["Icon library", "مكتبة الأيقونات"], progress: ["Course progress", "تقدم المقررات"],
   subProg: ["Sub-progress", "التقدم الفرعي"], habits: ["Habit calendar", "تقويم العادات"],
   habHist: ["Habit history", "سجل العادات"], settings: ["Settings", "الإعدادات"], icons: ["Icons", "الأيقونات"],
   graphSettings: ["Graph settings", "إعدادات الرسم"], recStart: ["Start date", "تاريخ البداية"],
   customFilters: ["Custom filters", "الفلاتر المخصصة"], customTags: ["Custom tags", "الوسوم المخصصة"],
-  coreFolderPages: ["Core list pages", "صفحات القوائم الأساسية"], quotesLibrary: ["Quotes library", "مكتبة الاقتباسات"],
+  coreFolderPages: ["Core track pages", "صفحات المسارات الأساسية"], quotesLibrary: ["Quotes library", "مكتبة الاقتباسات"],
   focusRecords: ["Focus sessions", "جلسات التركيز"], focusDailyLog: ["Focus daily log", "سجل التركيز اليومي"], quotesPrefs: ["Quotes settings", "إعدادات الاقتباسات"],
   journalEntries: ["Journal entries", "اليوميات"], countdowns: ["Countdowns", "العدّ التنازلي"],
   folderPageItems: ["Page items", "عناصر الصفحات"], folderPageNotebooks: ["Page notebooks", "دفاتر الصفحات"],
   addBarPrefs: ["Add-bar settings", "إعدادات شريط الإضافة"], focusPresets: ["Focus presets", "قوالب التركيز"],
-  groupSort: ["Group and sort", "التجميع والترتيب"], listPrefs: ["List order", "ترتيب القوائم"],
-  smartListModes: ["Smart lists", "القوائم الذكية"], calendarVisible: ["Calendar visibility", "ظهور التقويمات"],
+  groupSort: ["Group and sort", "التجميع والترتيب"], listPrefs: ["Track order", "ترتيب المسارات"],
+  smartListModes: ["Smart tracks", "المسارات الذكية"], calendarVisible: ["Calendar visibility", "ظهور التقويمات"],
   sketchScope: ["Night sketch scope", "نطاق رسم الليل"],
 };
 

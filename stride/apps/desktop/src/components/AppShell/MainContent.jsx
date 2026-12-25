@@ -332,7 +332,7 @@ export const MainContent = React.memo((P) => {
                 ...((notes?.folders || []).filter(f => f.trashedAt).map(f => ({ kind: "noteFolder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "فولدر ملاحظات" : "Notes folder" }))),
                 ...((habitDefs || []).filter(h => h.trashedAt).map(h => ({ kind: "habit", id: h.id, label: h.nameEn || h.nameAr || h.name, kindLabel: settings.lang === "ar" ? "عادة" : "Habit" }))),
                 ...((courseDefs || []).filter(c => c.trashedAt).map(c => ({ kind: "course", id: c.id, label: c.nameEn || c.nameAr || c.name, kindLabel: settings.lang === "ar" ? "كورس" : "Course" }))),
-                ...((folders || []).filter(f => f.trashedAt).map(f => ({ kind: "folder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "قائمة" : "List" }))),
+                ...((folders || []).filter(f => f.trashedAt).map(f => ({ kind: "folder", id: f.id, label: f.name, kindLabel: settings.lang === "ar" ? "مسار" : "Track" }))),
               ]}
               onRestoreTrashItem={(item) => {
                 const untrash = (arr) => (arr || []).map(x => x.id === item.id ? { ...x, trashedAt: null } : x);

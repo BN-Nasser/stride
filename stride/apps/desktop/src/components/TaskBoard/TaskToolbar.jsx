@@ -84,7 +84,7 @@ export default function TaskToolbar({
         {smartModes && setSmartModes && (
           <span style={{ position: "relative", marginInlineStart: "auto" }}>
             <button
-              title={isRTL ? "إظهار القوائم الذكية" : "Smart list visibility"}
+              title={isRTL ? "إظهار المسارات الذكية" : "Smart track visibility"}
               onClick={() => setVisibilityOpen(v => !v)}
               style={{ ...iconBtnBase, width: 26, height: 26, borderRadius: 7, color: visibilityOpen ? accent : bg.muted }}
             >
@@ -92,7 +92,7 @@ export default function TaskToolbar({
             </button>
             {visibilityOpen && (
               <div style={{ position: "absolute", top: "calc(100% + 6px)", insetInlineEnd: 0, zIndex: 40, background: bg.card, border: `1px solid ${bg.border}44`, borderRadius: 10, padding: 10, minWidth: 220, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }} data-testid="smart-visibility-popover">
-                <div style={{ fontSize: 11, fontWeight: 700, color: bg.muted, marginBottom: 8 }}>{isRTL ? "القوائم الذكية" : "Smart lists"}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: bg.muted, marginBottom: 8 }}>{isRTL ? "المسارات الذكية" : "Smart tracks"}</div>
                 {SMART_LIST_IDS.map(id => (
                   <div key={id} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                     <div style={{ flex: 1, fontSize: 12, color: bg.text }}>{smartChipLabel(id, t, isRTL)}</div>
@@ -136,7 +136,7 @@ export default function TaskToolbar({
             {/* Stage 7 Batch C (Z25): group-by menu (device-local preference). */}
             <select value={groupBy || "none"} onChange={e => setGroupBy(e.target.value)} title={isRTL ? "تجميع" : "Group by"} style={{ ...fieldStyle, padding: "4px 8px", fontSize: 11 }}>
               <option value="none">{isRTL ? "بدون تجميع" : "No grouping"}</option>
-              <option value="list">{isRTL ? "تجميع: قائمة" : "Group: list"}</option>
+              <option value="list">{isRTL ? "تجميع: مسار" : "Group: track"}</option>
               <option value="tag">{isRTL ? "تجميع: وسوم" : "Group: tag"}</option>
               <option value="priority">{isRTL ? "تجميع: أولوية" : "Group: priority"}</option>
               <option value="dueDate">{isRTL ? "تجميع: تاريخ" : "Group: due date"}</option>

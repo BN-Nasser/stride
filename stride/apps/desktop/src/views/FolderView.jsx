@@ -317,7 +317,7 @@ export function FolderView({
               </div>
             ) : (
               <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-                <div style={{ fontSize: "var(--font-size-xl)", fontWeight: "var(--font-weight-bold)", color: "var(--text-primary)", letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "قائمة" : "List")}</div>
+                <div style={{ fontSize: "var(--font-size-xl)", fontWeight: "var(--font-weight-bold)", color: "var(--text-primary)", letterSpacing: "-0.02em" }}>{selectedFolder?.name || (settings.lang === "ar" ? "مسار" : "Track")}</div>
                 <button onClick={() => beginFolderRename(selectedFolder)} style={{ opacity: 0.6, cursor: "pointer", background: "transparent", border: "none", color: "var(--text-secondary)", transition: "opacity 0.2s" }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0.6} title="Edit Folder"><LucideIcon name="pencil" size={16} /></button>
               </div>
             )}

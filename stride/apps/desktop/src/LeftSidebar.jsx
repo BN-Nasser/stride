@@ -287,7 +287,7 @@ export function LeftSidebar({
             <input 
               value={sidebarSearch}
               onChange={e => setSidebarSearch(e.target.value)}
-              placeholder={isAr ? "بحث في القوائم..." : "Search lists..."}
+              placeholder={isAr ? "بحث في المسارات..." : "Search tracks..."}
               style={{ flex: 1, background: "transparent", border: "none", outline: "none", color: cs.text, fontSize: 13, marginLeft: isRTL ? 0 : 8, marginRight: isRTL ? 8 : 0, fontWeight: 500 }}
             />
             {sidebarSearch && (
@@ -350,7 +350,7 @@ export function LeftSidebar({
             color: cs.muted, letterSpacing: "0.08em",
             textTransform: "uppercase",
           }}>
-            Lists
+            Tracks
           </div>
             <button className="sidebar-section-btn" onClick={() => { setSidebarAddingFolder("__root__"); setSidebarNewFolderName(""); }} style={{ width: 24, height: 24, borderRadius: 7, border: "none", background: "transparent", color: cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
               <LucideIcon name="plus" size={16} />
@@ -360,7 +360,7 @@ export function LeftSidebar({
         {/* Add ROOT Folder inline */}
         {sidebarAddingFolder === "__root__" && (
           <div style={{ display: "flex", gap: 4, marginBottom: 6, padding: "0 6px" }}>
-            <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={settings.lang === "ar" ? "اسم القائمة" : "List name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
+            <input autoFocus value={sidebarNewFolderName} onChange={e => setSidebarNewFolderName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } } if (e.key === "Escape") { setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} placeholder={settings.lang === "ar" ? "اسم المسار" : "Track name"} style={{ flex: 1, background: cs.surface, border: `1px solid ${cs.border}`, borderRadius: 7, padding: "7px 10px", color: cs.text, fontSize: isMobile ? "var(--mob-font-lg)" : 14, outline: "none" }} />
             <button onClick={() => { const v = sidebarNewFolderName.trim(); if (v) { addFolder(v, null); setSidebarAddingFolder(null); setSidebarNewFolderName(""); } }} style={{ border: "none", background: accent, color: "#fff", borderRadius: 7, padding: "0 12px", fontSize: isMobile ? "var(--mob-font-base)" : 13, cursor: "pointer", fontWeight: 600 }}>Add</button>
             <button onClick={() => { setSidebarAddingFolder(null); setSidebarNewFolderName(""); }} style={{ border: "none", background: cs.surface, color: cs.muted, borderRadius: 7, width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><LucideIcon name="x" size={16} /></button>
           </div>

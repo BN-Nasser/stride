@@ -27,7 +27,7 @@ export default function TaskDefaultsCard({ lang, bg, accent, isMobile, folders }
   const app = store.app;
   const setApp = (patch) => setStore((p) => setAppDefaults(p, { ...p.app, ...patch }));
   const effective = pickList ? resolveTaskDefaults(store.app, store.perList, pickList) : null;
-  const overriddenLists = Object.keys(store.perList || {});
+  const overriddenTracks = Object.keys(store.perList || {});
 
   return (
     <div style={card} dir={ar ? "rtl" : "ltr"} data-testid="task-defaults-card">
@@ -49,24 +49,24 @@ export default function TaskDefaultsCard({ lang, bg, accent, isMobile, folders }
           <option value="">{ar ? "بدون" : "None"}</option>
           {(folders || []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
 
-      <div style={{ fontSize: 12, fontWeight: 800, color: accent }}>{ar ? "لكل قائمة" : "Per-list"}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: accent }}>{ar ? "لكل مسار" : "Per-track"}</div>
       <div style={row}>
         <select value={pickList} onChange={(e) => setPickList(e.target.value)} style={{ ...select, flex: 1, minWidth: 140 }}>
-          <option value="">{ar ? "اختر قائمة…" : "Pick a list…"}</option>
+          <option value="">{ar ? "اختر مسارًا…" : "Pick a track…"}</option>
           {(folders || []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select>
         {pickList && !(store.perList || {})[pickList] && (
           <button style={{ border: "none", background: accent, color: "#fff", borderRadius: 8, padding: "7px 12px", fontSize: 12, cursor: "pointer", fontWeight: 700 }}
             onClick={() => setStore((p) => setListDefaults(p, pickList, p.app))}>
-            {ar ? "تخصيص هذه القائمة" : "Override for this list"}</button>
+            {ar ? "تخصيص هذا المسار" : "Override for this track"}</button>
         )}
       </div>
       {pickList && effective && (
         <div style={{ fontSize: 11, color: bg.muted }}>
-          {ar ? "الساري لهذه القائمة: " : "Effective for this list: "}
+          {ar ? "الساري لهذا المسار: " : "Effective for this track: "}
           {dateLabel(effective.date)} · {prioLabel(effective.priority)} · {remLabel(effective.reminderMinutes)}{effective.listId ? ` · ${listName(effective.listId)}` : ""}
         </div>
       )}
-      {overriddenLists.map((id) => (
+      {overriddenTracks.map((id) => (
         <div key={id} style={{ ...row, justifyContent: "space-between", background: bg.surface, border: `1px solid ${bg.border}`, borderRadius: 10, padding: "7px 10px" }}>
           <span style={{ fontSize: 12, color: bg.text, fontWeight: 600 }}>{listName(id)}</span>
           <span style={{ display: "flex", gap: 8, alignItems: "center" }}>

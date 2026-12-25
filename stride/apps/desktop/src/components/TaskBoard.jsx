@@ -603,17 +603,17 @@ export function TaskBoard({
             <LucideIcon name="plus" size={17} color="#fff" />{isRTL ? "مهمة جديدة" : "New task"}
           </button>
           <div style={{ display: "flex", gap: 6 }}>
-            <input value={fabListName} onChange={e => setFabListName(e.target.value)} placeholder={isRTL ? "اسم القائمة" : "List name"} aria-label={isRTL ? "اسم القائمة" : "List name"}
+            <input value={fabListName} onChange={e => setFabListName(e.target.value)} placeholder={isRTL ? "اسم المسار" : "Track name"} aria-label={isRTL ? "اسم المسار" : "Track name"}
               onKeyDown={e => { if (e.key === "Enter") e.currentTarget.nextSibling?.click(); }}
               style={{ flex: 1, minWidth: 0, padding: "10px 11px", borderRadius: 10, border: `1px solid ${bg.border}`, background: bg.surface, color: bg.text, fontSize: 13, outline: "none", fontFamily: "inherit" }} />
-            <button type="button" aria-label={isRTL ? "إنشاء قائمة" : "Create list"} onClick={() => { const name = fabListName.trim(); if (!name || !setFolders) return; const fid = `list_${Date.now()}`; setFolders(prev => [...(prev || []), { id: fid, name, color: accent, parentId: null }]); setFolderId(fid); setFabListName(""); setFabOpen(false); if (onActiveFolderChange) onActiveFolderChange(fid); }}
+            <button type="button" aria-label={isRTL ? "إنشاء مسار" : "Create track"} onClick={() => { const name = fabListName.trim(); if (!name || !setFolders) return; const fid = `list_${Date.now()}`; setFolders(prev => [...(prev || []), { id: fid, name, color: accent, parentId: null }]); setFolderId(fid); setFabListName(""); setFabOpen(false); if (onActiveFolderChange) onActiveFolderChange(fid); }}
               style={{ padding: "10px 12px", borderRadius: 10, border: `1px solid ${bg.border}`, background: "transparent", color: accent, cursor: "pointer", fontWeight: 800, fontSize: 13, fontFamily: "inherit", whiteSpace: "nowrap" }}>
-              {isRTL ? "قائمة" : "List"}
+              {isRTL ? "مسار" : "Track"}
             </button>
           </div>
         </div>
       )}
-      <button type="button" data-testid="tasks-fab" aria-label={isRTL ? "إنشاء مهمة أو قائمة" : "Create a task or list"} aria-expanded={fabOpen} onClick={() => setFabOpen(v => !v)}
+      <button type="button" data-testid="tasks-fab" aria-label={isRTL ? "إنشاء مهمة أو مسار" : "Create a task or track"} aria-expanded={fabOpen} onClick={() => setFabOpen(v => !v)}
         style={{ position: "fixed", insetInlineEnd: 22, bottom: 84, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
         <LucideIcon name={fabOpen ? "x" : "plus"} size={26} color="#fff" />
       </button>
