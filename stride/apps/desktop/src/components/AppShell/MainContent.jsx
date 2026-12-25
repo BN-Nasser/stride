@@ -604,7 +604,7 @@ export const MainContent = React.memo((P) => {
                 newCourseInlineName={newCourseInlineName} setNewCourseInlineName={setNewCourseInlineName}
                 addInlineCourse={(pageId) => addInlineCourse(pageId, tab === "tasks" ? null : undefined)}
                 isMobile={isMobile}
-                placement="inline"
+                placement="fixed"
               />
             </div>
           )}
@@ -716,7 +716,7 @@ export const MainContent = React.memo((P) => {
         if (!action) return null;
         return (
           <button type="button" data-testid="view-fab" data-tab={tab} aria-label={action.label} title={action.label} onClick={action.run}
-            style={{ position: "fixed", insetInlineEnd: 22, bottom: 84, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
+            style={{ position: "fixed", insetInlineEnd: 22, bottom: 76, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
             <LucideIcon name="plus" size={26} color="#fff" />
           </button>
         );

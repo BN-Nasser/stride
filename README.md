@@ -51,9 +51,9 @@ sudo apt install stride
 | --- | --- |
 | ![Tasks](docs/screenshots/tasks.png) | ![Habits](docs/screenshots/habits.png) |
 
-| Tracks, branching from inside | Reading |
+| Tracks, branching from inside | Track stages and sub-stages |
 | --- | --- |
-| ![Tracks](docs/screenshots/tracks.png) | ![Reading](docs/screenshots/reading.png) |
+| ![Tracks](docs/screenshots/tracks.png) | ![Track stages](docs/screenshots/tracks-stages.png) |
 
 | Stats and achievements | Focus |
 | --- | --- |

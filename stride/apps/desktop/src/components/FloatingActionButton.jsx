@@ -50,7 +50,7 @@ export const FloatingActionButton = React.memo(({
   };
 
   const fabSize = isMobile ? 56 : 52;
-  const bottomOffset = isMobile ? 80 : 28;
+  const bottomOffset = 76; // right above the 64px bottom bar
   const isInline = placement === "inline";
 
   return (

@@ -598,7 +598,7 @@ export function TaskBoard({
       {viewMode === "matrix" && <TaskMatrixView tasks={filtered} bg={bg} accent={accent} isRTL={isRTL} onSelectTask={onSelectTask} />}
       {viewMode === "timeline" && <TaskTimelineView timelineItems={timelineItems} timelineMin={timelineMin} timelineRange={timelineRange} bg={bg} accent={accent} priorityColor={priorityColor} onSelectTask={onSelectTask} t={t} />}
       {fabOpen && (
-        <div data-testid="tasks-fab-menu" style={{ position: "fixed", insetInlineEnd: 22, bottom: 150, zIndex: 60, width: 240, padding: 10, borderRadius: 14, background: bg.card, border: `1px solid ${bg.border}`, boxShadow: "0 18px 44px rgba(0,0,0,0.38)", display: "flex", flexDirection: "column", gap: 8 }}>
+        <div data-testid="tasks-fab-menu" style={{ position: "fixed", insetInlineEnd: 22, bottom: 142, zIndex: 60, width: 240, padding: 10, borderRadius: 14, background: bg.card, border: `1px solid ${bg.border}`, boxShadow: "0 18px 44px rgba(0,0,0,0.38)", display: "flex", flexDirection: "column", gap: 8 }}>
           <button type="button" onClick={() => { setFabOpen(false); setQuickAddOpen(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 10, border: "none", background: accent, color: "#fff", cursor: "pointer", fontWeight: 800, fontSize: 14, fontFamily: "inherit" }}>
             <LucideIcon name="plus" size={17} color="#fff" />{isRTL ? "مهمة جديدة" : "New task"}
           </button>
@@ -614,7 +614,7 @@ export function TaskBoard({
         </div>
       )}
       <button type="button" data-testid="tasks-fab" aria-label={isRTL ? "إنشاء مهمة أو مسار" : "Create a task or track"} aria-expanded={fabOpen} onClick={() => setFabOpen(v => !v)}
-        style={{ position: "fixed", insetInlineEnd: 22, bottom: 84, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
+        style={{ position: "fixed", insetInlineEnd: 22, bottom: 76, zIndex: 61, width: 56, height: 56, borderRadius: "50%", border: "none", background: accent, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 14px 34px rgba(0,0,0,0.38)" }}>
         <LucideIcon name={fabOpen ? "x" : "plus"} size={26} color="#fff" />
       </button>
       {reminderAlert && (
