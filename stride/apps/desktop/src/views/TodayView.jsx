@@ -11,6 +11,7 @@ import { hijriDate, hijriNote, holidaysOn } from "@stride/shared";
 import { useHijriSettings } from "../hooks/hijriSettings";
 import DailyReviewSection from "../components/DailyReviewSection";
 import { weekDays, addDaysIso, parseIso } from "../utils/premiumTabs";
+import { progressQuote, autoQuoteFontSize, toggleSavedQuote } from "../utils/motivationalQuote";
 
 const LazyQuoteSettingsPanel = lazy(() =>
   import("../components/common/QuoteSettingsPanel").then((module) => ({ default: module.QuoteSettingsPanel }))
@@ -281,6 +282,16 @@ export function TodayView({
     }
     return trailingPunct ? `${core}${trailingPunct}` : core;
   }, [activeQuote?.text, isAr]);
+
+  const doneTodayCount = (todayCompletedTasks || []).length;
+  const totalTodayCount = doneTodayCount + (todayPendingTasks || []).length;
+  const progQuote = progressQuote(doneTodayCount, totalTodayCount, isAr ? "ar" : "en", todayFocusDate);
+  const useProgressQuote = !quoteState?.manualId || quoteState.manualDate !== todayFocusDate;
+  const shownQuote = useProgressQuote ? progQuote : activeQuote;
+  const shownQuoteText = useProgressQuote ? progQuote.text : displayQuoteText;
+  const savedQuoteIds = Array.isArray(quoteState?.savedIds) ? quoteState.savedIds.map(String) : [];
+  const quoteSaved = !!shownQuote?.id && savedQuoteIds.includes(String(shownQuote.id));
+  const toggleSaveQuote = () => { if (shownQuote?.id) setQuoteState((prev) => ({ ...(prev || {}), savedIds: toggleSavedQuote(prev?.savedIds, shownQuote.id) })); };
 
   const quoteFontFamily = useMemo(() => {
     const key = quotePrefs?.fontFamily || "ui";
@@ -683,16 +694,17 @@ export function TodayView({
       })()}
 
       {/* Daily quote: one quiet line */}
-      {quotePrefs?.enabled && displayQuoteText && (
-        <div style={{ marginBottom: 10, padding: "2px 4px" }}>
+      {quotePrefs?.enabled && shownQuoteText && (
+        <div data-testid="motivational-quote" style={{ marginBottom: 10, padding: "7px 10px", border: `1px solid ${cs.border}`, borderRadius: 10, background: cs.card, maxHeight: 52, overflow: "hidden" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: 13, color: cs.muted, lineHeight: 1.5, flex: 1, minWidth: 0 }}>
-              {displayQuoteText}
-              {quotePrefs?.showSourceLine !== false && activeQuote && (
-                <span data-testid="quote-attribution" style={{ color: cs.muted, opacity: 0.75 }}> — {quoteAttribution(activeQuote, isAr)}</span>
+            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, 14), color: cs.text, fontWeight: 600, lineHeight: 1.35, flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+              {shownQuoteText}
+              {quotePrefs?.showSourceLine !== false && shownQuote && (
+                <span data-testid="quote-attribution" style={{ color: cs.muted, opacity: 0.75 }}> — {quoteAttribution(shownQuote, isAr)}</span>
               )}
             </span>
-            <button onClick={() => pickDailyQuote(true)} title={isAr ? "مقولة تانية" : "Another quote"} aria-label={isAr ? "مقولة تانية" : "Another quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="shuffle" size={13} color={cs.muted} /></button>
+            <button onClick={toggleSaveQuote} title={isAr ? "احفظ الجملة" : "Save quote"} aria-label={isAr ? "احفظ الجملة" : "Save quote"} aria-pressed={quoteSaved} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><svg width="14" height="14" viewBox="0 0 24 24" fill={quoteSaved ? accent : "none"} stroke={quoteSaved ? accent : cs.muted} strokeWidth="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
+            <button onClick={() => { setQuoteState((prev) => ({ ...(prev || {}), manualId: "1", manualDate: todayFocusDate })); pickDailyQuote(true); }} title={isAr ? "مقولة تانية" : "Another quote"} aria-label={isAr ? "مقولة تانية" : "Another quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="shuffle" size={13} color={cs.muted} /></button>
             <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء المقولة دي" : "Hide this quote"} aria-label={isAr ? "إخفاء المقولة دي" : "Hide this quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0, opacity: activeQuote?.id ? 1 : 0.45 }}><LucideIcon name="eye-off" size={13} color={cs.muted} /></button>
             <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات المقولات" : "Quote settings"} aria-label={isAr ? "إعدادات المقولات" : "Quote settings"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
           </div>
