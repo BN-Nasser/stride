@@ -33,10 +33,28 @@ export const DEFAULT_PDF_SETTINGS = {
   showFooter: false,
   footerContent: "",
   showPageNumbers: true,
-  pageNumberPosition: "bottom-center", // bottom-left, bottom-center, bottom-right
-  pageNumberFormat: "page", // 1, page, page-count (1/3), page-full (Page 1 of 3)
+  pageNumberPosition: "bottom-center", // top|bottom - left|center|right (6 positions)
+  pageNumberFormat: "page-full", // number (1), page (Page 1), page-count (1/3), page-full (Page 1 of 3)
   showNoteTitle: true,
   showDate: true,
+  headerText: "",
+  footerText: "",
+
+  // Cover page (see utils/exportTemplates.js COVER_TEMPLATES)
+  coverEnabled: true,
+  coverTemplate: "aurora",
+  coverAccent: "#8b5cf6",
+  coverKicker: "Stride",
+  coverTitle: "", // empty = note title
+  coverSubtitle: "",
+  coverAuthor: "",
+  coverDateText: "", // empty = note date
+  coverAlign: "", // "" = template default, center, start, end
+  coverTitleScale: 100, // %
+  showCoverSubtitle: true,
+  showCoverAuthor: true,
+  showCoverDate: true,
+  showTitleAfterCover: false,
 
   // Style preset name (for reference)
   presetName: "Modern",
@@ -58,7 +76,8 @@ export const PDF_STYLE_PRESETS = {
       textColor: "#000000",
       showHeader: true,
       showPageNumbers: true,
-      pagNumberFormat: "page",
+      pageNumberFormat: "page",
+      coverTemplate: "academic", coverAccent: "#1e3a5f",
     },
   },
   modern: {
@@ -77,7 +96,7 @@ export const PDF_STYLE_PRESETS = {
       showHeader: true,
       showPageNumbers: true,
       pageNumberFormat: "page-full",
-      showNoteTitle: true,
+      showNoteTitle: true, coverTemplate: "aurora", coverAccent: "#8b5cf6", pageNumberPosition: "bottom-center",
     },
   },
   minimal: {
@@ -95,7 +114,7 @@ export const PDF_STYLE_PRESETS = {
       textColor: "#333333",
       showHeader: false,
       showFooter: false,
-      showPageNumbers: false,
+      showPageNumbers: false, coverEnabled: false,
     },
   },
   darkPrint: {
@@ -135,6 +154,38 @@ export const PDF_STYLE_PRESETS = {
       pageNumberFormat: "page-count",
     },
   },
+  gold: { name: "Midnight Gold", description: "Black, gold frame cover", settings: {
+    fontFamily: "Georgia", fontSize: 13, lineHeight: 1.7, backgroundColor: "#ffffff", textColor: "#1c1917",
+    coverEnabled: true, coverTemplate: "midnightGold", coverAccent: "#c9a227",
+    showPageNumbers: true, pageNumberPosition: "bottom-center", pageNumberFormat: "page" } },
+  royal: { name: "Royal Report", description: "Navy & gold band", settings: {
+    fontFamily: "Cairo", fontSize: 13.5, lineHeight: 1.7, backgroundColor: "#ffffff", textColor: "#0f172a",
+    coverEnabled: true, coverTemplate: "royal", coverAccent: "#d4af37",
+    showPageNumbers: true, pageNumberPosition: "bottom-right", pageNumberFormat: "page-full" } },
+  notebook: { name: "Notebook", description: "Ruled paper cover", settings: {
+    fontFamily: "Cairo", fontSize: 14, lineHeight: 1.8, backgroundColor: "#fffdf5", textColor: "#1e293b",
+    coverEnabled: true, coverTemplate: "notebook", coverAccent: "#dc2626",
+    showPageNumbers: true, pageNumberPosition: "top-right", pageNumberFormat: "number" } },
+  blueprint: { name: "Blueprint", description: "Engineering grid", settings: {
+    fontFamily: "Arial", fontSize: 12.5, lineHeight: 1.6, backgroundColor: "#ffffff", textColor: "#0c2d4d",
+    coverEnabled: true, coverTemplate: "blueprint", coverAccent: "#0284c7",
+    showPageNumbers: true, pageNumberPosition: "bottom-right", pageNumberFormat: "page-count" } },
+  sunset: { name: "Sunset", description: "Warm gradient cover", settings: {
+    fontFamily: "Tajawal", fontSize: 14, lineHeight: 1.75, backgroundColor: "#fffaf5", textColor: "#431407",
+    coverEnabled: true, coverTemplate: "sunset", coverAccent: "#f97316",
+    showPageNumbers: true, pageNumberPosition: "bottom-center", pageNumberFormat: "page" } },
+  botanical: { name: "Botanical", description: "Soft green cover", settings: {
+    fontFamily: "Amiri", fontSize: 14.5, lineHeight: 1.85, backgroundColor: "#ffffff", textColor: "#14532d",
+    coverEnabled: true, coverTemplate: "botanical", coverAccent: "#16a34a",
+    showPageNumbers: true, pageNumberPosition: "bottom-center", pageNumberFormat: "page-full" } },
+  book: { name: "Book", description: "Serif, wide margins", settings: {
+    fontFamily: "Amiri", fontSize: 14, lineHeight: 1.9, margins: "wide", backgroundColor: "#fdfbf7", textColor: "#292524",
+    coverEnabled: true, coverTemplate: "minimal", coverAccent: "#92400e",
+    showPageNumbers: true, pageNumberPosition: "bottom-center", pageNumberFormat: "number" } },
+  report: { name: "Business Report", description: "Geometric, crisp", settings: {
+    fontFamily: "Cairo", fontSize: 12.5, lineHeight: 1.6, backgroundColor: "#ffffff", textColor: "#111827",
+    coverEnabled: true, coverTemplate: "geometric", coverAccent: "#6366f1",
+    showPageNumbers: true, pageNumberPosition: "bottom-left", pageNumberFormat: "page-count" } },
 };
 
 // Margin values in mm for each preset

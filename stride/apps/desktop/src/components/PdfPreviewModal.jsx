@@ -9,6 +9,9 @@ import {
   savePdfSettings,
   applyPreset,
 } from '../utils/pdfSettingsDefaults';
+import { COVER_TEMPLATES, PAGE_NUMBER_POSITIONS } from '../utils/exportTemplates.js';
+
+const COVER_ACCENTS = ['#8b5cf6','#6366f1','#3b82f6','#06b6d4','#14b8a6','#16a34a','#eab308','#c9a227','#f97316','#dc2626','#ec4899','#111827'];
 
 const PAGE_SIZE_OPTIONS = [
   { value: 'a4', label: 'A4' },
@@ -31,19 +34,21 @@ export default function PdfPreviewModal({
   const [zoom, setZoom] = useState(100);
   const [expanded, setExpanded] = useState({
     presets: true,
-    page: true,
-    typography: true,
-    images: true,
+    cover: true,
+    numbers: true,
+    page: false,
+    typography: false,
+    images: false,
   });
 
-  const previewRef = useRef('');
+  const [previewHtml, setPreviewHtml] = useState('');
   const containerRef = useRef(null);
 
   const refreshPreview = useCallback(
     (note, nextSettings) => {
       if (!note) return;
       try {
-        previewRef.current = buildPdfDocumentHtml(note, nextSettings);
+        setPreviewHtml(buildPdfDocumentHtml(note, { ...nextSettings, __preview: true }));
       } catch (error) {
         console.error('Preview generation error:', error);
       }
@@ -221,7 +226,7 @@ export default function PdfPreviewModal({
                 <iframe
                   title="PDF thumbnail"
                   className="pdf-preview-thumbnail-frame"
-                  srcDoc={previewRef.current}
+                  srcDoc={previewHtml}
                 />
               </div>
             </div>
@@ -249,7 +254,7 @@ export default function PdfPreviewModal({
                 <iframe
                   title="PDF full preview"
                   className="pdf-preview-page-frame"
-                  srcDoc={previewRef.current}
+                  srcDoc={previewHtml}
                 />
               </div>
             </div>
@@ -281,6 +286,118 @@ export default function PdfPreviewModal({
             </div>
 
             <div className="pdf-preview-section">
+              <button className="pdf-preview-section-header" onClick={() => setExpanded((p) => ({ ...p, cover: !p.cover }))}>
+                <span>Cover Page</span>
+                <span className="pdf-preview-section-toggle">{expanded.cover ? '▲' : '▼'}</span>
+              </button>
+              {expanded.cover && (
+                <div className="pdf-preview-section-content">
+                  <label className="pdf-preview-check">
+                    <input type="checkbox" checked={settings.coverEnabled !== false}
+                      onChange={(e) => updateSettings({ coverEnabled: e.target.checked })} />
+                    <span>Add a cover page</span>
+                  </label>
+                  {settings.coverEnabled !== false && (<>
+                    <div className="pdf-preview-cover-grid">
+                      {COVER_TEMPLATES.map((tpl) => (
+                        <button key={tpl.id} title={`${tpl.name} — ${tpl.desc}`}
+                          className={`pdf-preview-cover-card ${settings.coverTemplate === tpl.id ? 'active' : ''}`}
+                          onClick={() => updateSettings({ coverTemplate: tpl.id, coverAccent: tpl.accent })}>
+                          <span className="pdf-preview-cover-swatch" style={{ background: tpl.swatch }}>
+                            <span className="pdf-preview-cover-swatch-rule" style={{ background: tpl.accent }} />
+                            <span className="pdf-preview-cover-swatch-title" style={{ color: tpl.dark ? '#f8fafc' : '#0f172a' }}>Aa</span>
+                          </span>
+                          <span className="pdf-preview-cover-name">{tpl.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <label className="pdf-preview-label">Cover title (empty = note title)</label>
+                    <input className="pdf-preview-input" type="text" dir="auto" value={settings.coverTitle || ''}
+                      placeholder={activeNote?.title || ''} onChange={(e) => updateSettings({ coverTitle: e.target.value })} />
+                    <label className="pdf-preview-label">Subtitle</label>
+                    <input className="pdf-preview-input" type="text" dir="auto" value={settings.coverSubtitle || ''}
+                      placeholder="A short line under the title" onChange={(e) => updateSettings({ coverSubtitle: e.target.value })} />
+                    <label className="pdf-preview-label">Author / name</label>
+                    <input className="pdf-preview-input" type="text" dir="auto" value={settings.coverAuthor || ''}
+                      placeholder="Your name" onChange={(e) => updateSettings({ coverAuthor: e.target.value })} />
+                    <label className="pdf-preview-label">Date text (empty = note date)</label>
+                    <input className="pdf-preview-input" type="text" dir="auto" value={settings.coverDateText || ''}
+                      onChange={(e) => updateSettings({ coverDateText: e.target.value })} />
+                    <label className="pdf-preview-label">Accent color</label>
+                    <div className="pdf-preview-accent-row">
+                      {COVER_ACCENTS.map((c) => (
+                        <button key={c} title={c} className={`pdf-preview-accent-dot ${settings.coverAccent === c ? 'active' : ''}`}
+                          style={{ background: c }} onClick={() => updateSettings({ coverAccent: c })} />
+                      ))}
+                      <input className="pdf-preview-accent-picker" type="color" value={settings.coverAccent || '#8b5cf6'}
+                        onChange={(e) => updateSettings({ coverAccent: e.target.value })} />
+                    </div>
+                    <label className="pdf-preview-label">Alignment</label>
+                    <div className="pdf-preview-toggle-group">
+                      {[['', 'Template'], ['center', 'Center'], ['start', 'Start'], ['end', 'End']].map(([v, label]) => (
+                        <button key={label} className={`pdf-preview-toggle-btn ${(settings.coverAlign || '') === v ? 'active' : ''}`}
+                          onClick={() => updateSettings({ coverAlign: v })}>{label}</button>
+                      ))}
+                    </div>
+                    <label className="pdf-preview-label">Title size ({settings.coverTitleScale || 100}%)</label>
+                    <input className="pdf-preview-slider" type="range" min="60" max="150" step="5"
+                      value={settings.coverTitleScale || 100} onChange={(e) => updateSettings({ coverTitleScale: Number(e.target.value) })} />
+                    {[['showCoverSubtitle', 'Show subtitle'], ['showCoverAuthor', 'Show author'],
+                      ['showCoverDate', 'Show date'], ['showTitleAfterCover', 'Repeat title after cover']].map(([key, label]) => (
+                      <label key={key} className="pdf-preview-check">
+                        <input type="checkbox" checked={settings[key] !== false && settings[key] !== undefined ? !!settings[key] : key !== 'showTitleAfterCover'}
+                          onChange={(e) => updateSettings({ [key]: e.target.checked })} />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </>)}
+                </div>
+              )}
+            </div>
+
+            <div className="pdf-preview-section">
+              <button className="pdf-preview-section-header" onClick={() => setExpanded((p) => ({ ...p, numbers: !p.numbers }))}>
+                <span>Page Numbers, Header & Footer</span>
+                <span className="pdf-preview-section-toggle">{expanded.numbers ? '▲' : '▼'}</span>
+              </button>
+              {expanded.numbers && (
+                <div className="pdf-preview-section-content">
+                  <label className="pdf-preview-check">
+                    <input type="checkbox" checked={settings.showPageNumbers !== false}
+                      onChange={(e) => updateSettings({ showPageNumbers: e.target.checked })} />
+                    <span>Show page numbers</span>
+                  </label>
+                  {settings.showPageNumbers !== false && (<>
+                    <label className="pdf-preview-label">Position</label>
+                    <div className="pdf-preview-pn-grid" role="radiogroup" aria-label="Page number position">
+                      {PAGE_NUMBER_POSITIONS.map((pos) => (
+                        <button key={pos} role="radio" aria-checked={settings.pageNumberPosition === pos} title={pos.replace('-', ' ')}
+                          className={`pdf-preview-pn-cell ${settings.pageNumberPosition === pos ? 'active' : ''}`}
+                          onClick={() => updateSettings({ pageNumberPosition: pos })}>
+                          <span className={`pdf-preview-pn-dot pn-${pos}`}>1</span>
+                        </button>
+                      ))}
+                    </div>
+                    <label className="pdf-preview-label">Format</label>
+                    <select className="pdf-preview-select" value={settings.pageNumberFormat || 'page-full'}
+                      onChange={(e) => updateSettings({ pageNumberFormat: e.target.value })}>
+                      <option value="number">1</option>
+                      <option value="page">Page 1</option>
+                      <option value="page-count">1 / 3</option>
+                      <option value="page-full">Page 1 of 3</option>
+                    </select>
+                  </>)}
+                  <label className="pdf-preview-label">Header text</label>
+                  <input className="pdf-preview-input" type="text" dir="auto" value={settings.headerText || ''}
+                    placeholder="Shown at the top of every page" onChange={(e) => updateSettings({ headerText: e.target.value })} />
+                  <label className="pdf-preview-label">Footer text</label>
+                  <input className="pdf-preview-input" type="text" dir="auto" value={settings.footerText || ''}
+                    placeholder="Shown at the bottom of every page" onChange={(e) => updateSettings({ footerText: e.target.value })} />
+                </div>
+              )}
+            </div>
+
+            <div className="pdf-preview-section">
               <button className="pdf-preview-section-header" onClick={() => setExpanded((p) => ({ ...p, page: !p.page }))}>
                 <span>Page Settings</span>
                 <span className="pdf-preview-section-toggle">{expanded.page ? '▲' : '▼'}</span>
@@ -302,6 +419,13 @@ export default function PdfPreviewModal({
 
                   <label className="pdf-preview-label">Background</label>
                   <input className="pdf-preview-input" type="color" value={settings.backgroundColor} onChange={(e) => updateSettings({ backgroundColor: e.target.value })} />
+
+                  <label className="pdf-preview-label">Margins</label>
+                  <select className="pdf-preview-select" value={settings.margins || 'normal'} onChange={(e) => updateSettings({ margins: e.target.value })}>
+                    <option value="narrow">Narrow</option>
+                    <option value="normal">Normal</option>
+                    <option value="wide">Wide</option>
+                  </select>
                 </div>
               )}
             </div>

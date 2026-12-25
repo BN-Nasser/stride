@@ -70,7 +70,7 @@ export function QuickPanel({
         </div>
 
         {/* Daily Focus Orbit - Width set to 100% implicitly by flex item */}
-        <div style={{ width: "100%" }}>
+        <div style={{ width: "100%", flexShrink: 0 }}>
           <DailyFocusOrbit
             tasks={(tasks || []).filter(x => x.dueDate === todayDateKey)}
             courses={todayCourses}
@@ -96,10 +96,10 @@ export function QuickPanel({
           const circumference = 2 * Math.PI * radius;
 
           return (
-            <AuroraCard a1={habitsColor} isLight={!!cs?.isLight} pad="10px 6px 10px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
-              style={{ width: "100%" }}>
+            <AuroraCard a1={habitsColor} isLight={!!cs?.isLight} pad="8px 6px 8px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}
+              style={{ width: "100%", flexShrink: 0 }}>
               
-              <div style={{ position: "relative", width: "min(256px, 100%)", aspectRatio: "1 / 1" }}>
+              <div style={{ position: "relative", width: "min(168px, 20vh)", maxWidth: "100%", margin: "0 auto", flexShrink: 0, aspectRatio: "1 / 1" }}>
                 <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" style={{ display: "block", transform: "rotate(-90deg)" }}>
                   <circle cx={center} cy={center} r={radius} fill="none" stroke={cs?.isLight ? "rgba(180,83,9,0.14)" : "rgba(255,255,255,0.08)"} strokeWidth={strokeWidth} />
                   <circle
@@ -110,7 +110,7 @@ export function QuickPanel({
                   />
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-                  <div style={{ fontSize: 60, fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
+                  <div style={{ fontSize: "clamp(36px, 5vh, 46px)", fontWeight: 900, color: "var(--text-primary)", letterSpacing: "-0.04em" }} className="orbit-text-animate">{pct}%</div>
                 </div>
               </div>
               <div style={{ fontSize: 12, fontWeight: 800, color: "var(--text-secondary)", textAlign: "center", lineHeight: 1.3 }}>

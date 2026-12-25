@@ -12,6 +12,9 @@ import Sidebar from "./notes/Sidebar.jsx";
 import NotesList from "./notes/NotesList.jsx";
 import EditorArea from "./notes/EditorArea.jsx";
 import PdfPreviewModal from "./PdfPreviewModal.jsx";
+import { drawingToSvg, drawingToPngDataUrl, escapeHtml } from "../utils/drawingSvg.js";
+import { buildCoverHtml, pageNumberPreview } from "../utils/exportTemplates.js";
+import { DEFAULT_PDF_SETTINGS, loadPdfSettings, PAGE_SIZES } from "../utils/pdfSettingsDefaults.js";
 import { LucideIcon } from "./icons/Icons.jsx";
 import { ResizeHandle, usePanelWidth } from "./common/ResizeHandle.jsx";
 
@@ -513,9 +516,48 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     return result;
   };
 
+
+  // Quill stores every list as <ol><li data-list="bullet|ordered|checked">.
+  // Browsers/Word then number everything. Rebuild real ul/ol runs for export.
+  const normalizeListsForExport = (html) => {
+    if (!html || !html.includes("data-list")) return html;
+    try {
+      const doc = new DOMParser().parseFromString(`<div id="root">${html}</div>`, "text/html");
+      const root = doc.getElementById("root");
+      root.querySelectorAll("ol, ul").forEach((list) => {
+        const items = [...list.children].filter((el) => el.tagName === "LI");
+        if (!items.some((li) => li.hasAttribute("data-list"))) return;
+        const frag = doc.createDocumentFragment();
+        let current = null, currentType = null;
+        items.forEach((li) => {
+          const type = li.getAttribute("data-list") || "ordered";
+          const tag = type === "ordered" ? "ol" : "ul";
+          if (!current || currentType !== type) {
+            current = doc.createElement(tag);
+            currentType = type;
+            frag.appendChild(current);
+          }
+          li.querySelectorAll(".ql-ui").forEach((n) => n.remove());
+          if (type === "checked" || type === "unchecked") {
+            li.style.listStyle = "none";
+            li.insertBefore(doc.createTextNode(type === "checked" ? "☑ " : "☐ "), li.firstChild);
+          }
+          current.appendChild(li);
+        });
+        list.replaceWith(frag);
+      });
+      return root.innerHTML;
+    } catch {
+      return html;
+    }
+  };
+
   const buildPdfDocumentHtml = (noteData = null, settings = null, embeddedFonts = null) => {
     const note = noteData || activeNote;
-    const pdfSettings = settings || {
+    const pdfSettings = { ...DEFAULT_PDF_SETTINGS, ...(settings || loadPdfSettings()), ...(!settings ? {
+      textAlign: 'default', imageQuality: 'high', imageBorder: false, embedFonts: true,
+    } : {}) };
+    if (false) { const _legacyDefaults = {
       pageSize: 'a4',
       orientation: 'portrait',
       margins: 'normal',
@@ -536,7 +578,11 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       headerText: '',
       footerText: '',
       includePageNumbers: false,
-    };
+    }; }
+    // Legacy field aliases from older stored settings
+    if (pdfSettings.includePageNumbers !== undefined && settings?.showPageNumbers === undefined) pdfSettings.showPageNumbers = pdfSettings.includePageNumbers;
+    pdfSettings.headerText = pdfSettings.headerText || pdfSettings.headerContent || "";
+    pdfSettings.footerText = pdfSettings.footerText || pdfSettings.footerContent || "";
 
     const quill = editorRef.current?.getEditor?.();
     const root = quill?.root;
@@ -566,7 +612,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     const marginRightCm = (marginRight / 10).toFixed(2);
 
     // Handle image embedding
-    const processedHtml = injectImagesIntoHtml(liveHtml, note?.images);
+    const processedHtml = normalizeListsForExport(injectImagesIntoHtml(liveHtml, note?.images));
     const imageScalePercent = Number(
       pdfSettings.imageSize || pdfSettings.maxImageWidth || 90
     );
@@ -624,7 +670,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       `
       : '';
 
-    const textAlignValue = pdfSettings.textAlign === 'default' 
+    const textAlignValue = (!pdfSettings.textAlign || pdfSettings.textAlign === 'default')
       ? (isRtl ? 'right' : 'left')
       : pdfSettings.textAlign;
 
@@ -637,17 +683,17 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       `
       : "";
 
-    // Header
-    const headerMarkup = pdfSettings.headerText
-      ? `<div class="word-header">${pdfSettings.headerText}</div>`
-      : '';
-
-    // Footer
-    const footerMarkup = pdfSettings.footerText || pdfSettings.includePageNumbers
-      ? `<div class="word-footer">${pdfSettings.footerText}${
-          pdfSettings.includePageNumbers ? ` <span class="page-number"></span>` : ''
-        }</div>`
-      : '';
+    const headerMarkup = "";
+    const footerMarkup = "";
+    const pageDims = PAGE_SIZES[pdfSettings.pageSize] || PAGE_SIZES.a4;
+    const pageHmm = pdfSettings.orientation === 'landscape' ? pageDims.width : pageDims.height;
+    const cover = buildCoverHtml(note, pdfSettings, { isRtl, heightMm: Math.max(120, pageHmm - marginTop - marginBottom - 2) });
+    const drawingSvg = drawingToSvg(note?.drawing?.strokes, { background: pdfSettings.backgroundColor });
+    const drawingFigure = drawingSvg
+      ? `<figure class="stride-drawing">${drawingSvg}<figcaption>${isRtl ? 'رسم الملاحظة' : 'Note drawing'}</figcaption></figure>` : "";
+    const pnPos = pdfSettings.pageNumberPosition || 'bottom-center';
+    const previewPageNumber = pdfSettings.__preview && pdfSettings.showPageNumbers
+      ? `<div class="stride-pn-preview" style="${pnPos.startsWith('top') ? 'top:6mm' : 'bottom:6mm'};${pnPos.endsWith('left') ? 'left:8mm' : pnPos.endsWith('right') ? 'right:8mm' : 'left:50%;transform:translateX(-50%)'}">${pageNumberPreview(pdfSettings.pageNumberFormat, isRtl)}</div>` : "";
 
     return `
       <!doctype html>
@@ -655,15 +701,13 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <title>${note.title}</title>
+          <title>${escapeHtml(note.title)}</title>
           <style>
             ${cairoFontFaceCss}
 
             @page {
               size: ${pdfSettings.pageSize.toUpperCase()} ${pdfSettings.orientation};
               margin: ${marginTopCm}cm ${marginRightCm}cm ${marginBottomCm}cm ${marginLeftCm}cm;
-              ${headerMarkup ? `@top-center { content: "${pdfSettings.headerText}"; }` : ''}
-              ${footerMarkup ? `@bottom-center { content: "${pdfSettings.footerText}"; }` : ''}
             }
 
             html, body {
@@ -818,7 +862,16 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
             /* Dynamically inserted widths for inline images from preview settings */
             ${(note?.images || []).filter(img => img.isInline && img.id).map(img => `#${img.id} { max-width: ${img.width}px !important; width: ${img.width}px !important; }`).join('\n')}
 
-            .word-body pre {
+            .word-body li { list-style-position: inside; }
+            .word-body li[data-list="bullet"] { list-style-type: disc; }
+            .word-body li[data-list="ordered"] { list-style-type: decimal; }
+            .word-body li[data-list="checked"] { list-style-type: "\\2611  "; }
+            .word-body li[data-list="unchecked"] { list-style-type: "\\2610  "; }
+            .word-body .ql-code-block-container { direction: ltr; text-align: left; background: #f3f4f6;
+              padding: ${pdfSettings.fontSize * 0.5}pt; border-radius: 4px; margin: 0 0 ${pdfSettings.fontSize * 0.4}pt;
+              font-family: Consolas, 'Courier New', monospace; font-size: ${pdfSettings.fontSize * 0.85}pt; page-break-inside: avoid; }
+            .word-body .ql-code-block { direction: ltr; text-align: left; white-space: pre-wrap; }
+            .word-body pre { direction: ltr; text-align: left;
               white-space: pre-wrap;
               overflow-wrap: anywhere;
               background: #f3f4f6;
@@ -856,6 +909,12 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
             [dir="rtl"] { direction: rtl; text-align: right; }
             [dir="ltr"] { direction: ltr; text-align: left; }
 
+            ${cover.css}
+            .stride-drawing { margin: 0 0 14pt; text-align: center; page-break-inside: avoid; }
+            .stride-drawing svg { max-width: 100%; max-height: 95mm; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+            .stride-drawing figcaption { font-size: 9pt; color: #64748b; margin-top: 4pt; }
+            .stride-pn-preview { position: fixed; z-index: 50; font-size: 10pt; color: #475569;
+              background: rgba(241,245,249,.92); border: 1px solid #cbd5e1; border-radius: 999px; padding: 2px 12px; }
             /* Print styles */
             @media print {
               body { margin: 0; padding: 0; }
@@ -864,13 +923,14 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
           </style>
         </head>
         <body dir="${dir}">
+          ${previewPageNumber}
+          ${cover.html}
           <div class="word-page">
-            ${headerMarkup}
-            <h1 class="word-title">${note.title}</h1>
-            <div class="word-meta">${isRtl ? 'تاريخ الإنشاء' : 'Created'}: ${note.created} | ${isRtl ? 'تاريخ التصدير' : 'Exported'}: ${new Date().toLocaleDateString()}</div>
+            ${cover.html && pdfSettings.showTitleAfterCover !== true ? "" : `<h1 class="word-title">${escapeHtml(note.title)}</h1>
+            <div class="word-meta">${isRtl ? 'تاريخ الإنشاء' : 'Created'}: ${escapeHtml(note.created || "")} | ${isRtl ? 'تاريخ التصدير' : 'Exported'}: ${new Date().toLocaleDateString(isRtl ? 'ar-EG' : 'en-GB')}</div>`}
+            ${drawingFigure}
             <div class="word-body ql-editor">${processedHtml || "<p></p>"}</div>
             ${attachmentsHtml}
-            ${footerMarkup}
           </div>
         </body>
       </html>
@@ -888,7 +948,8 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     const note = noteData || activeNote;
     if (!note) return;
 
-    const pdfSettings = settings || {
+    const pdfSettings = { ...DEFAULT_PDF_SETTINGS, ...(settings || loadPdfSettings()) };
+    if (false) { const _legacy = {
       pageSize: 'a4',
       orientation: 'portrait',
       margins: 'normal',
@@ -906,7 +967,7 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
       headerText: '',
       footerText: '',
       includePageNumbers: false,
-    };
+    }; }
 
     let embeddedFonts = { regular: cairoRegularBase64, bold: cairoBoldBase64 };
     if (window.strideDesktop?.getFontBase64 && !embeddedFonts.regular) {
@@ -929,9 +990,18 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
 
     if (window.strideDesktop?.savePdf) {
       try {
+        const marginMm = pdfSettings.margins === 'narrow' ? 12 : pdfSettings.margins === 'wide' ? 32
+          : pdfSettings.margins === 'custom' ? null : 20;
         await window.strideDesktop.savePdf(pdfHtml, filename, {
           pageSize: pdfSettings.pageSize,
           orientation: pdfSettings.orientation,
+          marginsMm: marginMm ? { top: marginMm, bottom: marginMm, left: marginMm, right: marginMm } : pdfSettings.customMargins,
+          showPageNumbers: pdfSettings.showPageNumbers !== false,
+          pageNumberPosition: pdfSettings.pageNumberPosition || 'bottom-center',
+          pageNumberFormat: pdfSettings.pageNumberFormat || 'page-full',
+          headerText: pdfSettings.headerText || pdfSettings.headerContent || "",
+          footerText: pdfSettings.footerText || pdfSettings.footerContent || "",
+          isRtl: detectExportDir(note, note.html) === 'rtl',
         });
       } catch (err) {
         console.error("Native PDF export failed:", err);
@@ -980,43 +1050,83 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
     exportToPDF(activeNote, null);
   }, [activeNote]);
 
-  const exportToWord = () => {
+  const exportToWord = async () => {
     if (!activeNote) return;
-    const dir = detectExportDir(activeNote, activeEditorContent);
+    const pdfSettings = { ...DEFAULT_PDF_SETTINGS, ...loadPdfSettings() };
+    const quill = editorRef.current?.getEditor?.();
+    const liveHtml = quill?.root?.innerHTML || activeEditorContent || activeNote.html || "";
+    const dir = detectExportDir(activeNote, liveHtml);
     const isRtl = dir === "rtl";
-    const fontFamily = isRtl
-      ? "Tahoma, Arial, 'DejaVu Sans', sans-serif"
-      : "'Segoe UI', Arial, sans-serif";
-    const contentWithImages = injectImagesIntoHtml(activeNote.html, activeNote.images);
+    const fontFamily = isRtl ? "Tahoma, Arial, 'DejaVu Sans', sans-serif" : "'Segoe UI', Arial, sans-serif";
+    const contentWithImages = normalizeListsForExport(injectImagesIntoHtml(liveHtml, activeNote.images));
+    const cover = buildCoverHtml(activeNote, pdfSettings, { isRtl, word: true });
+    const drawingPng = await drawingToPngDataUrl(activeNote.drawing?.strokes, { background: "#ffffff" });
+    // Word header/footer with real PAGE / NUMPAGES fields at the chosen position.
+    const pnPos = pdfSettings.pageNumberPosition || "bottom-center";
+    const pnAlign = pnPos.endsWith("left") ? "left" : pnPos.endsWith("right") ? "right" : "center";
+    const field = (name) => `<span style='mso-field-code:" ${name} \\* MERGEFORMAT "'>1</span>`;
+    const pnText = pdfSettings.showPageNumbers === false ? ""
+      : pdfSettings.pageNumberFormat === "page" ? `${isRtl ? "صفحة" : "Page"} ${field("PAGE")}`
+      : pdfSettings.pageNumberFormat === "page-count" ? `${field("PAGE")} / ${field("NUMPAGES")}`
+      : pdfSettings.pageNumberFormat === "page-full" ? `${isRtl ? "صفحة" : "Page"} ${field("PAGE")} ${isRtl ? "من" : "of"} ${field("NUMPAGES")}`
+      : field("PAGE");
+    const headerText = escapeHtml(pdfSettings.headerText || pdfSettings.headerContent || "");
+    const footerText = escapeHtml(pdfSettings.footerText || pdfSettings.footerContent || "");
+    const topLine = [headerText, pnPos.startsWith("top") ? pnText : ""].filter(Boolean).join(" — ");
+    const bottomLine = [footerText, pnPos.startsWith("bottom") ? pnText : ""].filter(Boolean).join(" — ");
 
     const htmlContent = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-      <head><meta charset="utf-8"><title>${activeNote.title}</title>
+      <head><meta charset="utf-8"><title>${escapeHtml(activeNote.title)}</title>
+      <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->
       <style>
-        body { font-family: ${fontFamily}; padding: 40px; color: #1a1a2e; line-height: 1.8; direction: ${dir}; text-align: ${isRtl ? 'right' : 'left'}; }
-        h1 { color: #1a1a2e; border-bottom: 3px solid #6366f1; padding-bottom: 12px; text-align: ${isRtl ? 'right' : 'left'}; }
-        h2, h3 { color: #334155; text-align: ${isRtl ? 'right' : 'left'}; }
-        p { font-size: 14px; }
-        ul, ol { padding-inline-start: 24px; }
+        @page { size: A4; margin: 2cm;
+          ${topLine ? "mso-header: url('#stride-header') h1;" : ""}
+          ${bottomLine ? "mso-footer: url('#stride-footer') f1;" : ""} }
+        body { font-family: ${fontFamily}; color: #1a1a2e; line-height: 1.8; direction: ${dir}; text-align: ${isRtl ? 'right' : 'left'}; font-size: 12pt; }
+        h1 { font-size: 22pt; color: #1a1a2e; border-bottom: 3px solid #6366f1; padding-bottom: 12px; text-align: ${isRtl ? 'right' : 'left'}; }
+        h2 { font-size: 17pt; } h3 { font-size: 14pt; } h4 { font-size: 12.5pt; }
+        h2, h3, h4, h5, h6 { color: #334155; text-align: ${isRtl ? 'right' : 'left'}; margin: 14pt 0 6pt; }
+        p { margin: 0 0 8pt; }
+        ul, ol { padding-inline-start: 24px; margin: 0 0 8pt; }
         li { margin: 4px 0; }
-        blockquote { border-${isRtl ? 'right' : 'left'}: 4px solid #6366f1; margin: 12px 0; padding: 10px 16px; }
-        table { border-collapse: collapse; width: 100%; direction: ${dir}; }
-        td, th { border: 1px solid #ddd; padding: 8px; text-align: ${isRtl ? 'right' : 'left'}; }
+        blockquote { border-${isRtl ? 'right' : 'left'}: 4px solid #6366f1; margin: 12px 0; padding: 10px 16px; color: #475569; }
+        table { border-collapse: collapse; width: 100%; direction: ${dir}; margin: 0 0 10pt; }
+        td, th { border: 1px solid #cbd5e1; padding: 8px; text-align: ${isRtl ? 'right' : 'left'}; vertical-align: top; }
+        th { background: #eef2ff; }
         img { max-width: 100%; height: auto; }
-        .ql-direction-rtl { direction: rtl; text-align: right; }
+        pre, code { font-family: Consolas, 'Courier New', monospace; background: #f3f4f6; direction: ltr; text-align: left; }
+        pre { padding: 10px; white-space: pre-wrap; }
+        .ql-align-center { text-align: center !important; } .ql-align-right { text-align: right !important; }
+        .ql-align-left { text-align: left !important; } .ql-align-justify { text-align: justify !important; }
+        .ql-direction-rtl { direction: rtl !important; text-align: right !important; }
+        .ql-direction-ltr { direction: ltr !important; text-align: left !important; }
+        li[data-list="bullet"] { list-style-type: disc; }
+        li[data-list="ordered"] { list-style-type: decimal; }
+        li[data-list="checked"] { list-style-type: "\\2611  "; }
+        li[data-list="unchecked"] { list-style-type: "\\2610  "; }
+        .ql-code-block-container { direction: ltr; text-align: left; background: #f3f4f6; padding: 10px;
+          font-family: Consolas, 'Courier New', monospace; font-size: 10.5pt; margin: 0 0 8pt; }
+        .ql-code-block { direction: ltr; text-align: left; white-space: pre-wrap; }
+        .ql-size-small { font-size: 10pt; } .ql-size-large { font-size: 16pt; } .ql-size-huge { font-size: 20pt; }
+        ${[1,2,3,4,5,6,7,8].map(i => `.ql-indent-${i} { margin-inline-start: ${i * 24}px; }`).join("\n        ")}
+        ${cover.css}
       </style></head>
       <body dir="${dir}">
-        <h1>${activeNote.title}</h1>
-        <p style="color: #64748b; font-size: 12px;">Created: ${activeNote.created} | Exported: ${new Date().toLocaleDateString()}</p>
-        <hr/>
+        ${topLine ? `<div style="mso-element:header" id="stride-header"><p style="text-align:${pnPos.startsWith("top") && pnText ? pnAlign : "center"};font-size:10pt;color:#64748b;">${topLine}</p></div>` : ""}
+        ${bottomLine ? `<div style="mso-element:footer" id="stride-footer"><p style="text-align:${pnPos.startsWith("bottom") && pnText ? pnAlign : "center"};font-size:10pt;color:#64748b;">${bottomLine}</p></div>` : ""}
+        ${cover.html}
+        ${cover.html && pdfSettings.showTitleAfterCover !== true ? "" : `<h1>${escapeHtml(activeNote.title)}</h1>
+        <p style="color: #64748b; font-size: 10pt;">${isRtl ? 'تاريخ الإنشاء' : 'Created'}: ${escapeHtml(activeNote.created || "")} | ${isRtl ? 'تاريخ التصدير' : 'Exported'}: ${new Date().toLocaleDateString(isRtl ? 'ar-EG' : 'en-GB')}</p><hr/>`}
+        ${drawingPng ? `<p style="text-align:center;"><img style="max-width:100%;height:auto;" width="640" src="${drawingPng}" alt="${isRtl ? 'رسم الملاحظة' : 'Note drawing'}"/></p>` : ""}
         <div dir="${dir}" style="direction: ${dir}; text-align: ${isRtl ? 'right' : 'left'};">
           ${contentWithImages || "<p></p>"}
         </div>
         ${(activeNote.attachments || []).length > 0 ? `
           <hr/><h3>${isRtl ? 'المرفقات' : 'Attachments'}</h3>
-          ${activeNote.attachments.map(a => `<p>${a.name} — ${a.duration || ""}</p>`).join("")}
+          ${activeNote.attachments.map(a => `<p>${escapeHtml(a.name)}${a.duration ? ` — ${escapeHtml(a.duration)}` : ""}</p>`).join("")}
         ` : ""}
-        <hr/><p style="text-align:center; font-size:10px; color:#94a3b8;">Exported from Stride Notes</p>
+        <hr/><p style="text-align:center; font-size:9pt; color:#94a3b8;">Exported from Stride Notes</p>
       </body></html>
     `;
     const blob = new Blob(['\ufeff' + htmlContent], { type: "application/msword" });
