@@ -696,8 +696,8 @@ export function TodayView({
       {/* Daily quote: one quiet line */}
       {quotePrefs?.enabled && shownQuoteText && (
         <div data-testid="motivational-quote" style={{ marginBottom: 10, padding: "7px 10px", border: `1px solid ${cs.border}`, borderRadius: 10, background: cs.card, maxHeight: 52, overflow: "hidden" }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, 14), color: cs.text, fontWeight: 600, lineHeight: 1.35, flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, 19), color: cs.text, fontWeight: 800, lineHeight: 1.2, textAlign: "center", flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
               {shownQuoteText}
               {quotePrefs?.showSourceLine !== false && shownQuote && (
                 <span data-testid="quote-attribution" style={{ color: cs.muted, opacity: 0.75 }}> — {quoteAttribution(shownQuote, isAr)}</span>

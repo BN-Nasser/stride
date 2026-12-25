@@ -28,7 +28,7 @@ const LazyTodayView = React.lazy(() =>
 
 export const MainContent = React.memo((P) => {
   const {
-    isMobile, sideNavPosition, tab, leftSidebarW, rightSidebarW, isResizing, mobileDrawerOpen, setMobileDrawerOpen, sidebarSelection,
+    sidebarIcons, isMobile, sideNavPosition, tab, leftSidebarW, rightSidebarW, isResizing, mobileDrawerOpen, setMobileDrawerOpen, sidebarSelection,
     cs, accent, settings, allOpenTasks, todayOpenCount, next7OpenCount, inboxOpenCount, summaryCount,
     activeFolderId, setActiveFolderId, taskBoardPreset, applyTaskPreset, ROOT_MY_LIFE_ID,
     sidebarAddingFolder, setSidebarAddingFolder, sidebarNewFolderName, setSidebarNewFolderName,
@@ -151,6 +151,7 @@ export const MainContent = React.memo((P) => {
             deleteFolder={deleteFolder}
             appIconBtnBase={appIconBtnBase}
             leftSidebarW={leftSidebarW}
+            sidebarIcons={sidebarIcons}
             tickTagColors={['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b']}
             t={t}
             folders={folders}

@@ -729,6 +729,12 @@ if (!gotTheLock) {
     if (!fromMainWin(e)) return { ok: false, reason: "sender" };
     try { return await fn(...args); } catch (err) { return { ok: false, reason: String(err?.message || err) }; }
   };
+  const googleAuth = require("./googleAuth.cjs").createGoogleAuth({
+    clientId: require("./buildConfig.cjs").resolveGoogleClientId(),
+    clientSecret: require("./buildConfig.cjs").resolveGoogleClientSecret(),
+    openExternal: (url) => shell.openExternal(url),
+  });
+  ipcMain.handle("auth:googleSignIn", driveCall(() => googleAuth.signIn()));
   ipcMain.handle("drive:status", driveCall(() => driveSync.status()));
   ipcMain.handle("drive:connect", driveCall(() => driveSync.connect()));
   ipcMain.handle("drive:disconnect", driveCall(() => driveSync.disconnect()));

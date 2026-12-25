@@ -49,6 +49,12 @@ contextBridge.exposeInMainWorld("deviceBackup", {
 });
 
 // Google Drive sync bridge: main window only in the main process; tokens never reach the renderer.
+// Google account sign-in bridge: system browser account chooser in main;
+// only the one-time ID token returns to the renderer for Firebase.
+contextBridge.exposeInMainWorld("strideAuth", {
+  googleSignIn: () => ipcRenderer.invoke("auth:googleSignIn"),
+});
+
 contextBridge.exposeInMainWorld("strideDrive", {
   status: () => ipcRenderer.invoke("drive:status"),
   connect: () => ipcRenderer.invoke("drive:connect"),

@@ -97,6 +97,7 @@ export function Sidebar({
   appIconBtnBase,
   tickTagColors,
   leftSidebarW,
+  sidebarIcons,
 }) {
   const isAr = settings.lang === "ar";
 
@@ -440,8 +441,13 @@ export function Sidebar({
 
       {/* Main Sidebar - Desktop */}
       {((!isMobile) || mobileDrawerOpen) && (
-        <aside style={{ flexShrink: 0, background: "var(--bg-secondary)", borderInlineEnd: `1px solid var(--border)`, borderRadius: 0, padding: "12px 8px", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
-          {sidebarContent}
+        <aside style={{ flexShrink: 0, background: "var(--bg-secondary)", borderInlineEnd: `1px solid var(--border)`, borderRadius: 0, padding: "12px 8px 0", position: "sticky", top: 0, height: "100vh", overflowY: "auto", overflowX: "hidden", paddingTop: 12, width: leftSidebarW, display: "flex", flexDirection: "column" }} className={isMobile ? "sidebar-modern mobile-drawer" : "sidebar-modern"}>
+          <div style={{ flex: 1 }}>{sidebarContent}</div>
+          {sidebarIcons && (
+            <div data-testid="sidebar-bottom-icons" style={{ position: "sticky", bottom: 0, marginTop: "auto", padding: "8px 4px 84px", borderTop: `1px solid var(--border)`, background: "var(--bg-secondary)", display: "flex", justifyContent: "center" }}>
+              {sidebarIcons}
+            </div>
+          )}
         </aside>
       )}
     </>
