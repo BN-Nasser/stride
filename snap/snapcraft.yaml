@@ -1,4 +1,4 @@
-name: stride
+name: stride-app
 version: "1.2.0"
 summary: Tasks, habits, notes, reading and focus in one calm app
 description: |
@@ -15,7 +15,7 @@ icon: stride/apps/desktop/electron/assets/icon_512.png
 license: GPL-3.0
 
 apps:
-  stride:
+  stride-app:
     command: stride
     extensions: [gnome]
     plugs:
