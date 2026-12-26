@@ -54,7 +54,7 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - run: pnpm install --filter stride
+      - run: pnpm install
 
       - name: Write Firebase env for the renderer build
         shell: bash
