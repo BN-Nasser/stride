@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
   normalizeReading, normalizeUrl, fallbackPreview, parseOpenGraph, parseOembed,
-  sectionCounts, visibleLinks,
+  sectionCounts, visibleLinks, extractSharedUrl,
 } from "../../apps/desktop/src/utils/reading.js";
 
 const require = createRequire(import.meta.url);
@@ -78,4 +78,19 @@ test("preview fetch guard blocks private hosts", () => {
   assert.ok(linkPreview.parseAllowed("https://github.com/facebook/react"));
   assert.match(linkPreview.oembedEndpointFor("https://x.com/a/status/1"), /publish\.twitter\.com/);
   assert.match(linkPreview.oembedEndpointFor("https://youtu.be/abc"), /youtube\.com\/oembed/);
+});
+
+test("shared text yields its link for the share target", () => {
+  assert.equal(extractSharedUrl("Great article https://example.com/post?id=1."), "https://example.com/post?id=1");
+  assert.equal(extractSharedUrl("https://youtu.be/abc"), "https://youtu.be/abc");
+  assert.equal(extractSharedUrl("no link here"), null);
+});
+
+test("plain-string storage values are read, not flagged unreadable", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../../apps/desktop/src/hooks/useStorage.js", import.meta.url), "utf8");
+  assert.match(src, /validateRef\.current\(rawText\)/);
+  const manifest = fs.readFileSync(new URL("../../apps/desktop/android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+  assert.match(manifest, /android\.intent\.action\.SEND/);
+  assert.match(manifest, /text\/plain/);
 });

@@ -24,6 +24,7 @@ import { LucideIcon } from "./components/icons/Icons";
 import { SketchBackdrop } from "./components/SketchBackdrop";
 import { useCaptureBridge } from "./hooks/useCaptureBridge";
 import { AdminNotice } from "./components/AdminNotice";
+import { ShareToReading } from "./components/ShareToReading";
 
 export default function App() {
   const ctx = useAppContext();
@@ -382,6 +383,7 @@ export default function App() {
             : (isRTL ? "تحذير: تعذّر تحديث النسخة الاحتياطية المحلية. بياناتك تُحفظ لكن الحماية ناقصة." : "Warning: the local backup copy could not be updated. Your data is still saved, but protection is reduced.")}
         </div>
       )}
+      <ShareToReading cs={cs} accent={accent} settings={settings} setTab={setTab} />
       <AdminNotice user={ctx.user} syncMode={cloudSync.syncMode} isRTL={isRTL} cs={cs} accent={accent} />
       {ctx.user && !cloudSync.conflict && (() => { const o = getDeviceSyncOwner(); return o && o !== ctx.user.uid; })() && (
         <div data-testid="owner-gate" style={{ position: "absolute", inset: 0, zIndex: 9998, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, background: cs.bg || "#0b1020", color: cs.text }}>

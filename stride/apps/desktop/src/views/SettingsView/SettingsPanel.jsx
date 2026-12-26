@@ -10,6 +10,7 @@ import ImportCard from "./ImportCard";
 import FocusPresetsCard from "./FocusPresetsCard";
 import AmbientSoundsCard from "./AmbientSoundsCard";
 import QuotesSettingsCard from "./QuotesSettingsCard";
+import { setShareTargetEnabled } from "../../mobile/shareTarget";
 import CalendarColorsCard from "./CalendarColorsCard";
 import ModulesCard from "./ModulesCard";
 import AccountDeletionCard from "./AccountDeletionCard";
@@ -460,7 +461,7 @@ export function SettingsPanel({
     account: ["cloud-sync", "sign-in", "sync-scope", "capture-shortcut", "profile", "account-deletion"],
     notifications: ["quiet-hours", "review-nudge", "alerts", "times", "channels", "sound-library"],
     focus: ["presets", "ambient-sounds"],
-    appearance: ["language", "navigation", "theme", "accent", "background", "font", "quotes"],
+    appearance: ["language", "navigation", "theme", "accent", "background", "font", "quotes", "share-to-reading"],
     datetime: ["date-time", "hijri", "preview", "calendar-colours"],
     features: ["task-defaults", "tags", "modules", "icon-mode", "icon-style", "task-behaviour", "folders", "icon-library", "custom-icons"],
     smartlist: ["today", "next-7-days", "due-soon", "high-priority", "pinned", "repeating", "smart-quick-add"],
@@ -1701,6 +1702,23 @@ export function SettingsPanel({
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المقولات" : "Quotes"} group="appearance" icon="appearance">
           <QuotesSettingsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} />
         </Section>
+
+        {isMobile && (
+        <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المشاركة إلى القراءة" : "Share to Reading"} group="appearance" icon="reading">
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "4px 2px" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: bg.text }}>{settings.lang === "ar" ? "شارك لينك إلى Stride" : "Share links to Stride"}</div>
+              <div style={{ fontSize: 12.5, color: bg.muted, marginTop: 2 }}>{settings.lang === "ar" ? "Stride يظهر في تطبيقات المشاركة، واللينك يتحفظ في Reading في الـfolder اللي تختاره أو folder جديد." : "Stride appears in share sheets; the link saves to Reading in the folder you pick, or a new one."}</div>
+            </div>
+            <button type="button" role="switch" aria-checked={settings.shareToReadingEnabled !== false}
+              aria-label={settings.lang === "ar" ? "المشاركة إلى القراءة" : "Share to Reading"}
+              onClick={() => { const next = settings.shareToReadingEnabled === false; setSettings((prev) => ({ ...prev, shareToReadingEnabled: next })); setShareTargetEnabled(next); }}
+              style={{ width: 52, height: 30, borderRadius: 999, border: "none", cursor: "pointer", flexShrink: 0, background: settings.shareToReadingEnabled !== false ? accent : bg.border, position: "relative", transition: "background .2s" }}>
+              <span style={{ position: "absolute", top: 3, insetInlineStart: settings.shareToReadingEnabled !== false ? 25 : 3, width: 24, height: 24, borderRadius: "50%", background: "#fff", transition: "inset-inline-start .2s" }} />
+            </button>
+          </div>
+        </Section>
+        )}
 
         <Section settingsTab={settingsTab} bg={bg} accent={accent} isMobile={isMobile} title={settings.lang === "ar" ? "المهام والمسارات" : "Tasks & Tracks"} group="features" icon="features">
           <TaskDefaultsCard lang={settings.lang} bg={bg} accent={accent} isMobile={isMobile} folders={folders} />

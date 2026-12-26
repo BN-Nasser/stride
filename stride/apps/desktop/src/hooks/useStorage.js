@@ -63,11 +63,19 @@ function useStorage(key, init, validate) {
         if (artifactStore) {
           const r = await artifactStore.get(key);
           rawText = r ? r.value : null;
-          parsed = r ? JSON.parse(r.value) : initRef.current;
         } else {
-          const raw = typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
-          rawText = raw;
-          parsed = raw ? JSON.parse(raw) : initRef.current;
+          rawText = typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
+        }
+        if (rawText == null || rawText === "") parsed = initRef.current;
+        else {
+          try { parsed = JSON.parse(rawText); }
+          catch {
+            // Older/other clients stored plain strings (e.g. a bare date) without
+            // JSON quotes. If the raw text itself is the expected shape, read it
+            // as-is instead of flagging the data unreadable and pausing sync.
+            if (typeof validateRef.current === "function" && validateRef.current(rawText)) parsed = rawText;
+            else throw new Error("unparseable");
+          }
         }
         if (rawText && typeof validateRef.current === "function" && !validateRef.current(parsed)) throw new Error("unexpected shape");
         valRef.current = parsed;

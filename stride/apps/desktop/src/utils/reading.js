@@ -176,3 +176,10 @@ export function visibleLinks(data, sectionId, view, query) {
     .filter((l) => !q || `${l.title} ${l.description} ${l.host} ${l.url}`.toLowerCase().includes(q))
     .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
 }
+
+/** First http(s) link inside shared text (share sheets send title + link). */
+export function extractSharedUrl(text) {
+  const m = String(text || "").match(/https?:\/\/[^\s<>"']+/i);
+  if (!m) return null;
+  return normalizeUrl(m[0].replace(/[),.;!?]+$/, ""));
+}
