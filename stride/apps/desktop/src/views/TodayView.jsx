@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { countSubDeep, findNextUndoneDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { MoreIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
@@ -63,6 +64,14 @@ export function TodayView({
     lastFetchAt: "",
   });
   const [quotePanelOpen, setQuotePanelOpen] = useState(false);
+  const [statsSheetOpen, setStatsSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (!statsSheetOpen) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setStatsSheetOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [statsSheetOpen]);
   const [pendingLimit, setPendingLimit] = useState(60);
   const [completedLimit, setCompletedLimit] = useState(40);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -696,6 +705,27 @@ export function TodayView({
         </div>
       )}
 
+      {/* Mobile only: the two stat rings live behind this icon so the
+          small screen stays for the day's work; tapping it opens a sheet
+          with both rings (Daily Focus + Daily Habits). */}
+      {isMobile && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            data-testid="today-stats-btn"
+            aria-haspopup="dialog"
+            aria-expanded={statsSheetOpen}
+            aria-label={isAr ? "إحصائيات اليوم: التركيز اليومي وعادات اليوم" : "Today's stats: Daily Focus and Daily Habits"}
+            title={isAr ? "إحصائيات اليوم" : "Today's stats"}
+            onClick={() => setStatsSheetOpen(true)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 7, minHeight: 40, padding: "7px 14px", borderRadius: 999, border: `1px solid ${cs.border}`, background: cs.card, color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 800, WebkitTapHighlightColor: "transparent" }}
+          >
+            <LucideIcon name="donut" size={18} color={accent} />
+            <span>{isAr ? "إحصائيات اليوم" : "Today's stats"}</span>
+          </button>
+        </div>
+      )}
+
       {/* PENDING TASKS SECTION */}
       <div style={{ background: "transparent", marginBottom: 24, overflow: "hidden" }}>
         <button 
@@ -1147,10 +1177,37 @@ export function TodayView({
         </div>
       )}
 
-      {/* Mobile only: today's stats below the day's work (on desktop these
-          rings live in the side QuickPanel). Same components, same numbers. */}
-      {isMobile && (
-        <div className="stride-today-stats" data-testid="today-mobile-stats">
+      {/* Mobile only: today's two rings in a bottom sheet behind the stats
+          icon above (on desktop these rings live in the side QuickPanel).
+          Same components, same numbers: % inside, name below, empty = —. */}
+      {isMobile && statsSheetOpen && createPortal(
+        <div
+          data-testid="today-stats-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? "إحصائيات اليوم" : "Today's stats"}
+          onClick={() => setStatsSheetOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 320, background: "rgba(2, 6, 17, 0.62)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+        >
+          <div
+            className="stride-stats-sheet"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 560, maxHeight: "86dvh", overflowY: "auto", background: cs.bg || cs.card, borderTop: `1px solid ${cs.border}`, borderRadius: "22px 22px 0 0", padding: "10px 14px calc(18px + env(safe-area-inset-bottom, 0px))", boxSizing: "border-box" }}
+          >
+            <div style={{ width: 44, height: 5, borderRadius: 99, background: cs.border, margin: "2px auto 10px" }} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+              <div style={{ fontSize: 16, fontWeight: 900, color: cs.text }}>{isAr ? "إحصائيات اليوم" : "Today's stats"}</div>
+              <button
+                type="button"
+                data-testid="today-stats-close"
+                aria-label={isAr ? "إغلاق" : "Close"}
+                onClick={() => setStatsSheetOpen(false)}
+                style={{ width: 40, height: 40, minWidth: 40, borderRadius: 12, border: `1px solid ${cs.border}`, background: cs.card, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", WebkitTapHighlightColor: "transparent" }}
+              >
+                <LucideIcon name="x" size={18} />
+              </button>
+            </div>
+            <div className="stride-today-stats" data-testid="today-mobile-stats">
           <DailyFocusOrbit
             tasks={(tasks || []).filter(x => x.dueDate === todayDateKey)}
             courses={visibleCoursesForFolder || []}
@@ -1187,7 +1244,10 @@ export function TodayView({
               </div>
             );
           })()}
-        </div>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

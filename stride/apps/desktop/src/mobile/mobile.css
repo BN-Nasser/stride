@@ -150,15 +150,24 @@ html.stride-mobile .stride-today {
 }
 html.stride-mobile .stride-today > * { min-width: 0; max-width: 100%; margin-bottom: 0 !important; }
 
-/* Quote: one compact card, never clipped, controls still tappable. */
+/* Quote on top, like desktop: bold, centered, auto-shrink font size
+   (the inline autoQuoteFontSize stays in charge — no fixed size here).
+   The text takes the full card width so it is truly centered; the four
+   controls wrap to their own centered row under it, still tappable. */
 html.stride-mobile [data-testid="motivational-quote"] {
   max-height: none !important;
-  padding: 10px 8px 10px 12px !important;
+  padding: 12px 12px 8px !important;
   border-radius: var(--mob-radius) !important;
 }
+html.stride-mobile [data-testid="motivational-quote"] > div:first-child {
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  row-gap: 4px;
+}
 html.stride-mobile [data-testid="motivational-quote"] span[dir] {
-  font-size: 14.5px !important; line-height: 1.4 !important; font-weight: 700 !important;
-  text-align: start !important;
+  flex: 1 1 100% !important;
+  line-height: 1.3 !important; font-weight: 800 !important;
+  text-align: center !important;
 }
 html.stride-mobile [data-testid="motivational-quote"] button {
   width: 38px !important; height: 38px !important; min-width: 38px;
@@ -186,16 +195,23 @@ html.stride-mobile .calendar-strip > button > div:nth-child(2) {
   width: 32px !important; height: 32px !important; font-size: 16px !important;
 }
 
-/* Rings: Focus and Habits side by side, one circle each, label below. */
+/* Rings: Focus and Habits side by side, one circle each, % inside,
+   name below. They live in the bottom sheet behind the stats icon, so
+   the Today screen itself stays free for the day's work. */
+html.stride-mobile .stride-stats-sheet {
+  animation: stride-sheet-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.stride-mobile .stride-stats-sheet { animation: none; }
+}
 html.stride-mobile .stride-today-stats {
-  order: 99;
   display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px;
   align-items: stretch;
 }
 html.stride-mobile .stride-today-stats > * {
   min-width: 0; padding: 12px 8px 10px !important; border-radius: var(--mob-radius) !important;
 }
-html.stride-mobile .stride-today-stats svg { width: 104px; height: 104px; }
+html.stride-mobile .stride-today-stats .stride-ring-wrap > svg { width: 104px; height: 104px; }
 html.stride-mobile .stride-today-stats .orbit-text-animate { font-size: 26px !important; }
 
 /* ---------- More hub ---------- */
@@ -407,10 +423,7 @@ html.stride-mobile .stride-focus-timer {
   flex: none !important; min-height: 296px !important; padding: 8px 0 2px;
 }
 html.stride-mobile [data-testid="motivational-quote"] span[dir] {
-  -webkit-line-clamp: 3 !important; font-size: 14px !important;
-}
-html.stride-mobile [data-testid="motivational-quote"] button {
-  width: 34px !important; height: 34px !important; min-width: 34px;
+  -webkit-line-clamp: 3 !important;
 }
 html.stride-mobile .stride-focus { flex: none !important; }
 html.stride-mobile .stride-focus > * { flex: none !important; }
@@ -478,7 +491,6 @@ html.stride-mobile .stride-more-grid svg { width: 20px; height: 20px; }
 html.stride-mobile .stride-folder .folder-card > div:nth-child(2) { font-size: 16px !important; }
 html.stride-mobile .settings-nav button { font-size: 13.5px; }
 html.stride-mobile .settings-nav svg { width: 17px; height: 17px; }
-html.stride-mobile [data-testid="motivational-quote"] span[dir] { font-size: 14px !important; line-height: 1.45; }
 html.stride-mobile .habit-week-days > div > span { font-size: 10px !important; }
 html.stride-mobile { --mob-font-lg: 15px; --font-size-lg: 16px; }
 html.stride-mobile .stride-app-header { font-weight: 650; }
