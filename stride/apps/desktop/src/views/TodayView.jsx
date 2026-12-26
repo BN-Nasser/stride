@@ -589,7 +589,7 @@ export function TodayView({
   }, [todayPendingTasks, folders, collectFolderScopeIds, tasks]);
 
   return (
-    <div style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
+    <div className="stride-today" style={{ padding: isMobile ? "0 0 80px" : "0 0 20px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <style>{`
         @keyframes quoteFlowLine {
           0% { transform: translateX(-40%); }
@@ -1144,6 +1144,49 @@ export function TodayView({
             )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Mobile only: today's stats below the day's work (on desktop these
+          rings live in the side QuickPanel). Same components, same numbers. */}
+      {isMobile && (
+        <div className="stride-today-stats" data-testid="today-mobile-stats">
+          <DailyFocusOrbit
+            tasks={(tasks || []).filter(x => x.dueDate === todayDateKey)}
+            courses={visibleCoursesForFolder || []}
+            progress={progress || {}}
+            accent={accent}
+            isAr={isAr}
+            isLight={!!cs?.isLight}
+            t={t}
+          />
+          {(() => {
+            const total = (visibleTodayHabits || []).length;
+            const done = habDone || 0;
+            const pct = total > 0 ? Math.round((done / total) * 100) : null;
+            const r = 52, c = 2 * Math.PI * r;
+            const color = cs?.isLight ? "#b45309" : "#f59e0b";
+            return (
+              <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: "16px 12px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                <div style={{ position: "relative", width: 128, height: 128 }}>
+                  <svg width="128" height="128" viewBox="0 0 128 128">
+                    <circle cx="64" cy="64" r={r} fill="none" stroke={cs.border} strokeWidth="11" />
+                    {pct !== null && (
+                      <circle cx="64" cy="64" r={r} fill="none" stroke={color} strokeWidth="11" strokeLinecap="round"
+                        strokeDasharray={c} strokeDashoffset={c - (c * pct) / 100}
+                        transform="rotate(-90 64 64)" />
+                    )}
+                  </svg>
+                  <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 900, color: cs.text, fontVariantNumeric: "tabular-nums" }}>
+                    {pct === null ? "—" : `${pct}%`}
+                  </div>
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: cs.muted }}>
+                  {isAr ? "عادات اليوم" : "Daily Habits"}{total > 0 ? ` · ${done} / ${total}` : ""}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>

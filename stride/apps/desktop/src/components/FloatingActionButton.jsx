@@ -54,7 +54,7 @@ export const FloatingActionButton = React.memo(({
   const isInline = placement === "inline";
 
   return (
-    <div ref={containerRef} style={{
+    <div ref={containerRef} className={isInline ? undefined : "stride-fab"} style={{
       position: isInline ? "relative" : "fixed",
       bottom: isInline ? "auto" : bottomOffset,
       right: isInline ? "auto" : (isRTL ? "auto" : 24),

@@ -26,9 +26,9 @@ const PLATFORMS = [
   {
     icon: Smartphone,
     title: "Mobile",
-    body: "Android is in development. Desktop and web come first.",
-    status: "Coming soon",
-    available: false,
+    body: "The full Stride app on your phone — same tasks, habits, notes and sync, with a layout made for your thumb.",
+    status: "APK available",
+    available: true,
   },
 ];
 
@@ -39,7 +39,7 @@ export function CrossPlatform() {
       <div className="relative mx-auto max-w-5xl text-center">
         <h2 className="text-3xl font-bold text-white md:text-4xl">One account where sync is supported.</h2>
         <p className="mx-auto mt-3 max-w-xl text-slate-400">
-          Sign in to sync your data between desktop and web. Mobile sync is still in development.
+          Sign in to sync your data between desktop, web and Android. Everything works offline first.
         </p>
         <div className="mt-12 grid gap-4 text-start md:grid-cols-3">
           {PLATFORMS.map((p, i) => (

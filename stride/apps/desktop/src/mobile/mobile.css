@@ -1,0 +1,106 @@
+/* Stride mobile layout — Capacitor (Android) shell + small browser windows.
+ *
+ * The mobile app is the desktop renderer wrapped by Capacitor, so every
+ * desktop feature exists here. These rules only adapt the layout for a
+ * phone: thumb-reach bottom navigation, a single-column Today with the
+ * stats below it, a FAB floating above the bar, and bottom sheets instead
+ * of centered dialogs. Everything is scoped to `.stride-mobile` (set by
+ * src/mobile/capacitor.js at <=900px or when running natively), so the
+ * desktop layout is untouched.
+ */
+
+:root {
+  --stride-safe-top: env(safe-area-inset-top, 0px);
+  --stride-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --stride-safe-left: env(safe-area-inset-left, 0px);
+  --stride-safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* Native shell: no rubber-band scroll of the whole page, no text-size
+   auto-inflation, tap targets feel instant. */
+html.stride-native body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.stride-mobile {
+  --bottom-nav-height: calc(64px + var(--stride-safe-bottom));
+}
+
+/* ---- Bottom navigation: thumb zone, safe-area aware ---- */
+html.stride-mobile .stride-bottom-nav {
+  padding-bottom: var(--stride-safe-bottom) !important;
+  padding-left: var(--stride-safe-left);
+  padding-right: var(--stride-safe-right);
+}
+html.stride-mobile .stride-bottom-nav .mobile-nav-btn {
+  min-height: 56px;
+  min-width: 48px;
+  -webkit-tap-highlight-color: transparent;
+}
+html.stride-mobile .stride-bottom-nav .mobile-nav-btn:active {
+  transform: scale(0.96);
+}
+
+/* ---- FAB: floats above the bottom bar + safe area, thumb side ---- */
+html.stride-mobile .stride-fab {
+  bottom: calc(var(--bottom-nav-height, 64px) + 16px) !important;
+}
+html.stride-mobile .stride-fab button {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* ---- Today: one column, stats below the day's work ---- */
+html.stride-mobile .stride-today {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+html.stride-mobile .stride-today > * {
+  min-width: 0;
+  max-width: 100%;
+}
+html.stride-mobile .stride-today-stats {
+  order: 99; /* stats always below tasks/habits/courses on mobile */
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* ---- Sheets: details / dialogs rise from the bottom edge ---- */
+html.stride-mobile .stride-sheet {
+  border-radius: 20px 20px 0 0 !important;
+  padding-bottom: calc(16px + var(--stride-safe-bottom)) !important;
+  animation: stride-sheet-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes stride-sheet-up {
+  from { transform: translateY(48px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.stride-mobile .stride-sheet { animation: none; }
+  html.stride-mobile .stride-bottom-nav .mobile-nav-btn:active { transform: none; }
+}
+
+/* ---- Touch targets + no horizontal scroll anywhere on mobile ---- */
+html.stride-mobile body {
+  overflow-x: hidden;
+}
+html.stride-mobile input,
+html.stride-mobile textarea,
+html.stride-mobile select {
+  /* 16px stops Android/iOS WebViews from auto-zooming on focus. */
+  font-size: max(16px, 1em);
+}
+html.stride-mobile .mobile-item,
+html.stride-mobile .mobile-action-btn {
+  min-height: 52px;
+}
+
+/* Calendar strip in Today stays inside the phone width. */
+html.stride-mobile .calendar-strip {
+  max-width: 100%;
+}

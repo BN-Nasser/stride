@@ -20,46 +20,70 @@ type Feature = {
 
 const FEATURES: Feature[] = [
   {
+    title: "Today",
+    body: "Your whole day on one screen: open tasks, today's plan, Daily Focus and Daily Habits rings — numbers that always match the rows behind them.",
+    shot: "/screens/today.png",
+    span: "lg:col-span-3",
+  },
+  {
     title: "Task Management",
-    body: "Multi-level subtasks, priority, due dates, auto-advance when children complete, filters, drag-to-reorder, and bulk actions.",
-    shot: "/screens/feat-tasks.png",
+    body: "Inbox, Next Stride, This Week, Waiting, Someday, Done and a real Trash with restore. Multi-level subtasks, priorities, due dates and bulk actions.",
+    shot: "/screens/tasks.png",
     span: "lg:col-span-3",
   },
   {
     title: "Habit Tracking",
-    body: "Streaks, emoji icons, daily check-in, and a GitHub-style heatmap for consistency.",
-    shot: "/screens/feat-habits.png",
-    span: "lg:col-span-3",
+    body: "Streaks, emoji icons, daily check-in, and a heatmap for consistency.",
+    shot: "/screens/habits.png",
+    span: "lg:col-span-2",
   },
   {
     title: "Notes & Folders",
     body: "Rich text, nested folders, instant search, pin to top, and debounced auto-save.",
-    shot: "/screens/feat-notes.png",
+    shot: "/screens/notes.png",
     span: "lg:col-span-2",
   },
   {
     title: "Statistics",
-    body: "Productivity score, line and bar charts, priority distribution, and range toggles.",
-    shot: "/screens/feat-stats.png",
+    body: "Productivity score, charts, priority distribution, achievements and range toggles.",
+    shot: "/screens/stats.png",
+    span: "lg:col-span-2",
+  },
+  {
+    title: "Tracks",
+    body: "Branching lists for every project: a track can hold sub-tracks, and sub-tracks can branch again — always visible, with progress on every branch.",
+    shot: "/screens/tracks.png",
+    span: "lg:col-span-2",
+  },
+  {
+    title: "Reading",
+    body: "Save links from anywhere with real previews. Every section has its own To read, Done and Trash.",
+    shot: "/screens/reading.png",
+    span: "lg:col-span-2",
+  },
+  {
+    title: "Focus",
+    body: "A calm timer with your last 7 days from real records — no invented numbers.",
+    shot: "/screens/focus.png",
     span: "lg:col-span-2",
   },
   {
     title: "Graph View",
     body: "Force-directed map linking tasks, habits, and courses with draggable nodes.",
     shot: "/screens/feat-graph.png",
-    span: "lg:col-span-2",
+    span: "lg:col-span-3",
   },
   {
     title: "Cross-Device Sync",
-    body: "Optional Firestore sync when you sign in, with offline persistence in the browser.",
+    body: "Local-first and fully offline. Light data syncs through Firebase; attachments go only to your own Google Drive folder, never to Firebase.",
     icon: RefreshCw,
     span: "lg:col-span-3",
   },
   {
     title: "Google Sign-In",
-    body: "Sign in with a Google account to sync. Support varies by platform.",
+    body: "Sign in with a Google account to sync across desktop, web and Android. English by default, Arabic RTL.",
     icon: LogIn,
-    span: "md:col-span-2 lg:col-span-3",
+    span: "md:col-span-2 lg:col-span-6",
   },
 ];
 
@@ -78,7 +102,7 @@ export function FeaturesScroll() {
           <div className="text-xs font-semibold uppercase tracking-widest text-indigo-400">Features</div>
           <h2 className="mt-2 text-3xl font-bold text-white md:text-4xl">Everything in one place</h2>
           <p className="mx-auto mt-3 max-w-xl text-slate-400">
-            Tasks, habits, notes, statistics and more — one system, with sync where it is supported.
+            Today, tasks, habits, tracks, reading, notes, focus and stats — one system on Windows, Linux, Android and the web.
           </p>
         </motion.div>
 

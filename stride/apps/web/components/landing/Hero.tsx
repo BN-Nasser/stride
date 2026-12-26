@@ -42,7 +42,7 @@ export function Hero() {
       >
         <div>
           <motion.div variants={rise} className="mb-6 inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-indigo-200 backdrop-blur-xl">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" /> Web preview is live · Desktop coming soon
+            <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" /> Windows · Linux · Android · Web — free forever
           </motion.div>
           <h1 className="max-w-4xl font-display text-5xl font-black leading-tight tracking-tight text-white md:text-7xl">
             {words.map((w, i) => (
@@ -56,9 +56,9 @@ export function Hero() {
             ))}
           </h1>
           <motion.p variants={rise} className="mt-6 max-w-2xl text-lg text-slate-400 md:text-xl">
-            Stride brings together tasks, habits, notes and insights into one system. Try the web
-            preview in your browser — no download, no account. Windows and Linux installers are in
-            preparation; Android comes later.
+            Stride brings together tasks, habits, reading, notes and focus into one calm system.
+            Get it on Windows, Linux and Android — or try it in your browser, no download and no
+            account needed.
           </motion.p>
           <motion.div variants={rise} className="mt-10 flex flex-wrap gap-4">
             <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} transition={{ type: "spring", stiffness: 400, damping: 17 }}>
@@ -78,10 +78,10 @@ export function Hero() {
           </motion.div>
           <motion.div variants={rise} className="mt-10 flex flex-wrap gap-6 text-xs text-slate-500">
             {[
-              ["bg-emerald-500", "Web preview · live now"],
-              ["bg-indigo-500", "Windows · in preparation"],
-              ["bg-violet-500", "Linux · in preparation"],
-              ["bg-sky-500", "Android · planned"],
+              ["bg-emerald-500", "Web · live now"],
+              ["bg-indigo-500", "Windows · installer"],
+              ["bg-violet-500", "Linux · Snap & APT"],
+              ["bg-sky-500", "Android · APK"],
             ].map(([dot, label]) => (
               <span key={label} className="flex items-center gap-2">
                 <span className={`h-2 w-2 rounded-full ${dot}`} /> {label}
@@ -100,14 +100,14 @@ export function Hero() {
               <span className="h-3 w-3 rounded-full bg-red-400/80" />
               <span className="h-3 w-3 rounded-full bg-amber-400/80" />
               <span className="h-3 w-3 rounded-full bg-emerald-400/80" />
-              <span className="ml-3 truncate text-xs text-slate-500">Stride — Tasks</span>
+              <span className="ml-3 truncate text-xs text-slate-500">Stride — Today</span>
             </div>
             <img
-              src="/screens/feat-tasks.png"
-              alt="Stride tasks screen — subtasks, priorities and due dates"
+              src="/screens/today.png"
+              alt="Stride Today screen — your day, tasks, habits and focus at a glance"
               className="block w-full"
-              width={1920}
-              height={1350}
+              width={1440}
+              height={900}
             />
           </div>
           <motion.div
