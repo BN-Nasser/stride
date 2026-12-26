@@ -316,31 +316,107 @@ html.stride-mobile .notes-mobile-back {
 }
 html.stride-mobile .notes-container button { min-height: 40px; }
 
-/* ---------- Reading: sections as chips, links one column ---------- */
+/* ---------- Reading: compact premium ----------
+   One chips row (+ to add a section), one add row (paste + Save +
+   search icon), one segmented tab row, horizontal link cards with
+   a small thumbnail. Nothing stacks full-width before content. */
 html.stride-mobile [data-testid="reading-view"] {
-  flex-direction: column !important; padding-bottom: 8px !important; gap: 4px;
+  flex-direction: column !important; padding: 2px 2px 8px !important; gap: 8px;
 }
 html.stride-mobile .reading-sections {
   width: 100% !important; border-inline-end: none !important;
-  background: transparent !important;
+  background: transparent !important; flex-direction: row !important;
+  align-items: center; gap: 6px; flex-wrap: wrap;
 }
-html.stride-mobile .reading-sections > div:nth-child(2) {
+html.stride-mobile .reading-title { display: none !important; }
+html.stride-mobile .reading-section-list {
   display: flex; flex-direction: row; overflow-x: auto; gap: 6px;
-  padding: 2px 0 8px !important; scrollbar-width: none; flex: none !important;
+  padding: 2px 0 !important; scrollbar-width: none; flex: 1 1 0 !important;
+  min-width: 0;
 }
-html.stride-mobile .reading-sections > div:nth-child(2)::-webkit-scrollbar { display: none; }
-html.stride-mobile .reading-sections > div:nth-child(2) > div {
+html.stride-mobile .reading-section-list::-webkit-scrollbar { display: none; }
+html.stride-mobile .reading-section-list > div {
   flex: 0 0 auto; border: 1px solid var(--border, rgba(148,163,184,.25));
-  border-radius: 999px !important; padding-inline-end: 6px;
+  border-radius: 999px !important; padding-inline-end: 4px;
 }
-html.stride-mobile .reading-sections > div:nth-child(2) button { min-height: 42px; }
-html.stride-mobile .reading-sections > div:last-of-type { padding: 8px 0 !important; border-top: none !important; }
-html.stride-mobile .reading-sections input { min-height: 44px; }
+html.stride-mobile .reading-section-list button { min-height: 36px; padding: 6px 10px !important; font-size: 13px !important; }
+html.stride-mobile .reading-add-section-chip {
+  display: flex !important; align-items: center; justify-content: center;
+  width: 36px; height: 36px; flex: none; border-radius: 50%;
+  border: 1px dashed var(--border, rgba(148,163,184,.4));
+  background: transparent; color: var(--text-secondary, #a7b2c5);
+  font-size: 18px; line-height: 1; cursor: pointer;
+}
+html.stride-mobile .reading-new-section { display: none !important; flex: 1 1 100%; }
+html.stride-mobile .reading-new-section.is-open {
+  display: flex !important; padding: 2px 0 4px !important; border-top: none !important;
+}
+html.stride-mobile .reading-new-section input { min-height: 40px; }
+html.stride-mobile .reading-new-section button { min-height: 40px; min-width: 44px; }
+html.stride-mobile .reading-links { gap: 8px; }
 html.stride-mobile .reading-links > div { padding-inline: 0 !important; }
-html.stride-mobile .reading-add input { flex: 1 1 100% !important; min-height: 46px; }
-html.stride-mobile .reading-add button { min-height: 46px; padding-inline: 18px !important; }
-html.stride-mobile [data-testid="reading-view"] article button,
-html.stride-mobile [data-testid="reading-view"] article select { min-height: 42px; }
+html.stride-mobile .reading-add {
+  display: flex !important; flex-wrap: wrap; gap: 6px !important;
+  padding: 0 !important; align-items: center;
+}
+html.stride-mobile .reading-add .reading-paste {
+  flex: 1 1 0 !important; min-width: 0; min-height: 42px;
+  border-radius: 12px !important; padding-inline: 12px !important;
+}
+html.stride-mobile .reading-add .reading-save {
+  flex: none; min-height: 42px; padding-inline: 16px !important;
+  border-radius: 12px !important;
+}
+html.stride-mobile .reading-search-toggle {
+  display: flex !important; align-items: center; justify-content: center;
+  width: 42px; height: 42px; flex: none; border-radius: 12px;
+  border: 1px solid var(--border, rgba(148,163,184,.25));
+  background: transparent; color: var(--text-secondary, #a7b2c5); cursor: pointer;
+}
+html.stride-mobile .reading-add .reading-search { display: none !important; }
+html.stride-mobile .reading-add .reading-search.is-open {
+  display: block !important; flex: 1 1 100% !important; min-height: 40px;
+  border-radius: 12px !important;
+}
+html.stride-mobile .reading-tabs {
+  display: flex !important; gap: 4px !important; padding: 3px !important;
+  border: 1px solid var(--border, rgba(148,163,184,.25));
+  border-radius: 12px;
+}
+html.stride-mobile .reading-tabs [role="tab"] {
+  flex: 1; justify-content: center; min-height: 36px;
+  border: none !important; border-radius: 9px !important;
+  font-size: 13px !important; padding: 6px 4px !important;
+}
+html.stride-mobile .reading-progress { display: none !important; }
+html.stride-mobile .reading-list { padding: 0 0 84px !important; }
+html.stride-mobile .reading-grid {
+  grid-template-columns: 1fr !important; gap: 8px !important;
+}
+html.stride-mobile .reading-card {
+  flex-direction: row !important; border-radius: 14px !important;
+  align-items: stretch;
+}
+html.stride-mobile .reading-thumb {
+  width: 72px !important; height: auto !important; min-height: 100%;
+  flex: none; object-fit: cover !important; padding: 0 !important;
+}
+html.stride-mobile .reading-card-body { padding: 9px 11px !important; gap: 3px !important; min-width: 0; }
+html.stride-mobile .reading-card-meta { font-size: 10.5px !important; }
+html.stride-mobile .reading-card-title { font-size: 13.5px !important; line-height: 1.3 !important; }
+html.stride-mobile .reading-card-desc {
+  font-size: 12px !important; line-height: 1.35 !important;
+  -webkit-line-clamp: 2 !important;
+}
+html.stride-mobile .reading-card-actions { gap: 5px !important; padding-top: 5px !important; flex-wrap: nowrap !important; }
+html.stride-mobile .reading-card-actions button,
+html.stride-mobile .reading-card-actions select {
+  min-height: 34px; padding: 5px 10px !important;
+  font-size: 12px !important; border-radius: 9px !important;
+}
+html.stride-mobile .reading-card-actions select { max-width: 100px; min-width: 0; flex: 1 1 auto; }
+html.stride-mobile .reading-card-actions button { white-space: nowrap; }
+html.stride-mobile .reading-tabs [role="tab"] { white-space: nowrap; }
 
 /* ---------- Tracks / folder ---------- */
 html.stride-mobile .stride-folder .folder-card {
@@ -578,3 +654,77 @@ html.stride-mobile .task-expanded-panel button { min-height: 28px !important; }
 html.stride-mobile .course-card-title > span:first-child,
 html.stride-mobile .today-task-title,
 html.stride-mobile .task-card-title { unicode-bidi: plaintext; }
+
+/* ---------- Notes editor: one slim bar ----------
+   Title + Aa (formatting) + one tools icon. Every action lives in
+   the popup; the writing area keeps the screen. */
+html.stride-mobile .notes-editor-header {
+  padding: 6px 10px !important; position: relative;
+}
+html.stride-mobile .notes-editor-title-row { gap: 8px !important; margin-bottom: 0 !important; }
+html.stride-mobile .notes-editor-title-row > div:first-child {
+  width: 30px !important; height: 30px !important; border-radius: 8px !important;
+}
+html.stride-mobile .notes-editor-title-row > div:first-child svg { width: 17px; height: 17px; }
+html.stride-mobile .notes-editor-title-row input { font-size: 16px !important; min-height: 36px; }
+html.stride-mobile .notes-mobile-format-btn,
+html.stride-mobile .notes-mobile-menu-btn {
+  display: flex !important; align-items: center; justify-content: center;
+  width: 38px; height: 38px; flex: none; border-radius: 11px;
+  border: 1px solid var(--border, rgba(148,163,184,.25));
+  background: transparent; color: var(--text-secondary, #a7b2c5);
+  font-size: 14px; font-weight: 800; font-family: inherit; cursor: pointer;
+}
+html.stride-mobile .notes-mobile-format-btn[aria-expanded="true"],
+html.stride-mobile .notes-mobile-menu-btn[aria-expanded="true"] {
+  color: var(--accent-blue, #4f8ef7);
+  border-color: var(--accent-blue, #4f8ef7);
+}
+html.stride-mobile .notes-editor-actions { display: none !important; }
+html.stride-mobile .notes-editor-actions.is-open {
+  display: grid !important; grid-template-columns: 1fr 1fr;
+  gap: 8px !important; position: absolute; top: calc(100% + 6px);
+  inset-inline: 8px; z-index: 400; padding: 10px;
+  border-radius: 16px; border: 1px solid var(--border, rgba(148,163,184,.3));
+  background: var(--bg-secondary, #10182e);
+  box-shadow: 0 18px 40px rgba(0,0,0,.5);
+}
+html.stride-mobile .notes-editor-actions.is-open > div { min-width: 0; }
+html.stride-mobile .notes-editor-actions.is-open button {
+  width: 100%; justify-content: center; min-height: 42px;
+  font-size: 12.5px !important; padding: 7px 8px !important;
+}
+html.stride-mobile .notes-editor-actions.is-open svg { width: 15px; height: 15px; }
+html.stride-mobile #notes-toolbar.notes-rich-toolbar { display: none !important; }
+html.stride-mobile #notes-toolbar.notes-rich-toolbar.is-open {
+  display: flex !important; flex-wrap: nowrap !important;
+  overflow-x: auto; scrollbar-width: none;
+  padding: 4px 6px !important; margin: 6px 0 2px !important;
+  border-radius: 12px !important; gap: 2px !important;
+}
+html.stride-mobile #notes-toolbar.notes-rich-toolbar.is-open::-webkit-scrollbar { display: none; }
+html.stride-mobile #notes-toolbar .notes-tb-group { flex: none !important; gap: 2px !important; }
+html.stride-mobile #notes-toolbar .notes-tb-sep { flex: none; margin: 0 3px !important; }
+html.stride-mobile #notes-toolbar button {
+  width: 34px !important; height: 34px !important; min-width: 34px;
+  min-height: 34px !important; padding: 0 !important;
+}
+html.stride-mobile #notes-toolbar button svg { width: 16px !important; height: 16px !important; }
+html.stride-mobile #notes-toolbar .notes-toolbar-flyout-trigger {
+  width: auto !important; padding: 0 8px !important; font-size: 12px !important;
+}
+html.stride-mobile .notes-editor-wrap { padding: 0 10px 10px !important; }
+html.stride-mobile #notes-quill-editor { min-height: 320px !important; }
+html.stride-mobile .notes-container button { min-height: 0; }
+
+html.stride-mobile .notes-editor-actions.is-open .notes-actions-sep { display: none !important; }
+html.stride-mobile .notes-editor-actions.is-open > div > button,
+html.stride-mobile .notes-editor-actions.is-open > button {
+  background: rgba(148,163,184,.10) !important; color: var(--text-primary, #e8edf7) !important;
+  border: 1px solid var(--border, rgba(148,163,184,.25)) !important;
+  box-shadow: none !important; border-radius: 12px !important;
+}
+html.stride-mobile #notes-toolbar .notes-toolbar-flyout-trigger { max-width: 108px; }
+html.stride-mobile #notes-toolbar .notes-flyout-trigger-label {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

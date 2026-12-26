@@ -431,6 +431,8 @@ export default function EditorArea({
   ];
 
   const [drawingActive, setDrawingActive] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileFormatOpen, setMobileFormatOpen] = useState(false);
   const [showGridPicker, setShowGridPicker] = useState(false);
   const [showPdfMenu, setShowPdfMenu] = useState(false);
   // Stage 7 Batch C (Z32): insert a task summary into the note.
@@ -1395,9 +1397,9 @@ export default function EditorArea({
   return (
     <GlassPanel style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
       {/* --- TOOLBAR --- */}
-      <div style={{ padding: "10px 20px", borderBottom: `1px solid ${bg.border}33`, background: "rgba(255,255,255,0.01)", flexShrink: 0 }}>
+      <div className="notes-editor-header" style={{ padding: "10px 20px", borderBottom: `1px solid ${bg.border}33`, background: "rgba(255,255,255,0.01)", flexShrink: 0 }}>
         {/* Row 1: Title + Main Actions */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+        <div className="notes-editor-title-row" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
           <div
             style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}
           >
@@ -1408,10 +1410,16 @@ export default function EditorArea({
             onChange={e => patchNote(activeNote.id, { title: e.target.value })}
             style={{ flex: 1, background: "transparent", border: "none", fontSize: 20, fontWeight: 800, color: bg.text, outline: "none", minWidth: 0 }}
           />
+          <button type="button" className="notes-mobile-format-btn" data-testid="notes-format-toggle" aria-label={isAr ? "التنسيق" : "Formatting"} aria-expanded={mobileFormatOpen}
+            onClick={() => { setMobileFormatOpen((v) => !v); setMobileMenuOpen(false); }} style={{ display: "none" }}>Aa</button>
+          <button type="button" className="notes-mobile-menu-btn" data-testid="notes-actions-toggle" aria-label={isAr ? "أدوات الملاحظة" : "Note tools"} aria-expanded={mobileMenuOpen}
+            onClick={() => { setMobileMenuOpen((v) => !v); setMobileFormatOpen(false); }} style={{ display: "none" }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+          </button>
         </div>
 
         {/* Row 2: Action Buttons */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <div className={`notes-editor-actions${mobileMenuOpen ? " is-open" : ""}`} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {/* Record */}
           <div style={{ position: "relative" }}>
             <button
@@ -1493,7 +1501,7 @@ export default function EditorArea({
             )}
           </div>
 
-          <div style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
+          <div className="notes-actions-sep" style={{ width: 1, height: 24, background: `${bg.border}55`, margin: "0 4px" }} />
 
           <div style={{ position: "relative" }}>
             <button
@@ -1728,7 +1736,7 @@ export default function EditorArea({
           )}
 
           {/* Quill toolbar — grouped, glass style (see App.css #notes-toolbar.notes-rich-toolbar) */}
-          <div id="notes-toolbar" className="ql-toolbar ql-snow notes-rich-toolbar" style={{
+          <div id="notes-toolbar" className={`ql-toolbar ql-snow notes-rich-toolbar${mobileFormatOpen ? " is-open" : ""}`} style={{
             ["--note-accent"]: accent,
             ["--ntb-bg"]: `linear-gradient(135deg, ${bg.card}e0, ${bg.bg}e6)`,
             ["--ntb-border"]: `${bg.border}59`,
