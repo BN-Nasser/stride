@@ -868,6 +868,7 @@ export function TodayView({
                   onPointerUp={() => { endTodayTaskPress(); setDragTodayTaskId(null); }}
                   onPointerCancel={() => { endTodayTaskPress(); setDragTodayTaskId(null); }}
                   onPointerEnter={() => { if (dragTodayTaskId && dragTodayTaskId !== task.id) reorderTodayTasks(dragTodayTaskId, task.id); }}
+                  className={`today-task-card${expandedTodayTaskId === task.id ? " is-expanded" : ""}`}
                   style={{ 
                     display: "flex", flexDirection: "column", gap: 6, padding: "16px", 
                     background: dragTodayTaskId === task.id ? "var(--accent-blue)10" : "var(--bg-card)", 
@@ -878,21 +879,21 @@ export function TodayView({
                   onMouseEnter={e => { if (!dragTodayTaskId) e.currentTarget.style.background = "var(--bg-hover)"; }}
                   onMouseLeave={e => { if (!dragTodayTaskId) e.currentTarget.style.background = "var(--bg-card)"; }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ cursor: "grab", color: cs.muted, opacity: 0.4 }} title={isAr ? "سحب" : "Drag"}>
+                  <div className="today-task-head" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div className="today-task-grip" style={{ cursor: "grab", color: cs.muted, opacity: 0.4 }} title={isAr ? "سحب" : "Drag"}>
                       <LucideIcon name="grip-vertical" size={14} />
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: 8, border: `2px solid ${task.done ? "#10b981" : accent}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: task.done ? "0 0 8px #10b98144" : "none" }}>{task.done ? "✓" : ""}</button>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ fontSize: 13, fontWeight: "var(--font-weight-semibold)", color: "var(--text-primary)" }}>{task.title}</div>
+                        <div className="today-task-title" title={task.title} style={{ fontSize: 13, fontWeight: "var(--font-weight-semibold)", color: "var(--text-primary)" }}>{task.title}</div>
                         {task.subtasks?.length > 0 && (
                           <div style={{ fontSize: 10, fontWeight: 800, color: "var(--accent-green)", background: "var(--accent-green)15", padding: "1px 6px", borderRadius: 4 }}>
                             {subPercent}%
                           </div>
                         )}
                       </div>
-                      <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+                      <div className="today-task-meta" style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
                         <span>{folder?.name || "Inbox"}</span>
                         <span style={{ opacity: 0.3 }}>•</span>
                         <span style={{ 
@@ -916,13 +917,13 @@ export function TodayView({
                   </div>
 
                   {task.subtasks?.length > 0 && (
-                    <div style={{ height: 4, background: cs.surface, borderRadius: 99, overflow: "hidden", marginTop: 8, border: `1px solid ${cs.border}11` }}>
+                    <div className="today-task-progress" style={{ height: 4, background: cs.surface, borderRadius: 99, overflow: "hidden", marginTop: 8, border: `1px solid ${cs.border}11` }}>
                       <div style={{ height: "100%", width: `${subPercent}%`, background: accent, borderRadius: 99, transition: "width 0.6s ease" }} />
                     </div>
                   )}
 
                   {expandedTodayTaskId === task.id && (
-                    <div style={{ marginTop: 8, background: cs.surface + "bb", borderRadius: 12, padding: "12px 14px", border: `1px solid ${cs.border}44` }}>
+                    <div className="task-expanded-panel" style={{ marginTop: 8, background: cs.surface + "bb", borderRadius: 12, padding: "12px 14px", border: `1px solid ${cs.border}44` }}>
                       {(task.note || "").trim() && <div style={{ fontSize: 13, color: cs.muted, marginBottom: 12, lineHeight: 1.5, padding: "0 4px" }}>{task.note}</div>}
                       
                       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>

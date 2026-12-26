@@ -200,7 +200,7 @@ export default function TaskListView({
         const isExpanded = listExpandedIds.has(task.id);
         const toggleExpand = () => setListExpandedIds(prev => { const next = new Set(prev); if (next.has(task.id)) next.delete(task.id); else next.add(task.id); return next; });
         return (
-          <div key={task.id} style={{ background: bg.card, border: `1px solid ${done ? bg.border : priorityColor[task.priority] + "44"}`, borderRadius: 12, overflow: "hidden", opacity: nonOpen ? 0.65 : 1, boxShadow: `0 2px 10px ${done ? "#0000" : priorityColor[task.priority] + "12"}` }}>
+          <div key={task.id} className={`task-card${isExpanded ? " is-expanded" : ""}`} style={{ background: bg.card, border: `1px solid ${done ? bg.border : priorityColor[task.priority] + "44"}`, borderRadius: 12, overflow: "hidden", opacity: nonOpen ? 0.65 : 1, boxShadow: `0 2px 10px ${done ? "#0000" : priorityColor[task.priority] + "12"}` }}>
             {/* Task Header */}
             <div
               onClick={() => onSelectTask && onSelectTask(task.id)}
@@ -208,6 +208,7 @@ export default function TaskListView({
               onPointerUp={() => { endListPress(); setListDragTaskId(null); }}
               onPointerCancel={() => { endListPress(); setListDragTaskId(null); }}
               onPointerEnter={() => { if (listDragTaskId && listDragTaskId !== task.id) reorderListTasks(listDragTaskId, task.id); }}
+              className="task-card-head"
               style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 52, boxSizing: "border-box", padding: "7px 12px", cursor: listDragTaskId === task.id ? "grabbing" : "pointer", background: listDragTaskId === task.id ? accent + "18" : "transparent" }}
             >
               <button className="task-check" aria-label={task.title} onClick={() => toggleTask(task.id)} style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${done ? "#10b981" : bg.border}`, background: done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -215,11 +216,11 @@ export default function TaskListView({
               </button>
               <div style={{ flex: 1, minWidth: 0 }} onClick={() => onSelectTask && onSelectTask(task.id)}>
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                  <div style={{ fontWeight: 700, fontSize: 15, textDecoration: nonOpen ? "line-through" : "none", color: bg.text }}>{task.title}</div>
+                  <div className="task-card-title" title={task.title} style={{ fontWeight: 700, fontSize: 15, textDecoration: nonOpen ? "line-through" : "none", color: bg.text }}>{task.title}</div>
                   {status === "wontdo" && <span style={{ fontSize: 11, color: "#f59e0b", background: "#f59e0b18", padding: "1px 7px", borderRadius: 99 }}>Won't Do</span>}
                   {status === "trash" && <span style={{ fontSize: 11, color: "#ef4444", background: "#ef444418", padding: "1px 7px", borderRadius: 99 }}>Trash</span>}
                 </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: bg.muted, marginTop: 3 }}>
+                <div className="task-card-meta" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: bg.muted, marginTop: 3 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 7h18M3 12h18M3 17h18" /></svg>{folder?.name || "Inbox"}</span>
                   {task.dueDate && <span style={{ display: "flex", alignItems: "center", gap: 3 }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg><bdi dir="ltr" style={{ unicodeBidi: "isolate" }}>{task.dueDate}{task.dueTime ? ` ${fmtFloating(task, settings)}` : ""}</bdi></span>}
                   <span style={{ color: priorityColor[task.priority], fontWeight: 600 }}>{t[task.priority]}</span>
@@ -243,7 +244,7 @@ export default function TaskListView({
                     </span>
                   )}
                 </div>
-                {!!(task.tags || []).length && <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_${i}`} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: bg.surface, border: `1px solid ${bg.border}`, color: bg.muted }}>#{tg}</span>)}</div>}
+                {!!(task.tags || []).length && <div className="task-card-tags" style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4 }}>{(task.tags || []).map((tg, i) => <span key={`${task.id}_${i}`} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 999, background: bg.surface, border: `1px solid ${bg.border}`, color: bg.muted }}>#{tg}</span>)}</div>}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 {hasSubs && (
@@ -258,7 +259,7 @@ export default function TaskListView({
                     onPointerDown={(e) => e.stopPropagation()}
                     onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) { e.currentTarget.style.outline = `2px solid ${accent}`; e.currentTarget.style.outlineOffset = "2px"; } }}
                     onBlur={(e) => { e.currentTarget.style.outline = "none"; }}
-                    aria-pressed={!!task.pinned}
+                    className="task-card-pin" aria-pressed={!!task.pinned}
                     aria-label={task.pinned ? (isRTL ? "إلغاء التثبيت" : "Unpin") : (isRTL ? "تثبيت" : "Pin")}
                     title={task.pinned ? (isRTL ? "إلغاء التثبيت" : "Unpin") : (isRTL ? "تثبيت" : "Pin")}
                     style={{ width: 28, height: 28, borderRadius: 8, border: `${task.pinned ? 2 : 1}px solid ${task.pinned ? accent : bg.border}`, background: task.pinned ? accent + "18" : "transparent", color: task.pinned ? accent : bg.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0, flexShrink: 0 }}
@@ -292,11 +293,11 @@ export default function TaskListView({
             {hasSubs && <div style={{ height: 3, background: bg.surface, margin: "0 14px" }}><div style={{ height: "100%", background: subsPercent === 100 ? successGreen : accent, borderRadius: 3, width: `${subsPercent}%`, transition: "width .3s" }} /></div>}
             {/* Expanded subtasks */}
             {isExpanded && (
-              <div style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 1 }}>
+              <div className="task-expanded-panel" style={{ padding: "8px 14px 12px", display: "flex", flexDirection: "column", gap: 1 }}>
                 {flatSubs.map((st, idx) => {
                   const isEditing = editingSubId === st.id;
                   return (
-                    <div key={st.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 10, marginLeft: st._depth * 18, transition: "all .15s", cursor: "pointer", background: "transparent", position: "relative", flexWrap: reminderOpenKey === `${task.id}:${st.id}` ? "wrap" : "nowrap" }} onMouseEnter={e => e.currentTarget.style.background = bg.surface + "88"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                    <div key={st.id} className="task-subtask-row" style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 10, marginLeft: st._depth * 18, transition: "all .15s", cursor: "pointer", background: "transparent", position: "relative", flexWrap: reminderOpenKey === `${task.id}:${st.id}` ? "wrap" : "nowrap" }} onMouseEnter={e => e.currentTarget.style.background = bg.surface + "88"} onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
                       {/* Depth connector line */}
                       {st._depth > 0 && <div style={{ position: "absolute", left: st._depth * 18 - 10, top: 0, bottom: 0, width: 2, background: bg.border + "44", borderRadius: 1 }} />}
                       {/* Animated checkbox */}

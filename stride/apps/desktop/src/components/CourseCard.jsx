@@ -248,6 +248,7 @@ export function CourseCard({
     <div 
       key={course.id} 
       onPointerEnter={() => { if (dragCourseId && dragCourseId !== course.id) reorderCourses?.(dragCourseId, course.id); }}
+      className={`course-card${isExp ? " is-expanded" : ""}`}
       style={{ 
         background: course.locked ? cs.surface : "var(--bg-card)", 
         border: `1px solid ${dragCourseId === course.id ? accent : cs.border}`, 
@@ -261,11 +262,11 @@ export function CourseCard({
         userSelect: (dragCourseId || dragSessionKey) ? "none" : "auto"
       }}
     >
-      <div onClick={() => { setSidebarSelection({ type: "course", courseId: course.id, sessionIndex: null, subId: null, leafIndex: null }); setSidebarCourseExpSession(null); if(setViewingCourseSubKey) setViewingCourseSubKey(null); }} style={{ padding: isMobile ? "var(--mob-p)" : "14px 16px", display: "flex", alignItems: "center", gap: 11, cursor: "pointer" }}>
+      <div className="course-card-head" onClick={() => { setSidebarSelection({ type: "course", courseId: course.id, sessionIndex: null, subId: null, leafIndex: null }); setSidebarCourseExpSession(null); if(setViewingCourseSubKey) setViewingCourseSubKey(null); }} style={{ padding: isMobile ? "var(--mob-p)" : "14px 16px", display: "flex", alignItems: "center", gap: 11, cursor: "pointer" }}>
         {sessions.length > 0 && <button onClick={e => { e.stopPropagation(); setExpC(isExp ? null : course.id); }} style={{ width: 28, height: 28, borderRadius: 8, border: `1px solid ${cs.border}`, background: isExp ? accent + "18" : "transparent", color: isExp ? accent : cs.muted, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.15s", padding: 0 }}>
           <LucideIcon name={isExp ? "chevron-up" : "chevron-right"} size={16} strokeWidth={2.5} />
         </button>}
-        <span style={{ fontSize: 22, display: "flex", alignItems: "center" }}><LucideIcon name={getCourseIcon(course.iconKey)} size={22} color={course.color} /></span>
+        <span className="course-card-icon" style={{ fontSize: 22, display: "flex", alignItems: "center" }}><LucideIcon name={getCourseIcon(course.iconKey)} size={22} color={course.color} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           {editingCourseId === course.id ? (
             <input
@@ -276,7 +277,7 @@ export function CourseCard({
               style={{ width: "100%", background: cs.surface, border: `1px solid ${accent}`, borderRadius: 8, padding: "6px 8px", color: cs.text, fontSize: isMobile ? "var(--mob-font-base)" : 13, outline: "none", marginBottom: 5 }}
             />
           ) : (
-            <div style={{ fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <div className="course-card-title" style={{ fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <span style={{ overflowWrap: "anywhere", lineHeight: 1.25 }}>{course.name}</span>
               {sessions.length > 0 && <span style={{ fontSize: 14, fontWeight: 800, color: course.locked ? cs.muted : course.color, flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{pct}%</span>}
               {course.locked && <LucideIcon name="lock" size={14} color={cs.muted} />}
@@ -303,7 +304,7 @@ export function CourseCard({
         </button>
       </div>
       {sessions.length > 0 && (
-        <div style={{ padding: "0 16px 12px" }}>
+        <div className="course-card-progress" style={{ padding: "0 16px 12px" }}>
           <div style={{ height: 4, background: cs.border, borderRadius: 99, overflow: "hidden" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${course.name} ${pct}%`}>
             <div style={{ height: "100%", width: `${pct}%`, background: course.locked ? cs.muted : course.color, borderRadius: 99, transition: "width 0.5s" }} />
           </div>
@@ -311,7 +312,7 @@ export function CourseCard({
       )}
 
       {isExp && !course.locked && (
-        <div style={{ borderTop: `1px solid ${cs.border}` }}>
+        <div className="course-expanded-panel" style={{ borderTop: `1px solid ${cs.border}` }}>
           {sessions.map((sess, si) => {
             if (!sess) return null;
             const pData = progress[course.id];
@@ -346,7 +347,7 @@ export function CourseCard({
                   if (setSidebarCourseExpSession) setSidebarCourseExpSession(si);
                   if (setViewingCourseSubKey) setViewingCourseSubKey(null);
                   toggleSessionCollapse(course.id, si);
-                }} style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 15px", cursor: "pointer", background: `${sessionColor}14` }}>
+                }} className="course-session-head" style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 15px", cursor: "pointer", background: `${sessionColor}14` }}>
                   <div style={{ width: 14, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                     <LucideIcon name="chevron-right" size={14} strokeWidth={3} style={{ transform: !isExpS ? "none" : "rotate(90deg)", transition: "transform 0.2s" }} />
                   </div>
