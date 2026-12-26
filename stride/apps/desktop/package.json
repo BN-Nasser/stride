@@ -24,7 +24,11 @@
     "deploy:rules": "firebase deploy --only firestore:rules",
     "lint": "echo \"lint skipped for desktop\"",
     "type-check": "echo \"type-check skipped for desktop\"",
-    "build:config": "node scripts/writeBuildConfig.cjs"
+    "build:config": "node scripts/writeBuildConfig.cjs",
+    "mobile:build": "vite build",
+    "mobile:sync": "npm run mobile:build && cap sync android",
+    "mobile:android": "cap open android",
+    "mobile:run": "npm run mobile:sync && cap run android"
   },
   "build": {
     "appId": "com.monasser.stride",
@@ -82,6 +86,7 @@
     ]
   },
   "dependencies": {
+    "@capacitor/core": "^8.2.0",
     "@stride/shared": "workspace:*",
     "d3": "^7.9.0",
     "firebase": "^11.10.0",
@@ -98,7 +103,6 @@
   "devDependencies": {
     "@capacitor/android": "^8.2.0",
     "@capacitor/cli": "^8.2.0",
-    "@capacitor/core": "^8.2.0",
     "@twemoji/svg": "15.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.2.1",

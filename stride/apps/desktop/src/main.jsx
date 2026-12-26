@@ -2,6 +2,12 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import ErrorBoundary from "./ErrorBoundary";
 import { setupQuill } from "./components/notes/quillSetup";
+import { initNativeShell } from "./mobile/capacitor";
+import "./mobile/mobile.css";
+
+// Capacitor (Android) shell / small screens: mark the document so the
+// mobile layout in mobile.css applies. No-op change on desktop.
+initNativeShell();
 
 // Initialize Quill global settings and modules IMMEDIATELY
 setupQuill();
