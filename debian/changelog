@@ -1,3 +1,9 @@
+stride (1.2.2-0ubuntu1) noble; urgency=medium
+
+  * New upstream release 1.2.2: mobile layout fixes, compact Reading and Notes, share links into Reading.
+
+ -- Mohamed Nasser <mohamed.bn.nasser2001@gmail.com>  Sat, 26 Dec 2026 15:00:00 +0200
+
 stride (1.2.1-0ubuntu1) noble; urgency=medium
 
   * New upstream release 1.2.1.

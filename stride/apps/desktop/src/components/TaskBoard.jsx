@@ -499,7 +499,7 @@ export function TaskBoard({
   const filteredCourses = (courses || []).filter(c => c.folderId === null || c.folderId === "global");
 
   return (
-    <div style={{ padding: isMobile ? "0 0 80px" : "0 0 100px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
+    <div className="stride-tasks" style={{ padding: isMobile ? "0 0 80px" : "0 0 100px", ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <TaskAddBar
         bg={bg} bgBorder22={`${bg.border}22`} accent={accent} t={t} isRTL={isRTL} isMobile={isMobile}
         title={title} setTitle={setTitle} addTask={addTask} folderId={folderId} setFolderId={setFolderId} folders={folders}

@@ -21,7 +21,7 @@ export const QUOTE_PREFS_DEFAULTS = {
   autoFetchEveryDays: 3,
   rotateEveryMinutes: 180,
   fontFamily: "ui",
-  fontSize: 14,
+  fontSize: 15,
   animationStyle: "aurora",
   animationSpeed: 1,
   animationOpacity: 1,

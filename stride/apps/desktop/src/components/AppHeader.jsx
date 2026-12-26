@@ -75,12 +75,12 @@ export const AppHeader = React.memo(({
   const currentMotionDir = settings?.lang === "ar" ? "rtl" : "ltr";
 
   return (
-    <div style={{ background: "var(--header-bg)", padding: isMobile ? "6px 14px" : "6px 12px", borderBottom: `1px solid ${cs.border}22`, transition: "background 0.2s", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 220 : undefined }}>
+    <div className="stride-app-header" style={{ background: "var(--header-bg)", padding: isMobile ? "6px 14px" : "6px 12px", borderBottom: `1px solid ${cs.border}22`, transition: "background 0.2s", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 220 : undefined }}>
       <div style={{ maxWidth: "100%", margin: "0 auto", paddingInline: isMobile ? 0 : 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: isMobile ? "2px 0" : "3px 0", minHeight: isMobile ? 24 : 26, position: "relative", flexWrap: isMobile ? "wrap" : "nowrap" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, position: "relative", zIndex: 2 }}>
             {isMobile && (
-              <button onClick={() => setMobileDrawerOpen(true)} style={{ background: "transparent", border: "none", color: cs.text, padding: "4px 0", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <button className="stride-drawer-btn" aria-label={settings?.lang === "ar" ? "المسارات" : "Tracks"} onClick={() => setMobileDrawerOpen(true)} style={{ background: "transparent", border: "none", color: cs.text, padding: "4px 0", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
               </button>
             )}
@@ -92,7 +92,7 @@ export const AppHeader = React.memo(({
             </div>
           </div>
           {activeQuote && tab !== "today" && (
-            <div style={{
+            <div className="stride-header-quote" style={{
               position: isMobile ? "static" : "absolute",
               left: isMobile ? undefined : "50%",
               transform: isMobile ? "none" : "translateX(-50%)",

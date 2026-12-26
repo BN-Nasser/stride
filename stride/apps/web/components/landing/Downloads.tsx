@@ -120,7 +120,7 @@ export function Downloads() {
             <CommandRow label="APT / PPA" command={PPA_CMD} />
           </Card>
 
-          <Card index={2} icon={Smartphone} title="Stride for Android" sub="Android app · APK download">
+          <Card index={2} icon={Smartphone} title="Stride for Android" sub="Android app · APK download · v1.2.2">
             <div className="mt-5">
               <a href={APK_URL} className="inline-block">
                 <Button className="w-full shadow-lg shadow-indigo-600/30 sm:w-auto">

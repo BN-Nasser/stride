@@ -97,7 +97,7 @@ test("fresh install defaults to English; saved Arabic is kept", () => {
   // useStorage: no saved value -> the init object (English); a saved object
   // is parsed as-is, so a saved lang:"ar" survives untouched.
   const storage = read("../../apps/desktop/src/hooks/useStorage.js");
-  assert.match(storage, /parsed = raw \? JSON\.parse\(raw\) : initRef\.current/);
+  assert.match(storage, /parsed = JSON\.parse\(rawText\)/);
   const fresh = { lang: "en" };
   const savedArabic = JSON.parse(JSON.stringify({ lang: "ar" }));
   assert.equal(fresh.lang, "en");

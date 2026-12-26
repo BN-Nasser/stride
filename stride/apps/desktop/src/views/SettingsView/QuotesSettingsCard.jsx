@@ -43,6 +43,7 @@ export function QuotesSettingsCardView({ lang, bg, accent, isMobile, quotePrefs,
   const showSource = prefs.showSourceLine !== false;
   const source = prefs.source || "mixed";
   const enabled = prefs.enabled !== false;
+  const fontSize = Math.max(11, Math.min(24, Number(prefs.fontSize) || 15));
 
   const card = { background: bg.card, border: `1px solid ${bg.border}`, borderRadius: 16, padding: isMobile ? 14 : 18, display: "flex", flexDirection: "column", gap: 10 };
   const h4 = { fontSize: 12, color: bg.muted, margin: "6px 4px 0", fontWeight: 700 };
@@ -131,6 +132,16 @@ export function QuotesSettingsCardView({ lang, bg, accent, isMobile, quotePrefs,
           <button type="button" data-testid="quote-source-line-toggle" style={pill(showSource)} onClick={() => set({ showSourceLine: !showSource })}>
             {showSource ? (ar ? "شغال" : "On") : (ar ? "مطفي" : "Off")}
           </button>
+        </div>
+      </div>
+
+      <div style={{ ...box, marginTop: 10 }}>
+        <div style={{ ...row, borderTop: 0 }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: bg.text }}>{ar ? "حجم خط الجملة" : "Quote font size"}</div>
+            <div style={{ fontSize: 11, color: bg.muted, marginTop: 2 }}>{fontSize}px</div>
+          </div>
+          <input type="range" min="11" max="24" step="1" value={fontSize} data-testid="quote-font-size" aria-label={ar ? "حجم خط الجملة" : "Quote font size"} onChange={(e) => set({ fontSize: Number(e.target.value) })} style={{ flex: 1, maxWidth: 220, accentColor: accent }} />
         </div>
       </div>
 

@@ -3,7 +3,7 @@
 # This file is for building the snap on Launchpad builders where electron-builder cannot run.
 # Status: DRAFT, not yet built. Validate with `snapcraft remote-build` at publish time.
 name: stride
-version: "1.2.1"
+version: "1.2.2"
 summary: Stride - tasks, habits, notes and stats in one app
 description: |
   Stride is a free personal productivity app: multi-level tasks with priorities

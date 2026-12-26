@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { countSubDeep, findNextUndoneDeep, flatSubsDeep, patchSubDeep } from "../utils/subtasks";
 import { MoreIcon, LucideIcon } from "../components/icons/Icons";
 import { TODAY } from "../config/appData";
@@ -63,6 +64,15 @@ export function TodayView({
     lastFetchAt: "",
   });
   const [quotePanelOpen, setQuotePanelOpen] = useState(false);
+  const [quoteMenuOpen, setQuoteMenuOpen] = useState(false);
+  const [statsSheetOpen, setStatsSheetOpen] = useState(false);
+
+  useEffect(() => {
+    if (!statsSheetOpen) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setStatsSheetOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [statsSheetOpen]);
   const [pendingLimit, setPendingLimit] = useState(60);
   const [completedLimit, setCompletedLimit] = useState(40);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -301,7 +311,7 @@ export function TodayView({
     return "'Segoe UI', Tahoma, Arial, sans-serif";
   }, [quotePrefs?.fontFamily]);
 
-  const quoteFontSize = Math.max(11, Math.min(50, Number(quotePrefs?.fontSize) || 14));
+  const quoteFontSize = Math.max(11, Math.min(24, Number(quotePrefs?.fontSize) || 15));
   const quoteAnimationStyle = quotePrefs?.animationStyle || "aurora";
   const quoteAnimationSpeed = Math.max(0.5, Math.min(3, Number(quotePrefs?.animationSpeed) || 1));
   const quoteAnimationOpacity = Math.max(0.15, Math.min(1, Number(quotePrefs?.animationOpacity) || 1));
@@ -662,21 +672,36 @@ export function TodayView({
         }
       `}</style>
 
-      {/* Daily quote: one quiet line */}
+      {/* Daily quote: two lines only. All its controls hide behind one
+          icon sitting on the second line; tapping it opens a small menu. */}
       {quotePrefs?.enabled && shownQuoteText && (
-        <div data-testid="motivational-quote" style={{ marginBottom: 10, padding: "7px 10px", border: `1px solid ${cs.border}`, borderRadius: 10, background: cs.card, maxHeight: 52, overflow: "hidden" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, 19), color: cs.text, fontWeight: 800, lineHeight: 1.2, textAlign: "center", flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <div data-testid="motivational-quote" style={{ position: "relative", marginBottom: 10, padding: "6px 10px", border: `1px solid ${cs.border}`, borderRadius: 10, background: cs.card }}>
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 6 }}>
+            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, quoteFontSize), color: cs.text, fontWeight: 800, lineHeight: 1.25, textAlign: "center", flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
               {shownQuoteText}
               {quotePrefs?.showSourceLine !== false && shownQuote && (
                 <span data-testid="quote-attribution" style={{ color: cs.muted, opacity: 0.75 }}> — {quoteAttribution(shownQuote, isAr)}</span>
               )}
             </span>
-            <button onClick={toggleSaveQuote} title={isAr ? "احفظ الجملة" : "Save quote"} aria-label={isAr ? "احفظ الجملة" : "Save quote"} aria-pressed={quoteSaved} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><svg width="14" height="14" viewBox="0 0 24 24" fill={quoteSaved ? accent : "none"} stroke={quoteSaved ? accent : cs.muted} strokeWidth="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
-            <button onClick={() => { setQuoteState((prev) => ({ ...(prev || {}), manualId: "1", manualDate: todayFocusDate })); pickDailyQuote(true); }} title={isAr ? "مقولة تانية" : "Another quote"} aria-label={isAr ? "مقولة تانية" : "Another quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="shuffle" size={13} color={cs.muted} /></button>
-            <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء المقولة دي" : "Hide this quote"} aria-label={isAr ? "إخفاء المقولة دي" : "Hide this quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0, opacity: activeQuote?.id ? 1 : 0.45 }}><LucideIcon name="eye-off" size={13} color={cs.muted} /></button>
-            <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات المقولات" : "Quote settings"} aria-label={isAr ? "إعدادات المقولات" : "Quote settings"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
+            <button type="button" data-testid="quote-menu-btn" onClick={() => setQuoteMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={quoteMenuOpen} title={isAr ? "خيارات الجملة" : "Quote options"} aria-label={isAr ? "خيارات الجملة" : "Quote options"} style={{ ...appIconBtnBase, width: 28, height: 28, flexShrink: 0 }}><MoreIcon size={16} color={cs.muted} /></button>
           </div>
+          {quoteMenuOpen && (
+            <div role="menu" data-testid="quote-menu" style={{ position: "absolute", insetInlineEnd: 8, top: "calc(100% + 4px)", zIndex: 60, minWidth: 190, padding: 6, borderRadius: 12, border: `1px solid ${cs.border}`, background: cs.card, boxShadow: "0 12px 32px rgba(0,0,0,0.35)", display: "flex", flexDirection: "column", gap: 2 }}>
+              <button type="button" role="menuitem" aria-pressed={quoteSaved} onClick={() => { toggleSaveQuote(); setQuoteMenuOpen(false); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start" }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill={quoteSaved ? accent : "none"} stroke={quoteSaved ? accent : cs.muted} strokeWidth="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                {quoteSaved ? (isAr ? "محفوظة" : "Saved") : (isAr ? "احفظ الجملة" : "Save quote")}
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setQuoteMenuOpen(false); setQuoteState((prev) => ({ ...(prev || {}), manualId: "1", manualDate: todayFocusDate })); pickDailyQuote(true); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start" }}>
+                <LucideIcon name="shuffle" size={16} color={cs.muted} />{isAr ? "جملة تانية" : "Another quote"}
+              </button>
+              <button type="button" role="menuitem" disabled={!activeQuote?.id} onClick={() => { setQuoteMenuOpen(false); blockCurrentQuote(); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start", opacity: activeQuote?.id ? 1 : 0.45 }}>
+                <LucideIcon name="eye-off" size={16} color={cs.muted} />{isAr ? "إخفاء الجملة دي" : "Hide this quote"}
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setQuoteMenuOpen(false); setQuotePanelOpen((v) => !v); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start" }}>
+                <LucideIcon name="settings-2" size={16} color={cs.muted} />{isAr ? "إعدادات الجملة" : "Quote settings"}
+              </button>
+            </div>
+          )}
           {quotePanelOpen && (
             <Suspense fallback={<div style={{ marginTop: 10, color: cs.muted, fontSize: 12 }}>{isAr ? "جار تحميل إعدادات المقولات..." : "Loading quote settings..."}</div>}>
               <LazyQuoteSettingsPanel
@@ -693,6 +718,27 @@ export function TodayView({
               />
             </Suspense>
           )}
+        </div>
+      )}
+
+      {/* Mobile only: the two stat rings live behind this icon so the
+          small screen stays for the day's work; tapping it opens a sheet
+          with both rings (Daily Focus + Daily Habits). */}
+      {isMobile && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            data-testid="today-stats-btn"
+            aria-haspopup="dialog"
+            aria-expanded={statsSheetOpen}
+            aria-label={isAr ? "إحصائيات اليوم: التركيز اليومي وعادات اليوم" : "Today's stats: Daily Focus and Daily Habits"}
+            title={isAr ? "إحصائيات اليوم" : "Today's stats"}
+            onClick={() => setStatsSheetOpen(true)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 7, minHeight: 40, padding: "7px 14px", borderRadius: 999, border: `1px solid ${cs.border}`, background: cs.card, color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 800, WebkitTapHighlightColor: "transparent" }}
+          >
+            <LucideIcon name="donut" size={18} color={accent} />
+            <span>{isAr ? "إحصائيات اليوم" : "Today's stats"}</span>
+          </button>
         </div>
       )}
 
@@ -822,6 +868,7 @@ export function TodayView({
                   onPointerUp={() => { endTodayTaskPress(); setDragTodayTaskId(null); }}
                   onPointerCancel={() => { endTodayTaskPress(); setDragTodayTaskId(null); }}
                   onPointerEnter={() => { if (dragTodayTaskId && dragTodayTaskId !== task.id) reorderTodayTasks(dragTodayTaskId, task.id); }}
+                  className={`today-task-card${expandedTodayTaskId === task.id ? " is-expanded" : ""}`}
                   style={{ 
                     display: "flex", flexDirection: "column", gap: 6, padding: "16px", 
                     background: dragTodayTaskId === task.id ? "var(--accent-blue)10" : "var(--bg-card)", 
@@ -832,21 +879,21 @@ export function TodayView({
                   onMouseEnter={e => { if (!dragTodayTaskId) e.currentTarget.style.background = "var(--bg-hover)"; }}
                   onMouseLeave={e => { if (!dragTodayTaskId) e.currentTarget.style.background = "var(--bg-card)"; }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ cursor: "grab", color: cs.muted, opacity: 0.4 }} title={isAr ? "سحب" : "Drag"}>
+                  <div className="today-task-head" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div className="today-task-grip" style={{ cursor: "grab", color: cs.muted, opacity: 0.4 }} title={isAr ? "سحب" : "Drag"}>
                       <LucideIcon name="grip-vertical" size={14} />
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); toggleTaskDone(task.id); }} style={{ width: 24, height: 24, borderRadius: 8, border: `2px solid ${task.done ? "#10b981" : accent}`, background: task.done ? "#10b981" : "transparent", color: "#fff", cursor: "pointer", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "all 0.2s", boxShadow: task.done ? "0 0 8px #10b98144" : "none" }}>{task.done ? "✓" : ""}</button>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ fontSize: 13, fontWeight: "var(--font-weight-semibold)", color: "var(--text-primary)" }}>{task.title}</div>
+                        <div className="today-task-title" title={task.title} style={{ fontSize: 13, fontWeight: "var(--font-weight-semibold)", color: "var(--text-primary)" }}>{task.title}</div>
                         {task.subtasks?.length > 0 && (
                           <div style={{ fontSize: 10, fontWeight: 800, color: "var(--accent-green)", background: "var(--accent-green)15", padding: "1px 6px", borderRadius: 4 }}>
                             {subPercent}%
                           </div>
                         )}
                       </div>
-                      <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+                      <div className="today-task-meta" style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
                         <span>{folder?.name || "Inbox"}</span>
                         <span style={{ opacity: 0.3 }}>•</span>
                         <span style={{ 
@@ -870,13 +917,13 @@ export function TodayView({
                   </div>
 
                   {task.subtasks?.length > 0 && (
-                    <div style={{ height: 4, background: cs.surface, borderRadius: 99, overflow: "hidden", marginTop: 8, border: `1px solid ${cs.border}11` }}>
+                    <div className="today-task-progress" style={{ height: 4, background: cs.surface, borderRadius: 99, overflow: "hidden", marginTop: 8, border: `1px solid ${cs.border}11` }}>
                       <div style={{ height: "100%", width: `${subPercent}%`, background: accent, borderRadius: 99, transition: "width 0.6s ease" }} />
                     </div>
                   )}
 
                   {expandedTodayTaskId === task.id && (
-                    <div style={{ marginTop: 8, background: cs.surface + "bb", borderRadius: 12, padding: "12px 14px", border: `1px solid ${cs.border}44` }}>
+                    <div className="task-expanded-panel" style={{ marginTop: 8, background: cs.surface + "bb", borderRadius: 12, padding: "12px 14px", border: `1px solid ${cs.border}44` }}>
                       {(task.note || "").trim() && <div style={{ fontSize: 13, color: cs.muted, marginBottom: 12, lineHeight: 1.5, padding: "0 4px" }}>{task.note}</div>}
                       
                       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -1147,10 +1194,37 @@ export function TodayView({
         </div>
       )}
 
-      {/* Mobile only: today's stats below the day's work (on desktop these
-          rings live in the side QuickPanel). Same components, same numbers. */}
-      {isMobile && (
-        <div className="stride-today-stats" data-testid="today-mobile-stats">
+      {/* Mobile only: today's two rings in a bottom sheet behind the stats
+          icon above (on desktop these rings live in the side QuickPanel).
+          Same components, same numbers: % inside, name below, empty = —. */}
+      {isMobile && statsSheetOpen && createPortal(
+        <div
+          data-testid="today-stats-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? "إحصائيات اليوم" : "Today's stats"}
+          onClick={() => setStatsSheetOpen(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 320, background: "rgba(2, 6, 17, 0.62)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+        >
+          <div
+            className="stride-stats-sheet"
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 560, maxHeight: "86dvh", overflowY: "auto", background: cs.bg || cs.card, borderTop: `1px solid ${cs.border}`, borderRadius: "22px 22px 0 0", padding: "10px 14px calc(18px + env(safe-area-inset-bottom, 0px))", boxSizing: "border-box" }}
+          >
+            <div style={{ width: 44, height: 5, borderRadius: 99, background: cs.border, margin: "2px auto 10px" }} />
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+              <div style={{ fontSize: 16, fontWeight: 900, color: cs.text }}>{isAr ? "إحصائيات اليوم" : "Today's stats"}</div>
+              <button
+                type="button"
+                data-testid="today-stats-close"
+                aria-label={isAr ? "إغلاق" : "Close"}
+                onClick={() => setStatsSheetOpen(false)}
+                style={{ width: 40, height: 40, minWidth: 40, borderRadius: 12, border: `1px solid ${cs.border}`, background: cs.card, color: cs.text, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", WebkitTapHighlightColor: "transparent" }}
+              >
+                <LucideIcon name="x" size={18} />
+              </button>
+            </div>
+            <div className="stride-today-stats" data-testid="today-mobile-stats">
           <DailyFocusOrbit
             tasks={(tasks || []).filter(x => x.dueDate === todayDateKey)}
             courses={visibleCoursesForFolder || []}
@@ -1167,8 +1241,8 @@ export function TodayView({
             const r = 52, c = 2 * Math.PI * r;
             const color = cs?.isLight ? "#b45309" : "#f59e0b";
             return (
-              <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: "16px 12px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                <div style={{ position: "relative", width: 128, height: 128 }}>
+              <div className="stride-ring-card" style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: "16px 12px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                <div className="stride-ring-wrap" style={{ position: "relative", width: 128, height: 128 }}>
                   <svg width="128" height="128" viewBox="0 0 128 128">
                     <circle cx="64" cy="64" r={r} fill="none" stroke={cs.border} strokeWidth="11" />
                     {pct !== null && (
@@ -1187,7 +1261,10 @@ export function TodayView({
               </div>
             );
           })()}
-        </div>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
