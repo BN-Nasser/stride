@@ -2,7 +2,7 @@
   "expo": {
     "name": "Stride",
     "slug": "stride",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "stride",
@@ -47,7 +47,7 @@
     "experiments": {
       "typedRoutes": true
     },
-    "runtimeVersion": "1.2.1",
+    "runtimeVersion": "1.2.2",
     "updates": {
       "url": "https://u.expo.dev/664e0763-0126-47cc-86a4-060ac14e8a06",
       "enabled": true,
