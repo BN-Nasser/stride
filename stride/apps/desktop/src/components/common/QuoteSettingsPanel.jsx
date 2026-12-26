@@ -132,7 +132,7 @@ export function QuoteSettingsPanel({
 
         <label style={{ fontSize: 11, color: cs.muted, display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontWeight: 700, letterSpacing: 0.3 }}>{isAr ? "حجم خط الكوت" : "Quote Font Size"}</span>
-          <input type="number" min="11" max="50" value={quoteFontSize} onChange={(e) => setQuotePrefs((p) => ({ ...(p || {}), fontSize: Math.max(11, Math.min(50, Number(e.target.value) || 11)) }))} style={{ background: "rgba(255,255,255,0.01)", border: `1px solid ${cs.border}aa`, borderRadius: 10, color: cs.text, padding: "9px 10px", appearance: "textfield" }} />
+          <input type="number" min="11" max="24" value={quoteFontSize} onChange={(e) => setQuotePrefs((p) => ({ ...(p || {}), fontSize: Math.max(11, Math.min(24, Number(e.target.value) || 11)) }))} style={{ background: "rgba(255,255,255,0.01)", border: `1px solid ${cs.border}aa`, borderRadius: 10, color: cs.text, padding: "9px 10px", appearance: "textfield" }} />
         </label>
 
         <label style={{ fontSize: 11, color: cs.muted, display: "flex", flexDirection: "column", gap: 6 }}>

@@ -64,6 +64,7 @@ export function TodayView({
     lastFetchAt: "",
   });
   const [quotePanelOpen, setQuotePanelOpen] = useState(false);
+  const [quoteMenuOpen, setQuoteMenuOpen] = useState(false);
   const [statsSheetOpen, setStatsSheetOpen] = useState(false);
 
   useEffect(() => {
@@ -310,7 +311,7 @@ export function TodayView({
     return "'Segoe UI', Tahoma, Arial, sans-serif";
   }, [quotePrefs?.fontFamily]);
 
-  const quoteFontSize = Math.max(11, Math.min(50, Number(quotePrefs?.fontSize) || 14));
+  const quoteFontSize = Math.max(11, Math.min(24, Number(quotePrefs?.fontSize) || 15));
   const quoteAnimationStyle = quotePrefs?.animationStyle || "aurora";
   const quoteAnimationSpeed = Math.max(0.5, Math.min(3, Number(quotePrefs?.animationSpeed) || 1));
   const quoteAnimationOpacity = Math.max(0.15, Math.min(1, Number(quotePrefs?.animationOpacity) || 1));
@@ -671,21 +672,36 @@ export function TodayView({
         }
       `}</style>
 
-      {/* Daily quote: one quiet line */}
+      {/* Daily quote: two lines only. All its controls hide behind one
+          icon sitting on the second line; tapping it opens a small menu. */}
       {quotePrefs?.enabled && shownQuoteText && (
-        <div data-testid="motivational-quote" style={{ marginBottom: 10, padding: "7px 10px", border: `1px solid ${cs.border}`, borderRadius: 10, background: cs.card, maxHeight: 52, overflow: "hidden" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, 19), color: cs.text, fontWeight: 800, lineHeight: 1.2, textAlign: "center", flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <div data-testid="motivational-quote" style={{ position: "relative", marginBottom: 10, padding: "6px 10px", border: `1px solid ${cs.border}`, borderRadius: 10, background: cs.card }}>
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 6 }}>
+            <span dir={isAr ? "rtl" : "ltr"} style={{ unicodeBidi: "plaintext", fontSize: autoQuoteFontSize(shownQuoteText, quoteFontSize), color: cs.text, fontWeight: 800, lineHeight: 1.25, textAlign: "center", flex: 1, minWidth: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
               {shownQuoteText}
               {quotePrefs?.showSourceLine !== false && shownQuote && (
                 <span data-testid="quote-attribution" style={{ color: cs.muted, opacity: 0.75 }}> — {quoteAttribution(shownQuote, isAr)}</span>
               )}
             </span>
-            <button onClick={toggleSaveQuote} title={isAr ? "احفظ الجملة" : "Save quote"} aria-label={isAr ? "احفظ الجملة" : "Save quote"} aria-pressed={quoteSaved} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><svg width="14" height="14" viewBox="0 0 24 24" fill={quoteSaved ? accent : "none"} stroke={quoteSaved ? accent : cs.muted} strokeWidth="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
-            <button onClick={() => { setQuoteState((prev) => ({ ...(prev || {}), manualId: "1", manualDate: todayFocusDate })); pickDailyQuote(true); }} title={isAr ? "مقولة تانية" : "Another quote"} aria-label={isAr ? "مقولة تانية" : "Another quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="shuffle" size={13} color={cs.muted} /></button>
-            <button onClick={blockCurrentQuote} disabled={!activeQuote?.id} title={isAr ? "إخفاء المقولة دي" : "Hide this quote"} aria-label={isAr ? "إخفاء المقولة دي" : "Hide this quote"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0, opacity: activeQuote?.id ? 1 : 0.45 }}><LucideIcon name="eye-off" size={13} color={cs.muted} /></button>
-            <button onClick={() => setQuotePanelOpen((v) => !v)} title={isAr ? "إعدادات المقولات" : "Quote settings"} aria-label={isAr ? "إعدادات المقولات" : "Quote settings"} style={{ ...appIconBtnBase, width: 26, height: 26, flexShrink: 0 }}><LucideIcon name="settings-2" size={13} color={cs.muted} /></button>
+            <button type="button" data-testid="quote-menu-btn" onClick={() => setQuoteMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={quoteMenuOpen} title={isAr ? "خيارات الجملة" : "Quote options"} aria-label={isAr ? "خيارات الجملة" : "Quote options"} style={{ ...appIconBtnBase, width: 28, height: 28, flexShrink: 0 }}><MoreIcon size={16} color={cs.muted} /></button>
           </div>
+          {quoteMenuOpen && (
+            <div role="menu" data-testid="quote-menu" style={{ position: "absolute", insetInlineEnd: 8, top: "calc(100% + 4px)", zIndex: 60, minWidth: 190, padding: 6, borderRadius: 12, border: `1px solid ${cs.border}`, background: cs.card, boxShadow: "0 12px 32px rgba(0,0,0,0.35)", display: "flex", flexDirection: "column", gap: 2 }}>
+              <button type="button" role="menuitem" aria-pressed={quoteSaved} onClick={() => { toggleSaveQuote(); setQuoteMenuOpen(false); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start" }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill={quoteSaved ? accent : "none"} stroke={quoteSaved ? accent : cs.muted} strokeWidth="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                {quoteSaved ? (isAr ? "محفوظة" : "Saved") : (isAr ? "احفظ الجملة" : "Save quote")}
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setQuoteMenuOpen(false); setQuoteState((prev) => ({ ...(prev || {}), manualId: "1", manualDate: todayFocusDate })); pickDailyQuote(true); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start" }}>
+                <LucideIcon name="shuffle" size={16} color={cs.muted} />{isAr ? "جملة تانية" : "Another quote"}
+              </button>
+              <button type="button" role="menuitem" disabled={!activeQuote?.id} onClick={() => { setQuoteMenuOpen(false); blockCurrentQuote(); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start", opacity: activeQuote?.id ? 1 : 0.45 }}>
+                <LucideIcon name="eye-off" size={16} color={cs.muted} />{isAr ? "إخفاء الجملة دي" : "Hide this quote"}
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setQuoteMenuOpen(false); setQuotePanelOpen((v) => !v); }} style={{ display: "flex", alignItems: "center", gap: 9, minHeight: 40, padding: "8px 10px", border: "none", borderRadius: 8, background: "transparent", color: cs.text, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "start" }}>
+                <LucideIcon name="settings-2" size={16} color={cs.muted} />{isAr ? "إعدادات الجملة" : "Quote settings"}
+              </button>
+            </div>
+          )}
           {quotePanelOpen && (
             <Suspense fallback={<div style={{ marginTop: 10, color: cs.muted, fontSize: 12 }}>{isAr ? "جار تحميل إعدادات المقولات..." : "Loading quote settings..."}</div>}>
               <LazyQuoteSettingsPanel

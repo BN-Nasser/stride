@@ -28,10 +28,10 @@ export function progressQuote(done, total, lang, dateKey) {
   return { id: `prog_${bucket}_${lang === "ar" ? "ar" : "en"}_${idx}`, text: list[idx], author: "Stride", lang: lang === "ar" ? "ar" : "en", category: "motivational", bucket };
 }
 
-export function autoQuoteFontSize(text, base = 19) {
+export function autoQuoteFontSize(text, base = 15) {
   const len = String(text || "").length;
   const size = len <= 55 ? base : len <= 90 ? base - 2 : len <= 140 ? base - 4 : base - 6;
-  return Math.max(12, Math.min(20, size));
+  return Math.max(11, Math.min(24, size));
 }
 
 export function toggleSavedQuote(savedIds, id) {
