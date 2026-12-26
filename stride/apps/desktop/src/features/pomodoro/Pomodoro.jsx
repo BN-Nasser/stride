@@ -398,7 +398,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
   );
 
   return (
-    <div ref={containerRef} style={{ 
+    <div ref={containerRef} className="stride-focus" style={{ 
       display:"grid", 
       gridTemplateColumns:isMobile?"1fr":`minmax(0,${leftFlex}fr) 6px minmax(280px,0.85fr)`, 
       gap:0, 
@@ -423,7 +423,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
       `}</style>
 
       {/* ═══════════ LEFT PANEL ═══════════ */}
-      <div style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:16, display:"flex", flexDirection:"column", height:"100%", position:"relative", overflow: "hidden" }}>
+      <div className="stride-focus-main" style={{ background:bg.card, border:`1px solid ${bg.border}`, borderRadius:16, display:"flex", flexDirection:"column", height:"100%", position:"relative", overflow: "hidden" }}>
 
         {/* ── Header ── */}
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 16px" }}>
@@ -521,7 +521,7 @@ export function Pomodoro({ ctx, t, accent, bg, isRTL = false, isMobile = false, 
         </div>
 
         {/* ── Timer Area ── */}
-        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:0 }}>
+        <div className="stride-focus-timer" style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", minHeight:0 }}>
           <div
             style={{ position:"relative", width:R*2, height:R*2 }}
             onMouseEnter={() => setTimerHover(true)}

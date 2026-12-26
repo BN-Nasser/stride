@@ -34,7 +34,7 @@ export const TitleBar = ({ cs, accent, t, isRTL, cloudSync, logout, isDemoMode, 
 
 
   return (
-    <nav style={{
+    <nav className="stride-titlebar" style={{
       height: 32,
       width: '100%',
       background: cs.surface,

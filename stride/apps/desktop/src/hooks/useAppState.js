@@ -1062,7 +1062,9 @@ export function useAppState({
 
   const folderAssignDoneRef = useRef(false);
   useEffect(() => {
-    if (folderAssignDoneRef.current) return;
+    // Wait for the stored folders/tasks: running on the defaults would
+    // reassign every track task to the root folder.
+    if (!loaded || folderAssignDoneRef.current) return;
     folderAssignDoneRef.current = true;
     const validFolderIds = new Set((folders || []).map(f => f.id));
     const fallback = validFolderIds.has(ROOT_MY_LIFE_ID) ? ROOT_MY_LIFE_ID : (folders || [])[0]?.id;
@@ -1096,7 +1098,7 @@ export function useAppState({
       });
       return changed ? next : prev;
     });
-  }, [folders, setTasks, setHabitDefs, setCourseDefs, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
+  }, [loaded, folders, setTasks, setHabitDefs, setCourseDefs, ROOT_MY_LIFE_ID, ROOT_CONTENT_FOLDER_ID]);
 
   // NOTE: These effects are handled in useAppSync.js — removed from here to avoid duplicate state updates
 

@@ -106,7 +106,7 @@ export const MainContent = React.memo((P) => {
       margin: (tab === "notes" || tab === "reading" || isSettings) ? 0 : "0 auto", 
       padding: isMobile ? "6px" : 0, 
       position: "relative", zIndex: 1, width: "100%" 
-    }} className="tc">
+    }} className="tc stride-main">
       <div style={{ display: isMobile ? "block" : "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", userSelect: isResizing ? "none" : undefined }}>
         {isMobile && mobileDrawerOpen && <div className="mobile-overlay" onClick={() => setMobileDrawerOpen(false)} />}
         {((!isMobile && sideNavPosition === "left" && showMainSidebar) || (isMobile && mobileDrawerOpen)) && (
@@ -206,7 +206,7 @@ export const MainContent = React.memo((P) => {
           </div>
         )}
 
-        <div style={{ padding: (hasLeftSidebar || isSettings) ? 0 : "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
+        <div className="stride-main-scroll" style={{ padding: (hasLeftSidebar || isSettings) ? 0 : "0 4px", marginTop: 0, flex: "1 1 0%", height: "100%", overflowY: "visible", overflowX: "hidden", minWidth: 0, paddingBottom: bottomNavReserve, display: "flex", flexDirection: "column" }}>
           {tab === "today" && (
             <React.Suspense
               fallback={
@@ -363,18 +363,24 @@ export const MainContent = React.memo((P) => {
 
           {tab === "more" && (() => {
             const ar = settings.lang === "ar";
+            const noteListAll = Array.isArray(notes) ? notes : (notes?.notes || []);
+            const trackList = (folders || []).filter(f => f.id !== ROOT_MY_LIFE_ID && !f.trashedAt);
             const hubItems = [
+              { id: "notes", label: t.notes, count: noteListAll.filter(n => !n.trashedAt).length, run: () => setTab("notes") },
+              { id: "reading", label: ar ? "القراءة" : "Reading", count: "", run: () => setTab("reading") },
+              { id: "folder", label: ar ? "المسارات" : "Tracks", count: trackList.length, run: () => { setActiveFolderId(ROOT_MY_LIFE_ID); setTab("folder"); } },
               { id: "courses", label: t.courses, count: (visibleCoursesForFolder || []).length, run: () => setTab("courses") },
               { id: "calendar", label: ar ? "التقويم" : "Calendar", count: todayOpenCount, run: () => applyTaskPreset("calendar") },
               { id: "week", label: ar ? "الأسبوع ده" : "This Week", count: next7OpenCount, run: () => applyTaskPreset("week") },
               { id: "matrix", label: ar ? "مصفوفة أيزنهاور" : "Eisenhower matrix", count: (allOpenTasks || []).length, run: () => setTab("matrix") },
               { id: "stats", label: t.stats, count: summaryCount, run: () => setTab("stats") },
               { id: "graph", label: t.graph, count: buildGraphNodes({ tasks: selectedFolderTasks, courses: visibleCoursesForFolder, habits: visibleHabitsForFolder, prefs: graphSettings, progress, todayHabits: todayH }).counts.total, run: () => setTab("graph") },
+              { id: "settings", label: t.settings, count: "", run: () => setTab("settings") },
             ];
             return (
-              <div style={{ width: "100%", padding: "4px 2px" }}>
+              <div className="stride-more" style={{ width: "100%", padding: "4px 2px" }}>
                 <div style={{ fontSize: 17, fontWeight: 800, color: cs.text, margin: "2px 2px 10px" }}>{ar ? "المزيد" : "More"}</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
+                <div className="stride-more-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10 }}>
                   {hubItems.map((item) => (
                     <button key={item.id} type="button" onClick={() => { setSidebarSelection({ type: null, id: null }); item.run(); }}
                       style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "10px 12px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 10, cursor: "pointer", color: cs.text, fontSize: 14, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
@@ -385,6 +391,22 @@ export const MainContent = React.memo((P) => {
                     </button>
                   ))}
                 </div>
+                {trackList.length > 0 && (
+                  <div className="stride-more-tracks" style={{ marginTop: 14 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: cs.text, margin: "0 2px 8px" }}>{ar ? "المسارات" : "Tracks"}</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {trackList.map(f => (
+                        <button key={f.id} type="button" onClick={() => { setSidebarSelection({ type: null, id: null }); setActiveFolderId(f.id); setTab("folder"); }}
+                          style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, padding: "10px 12px", background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 12, cursor: "pointer", color: cs.text, fontSize: 14, fontWeight: 600, textAlign: "start", fontFamily: "inherit" }}>
+                          <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: f.color || accent, flexShrink: 0 }} />
+                          <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                          <span style={{ color: cs.muted, fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{(tasks || []).filter(x => x.folderId === f.id && !x.done && x.status !== "done").length}</span>
+                          <span aria-hidden="true" style={{ color: cs.muted }}>{ar ? "‹" : "›"}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {(() => {
                   const ar2 = ar;
                   const openToday = (allOpenTasks || []).filter(x => x.dueDate === todayDateKey);
@@ -707,15 +729,9 @@ export const MainContent = React.memo((P) => {
         const actions = {
           today: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
           habits: { label: ar ? "عادة جديدة" : "New habit", run: () => { window.scrollTo({ top: 0, behavior: "smooth" }); document.querySelector('input[placeholder*="habit" i], input[placeholder*="عادة"]')?.focus(); } },
-          pomodoro: { label: ar ? "ابدأ التركيز" : "Start focus", run: () => [...document.querySelectorAll("button")].find(b => /start|ابدأ/i.test(b.innerText))?.click() },
           notes: { label: ar ? "ملاحظة جديدة" : "New note", run: () => [...document.querySelectorAll("button")].find(b => /new note|ملاحظة جديدة|إضافة ملاحظة/i.test(b.innerText + " " + (b.getAttribute("aria-label") || "")))?.click() },
           reading: { label: ar ? "إضافة رابط" : "Add link", run: () => { window.scrollTo({ top: 0, behavior: "smooth" }); document.querySelector('input[placeholder*="link" i], input[placeholder*="رابط"], input[type="url"]')?.focus(); } },
           courses: { label: ar ? "كورس جديد" : "New course", run: () => document.querySelector('input[placeholder*="course" i], input[placeholder*="كورس"]')?.focus() },
-          calendar: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
-          matrix: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
-          graph: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
-          stats: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
-          more: { label: ar ? "مهمة جديدة" : "New task", run: () => setTab("tasks") },
         };
         const action = actions[tab];
         if (!action) return null;

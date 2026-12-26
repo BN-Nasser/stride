@@ -40,7 +40,7 @@ export default function TaskToolbar({
   return (
     <>
       {/* Toolbar */}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
+      <div className="stride-task-toolbar" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
         <div style={{ flex: 1, position: "relative", minWidth: 120 }}>
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t.taskSearch} style={{ width: "100%", background: bg.card, border: `1px solid ${bg.border}22`, borderRadius: 8, padding: "7px 10px 7px 30px", color: bg.text, outline: "none", fontSize: 12 }} />
           <svg style={{ position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)", opacity: 0.4 }} width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={bg.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>

@@ -1,31 +1,49 @@
 import React from "react";
 import { TabIcon } from "./icons/Icons";
 
+// Mobile primary navigation: five thumb-reach destinations. Focus is a
+// primary screen on a phone, so it sits in the bar; Notes, Reading,
+// Tracks, Courses, Stats and Settings live one tap away in More.
+// Desktop keeps its own labelled bottom bar (BottomBar) and never
+// renders this component.
+const MORE_TABS = ["more", "notes", "reading", "folder", "courses", "stats", "graph", "calendar", "matrix", "settings"];
+
 export const BottomNav = React.memo(({
-  isMobile, sideNavPosition, cs, accent, PRIMARY_TABS, tab, setTab, setSidebarSelection, icons,
+  isMobile, cs, accent, tab, setTab, setSidebarSelection, icons, settings,
   handleStartNavPress, handleEndNavPress
 }) => {
-  // Desktop uses the one labelled side navigation; this bar is mobile only.
   if (!isMobile) return null;
+  const ar = settings?.lang === "ar";
+  const tabs = [
+    { id: "today", label: ar ? "اليوم" : "Today" },
+    { id: "tasks", label: ar ? "المهام" : "Tasks" },
+    { id: "habits", label: ar ? "العادات" : "Habits" },
+    { id: "pomodoro", label: ar ? "التركيز" : "Focus" },
+    { id: "more", label: ar ? "المزيد" : "More" },
+  ];
   return (
-    <div className="stride-bottom-nav" role="navigation" aria-label="Primary" style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: cs.isLight ? `linear-gradient(180deg, ${cs.surface}, ${cs.bg})` : "linear-gradient(180deg, rgba(8,10,16,0.98), rgba(6,8,12,1))", borderTop: `1px solid ${cs.border}55`, display: "flex", zIndex: 100, backdropFilter: "none", WebkitBackdropFilter: "none", transition: "background 0.3s", minHeight: isMobile ? 64 : 60, boxShadow: "0 -1px 0 rgba(255,255,255,0.03) inset", [!isMobile ? (sideNavPosition === "right" ? "paddingRight" : "paddingLeft") : "paddingLeft"]: !isMobile ? 62 : undefined, paddingBottom: 0 }}>
-      {(PRIMARY_TABS || []).map(tb => {
-        const active = (tb.id === "today" && tab === "today") || (tb.id === "tasks" && (tab === "tasks" || tab === "folder")) || (tb.id === "habits" && tab === "habits") || (tb.id === "courses" && tab === "courses") || (tb.id === "notes" && tab === "notes") || (tb.id === "stats" && tab === "stats") || (tb.id === "graph" && tab === "graph") || (tb.id === "settings" && tab === "settings") || (tb.id === "more" && tab === "more");
+    <nav className="stride-bottom-nav" aria-label={ar ? "التنقل الرئيسي" : "Primary"}>
+      {tabs.map(tb => {
+        const active = tb.id === "more" ? MORE_TABS.includes(tab) : tab === tb.id;
         return (
-          <button 
-            key={tb.id} 
+          <button
+            key={tb.id}
+            type="button"
+            aria-current={active ? "page" : undefined}
             onPointerDown={handleStartNavPress}
             onPointerUp={handleEndNavPress}
             onPointerLeave={handleEndNavPress}
-            onClick={() => { handleEndNavPress(); setTab(tb.id); setSidebarSelection({ type: null, id: null }); }} 
-            className={isMobile ? "mobile-nav-btn" : ""} 
-            style={{ flex: 1, padding: isMobile ? "8px 0 6px" : "10px 0 8px", background: "none", border: "none", cursor: "pointer", color: active ? accent : cs.muted, borderTop: active ? `2px solid ${accent}` : "2px solid transparent", transition: "all 0.2s cubic-bezier(.4,0,.2,1)" }}
+            onClick={() => { handleEndNavPress(); setTab(tb.id); setSidebarSelection({ type: null, id: null }); }}
+            className={`mobile-nav-btn${active ? " is-active" : ""}`}
+            style={{ color: active ? accent : cs.muted, "--nav-accent": accent }}
           >
-            <div className={isMobile ? "mobile-nav-icon" : ""} style={{ fontSize: 22, display: "flex", alignItems: "center", justifyContent: "center", filter: active ? `drop-shadow(0 0 4px ${accent})` : "none", transition: "transform 0.2s" }}><TabIcon id={tb.id} size={24} icons={icons} /></div>
-            <div className={isMobile ? "mobile-nav-text" : ""} style={{ fontSize: isMobile ? "var(--mob-font-base)" : 13, fontWeight: active ? 700 : 400, marginTop: 3 }}>{tb.label}</div>
+            <span className="mobile-nav-pill">
+              <TabIcon id={tb.id} size={22} icons={icons} />
+            </span>
+            <span className="mobile-nav-text">{tb.label}</span>
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 });

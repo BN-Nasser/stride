@@ -67,7 +67,7 @@ export const DailyFocusOrbit = ({ tasks, courses, habits, progress, t, isAr, isL
   return (
     <AuroraCard a1={accent} isLight={!!isLight} pad="8px 6px 8px" innerStyle={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }} style={{ flexShrink: 0 }}>
 
-      <div style={{ position: "relative", width: "min(168px, 20vh)", maxWidth: "100%", margin: "0 auto", flexShrink: 0, aspectRatio: "1 / 1" }}>
+      <div className="stride-ring-wrap" style={{ position: "relative", width: "min(168px, 20vh)", maxWidth: "100%", margin: "0 auto", flexShrink: 0, aspectRatio: "1 / 1" }}>
         <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" style={{ display: "block", transform: "rotate(-90deg)" }}>
           <circle cx={center} cy={center} r={radius} fill="none" stroke={isLight ? "rgba(30,27,75,0.10)" : "rgba(255,255,255,0.08)"} strokeWidth={strokeWidth} />
           {overallPct !== null && (

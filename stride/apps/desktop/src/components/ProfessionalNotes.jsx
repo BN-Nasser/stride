@@ -1145,8 +1145,13 @@ export default function ProfessionalNotes({ notes, setNotes, t, bg, accent, sett
   };
 
   return (
-    <div className="notes-container" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 60px)", width: "100%", color: bg.text, overflow: "hidden", position: "relative" }}>
-      <div style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden", minHeight: 0, gap: 12, padding: 8 }}>
+    <div className={`notes-container${active ? " has-active-note" : ""}`} style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 60px)", width: "100%", color: bg.text, overflow: "hidden", position: "relative" }}>
+      {active && (
+        <button type="button" className="notes-mobile-back" onClick={() => setActive(null)} style={{ display: "none" }}>
+          {isAr ? "‹ الملاحظات" : "‹ Notes"}
+        </button>
+      )}
+      <div className="notes-panes" style={{ display: "flex", flex: 1, height: "100%", overflow: "hidden", minHeight: 0, gap: 12, padding: 8 }}>
         
         {/* COLUMN 1: FOLDERS TREE */}
         <div className="notes-sidebar" style={{ flexShrink: 0, position: "relative", width: isSidebarCollapsed ? 0 : notesSidebarW, display: isSidebarCollapsed ? "none" : undefined }}>

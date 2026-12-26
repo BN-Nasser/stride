@@ -363,7 +363,7 @@ export default function App() {
   };
 
   return (
-    <div dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
+    <div className="stride-app-root" dir={isRTL ? "rtl" : "ltr"} style={{ height: "100vh", display: "flex", flexDirection: "column", background: cs.bg, color: cs.text, fontFamily: fontStyle, position: "relative", overflow: "hidden" }}>
       {(ctx.storageHealth?.blocked || ctx.storageHealth?.backupDegraded || ctx.storageHealth?.writeFailed) && (
         <div role="alert" data-testid="storage-health-banner" style={{ padding: "8px 14px", background: ctx.storageHealth.blocked ? "#7f1d1d" : "#78350f", color: "#fff", fontSize: 13, fontWeight: 600 }}>
           {ctx.storageHealth.readIssue
@@ -458,7 +458,7 @@ export default function App() {
 
       <BottomNav
         isMobile={isMobile} sideNavPosition={sideNavPosition} cs={cs} accent={accent} PRIMARY_TABS={PRIMARY_TABS} tab={tab}
-        setTab={setTab} setSidebarSelection={setSidebarSelection} icons={icons} handleStartNavPress={handleStartNavPress} handleEndNavPress={handleEndNavPress}
+        setTab={setTab} setSidebarSelection={setSidebarSelection} icons={icons} settings={settings} handleStartNavPress={handleStartNavPress} handleEndNavPress={handleEndNavPress}
       />
 
       <BottomNavEditor

@@ -600,7 +600,7 @@ export function SettingsPanel({
       {/* SettingsPanel content continues below, IconPicker moved to global level */}
       {cropSource && <BackgroundCropModal src={cropSource} bg={bg} accent={accent} lang={settings.lang} onCancel={() => setCropSource("")} onSave={saveCroppedBackground} isMobile={isMobile} />}
 
-      <nav aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 0, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: "none", borderInlineEnd: `1px solid ${bg.border}`, borderRadius: 0, padding: 0, height: compactSettingsLayout ? "auto" : "calc(100dvh - 57px)", overflowY: "auto" }}>
+      <nav className="settings-nav" aria-label={isAr ? "تبويبات الإعدادات" : "Settings tabs"} style={{ position: compactSettingsLayout ? "static" : "sticky", top: 0, gridColumn: compactSettingsLayout ? undefined : (sideNavPosition === "right" ? 2 : 1), display: "flex", flexDirection: "column", background: bg.surface, border: "none", borderInlineEnd: `1px solid ${bg.border}`, borderRadius: 0, padding: 0, height: compactSettingsLayout ? "auto" : "calc(100dvh - 57px)", overflowY: "auto" }}>
         {!compactSettingsLayout && <ResizeHandle name="settingsRail" width={settingsRailW} onWidthChange={setSettingsRailW} edge={sideNavPosition === "right" ? "inline-start" : "inline-end"} isAr={isAr} color={bg.border} accent={accent} inset={0} />}
         <button type="button" data-testid="settings-exit" onClick={() => onExitSettings && onExitSettings()}
           aria-label={isAr ? "عودة إلى الرئيسية" : "Back to Home"}
@@ -619,7 +619,7 @@ export function SettingsPanel({
             <div style={{ fontSize: 9, color: bg.muted }}>{settings.lang === "ar" ? "تخصيص سريع" : "Quick profile"}</div>
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div className="settings-tabs-list" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {settingsTabs.map(tab => {
             const active = settingsTab === tab.id;
             return (

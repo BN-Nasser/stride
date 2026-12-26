@@ -114,7 +114,7 @@ export function ReadingView({ cs, accent, settings, setSettings, icons }) {
   return (
     <div data-testid="reading-view" style={{ display: "flex", flexDirection: "row", flex: 1, minHeight: 0, width: "100%", margin: 0, padding: 0, paddingBottom: 76, boxSizing: "border-box" }}>
       {/* Sections: primary, flush with the window edge, resizable */}
-      <div style={{ position: "relative", width, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: 0, borderInlineEnd: `1px solid ${cs.border}`, background: cs.surface }}>
+      <div className="reading-sections" style={{ position: "relative", width, flexShrink: 0, display: "flex", flexDirection: "column", minHeight: 0, borderInlineEnd: `1px solid ${cs.border}`, background: cs.surface }}>
         <div style={{ padding: "12px 12px 8px", fontSize: 15, fontWeight: 800, color: cs.text, display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ color: accent, display: "flex" }}><TabIcon id="reading" size={18} icons={icons} /></span>{L.title}
         </div>
@@ -161,8 +161,8 @@ export function ReadingView({ cs, accent, settings, setSettings, icons }) {
       </div>
 
       {/* Links of the selected section only */}
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
-        <div style={{ display: "flex", gap: 8, padding: "12px 14px 8px", flexWrap: "wrap" }}>
+      <div className="reading-links" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
+        <div className="reading-add" style={{ display: "flex", gap: 8, padding: "12px 14px 8px", flexWrap: "wrap" }}>
           <input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={L.paste} aria-label={L.paste}
             onKeyDown={(e) => { if (e.key === "Enter") addLink(); }}
             onPaste={(e) => { const text = e.clipboardData?.getData("text"); if (text) { e.preventDefault(); setPaste(text); } }}

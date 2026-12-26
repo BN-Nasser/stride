@@ -32,7 +32,7 @@ export function HabitsView({
   };
   const weekDays = getWeekDays();
   return (
-    <div onTouchStart={onHabitsTouchStart} onTouchEnd={onHabitsTouchEnd} style={{ marginBottom: 8, padding: 0, ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
+    <div className="stride-habits" onTouchStart={onHabitsTouchStart} onTouchEnd={onHabitsTouchEnd} style={{ marginBottom: 8, padding: 0, ...(isMobile ? {} : { paddingInlineStart: 0, paddingInlineEnd: 10 }) }}>
       <div style={{ background: cs.card, border: `1px solid ${cs.border}22`, borderRadius: 10, padding: isMobile ? "var(--mob-p)" : "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
         <input
           value={newHabitInlineName}
@@ -60,7 +60,7 @@ export function HabitsView({
         const pct = Math.min(100, Math.round(weekDone / targetDays * 100));
 
         return (
-          <div key={habit.id} style={{
+          <div key={habit.id} className="stride-habit-card" style={{
             background: cs.card,
             border: `1px solid ${isDoneToday ? habit.color + "55" : cs.border}`,
             borderRadius: 12,
@@ -162,12 +162,12 @@ export function HabitsView({
             <div style={{ height: 1, background: cs.border + "33", margin: "0 16px" }} />
 
             {/* Week strip */}
-            <div style={{
+            <div className="habit-week" style={{
               display: "flex", alignItems: "center",
               gap: 8, padding: "8px 12px 6px"
             }}>
               {/* Streak */}
-              <div style={{
+              <div className="habit-streak" style={{
                 display: "flex", alignItems: "center",
                 gap: 5, minWidth: 70
               }}>
@@ -181,7 +181,7 @@ export function HabitsView({
               </div>
 
               {/* أيام الأسبوع */}
-              <div style={{
+              <div className="habit-week-days" style={{
                 flex: 1, display: "flex",
                 justifyContent: "center", gap: 5
               }}>
@@ -220,7 +220,7 @@ export function HabitsView({
               </div>
 
               {/* عداد */}
-              <div style={{ minWidth: 35, textAlign: "right" }}>
+              <div className="habit-week-count" style={{ minWidth: 35, textAlign: "right" }}>
                 <span style={{
                   fontSize: 14, fontWeight: 800,
                   color: weekDone >= targetDays ? "#10b981" : habit.color

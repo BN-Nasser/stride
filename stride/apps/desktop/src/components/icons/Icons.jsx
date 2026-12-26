@@ -80,7 +80,8 @@ function TabIcon({ id, size = 18, color = "currentColor", strokeWidth = 2 }) {
     all: ["all", "layout-grid"],
     inbox: ["inbox", "inbox"],
     summary: [null, "pie-chart"],
-    more: ["more", "more-horizontal"]
+    more: ["more", "more-horizontal"],
+    folder: [null, "layers"]
   };
   const m = mapping[id];
   if (m) return <SetOrLucide setId={m[0]} fallback={m[1]} size={size} color={color} strokeWidth={strokeWidth} />;

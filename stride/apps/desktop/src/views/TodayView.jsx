@@ -1167,8 +1167,8 @@ export function TodayView({
             const r = 52, c = 2 * Math.PI * r;
             const color = cs?.isLight ? "#b45309" : "#f59e0b";
             return (
-              <div style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: "16px 12px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                <div style={{ position: "relative", width: 128, height: 128 }}>
+              <div className="stride-ring-card" style={{ background: cs.card, border: `1px solid ${cs.border}`, borderRadius: 16, padding: "16px 12px 12px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                <div className="stride-ring-wrap" style={{ position: "relative", width: 128, height: 128 }}>
                   <svg width="128" height="128" viewBox="0 0 128 128">
                     <circle cx="64" cy="64" r={r} fill="none" stroke={cs.border} strokeWidth="11" />
                     {pct !== null && (
